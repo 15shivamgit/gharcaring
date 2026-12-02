@@ -6,6 +6,9 @@ import path from "node:path";
  * Disk storage for uploads (03-data-model §6, ADR-030). `UPLOADS_DIR` sits outside `public/`
  * and outside the deployed app folder, so files are never served statically and survive a
  * redeploy. Paths stored in the DB are relative and always built by the server.
+ *
+ * `turbopackIgnore` comments: these paths are only known at runtime, so without them Next's
+ * output tracing would copy the whole project into the server build.
  */
 
 export function uploadsRoot(): string {
@@ -13,13 +16,13 @@ export function uploadsRoot(): string {
   if (!configured && process.env.NODE_ENV === "production") {
     throw new Error("UPLOADS_DIR is not set");
   }
-  return path.resolve(configured || "../.uploads");
+  return path.resolve(/* turbopackIgnore: true */ configured || "../.uploads");
 }
 
 /** Absolute path for a stored relative path; refuses anything that escapes the root. */
 export function absolutePath(relative: string): string {
   const root = uploadsRoot();
-  const full = path.resolve(root, relative);
+  const full = path.resolve(/* turbopackIgnore: true */ root, relative);
   if (!full.startsWith(root + path.sep)) throw new Error("Path escapes UPLOADS_DIR");
   return full;
 }
@@ -27,15 +30,15 @@ export function absolutePath(relative: string): string {
 /** Writes via a temp file + rename so a reader never sees a half-written file. */
 export async function saveFile(relative: string, bytes: Uint8Array): Promise<void> {
   const full = absolutePath(relative);
-  await mkdir(path.dirname(full), { recursive: true });
+  await mkdir(/* turbopackIgnore: true */ path.dirname(full), { recursive: true });
   const temp = `${full}.${process.pid}.tmp`;
-  await writeFile(temp, bytes);
-  await rename(temp, full);
+  await writeFile(/* turbopackIgnore: true */ temp, bytes);
+  await rename(/* turbopackIgnore: true */ temp, full);
 }
 
 export async function readStoredFile(relative: string): Promise<Buffer | null> {
   try {
-    return await readFile(absolutePath(relative));
+    return await readFile(/* turbopackIgnore: true */ absolutePath(relative));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -45,7 +48,7 @@ export async function readStoredFile(relative: string): Promise<Buffer | null> {
 /** Deletes a stored file; a missing file is fine (already gone). */
 export async function removeStoredFile(relative: string): Promise<void> {
   try {
-    await unlink(absolutePath(relative));
+    await unlink(/* turbopackIgnore: true */ absolutePath(relative));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
