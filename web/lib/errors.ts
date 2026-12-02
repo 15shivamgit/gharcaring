@@ -1,0 +1,33 @@
+/**
+ * Error codes thrown by lib/data and lib/services (guides/02 §3).
+ * The UI maps a code to a translated message; details go to logs, never to users.
+ */
+export const errorCodes = [
+  "UNAUTHENTICATED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "VALIDATION",
+  "ROLE_ALREADY_SET",
+  "ROLE_NOT_ALLOWED",
+  "SMS_NOT_CONFIGURED",
+  "SMS_SEND_FAILED",
+] as const;
+
+export type ErrorCode = (typeof errorCodes)[number];
+
+export class AppError extends Error {
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = "AppError";
+    this.code = code;
+  }
+}
+
+export function isAppError(error: unknown): error is AppError {
+  return error instanceof AppError;
+}
+
+/** Result shape returned by Server Actions (guides/02 §3). */
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };

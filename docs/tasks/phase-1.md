@@ -6,7 +6,7 @@
 
 ---
 
-### [ ] P1-T01 · Profiles table, roles & helpers · `M`
+### [x] P1-T01 · Profiles table, roles & helpers · `M`
 **Steps:**
 - Install **Better Auth** with the phone-number plugin and the Drizzle (MySQL) adapter; add its tables (`user`, `session`, `verification`, …) to `lib/db/schema/` (ADR-030).
 - Migration `create_profiles`: `role` enum column, table `profiles` (see data model), `updated_at` (`ON UPDATE CURRENT_TIMESTAMP`).
@@ -17,7 +17,9 @@
 - `test:db` tests: self-access ok; other users denied; `setRole` twice fails; `setRole('admin')` fails.
 
 **Done when:**
-- [ ] Migration applies cleanly; `pnpm test:db` passes
+- [x] Migration applies cleanly; `pnpm test:db` passes
+
+> Done 2026-12-02. Migration `0001_auth_profiles` (Better Auth tables + `profiles`). `pnpm test:db`: 17 tests, including the real Better Auth flow (send OTP → verify test OTP → user + session + profile created by the hook), wrong OTP / non-Indian number rejected, own vs other vs staff access, `.strict()` profile updates (no `role`/`phone`), `setRole` once / never admin / parallel calls → exactly one wins. Also checked over HTTP: `/api/auth/phone-number/send-otp` + `/verify` set the `gharcare.session_token` cookie. Code: `lib/auth/{config,session,actor,phone,test-otp}.ts`, `lib/data/profiles.ts`, `lib/services/profiles.ts`, `app/api/auth/[...all]/route.ts`. Test OTP rules: `AUTH_TEST_OTP` (dev), production only with `AUTH_TEST_PHONES`.
 
 **Depends on:** P0-T04 · **Refs:** 03-data-model §3 profiles, guides/05 §2
 

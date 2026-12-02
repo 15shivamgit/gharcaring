@@ -4,6 +4,10 @@ import { existsSync } from "node:fs";
 
 // Database integration tests (`pnpm test:db`): need MySQL running (`pnpm db:up`) and migrated.
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
+// Auth defaults for tests: fixed test OTP, no SMS (lib/auth/test-otp.ts).
+process.env.AUTH_TEST_OTP ??= "123456";
+process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
+process.env.BETTER_AUTH_SECRET ??= "test-secret-not-for-production-0123456789";
 
 export default defineConfig({
   resolve: {

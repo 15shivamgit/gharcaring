@@ -1,2 +1,5 @@
 // Drizzle schema (docs/specs/03-data-model.md). One file per area; re-export everything here.
+export * from "./enums";
+export * from "./auth";
+export * from "./profiles";
 export * from "./analytics";

@@ -1,0 +1,50 @@
+import "server-only";
+import { cache } from "react";
+import { headers } from "next/headers";
+import { AppError } from "@/lib/errors";
+import { ensureProfile } from "@/lib/data/profiles";
+import type { Profile } from "@/lib/db/schema";
+import { getAuth } from "./config";
+import { isAdmin as actorIsAdmin, type Actor } from "./actor";
+
+export type AppSession = {
+  userId: string;
+  sessionId: string;
+  phone: string;
+  profile: Profile;
+  actor: Actor;
+};
+
+/** Current session + profile, or null. Deduplicated per request. */
+export const getSession = cache(async (): Promise<AppSession | null> => {
+  const result = await getAuth().api.getSession({ headers: await headers() });
+  if (!result) return null;
+
+  const phone = (result.user as { phoneNumber?: string | null }).phoneNumber;
+  if (!phone) return null; // GharCare only has phone logins
+
+  // The sign-up hook normally creates the profile; this covers a hook that failed midway.
+  const profile = await ensureProfile(result.user.id, phone);
+  return {
+    userId: result.user.id,
+    sessionId: result.session.id,
+    phone,
+    profile,
+    actor: { userId: result.user.id, role: profile.role },
+  };
+});
+
+/** Like getSession() but throws UNAUTHENTICATED. Redirects are added by requireRole (P1-T05). */
+export async function requireSession(): Promise<AppSession> {
+  const current = await getSession();
+  if (!current) throw new AppError("UNAUTHENTICATED");
+  return current;
+}
+
+export function currentRole(current: AppSession | null) {
+  return current?.profile.role ?? null;
+}
+
+export function isAdmin(current: AppSession | null): boolean {
+  return current ? actorIsAdmin(current.actor) : false;
+}
