@@ -26,5 +26,12 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Login e2e (tests/e2e/login.spec.ts): fixed OTP for a test-only number range, no rate limit.
+    env: {
+      AUTH_TEST_OTP: "123456",
+      AUTH_TEST_PHONES: "+9199999*",
+      AUTH_RATE_LIMIT: "off",
+      BETTER_AUTH_URL: `http://localhost:${PORT}`,
+    },
   },
 });

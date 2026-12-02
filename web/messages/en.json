@@ -48,10 +48,22 @@
     "howEyebrow": "How it works",
     "howTitle": "Booked in a minute, fixed with care",
     "steps": {
-      "book": { "title": "Book", "body": "Choose your appliance, describe the problem and pick a time slot." },
-      "assign": { "title": "Verified technician", "body": "We assign a verified technician near you. Track them live on the map." },
-      "approve": { "title": "Approve the price", "body": "The technician inspects and shares an estimate. Repair starts only after you approve." },
-      "done": { "title": "Fixed & rated", "body": "Pay by cash, UPI or online after the job and rate your technician." }
+      "book": {
+        "title": "Book",
+        "body": "Choose your appliance, describe the problem and pick a time slot."
+      },
+      "assign": {
+        "title": "Verified technician",
+        "body": "We assign a verified technician near you. Track them live on the map."
+      },
+      "approve": {
+        "title": "Approve the price",
+        "body": "The technician inspects and shares an estimate. Repair starts only after you approve."
+      },
+      "done": {
+        "title": "Fixed & rated",
+        "body": "Pay by cash, UPI or online after the job and rate your technician."
+      }
     },
     "trust": {
       "verified": "Verified technicians",
@@ -166,5 +178,36 @@
   "meta": {
     "homeTitle": "GharCare — Home appliance repair in Bihar",
     "homeDescription": "Book verified technicians for AC, fridge, RO, geyser, induction and washing machine repair. Price before repair, live tracking, OTP-secured visits."
+  },
+  "auth": {
+    "loginTitle": "Log in to GharCare",
+    "loginSubtitle": "Enter your mobile number. We'll send you a 6-digit OTP by SMS.",
+    "phoneLabel": "Mobile number",
+    "phoneHelp": "10-digit mobile number",
+    "countryCode": "+91",
+    "sendOtp": "Send OTP",
+    "sending": "Sending…",
+    "verifyTitle": "Enter the OTP",
+    "verifySubtitle": "We sent a 6-digit code to {phone}",
+    "otpLabel": "6-digit OTP",
+    "verify": "Verify & continue",
+    "verifying": "Verifying…",
+    "resendIn": "Resend OTP in {seconds}s",
+    "resend": "Resend OTP",
+    "resent": "A new OTP has been sent.",
+    "changeNumber": "Change number",
+    "signingIn": "Signing you in…",
+    "privacyNote": "We use your number only for login and booking updates.",
+    "errors": {
+      "invalidPhone": "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.",
+      "invalidOtp": "That OTP is wrong. Check the SMS and try again.",
+      "expiredOtp": "This OTP has expired. Tap “Resend OTP” to get a new one.",
+      "tooManyAttempts": "Too many wrong tries. Tap “Resend OTP” to get a new code.",
+      "rateLimited": "Too many requests. Please wait {seconds} seconds and try again.",
+      "rateLimitedShort": "Too many requests. Please wait a little and try again.",
+      "sendFailed": "We couldn't send the OTP. Please try again.",
+      "verifyFailed": "We couldn't check the OTP. Please try again.",
+      "network": "No internet connection. Check your network and try again."
+    }
   }
 }

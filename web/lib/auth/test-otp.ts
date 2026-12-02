@@ -23,5 +23,12 @@ export function getTestOtpConfig(env: NodeJS.ProcessEnv = process.env): TestOtpC
 
 export function acceptsTestOtp(config: TestOtpConfig, phoneNumber: string, code: string): boolean {
   if (code !== config.code) return false;
-  return config.phones === null || config.phones.has(phoneNumber);
+  if (config.phones === null) return true;
+  for (const entry of config.phones) {
+    // A trailing `*` matches a prefix — for automated tests only (e.g. `+9199999*` in Playwright).
+    if (entry.endsWith("*") ? phoneNumber.startsWith(entry.slice(0, -1)) : entry === phoneNumber) {
+      return true;
+    }
+  }
+  return false;
 }

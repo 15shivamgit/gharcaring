@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { AppError } from "@/lib/errors";
 import { ensureProfile } from "@/lib/data/profiles";
 import type { Profile } from "@/lib/db/schema";
+import { getDatabaseUrl } from "@/lib/db/env";
 import { getAuth } from "./config";
 import { isAdmin as actorIsAdmin, type Actor } from "./actor";
 
@@ -17,6 +18,7 @@ export type AppSession = {
 
 /** Current session + profile, or null. Deduplicated per request. */
 export const getSession = cache(async (): Promise<AppSession | null> => {
+  if (!getDatabaseUrl()) return null; // no database configured (e.g. CI build smoke tests)
   const result = await getAuth().api.getSession({ headers: await headers() });
   if (!result) return null;
 

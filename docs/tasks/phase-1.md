@@ -30,6 +30,7 @@
 - Better Auth phone plugin `sendOTP({ phoneNumber, code })` → `lib/sms` `sendOtp(phone, otp)` interface → MSG91 OTP/flow API with the DLT template ID (server-only).
 - Env vars (hPanel / `.env.local`): `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`.
 - OTP settings: 6 digits, 10 min expiry, max verify attempts; send/verify rate limits per phone and IP stored in MySQL.
+- The DLT SMS template must end with the WebOTP line `@<domain> #<code>` (e.g. `@gharcare.in #123456`) so Android Chrome can fill the OTP automatically (the verify screen already listens via the WebOTP API, P1-T03).
 - Development uses a fixed test OTP (`123456`) and never calls MSG91. Staging uses MSG91 once DLT is approved (until then, the test OTP on staging too, behind an env flag).
 
 **Done when:**
@@ -40,7 +41,7 @@
 
 ---
 
-### [ ] P1-T03 · Login screens: phone → OTP · `M`
+### [x] P1-T03 · Login screens: phone → OTP · `M`
 **Steps:**
 - `/[locale]/login`: `+91` prefix, 10-digit input (zod: `^[6-9]\d{9}$`), "Send OTP" button (loading state).
 - `/[locale]/login/verify`: `OtpInput` (6 boxes, paste, `autocomplete="one-time-code"`, WebOTP API on Android Chrome), resend after a 30 s countdown, "Change number".
@@ -48,8 +49,10 @@
 - `?next=` param to return the user to where they came from (e.g. a booking page).
 
 **Done when:**
-- [ ] Login works with test numbers locally; errors are shown for wrong OTP and rate limits
-- [ ] Keyboard-accessible; works at 360 px; hi + en
+- [x] Login works with test numbers locally; errors are shown for wrong OTP and rate limits
+- [x] Keyboard-accessible; works at 360 px; hi + en
+
+> Done 2026-12-02. `/[locale]/login`, `/login/verify`, `/login/continue` (post-login router: role → profile → safe `?next=` or the role's home; role/profile pages come in P1-T04). The number is kept in `sessionStorage`, never in the URL. OTP = one real input drawn as 6 boxes (`one-time-code` autofill, paste, screen readers) + WebOTP. Plain `fetch` to Better Auth (no auth SDK in the bundle); errors mapped to translated messages incl. 429 with `X-Retry-After`. Header got a Login link. Playwright `tests/e2e/login.spec.ts` (10/10, mobile + desktop): invalid number, wrong OTP, test OTP login keeps `?next=`, httpOnly session cookie, Hindi keyboard-only flow, change number, 360 px. The e2e server runs with `AUTH_TEST_PHONES=+9199999*` and `AUTH_RATE_LIMIT=off`.
 
 **Depends on:** P1-T01, P0-T06 · **Refs:** 08-screens §1.2, guides/03 §9
 

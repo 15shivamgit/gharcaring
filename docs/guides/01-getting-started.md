@@ -36,7 +36,8 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `UPLOADS_DIR` | **Server only** — private upload folder outside `public/` (Phase 1+) | e.g. `../.uploads` locally (git-ignored) |
 | `NEXT_PUBLIC_OLA_MAPS_API_KEY` | Maps (Phase 4) | Ola Maps console — restrict by HTTP referrer |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push (Phase 6) | `pnpm dlx web-push generate-vapid-keys`; subject `mailto:support@<domain>` |
-| `AUTH_TEST_OTP` / `AUTH_TEST_PHONES` | **Server only** — fixed test OTP, no SMS (`lib/auth/test-otp.ts`) | `123456` locally. Production builds ignore it unless `AUTH_TEST_PHONES` (comma list) is set — staging before DLT only |
+| `AUTH_TEST_OTP` / `AUTH_TEST_PHONES` | **Server only** — fixed test OTP, no SMS (`lib/auth/test-otp.ts`) | `123456` locally. Production builds ignore it unless `AUTH_TEST_PHONES` (comma list; a trailing `*` matches a prefix — automated tests only) is set — staging before DLT only |
+| `AUTH_RATE_LIMIT` | Server only | `off` disables Better Auth's rate limiter in a production build (Playwright only; never on staging/production) |
 | `CRON_SECRET` | Header checked by `/api/cron/<job>` (Hostinger cron) | random 32+ chars |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | **Server only** — Better Auth `sendOTP` (Phase 1) | MSG91 dashboard; not needed locally (test OTP) |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7) | Razorpay dashboard (test mode locally) |

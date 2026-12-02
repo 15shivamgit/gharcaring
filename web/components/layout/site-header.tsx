@@ -34,6 +34,9 @@ export async function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <LanguageToggle current={locale} label={t.language.label} />
+          <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm">
+            {t.common.login}
+          </ButtonLink>
           <ButtonLink
             href={`/${locale}#services`}
             prefetch={false}

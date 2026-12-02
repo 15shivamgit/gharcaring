@@ -29,6 +29,14 @@ describe("test OTP config", () => {
     expect(acceptsTestOtp(cfg, "+919999900002", "123456")).toBe(true);
     expect(acceptsTestOtp(cfg, "+919876543210", "123456")).toBe(false);
   });
+
+  it("supports a trailing * prefix entry (automated tests)", () => {
+    const cfg = getTestOtpConfig(
+      env({ NODE_ENV: "production", AUTH_TEST_OTP: "123456", AUTH_TEST_PHONES: "+9199999*" }),
+    )!;
+    expect(acceptsTestOtp(cfg, "+919999912345", "123456")).toBe(true);
+    expect(acceptsTestOtp(cfg, "+919876543210", "123456")).toBe(false);
+  });
 });
 
 describe("phone helpers", () => {

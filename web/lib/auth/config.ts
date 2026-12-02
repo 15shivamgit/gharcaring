@@ -21,6 +21,10 @@ export function createAuth(db: Db) {
     appName: "GharCare",
     baseURL: process.env.BETTER_AUTH_URL,
     secret: process.env.BETTER_AUTH_SECRET,
+    // Origins allowed to call the auth endpoints (CSRF check).
+    trustedOrigins: [process.env.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_SITE_URL].filter(
+      (o): o is string => Boolean(o),
+    ),
     database: drizzleAdapter(db, {
       provider: "mysql",
       schema: { user, session, account, verification, rateLimit },
@@ -33,7 +37,8 @@ export function createAuth(db: Db) {
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     rateLimit: {
-      enabled: process.env.NODE_ENV === "production",
+      // Off in development; `AUTH_RATE_LIMIT=off` lets Playwright run against a production build.
+      enabled: process.env.NODE_ENV === "production" && process.env.AUTH_RATE_LIMIT !== "off",
       storage: "database",
       modelName: "rateLimit",
       // Per-IP limits; per-phone limits are added in P1-T02.
