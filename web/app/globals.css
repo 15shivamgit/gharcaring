@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+/*
+ * GharCare design tokens — see docs/guides/03-ui-design-system.md.
+ * Every text/background pair used here passes WCAG AA.
+ */
+@theme {
+  --color-navy-50: #eef3f9;
+  --color-navy-100: #dce6f2;
+  --color-navy-700: #123b69;
+  --color-navy-900: #0b2b50;
+
+  --color-orange-50: #fff4e6;
+  --color-orange-500: #f28c20;
+  --color-orange-700: #b45309;
+
+  --color-green-50: #eaf7f1;
+  --color-green-600: #15966a;
+  --color-green-700: #0f7a55;
+
+  --color-red-50: #fef2f2;
+  --color-red-600: #dc2626;
+  --color-blue-50: #eff6ff;
+  --color-blue-600: #2563eb;
+  --color-amber-100: #fef3c7;
+  --color-amber-800: #92400e;
+
+  --color-ink: #17283d;
+  --color-ink-muted: #475569;
+  --color-ink-subtle: #94a3b8;
+  --color-border: #e2e8f0;
+  --color-bg: #f5f7fa;
+  --color-surface: #ffffff;
+
+  --font-sans:
+    var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-sheet: 0 -8px 24px rgb(16 24 40 / 0.12);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.625;
+  }
+
+  :lang(hi) body,
+  :lang(hi) {
+    line-height: 1.7;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-navy-700);
+    outline-offset: 2px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Safe-area helpers for bottom navigation / sticky CTAs on iOS. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

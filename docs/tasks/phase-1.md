@@ -1,0 +1,126 @@
+# Phase 1 — Login (Phone OTP), Profiles & Addresses
+
+**Goal:** users log in with their mobile number and OTP, choose a role, complete their profile and save addresses.
+**Estimate:** 5–7 days
+**Specs:** FR-A-01…04, FR-C-02 (`01-requirements.md`) · `03-data-model.md` (profiles, addresses) · ADR-005, ADR-030 (Better Auth) · `guides/05` (consent, §2 data access)
+
+---
+
+### [ ] P1-T01 · Profiles table, roles & helpers · `M`
+**Steps:**
+- Install **Better Auth** with the phone-number plugin and the Drizzle (MySQL) adapter; add its tables (`user`, `session`, `verification`, …) to `lib/db/schema/` (ADR-030).
+- Migration `create_profiles`: `role` enum column, table `profiles` (see data model), `updated_at` (`ON UPDATE CURRENT_TIMESTAMP`).
+- Better Auth `databaseHooks.user.create.after` → inserts `profiles(id, phone)`.
+- `lib/auth/session.ts`: `getSession()`, `requireSession()`, `isAdmin(session)`, `currentRole(session)` (server-only).
+- `lib/data/profiles.ts`: get/update own profile (excluding `role`, `phone`); admin list all.
+- Service `setRole(session, role)` (`lib/services/profiles.ts`): allowed once, only `customer` or `mechanic`. When the role is `mechanic`, also create a `mechanics` row (status `draft`) — **the `mechanics` table comes in P2-T02, so add that part there**.
+- `test:db` tests: self-access ok; other users denied; `setRole` twice fails; `setRole('admin')` fails.
+
+**Done when:**
+- [ ] Migration applies cleanly; `pnpm test:db` passes
+
+**Depends on:** P0-T04 · **Refs:** 03-data-model §3 profiles, guides/05 §2
+
+---
+
+### [ ] P1-T02 · Phone OTP sending → MSG91 (Better Auth `sendOTP`) · `M`
+**Steps:**
+- Better Auth phone plugin `sendOTP({ phoneNumber, code })` → `lib/sms` `sendOtp(phone, otp)` interface → MSG91 OTP/flow API with the DLT template ID (server-only).
+- Env vars (hPanel / `.env.local`): `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`.
+- OTP settings: 6 digits, 10 min expiry, max verify attempts; send/verify rate limits per phone and IP stored in MySQL.
+- Development uses a fixed test OTP (`123456`) and never calls MSG91. Staging uses MSG91 once DLT is approved (until then, the test OTP on staging too, behind an env flag).
+
+**Done when:**
+- [ ] Unit test for the MSG91 request building and error handling; `test:db` test for the rate limit
+- [ ] On staging with real credentials: a real phone receives the OTP within 10 s *(may be blocked on DLT approval — mark `[!]` if so and continue)*
+
+**Depends on:** P0-T10, P0-T11 (DLT) · **Refs:** 05-external-services §3
+
+---
+
+### [ ] P1-T03 · Login screens: phone → OTP · `M`
+**Steps:**
+- `/[locale]/login`: `+91` prefix, 10-digit input (zod: `^[6-9]\d{9}$`), "Send OTP" button (loading state).
+- `/[locale]/login/verify`: `OtpInput` (6 boxes, paste, `autocomplete="one-time-code"`, WebOTP API on Android Chrome), resend after a 30 s countdown, "Change number".
+- Error states: invalid number, wrong/expired OTP, too many requests (translated).
+- `?next=` param to return the user to where they came from (e.g. a booking page).
+
+**Done when:**
+- [ ] Login works with test numbers locally; errors are shown for wrong OTP and rate limits
+- [ ] Keyboard-accessible; works at 360 px; hi + en
+
+**Depends on:** P1-T01, P0-T06 · **Refs:** 08-screens §1.2, guides/03 §9
+
+---
+
+### [ ] P1-T04 · Role select & profile completion (with consent) · `M`
+**Steps:**
+- `/login/role` (first login only): two big cards → `setRole`. If the user came from a booking link, the role is set to customer automatically.
+- `/login/profile`: full name + consent checkbox (short notice text hi/en + link to the privacy page placeholder). Saves `consent_version` and `consent_at`.
+- Post-login router: no role → role page; no name → profile page; customer → `/app`; mechanic → `/partner/onboarding` or `/partner`; admin → `/admin`.
+
+**Done when:**
+- [ ] A new user can't reach `/app` or `/partner` without a role, name and consent
+- [ ] Returning users skip these steps
+
+**Depends on:** P1-T03 · **Refs:** FR-A-02, guides/05 §5
+
+---
+
+### [ ] P1-T05 · Route protection & session handling · `S`
+**Steps:**
+- Implement `requireRole(role)` (server): reads the session + profile; redirects to login or the correct home.
+- Use it in the customer, partner and admin layouts.
+- Sign out (clears the session, goes to home). Better Auth session cookie is checked server-side; `proxy.ts` only does a cheap cookie-presence redirect (real checks stay in `requireRole`).
+
+**Done when:**
+- [ ] A customer visiting `/admin` is redirected; a logged-out user is sent to login with `?next=`
+- [ ] Playwright test covers the redirects
+
+**Depends on:** P1-T04 · **Refs:** 02-architecture §5
+
+---
+
+### [ ] P1-T06 · Customer profile screen · `M`
+**Steps:**
+- `/app/profile`: name (edit), phone (read-only), avatar upload (crop to square, compress to WebP, stored in the private upload folder, served via `/api/files/avatar/[id]`; only the owner can replace it), language preference (saved to `profiles.preferred_locale` + cookie), links (help, privacy, terms), sign out.
+- The same component is reused later for the partner profile basics.
+
+**Done when:**
+- [ ] Avatar upload works and is under 100 KB; language preference persists across devices after login
+
+**Depends on:** P1-T05 · **Refs:** FR-A-03, FR-A-04
+
+---
+
+### [ ] P1-T07 · Addresses table · `S`
+**Steps:**
+- Migration `create_addresses` (the `lat`/`lng` `DECIMAL(9,6)` columns exist but are nullable until Phase 4), with a single default per user (enforced in `lib/data/addresses.ts`: setting a default clears the old one in the same transaction).
+- `lib/data/addresses.ts`: owner CRUD; admin read. `test:db` tests (another user can't read/edit).
+
+**Done when:**
+- [ ] `pnpm test:db` passes
+
+**Depends on:** P1-T01 · **Refs:** 03-data-model §3 addresses
+
+---
+
+### [ ] P1-T08 · Address list & form (no map yet) · `M`
+**Steps:**
+- `/app/addresses`: list cards (label, line1, area, city), set default, edit, delete (confirm dialog).
+- `/app/addresses/new` and `/[id]/edit`: label chips (Home / Office / Other + custom), line1, area, landmark, city (select from service cities + Other), pincode (6 digits). Shared zod schema.
+- Reusable `AddressPicker` sheet (for the booking flow in Phase 2).
+
+**Done when:**
+- [ ] Create/edit/delete/default work with validation messages in hi/en
+- [ ] Empty state shows "Add your first address"
+
+**Depends on:** P1-T07, P1-T05 · **Refs:** FR-C-02, 08-screens §1.3
+
+---
+
+### [ ] P1-T09 · E2E: login → role → profile → address · `S`
+**Done when:**
+- [ ] A Playwright test covers the full first-time flow with a test number and runs in CI
+
+**Depends on:** P1-T08 · **Refs:** guides/06 §2

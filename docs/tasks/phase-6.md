@@ -1,0 +1,148 @@
+# Phase 6 — Notifications, Ratings & Reviews
+
+**Goal:** everyone is notified at every key moment, even with the app closed. Customers rate mechanics. (The pilot starts after **Phase 7**, because online payment is required at the pilot — ADR-010.)
+**Estimate:** 6–8 days
+**Specs:** FR-C-19, 22 · FR-A-07, 08 · FR-M-15 · `02-architecture §6.4` · `05-external-services §5`
+
+---
+
+### [ ] P6-T01 · Notification tables · `S`
+**Steps:**
+- Migrations `notifications`, `push_subscriptions` (+ `lib/data/notifications.ts`: owner only; inserts by server services). `test:db`.
+
+**Done when:**
+- [ ] `pnpm test:db` passes
+
+**Depends on:** P1-T01 · **Refs:** 03-data-model §3
+
+---
+
+### [ ] P6-T02 · Push subscription & service-worker handler · `M`
+**Steps:**
+- VAPID keys in env. A `push` event handler in `app/sw.ts` (title, body, icon, badge, `data.url`); a `notificationclick` handler that focuses or opens the URL.
+- "Turn on notifications" card (customer after the first booking; partner on the home screen) → `Notification.requestPermission()` **after a tap** → `pushManager.subscribe()` → save to `push_subscriptions` (with `app` = customer/partner).
+- iOS: detect "not installed" and show the Add-to-Home-Screen hint first. Android in-app browsers: suggest opening in Chrome.
+- Profile toggle to turn notifications off (deletes the subscription).
+
+**Done when:**
+- [ ] Android Chrome and an installed iOS PWA both store a subscription; a test push arrives with the app closed
+
+**Depends on:** P6-T01, P0-T07 · **Refs:** 05-external-services §5
+
+---
+
+### [ ] P6-T03 · Push sender & event rules · `M`
+**Steps:**
+- Outbox pattern (no DB webhooks): the service that writes a `booking_events` row also inserts the recipients' `notifications` rows (`push_status = 'pending'`) in the same transaction. After commit, `lib/push` sends them (best effort, inline); a Hostinger cron → `/api/cron/send-pending-push` retries failures and drops 410 Gone subscriptions.
+- Recipient/template rules (hi/en by the recipient's `preferred_locale`):
+
+  | Event | Customer | Mechanic | Admin |
+  |---|---|---|---|
+  | created | "Booking confirmed" | — | (dashboard only) |
+  | offer_sent | — | "New job nearby" (high priority) | — |
+  | assigned | "{name} will service your {appliance}" | "Job confirmed" | — |
+  | journey_started | "Technician is on the way" | — | — |
+  | arrived | "Technician has arrived — share code" | — | — |
+  | estimate_submitted | "Estimate ₹X — please review" | — | — |
+  | estimate_responded | — | "Customer approved/rejected" | — |
+  | completed | "Job done — rate your technician" | "Payment recorded" | — |
+  | cancelled | "Booking cancelled" | "Job cancelled" | — |
+  | unassigned_alert / otp_locked | — | — | push to admins |
+
+- Also insert a `notifications` row per recipient. Delete subscriptions that return 404/410.
+
+**Done when:**
+- [ ] Each event above produces the right notification on a real device, in the right language
+
+**Depends on:** P6-T02 · **Refs:** FR-C-22
+
+---
+
+### [ ] P6-T04 · Notification centre · `S`
+**Steps:**
+- `/app/notifications` and a partner equivalent: list (grouped by day), unread dot, tap → deep link, "Mark all read". Badge count on the bottom-nav Alerts icon (60 s poll while visible).
+
+**Done when:**
+- [ ] Unread counts are correct; empty state exists
+
+**Depends on:** P6-T03 · **Refs:** FR-A-08
+
+---
+
+### [ ] P6-T05 · Reminders · `S`
+**Steps:**
+- Hostinger cron → `/api/cron/booking-reminders` (every 5 min or the minimum interval): 60 min before slot start → customer ("Technician will come between 12–3") and mechanic ("Job at 12–3 in Ward 12"); 30 min after slot start with no journey started → admin alert.
+
+**Done when:**
+- [ ] Reminders fire once (idempotent via an event marker)
+
+**Depends on:** P6-T03 · **Refs:** 03-data-model §7
+
+---
+
+### [ ] P6-T06 · Reviews data & service · `S`
+**Steps:**
+- Migration `reviews`; service `submitReview` (customer of a completed booking, once, within 30 days) that updates `mechanics.rating_avg/count` in the same transaction; admin `is_hidden` moderation (recomputes the aggregate). `test:db`.
+
+**Done when:**
+- [ ] Rating aggregates update correctly; duplicates are rejected
+
+**Depends on:** P3-T07 · **Refs:** 03-data-model reviews
+
+---
+
+### [ ] P6-T07 · Rating UI · `M`
+**Steps:**
+- `/app/bookings/[id]/review`: 5 stars (big touch targets), tags (Punctual, Polite, Skilled, Clean work, Fair price / negatives for ≤ 3★), comment.
+- Prompted after completion (push + a card on home).
+- The mechanic card shows rating + count. Partner "My reviews" screen. Admin can hide reviews.
+
+**Done when:**
+- [ ] The full review loop works; hidden reviews are excluded from averages (decide and document)
+
+**Depends on:** P6-T06 · **Refs:** FR-C-19, FR-M-15
+
+---
+
+### [ ] P6-T08 · Offline experience upgrade · `S`
+**Steps:**
+- TanStack Query persistence (IndexedDB) for my bookings + booking detail (including the OTP for active bookings).
+- Global offline banner; actions disabled with a clear message; auto-refetch on reconnect.
+
+**Done when:**
+- [ ] In airplane mode the customer can open the app and see the active booking + OTP
+
+**Depends on:** P2-T07 · **Refs:** FR-A-07, 02-architecture §8
+
+---
+
+### ~~P6-T09 · Pilot readiness gate~~ → moved to **P7-T10** (ADR-010: online payment is required at the pilot)
+
+---
+
+### [ ] P6-T10 · SMS status updates (customers without the app) · `M`
+**Steps:**
+- Owner: register DLT **transactional** templates (booking confirmed with link, technician assigned with name + phone, on the way, start OTP, completed with amount, warranty re-visit approved).
+- `lib/sms` (server-only): `sendTemplate(phone, templateId, vars)` via MSG91.
+- Rules:
+  - Send SMS when the booking `source` ≠ `app`, **or** when the customer has no active push subscription.
+  - Never send both SMS and push for the same event (cost).
+  - Admin can resend from the booking detail.
+- Log every SMS in `booking_events` (`sms_sent`, template key, no message body).
+
+**Done when:**
+- [ ] A phone-booked test customer receives the right SMS at each step on staging; costs are visible per month in the admin report
+
+**Depends on:** P6-T03, P2-T14 · **Refs:** FR-C-26, ADR-019
+
+---
+
+### [ ] P6-T11 · Public "Track booking" page (no login) · `S`
+**Steps:**
+- `/track`: booking code + phone number → `lib/data/publicTracking.ts` `trackBooking(code, phone)` (no session; matches both code and phone). It returns only status, slot, technician first name and an ETA band ("~15–20 min"); never the address, OTP or live map.
+- Rate limit (5 tries / 15 min / IP + per code); generic error messages (don't reveal whether a code exists). Linked from SMS updates and the footer.
+
+**Done when:**
+- [ ] A correct code + phone shows status; a wrong phone shows a generic error; the rate limit works (test)
+
+**Depends on:** P6-T10 · **Refs:** FR-C-27

@@ -1,0 +1,135 @@
+# 07 — Module: Live Location Tracking
+
+**Goal:** while a mechanic is travelling to a booking, the customer sees the mechanic's position move on a map, with distance and ETA, like a cab app. It must stay cheap, private and light on battery and data.
+
+**Transport (ADR-030):** plain HTTPS polling, because Hostinger web hosting has no inbound WebSockets. The partner app sends its position every ~10 s and the customer app fetches it every ~10 s, so the customer sees the mechanic with **~10 s lag** (up to ~20 s in the worst case). That is fine for a technician driving across town. Instant realtime (Supabase Realtime) is the upgrade path (§10).
+
+---
+
+## 1. Whose location, when
+
+| Location | How we get it | Stored? | Who sees it |
+|---|---|---|---|
+| **Customer's home** | Customer drops a pin or uses current location once, when saving the address (Phase 4) | Yes — `addresses.lat/lng` (`DECIMAL(9,6)`), copied to `bookings.lat/lng` | Customer, assigned mechanic (after assignment), admins |
+| **Mechanic — live** | Partner app GPS, only while booking status is `on_the_way` or `arrived` | **No history.** Only the latest point per active booking (`booking_live_location`, overwritten). Deleted when the booking leaves `arrived` | The booking's customer + permitted staff |
+| **Mechanic — last known** | Same GPS feed, saved at most every 60 s while online | Only the latest point (`mechanic_locations`, overwritten) | Dispatch logic + admins |
+
+We **do not** track customers live. A customer's home is a fixed point; tracking customers continuously would add privacy risk and no value.
+
+Before accepting, an offer shows the mechanic only the **area name and distance**. The exact pin and address appear only after acceptance.
+
+## 2. Sequence
+
+```
+Mechanic taps "Start journey"
+  ├─ startJourney service → status on_the_way
+  ├─ request Wake Lock (screen stays on)
+  ├─ navigator.geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 })
+  └─ every GPS fix → filter → keep only the latest fix
+        every ~10 s → POST /api/track/{bookingId}  { lat, lng, heading, speed, accuracy, ts }
+                      → upsert booking_live_location (one row per booking)
+                      → every 60 s the same request also updates mechanic_locations (last known, for dispatch/admin)
+                      ← response: current booking status (the sender stops if it changed)
+
+Customer opens booking (status on_the_way)
+  ├─ lazy-load TrackingMap (MapLibre + Ola tiles)
+  ├─ draw home pin + last known mechanic position (from the booking detail page data)
+  ├─ every ~10 s while the tab is visible → GET /api/track/{bookingId} → { position, status, updatedAt }
+  │     → animate marker, update ETA · tab hidden → polling pauses, resumes on visibilitychange
+  └─ status → arrived:  banner "Technician has arrived — share code 4821"
+     status → inspecting: tracking UI closes, polling stops
+
+Mechanic: markArrived → keeps sending (every 30 s) until OTP verified → verifyStartOtp → stop GPS, release Wake Lock
+  → the same transaction deletes the booking_live_location row
+```
+
+## 3. Sender rules (partner app)
+
+| Rule | Value | Why |
+|---|---|---|
+| Drop fixes with accuracy worse than | 100 m | Avoid jumping markers |
+| Send when | every ~10 s while moving (only if moved ≥ 10 m since the last send) | Matches the customer's poll rate; one small request |
+| Send even if not moving | every 30 s (heartbeat), also while `arrived` | Customer knows the app is alive |
+| Payload | `{ lat, lng, heading, speed, accuracy, ts }` (numbers rounded to 5 decimals ≈ 1 m) | ~100 bytes |
+| Server-side rate limit | `/api/track` ignores sends < 5 s apart per booking | Protects the shared-plan request budget |
+| Last-known update | every 60 s, piggy-backed on a track request — or, while online without a journey, on the partner home's offer poll (server ignores updates < 30 s apart) | Dispatch & admin map |
+| Failed send | Drop it and send the next latest fix (no queue) | No backlog on poor networks |
+| Stop when | status leaves `on_the_way` / `arrived`, or the mechanic goes offline | Privacy + battery |
+
+Code location: `web/lib/tracking/sender.ts` (pure throttling logic, unit-tested) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/track/[bookingId]/route.ts` (calls `lib/services/tracking.ts`).
+
+## 4. Receiver rules (customer app)
+
+- **Polling:** GET every ~10 s while the page is visible and the status is `on_the_way`/`arrived`; pause when hidden; back off to 30 s after 3 failed requests. The response is tiny and `Cache-Control: no-store`.
+- **Marker animation:** points arrive ~10 s apart, so interpolate between the previous and new point over ~2 s (`requestAnimationFrame`). Rotate the bike icon by `heading`.
+- **Staleness indicator:**
+  - No new position for > 60 s (`updatedAt` from the server) → "Last updated 2 min ago" + **Call technician** button.
+  - No update for > 5 min → "Location not available right now".
+- **ETA:**
+  1. At journey start, call **Directions once** (Ola) to get the route polyline + duration. Cache it for the booking.
+  2. Then ETA = remaining route distance (along the polyline from the nearest point) ÷ observed average speed (clamped 10–30 km/h; default 18 km/h for town two-wheeler traffic).
+  3. Re-request Directions only if the mechanic is > 500 m off the route, or every 5 min, **max 6 calls per booking**.
+  4. If Directions fails: straight-line distance × 1.4 ÷ 18 km/h.
+  5. Display: "~12 min · 3.4 km". Never show seconds or false precision.
+- **Fit bounds** to show both the home and the mechanic, with padding. Re-fit only if the mechanic leaves the view (don't fight the user's zoom).
+- **Arrival hint:** when the mechanic is within 100 m of the home pin, show "Technician is nearby". The status change itself comes from the mechanic tapping **Arrived**.
+
+Code: `web/lib/tracking/eta.ts`, `web/components/map/TrackingMap.tsx` (dynamic import, `ssr: false`).
+
+## 5. PWA limitations & how we handle them (important)
+
+| Limitation | Effect | Mitigation (v1) | Real fix |
+|---|---|---|---|
+| Browsers stop GPS when the PWA goes to the background or the screen locks | Updates pause | **Screen Wake Lock API** keeps the screen on during the journey (re-acquired on `visibilitychange`). Partner UI says "Keep this screen open while travelling" | Phase 9: Capacitor app with a background-geolocation plugin |
+| Opening Google Maps for navigation puts our PWA in the background | Updates pause while Google Maps is in front | Default to an **in-app route view** (our map + route line + "next turn" text), so mechanics can stay in GharCare. "Open in Google Maps" is a secondary button with a note: "Live tracking pauses while Google Maps is open." Tracking resumes automatically when they return | Phase 9 native app |
+| Location permission denied / GPS off | No tracking | "Start journey" is blocked until permission is granted. Step-by-step guide with screenshots (hi/en) | — |
+| Poor network | Gaps | The sender keeps only the latest point (no queue backlog). The receiver shows staleness and keeps polling with back-off | — |
+| iOS Safari quirks | Wake Lock needs iOS 16.4+; push needs a home-screen install | Most mechanics are expected on Android. Document minimum versions | — |
+
+## 6. Load math (Hostinger Business limits, ADR-030)
+
+Assumptions: average journey 20 min. The partner sends every ~10 s, one customer device polls every ~10 s → **~0.2 requests/s per active journey**, ~240 requests per journey. Each request reads or upserts one indexed row (target < 50 ms).
+
+| Simultaneous journeys | Requests / s | Busy entry processes (avg, at 50 ms) | Fits Business plan? |
+|---|---|---|---|
+| 5 (pilot) | ~1 | < 1 of 60 | Yes |
+| 20 | ~4 | < 1 | Yes |
+| 50 | ~10 | ~1 | Yes, watch CPU |
+| 100+ | ~20+ | 1–3, spikes higher | Measure. "Many simultaneous live trackings" is an ADR-030 trigger → Supabase Realtime (§10) |
+
+Database: one `booking_live_location` row per active journey (deleted at the end) — no growth. Monthly cost: ₹0 extra (included in the hosting plan).
+
+**Directions API:** ≤ 6 calls per booking. Inside the Ola free tier (official rate card: 100K / API / month) up to ~16K bookings per month.
+
+## 7. Security & privacy
+
+- `/api/track/{bookingId}` goes through the data-access layer (`lib/data`, ADR-030):
+  - **POST (send):** the session user is the booking's assigned mechanic **and** the status is in (`on_the_way`, `arrived`). Otherwise `403`, nothing is written.
+  - **GET (receive):** the session user is the booking's customer, the assigned mechanic, or staff with `booking.view` for the booking's city, **and** the status is in (`on_the_way`, `arrived`). Otherwise `403` / no position.
+- The check runs on **every** request, so access ends the moment the status changes to `inspecting` — there is no long-lived channel to revoke.
+- The `booking_live_location` row is deleted in the same transaction as `verifyStartOtp` or `cancelBooking`; a cron purge deletes any row whose booking is no longer `on_the_way`/`arrived` (safety net).
+- No location history is stored. `booking_events` stores only `distance_from_pin_m` at `markArrived` and `verifyStartOtp` (for dispute handling).
+- `mechanic_locations` is overwritten in place, and admins can read it only for operations. When a mechanic goes offline, their row is kept for 24 h, then cleared by the purge job.
+- The privacy notice states plainly: "We use your location only while you are travelling to a booking and while you are online for job matching."
+
+## 8. Admin live map (Phase 5)
+
+- Page `/admin/live-map`: markers for **online mechanics** (from `mechanic_locations`, polled every 30 s while the tab is visible) and **active bookings** (pins coloured by status).
+- Click a booking marker → side panel with the booking, plus a live mechanic marker (polls that booking's `/api/track` every ~10 s, same permission check as above).
+- Everything is polling, so load stays flat and predictable.
+
+## 9. Testing
+
+- **Unit:** `sender.ts` throttle/filter rules and `eta.ts` maths (Vitest, fake timers).
+- **Manual on real devices:** two phones (mechanic + customer), a walk/ride around the block, screen on/off, network toggling, Google Maps switch.
+- **Simulator:** dev-only page `/dev/gps-sim` replays a recorded route (JSON list of points around Begusarai), so tracking can be tested on a desktop. Chrome DevTools → Sensors → Location also works.
+- **E2E (Playwright):** `context.setGeolocation()` + `grantPermissions(['geolocation'])` for both browser contexts. Assert that the customer's marker moves.
+- **Permissions (`pnpm test:db`):** an unrelated user gets `403` on GET and POST; nobody can read or write after `inspecting`; the row is gone after `verifyStartOtp`.
+
+## 10. Upgrade paths (native partner app, realtime)
+
+- Wrap the partner app with Capacitor (same Next.js code via remote URL or static export of `/partner`).
+- Use a background-geolocation plugin with a foreground-service notification ("GharCare is sharing your location for booking GC2612-00042").
+- The native plugin POSTs to the same `/api/track/{bookingId}` endpoint (it keeps working with the screen off). Customer code doesn't change.
+- **Realtime upgrade (ADR-030 triggers):** if many simultaneous journeys or a need for instant updates appears, switch the transport to Supabase Realtime Broadcast. Only `lib/tracking/*` and the track endpoint change; the throttling, ETA and privacy rules stay.
+- Google Play requires a background-location declaration with a clear justification and video. Prepare it early.

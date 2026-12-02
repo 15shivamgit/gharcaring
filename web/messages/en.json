@@ -1,0 +1,170 @@
+{
+  "common": {
+    "appName": "GharCare",
+    "partnerAppName": "GharCare Partner",
+    "tagline": "Your Home, Our Responsibility",
+    "skipToContent": "Skip to content",
+    "login": "Login",
+    "bookService": "Book a service",
+    "learnMore": "Learn more",
+    "comingSoon": "Coming soon",
+    "retry": "Try again",
+    "back": "Back",
+    "from": "From {price}",
+    "inspectionFee": "Inspection fee",
+    "callUs": "Call us",
+    "whatsappUs": "WhatsApp us",
+    "loading": "Loading…",
+    "somethingWentWrong": "Something went wrong",
+    "somethingWentWrongBody": "Please try again. If it keeps happening, contact support."
+  },
+  "language": {
+    "label": "Language",
+    "switchTo": "हिंदी में देखें",
+    "en": "EN",
+    "hi": "हिं"
+  },
+  "nav": {
+    "home": "Home",
+    "services": "Services",
+    "howItWorks": "How it works",
+    "bookings": "Bookings",
+    "alerts": "Alerts",
+    "profile": "Profile",
+    "jobs": "Jobs",
+    "earnings": "Earnings",
+    "becomePartner": "Become a partner",
+    "mainNav": "Main navigation",
+    "appNav": "App navigation"
+  },
+  "home": {
+    "eyebrow": "Trusted home appliance services",
+    "heroTitle": "Repairs made easy.",
+    "heroTitleAccent": "Care you can trust.",
+    "heroBody": "Book a verified local technician for your home appliances. See the price first — no repair starts without your approval.",
+    "seeServices": "See all services",
+    "servicesEyebrow": "Our services",
+    "servicesTitle": "What needs fixing?",
+    "howEyebrow": "How it works",
+    "howTitle": "Booked in a minute, fixed with care",
+    "steps": {
+      "book": { "title": "Book", "body": "Choose your appliance, describe the problem and pick a time slot." },
+      "assign": { "title": "Verified technician", "body": "We assign a verified technician near you. Track them live on the map." },
+      "approve": { "title": "Approve the price", "body": "The technician inspects and shares an estimate. Repair starts only after you approve." },
+      "done": { "title": "Fixed & rated", "body": "Pay by cash, UPI or online after the job and rate your technician." }
+    },
+    "trust": {
+      "verified": "Verified technicians",
+      "priceFirst": "Price before repair",
+      "otp": "OTP-secured visit",
+      "tracking": "Live tracking"
+    },
+    "citiesEyebrow": "Where we serve",
+    "citiesTitle": "Now coming to Bihar",
+    "citiesBody": "Starting in Begusarai, then Patna, Samastipur, Khagaria, Muzaffarpur and Darbhanga.",
+    "partnerTitle": "Are you a skilled technician?",
+    "partnerBody": "Join GharCare Partner to get regular jobs near you, fair pay and a digital profile.",
+    "partnerCta": "Become a partner"
+  },
+  "services": {
+    "ac": {
+      "name": "AC Repair",
+      "short": "Service, gas refill & repair",
+      "description": "Cooling problems, water leakage, noise, gas refill and regular servicing for split and window ACs."
+    },
+    "fridge": {
+      "name": "Fridge Repair",
+      "short": "Cooling & compressor issues",
+      "description": "Not cooling, ice build-up, noise, leakage and compressor or thermostat problems for single and double door fridges."
+    },
+    "ro": {
+      "name": "RO Service",
+      "short": "Filters & water purifier",
+      "description": "Filter and membrane change, low water flow, taste issues and general servicing for RO water purifiers."
+    },
+    "geyser": {
+      "name": "Geyser Repair",
+      "short": "Heating & installation",
+      "description": "Not heating, leakage, tripping and new installation for electric geysers."
+    },
+    "induction": {
+      "name": "Induction Repair",
+      "short": "Cooktop & error codes",
+      "description": "Not heating, error codes, power and panel problems for induction cooktops."
+    },
+    "washingMachine": {
+      "name": "Washing Machine",
+      "short": "Wash, spin & drain issues",
+      "description": "Not spinning, not draining, noise, leakage and error codes for top and front load machines."
+    },
+    "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",
+    "bookingSoonTitle": "Online booking is launching soon",
+    "bookingSoonBody": "We are getting ready in Begusarai. Booking from the app opens shortly.",
+    "otherServices": "Other services"
+  },
+  "footer": {
+    "about": "GharCare connects you with verified local technicians for home appliance repair and service.",
+    "services": "Services",
+    "company": "Company",
+    "note": "Service availability is confirmed by our team. Emergency electrical work is not supported.",
+    "rights": "© {year} GharCare. All rights reserved."
+  },
+  "app": {
+    "homeTitle": "Hello!",
+    "homeBody": "Booking from the app opens in the next update.",
+    "bookingsTitle": "My bookings",
+    "bookingsEmpty": "Your bookings will appear here.",
+    "alertsTitle": "Alerts",
+    "alertsEmpty": "No notifications yet.",
+    "profileTitle": "Profile",
+    "profileEmpty": "Login and profile settings arrive in the next update."
+  },
+  "partner": {
+    "homeTitle": "Partner home",
+    "homeBody": "Registration and jobs open in an upcoming update.",
+    "jobsTitle": "My jobs",
+    "jobsEmpty": "Your jobs will appear here.",
+    "earningsTitle": "Earnings",
+    "earningsEmpty": "Your earnings will appear here.",
+    "profileTitle": "Profile"
+  },
+  "admin": {
+    "title": "Admin",
+    "dashboard": "Dashboard",
+    "bookings": "Bookings",
+    "partners": "Partners",
+    "customers": "Customers",
+    "services": "Services",
+    "website": "Website",
+    "settings": "Settings",
+    "dashboardEmpty": "The admin console is being built. Bookings, partners and website controls arrive phase by phase.",
+    "menu": "Menu"
+  },
+  "offline": {
+    "title": "You are offline",
+    "body": "Please check your internet connection. Pages you opened before are still available.",
+    "banner": "You are offline. Some actions are paused until you reconnect."
+  },
+  "install": {
+    "title": "Install GharCare",
+    "body": "Add the app to your home screen for faster booking.",
+    "button": "Install",
+    "dismiss": "Not now",
+    "iosHint": "Tap the Share button, then “Add to Home Screen”."
+  },
+  "status": {
+    "pending": "Pending",
+    "assigned": "Assigned",
+    "on_the_way": "On the way",
+    "arrived": "Arrived",
+    "inspecting": "Inspecting",
+    "estimate_sent": "Estimate sent",
+    "in_repair": "In repair",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  },
+  "meta": {
+    "homeTitle": "GharCare — Home appliance repair in Bihar",
+    "homeDescription": "Book verified technicians for AC, fridge, RO, geyser, induction and washing machine repair. Price before repair, live tracking, OTP-secured visits."
+  }
+}

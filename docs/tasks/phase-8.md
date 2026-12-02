@@ -1,0 +1,187 @@
+# Phase 8 — Launch Hardening (→ Public Launch)
+
+**Goal:** make GharCare safe, legal, fast, discoverable and observable for the public launch across all 6 cities.
+**Milestone:** M4 — Launch-ready · **Estimate:** 8–10 days
+**Specs:** FR-A-05, FR-C-21, FR-D-10 · all NFRs · `guides/05`, `guides/04`, `guides/07`
+
+> ⚠️ **L1–L3 must be done before the pilot** (they are checked in P7-T10). Draft them in **Phase 1–2**, because Razorpay KYC needs the policy pages to be live. The rest happens before the public launch.
+
+---
+
+### [ ] P8-L1 · Privacy policy (hi/en) · `S` (+ lawyer review)
+- Covers: data collected, purposes, location use (only during jobs/online), retention table, sharing (mechanic ↔ customer, payment processor, SMS provider), rights & how to exercise them, grievance officer, breach process, children (18+).
+- `/privacy` page with a version number; bump `consent_version` on changes.
+
+### [ ] P8-L2 · Terms of service + cancellation & refund policy (hi/en) · `S` (+ lawyer review)
+- Inspection fee, estimate approval, cancellation fees, warranty (Q8), liability limits, payment terms, dispute process.
+
+### [ ] P8-L3 · Partner agreement + grievance officer details · `S` (+ lawyer review)
+- Mechanic responsibilities, conduct, commission, payouts, document verification, suspension rules, data use. Accepted in-app during onboarding (stored with version + timestamp).
+
+---
+
+### [ ] P8-T01 · Consent versioning & re-consent · `S`
+**Steps:**
+- When `consent_version` changes, show a re-consent sheet on next login. Separate opt-ins: marketing messages, notifications.
+
+**Done when:**
+- [ ] Bumping the version prompts all users once; choices are stored
+
+**Depends on:** L1 · **Refs:** guides/05 §5
+
+---
+
+### [ ] P8-T02 · Account deletion & data export · `M`
+**Steps:**
+- Profile → "Delete my account" (explains the consequences, blocks if there is an active booking) → `deleted_at` + sign out.
+- Hostinger cron → `/api/cron/anonymise-deleted-users` (after 30 days: name → "Deleted user", phone hashed, addresses removed; bookings/payments kept anonymised).
+- Admin tool: export a user's data as JSON (DPDP access request).
+
+**Done when:**
+- [ ] The deletion flow works end to end; `test:db` for the anonymisation
+
+**Depends on:** — · **Refs:** FR-A-05, guides/05 §5–6
+
+---
+
+### [ ] P8-T03 · Complaints · `M`
+**Steps:**
+- Migration `complaints`; customer "Report a problem" on the booking (within 7 days of completion; categories: quality, behaviour, overcharge, damage, other; photos); admin queue `/admin/complaints` with statuses and resolution notes; notifications to the customer.
+
+**Done when:**
+- [ ] A complaint can be raised, worked and resolved, with a timeline
+
+**Depends on:** P6-T03 · **Refs:** FR-C-21, FR-D-10
+
+---
+
+### [ ] P8-T04 · Admin MFA · `S`
+**Steps:**
+- Better Auth two-factor (TOTP) plugin: enrolment for admins; `requireRole('admin')` requires a session that passed TOTP; backup codes + recovery procedure documented.
+
+**Done when:**
+- [ ] An admin without MFA can't open `/admin`
+
+**Depends on:** P2-T09 · **Refs:** guides/05 §4
+
+---
+
+### [ ] P8-T05 · Security review & fixes · `M`
+**Steps:**
+- Go through `guides/05 §2 & §4` line by line. Check that every `lib/data`/`lib/services` function has a permission check and a `test:db` test; run `EXPLAIN` on the main list queries and add missing indexes.
+- CSP and security headers verified (securityheaders.com).
+- `pnpm audit`; secret scan; check that no `DATABASE_URL`, `lib/db` or other server secret reaches the client bundle (grep `.next/static`).
+- Manual abuse tests: ID tampering on every route handler / Server Action, OTP brute force, oversized uploads, webhook replay.
+
+**Done when:**
+- [ ] All findings fixed or written up with an accepted risk in DECISIONS.md
+
+**Depends on:** — · **Refs:** guides/05
+
+---
+
+### [ ] P8-T06 · Performance audit & fixes · `M`
+**Steps:**
+- Lighthouse on every key route (home, service page, login, app home, booking steps, booking detail, partner home, job detail); bundle analyzer; a real low-end device run.
+- Fix regressions until the budgets in `guides/04` are met.
+
+**Done when:**
+- [ ] All routes are within budget; results table added to the PR
+
+**Depends on:** — · **Refs:** guides/04, NFR-P-*
+
+---
+
+### [ ] P8-T07 · Local SEO · `M`
+**Steps:**
+- SSG pages `/[locale]/[city]/[service]` for 6 cities × 6 services (unique, useful copy: local areas served, fees, FAQs).
+- JSON-LD (`LocalBusiness`, `Service`, `FAQPage`), sitemap with hreflang hi/en, canonical tags, OG images (generated).
+- Owner: create/verify a **Google Business Profile** and add the site to Google Search Console.
+
+**Done when:**
+- [ ] Rich-results test passes; sitemap is submitted; pages are within the performance budget
+
+**Depends on:** P0-T08 · **Refs:** 08-screens §1.1
+
+---
+
+### [ ] P8-T08 · Monitoring & alerts · `S`
+**Steps:**
+- Sentry alert rules (new issue, spike) → ops; uptime monitor on `/api/health`; hPanel resource-usage checks (processes, RAM, DB size); usage alerts (Maps, MSG91, Razorpay).
+- Ops runbook page `docs/guides/08-ops-runbook.md` (common incidents and what to do).
+
+**Done when:**
+- [ ] A simulated outage triggers an alert to the ops phone
+
+**Depends on:** P0-T10 · **Refs:** guides/07 §6
+
+---
+
+### [ ] P8-T09 · Backups & restore drill · `S`
+**Steps:**
+- Weekly own export: Hostinger cron `db-backup` (`mysqldump`, gzip, 4-week retention) + a copy pulled off the server; Hostinger backups confirmed (P0-T13).
+- Restore drill: restore the latest backup into a temporary MySQL database (hPanel or local Docker) and verify row counts. Document the time it took.
+
+**Done when:**
+- [ ] The drill is documented with the date and duration
+
+**Depends on:** — · **Refs:** guides/07 §7
+
+---
+
+### [ ] P8-T10 · Production cutover · `M`
+**Steps:**
+- Prod MySQL database + Node.js app on Hostinger per `guides/07 §2`; `pnpm db:migrate` applied; seed only reference data (services, areas, settings, the first admin); cron jobs set up.
+- Production env vars in hPanel, domain + `www` + HTTPS, Razorpay **live** keys + webhook, MSG91 live, Ola/Google keys restricted to the domain, VAPID prod keys.
+- Smoke test (`guides/07 §5`) on production.
+
+**Done when:**
+- [ ] All smoke tests pass on production
+
+**Depends on:** all phase-8 tasks · **Refs:** guides/07
+
+---
+
+### [ ] P8-T11 · Accessibility audit · `S`
+**Steps:**
+- axe DevTools on key screens; keyboard-only run; screen reader spot check (TalkBack); 200% zoom.
+
+**Done when:**
+- [ ] No critical/serious axe issues; checklist `guides/03 §10` passed
+
+**Depends on:** — · **Refs:** NFR-U-*
+
+---
+
+### [ ] P8-T13 · Warranty re-visit · `M`
+**Steps:**
+- Migration: `bookings.parent_booking_id`, `is_warranty_revisit`; services `requestWarrantyRevisit`, `reviewWarrantyRevisit`; dispatch offers the original mechanic first; fee 0 and no commission.
+- Customer: a "Same problem again? Request free re-visit" button within the warranty window. Admin: a re-visit queue + approve/reject. The invoice shows the warranty period.
+
+**Done when:**
+- [ ] `test:db` for eligibility (window, one per booking, only repaired bookings); the end-to-end flow works
+
+**Depends on:** P4-T07 · **Refs:** FR-C-25, FR-D-16, 06-module-booking §12
+
+---
+
+### [ ] P8-T14 · Admin analytics: funnel & ops reports · `M`
+**Steps:**
+- `/admin/reports/funnel`: steps from `analytics_events` with conversion % and drop-off per step, filters (date, city, service, source, locale).
+- `/admin/reports/ops`: bookings by source/city/service/status, average assignment time, on-time arrival %, cancellation reasons, map lookup failure rate (ADR-006 trigger), SMS count.
+- SQL views/materialised views refreshed every 15 min by cron; lightweight SVG charts (admin budget).
+
+**Done when:**
+- [ ] Numbers match manual SQL checks for a sample week
+
+**Depends on:** P2-T15, P0-T12 · **Refs:** FR-D-15, ADR-018, 09-module-admin-console
+
+---
+
+### [ ] P8-T12 · 🚀 Public launch gate · `S`
+- [ ] M4 criteria met (`04-roadmap.md`)
+- [ ] **Zero `[OWNER: …]` placeholders** on any published page; business, GSTIN (if registered) and grievance officer details filled (AC-T24)
+- [ ] No placeholder images or test data visible on the public site (dashboard counter = 0)
+- [ ] All 6 cities configured with enough approved mechanics per service
+- [ ] Support hours and escalation contacts defined
+- [ ] Launch announcement ready (owner)

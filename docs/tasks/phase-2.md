@@ -1,0 +1,200 @@
+# Phase 2 — Service Catalog & Customer Booking (manual assignment)
+
+**Goal:** a customer books a service in ≤ 3 steps and follows its status. An admin sees the booking and **manually** assigns a (seeded) mechanic.
+**Milestone:** M1 — Bookable · **Estimate:** 8–10 days
+**Specs:** FR-C-01, 05–12, 16–17, FR-D-01–03, 07, 12, FR-A-09 · `06-module-booking.md` · `03-data-model.md` · ADR-030 (data access, services)
+
+---
+
+### [ ] P2-T01 · Catalog, areas & settings tables + seed · `S`
+**Steps:**
+- Migrations: `service_categories`, `service_areas`, `app_settings` (+ `lib/data/catalog.ts`: public read of active categories; admin write).
+- Seed 6 services (hi/en names, descriptions, `common_issues`, **`rate_card`** with 4–8 common repairs each and price ranges — draft values confirmed by owner/mechanics from P0-T00, `is_featured`), 6 cities (Begusarai active), and default `app_settings` (including `warranty_days: 30`).
+
+**Done when:**
+- [ ] The seed gives 6 active categories; a signed-out read works; a customer can't write (`test:db`)
+
+**Depends on:** P1-T01 · **Refs:** 03-data-model §3
+
+---
+
+### [ ] P2-T02 · Core booking tables (+ minimal mechanics) · `M`
+**Steps:**
+- Migration `create_mechanics_core`: enum `mechanic_status`, tables `mechanics` (core columns) and `mechanic_skills`. Extend `setRole('mechanic')` to create the `mechanics` row. `lib/data/mechanics.ts` `getMechanicPublic()` returns only public columns.
+- Migration `create_bookings`: enums `booking_status`, `time_slot`, `actor_type`, `payment_status`; tables `bookings`, `booking_otps`, `booking_events`, `booking_photos`; booking `code` generator (`GCYYMM-#####` from a per-month counter row locked with `SELECT … FOR UPDATE`); indexes.
+- `lib/data/bookings.ts` read functions per the data model (no direct writes — those go through `lib/services`). `test:db`: customer sees own, mechanic sees assigned, others denied; no mechanic-facing function returns `booking_otps`.
+- Seed 4 mechanics (2 approved, with skills).
+
+**Done when:**
+- [ ] Migrations apply; `pnpm test:db` passes
+
+**Depends on:** P2-T01 · **Refs:** 03-data-model §3 bookings, booking_otps, booking_events
+
+---
+
+### [ ] P2-T03 · Booking services: create, cancel, reschedule · `M`
+**Steps:**
+All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDATE`) that also writes the `booking_events` row.
+- `createBooking(session, ...)`: role check; the address belongs to the caller; date/slot rules (06-module-booking §3); ≤ 5/day; idempotency via `client_request_id`; snapshot the fee and address; generate the OTP; insert the `created` event. (The serviceability check is added in Phase 4; for now, validate the city is an active area.)
+- `cancelBooking(session, id, reason)`: policy per §7 (fee only recorded).
+- `rescheduleBooking(session, id, date, slot)`: only before `on_the_way`.
+- Error codes per §10 (`AppError`). A `test:db` test for each rule.
+
+**Done when:**
+- [ ] All rules in 06-module-booking §2/§3/§7 relevant to these functions have passing `test:db` tests
+
+**Depends on:** P2-T02 · **Refs:** 06-module-booking
+
+---
+
+### [ ] P2-T04 · Customer home (catalog from DB) · `S`
+**Steps:**
+- `/app`: greeting, default-address chip, **featured seasonal services strip** (`is_featured`, with label, FR-C-24), `ServiceTile` grid from `service_categories` (server component, cached 1 h), active-booking card (most recent non-final booking).
+- Service page `/services/[slug]` shows the **rate card** ("Common repairs & usual prices", FR-C-23) with the note "Final price after inspection, only with your approval".
+- Marketing home and service pages now also read the catalog (SSG with revalidate).
+
+**Done when:**
+- [ ] Changing a fee in the DB shows on `/app` (after revalidate); skeleton + empty states exist
+
+**Depends on:** P2-T01, P1-T05 · **Refs:** FR-C-01, 08-screens wireframe "Customer — Home"
+
+---
+
+### [ ] P2-T05 · Booking wizard — Step 1: problem (+ photos) · `M`
+**Steps:**
+- `/app/book/[service]`: service header with fee; issue quick-pick chips from `common_issues` (multi-select); a collapsible "Usual repair prices" rate card; note (≤ 500 chars, counter); up to 3 photos (client-side compression to WebP ≤ 400 KB, preview, remove).
+- Track `booking_step_viewed` (step 1/2/3) and `booking_confirmed` events (P0-T12).
+- Wizard state is kept in the URL/search params + sessionStorage (survives a refresh). Progress bar "Step 1/3".
+- Photos are uploaded after the booking is created (P2-T06), to the private upload folder (`booking-photos/<booking id>/`), served only to booking parties + admins via an authorised route.
+
+**Done when:**
+- [ ] Works on a low-end phone; compression keeps photos ≤ 400 KB; back/forward navigation keeps state
+
+**Depends on:** P2-T04 · **Refs:** FR-C-05–07
+
+---
+
+### [ ] P2-T06 · Wizard — Step 2 address, Step 3 slot & confirm · `M`
+**Steps:**
+- Step 2: saved addresses as radio cards + "Add new" (reuses `AddressPicker`).
+- Step 3: date pills (next 7 days), slot cards (disabled when not allowed), summary, fee + "repair extra after your approval" note, sticky orange **Confirm booking** CTA.
+- Server action → `createBooking` → upload photos → redirect to the booking detail with a success toast.
+- Handle errors (daily limit, slot no longer valid, duplicate).
+
+**Done when:**
+- [ ] A returning customer with a saved address can book in **< 60 s**
+- [ ] Double-tapping confirm creates only one booking
+
+**Depends on:** P2-T03, P2-T05, P1-T08 · **Refs:** FR-C-05, 08, 10, wireframe "Book step 3"
+
+---
+
+### [ ] P2-T07 · My bookings & booking detail · `M`
+**Steps:**
+- `/app/bookings`: tabs Active / Past, cards (service icon, code, date/slot, status chip), cursor pagination (20).
+- `/app/bookings/[id]`: `BookingTimeline`; mechanic card placeholder ("Finding the best technician…"); OTP block (hidden until `assigned` — implemented in P3-T11); summary; Help; Cancel (confirm dialog, shows the fee if any) and Reschedule (sheet) when allowed.
+
+**Done when:**
+- [ ] Loading/empty/error states exist; cancel and reschedule follow the rules and update the timeline
+
+**Depends on:** P2-T06 · **Refs:** FR-C-10–12, 16, 17
+
+---
+
+### [ ] P2-T08 · Live booking status updates (polling) · `S`
+**Steps:**
+- Route `GET /api/bookings/[id]/status` → `lib/data` (booking parties + admins only): returns `{status, updated_at, mechanic summary}`; tiny JSON, `Cache-Control: no-store`.
+- `useBookingStatus(id)` hook: TanStack Query `refetchInterval` ~10 s while the booking is not final and the tab is visible (pauses when hidden, refetches on focus); updates the detail page and invalidates the list on change. No WebSockets (ADR-030).
+
+**Done when:**
+- [ ] When an admin assigns in one browser, the customer's detail page updates within ~10 s without a refresh
+- [ ] `test:db`/route test: an unrelated user gets 404; polling stops on final statuses and hidden tabs
+
+**Depends on:** P2-T07 · **Refs:** ADR-030 §6
+
+---
+
+### [ ] P2-T09 · Admin shell, dashboard & audit log · `M`
+**Steps:**
+- Migration `admin_audit_log`. Create the admin user via seed (test number) — admins are never self-assigned.
+- `/admin` dashboard: KPI tiles (today: total, pending, in progress, completed, cancelled; revenue placeholder), list of pending bookings older than 10 min, recent `booking_events`.
+
+**Done when:**
+- [ ] Only role `admin` can open `/admin`; KPI counts match the DB
+
+**Depends on:** P2-T02, P1-T05 · **Refs:** FR-D-01, FR-D-12
+
+---
+
+### [ ] P2-T10 · Admin bookings: list, detail, assign, cancel · `M`
+**Steps:**
+- `/admin/bookings`: table with filters (status, city, date range, service), search by code/phone, pagination.
+- `/admin/bookings/[id]`: full timeline (all events), customer, address, issue, photos (authorised file route), actions:
+  - **Assign/Reassign** (picker of approved mechanics with the skill, showing the city).
+  - **Unassign.**
+  - **Cancel** (reason).
+  - **Add note** (event).
+- Services `adminAssign`, `adminUnassign` (+ audit log, same transaction). `test:db`.
+
+**Done when:**
+- [ ] Admin assigns a seeded mechanic → the booking becomes `assigned` → the customer sees it live
+
+**Depends on:** P2-T09, P2-T08 · **Refs:** FR-D-02, FR-D-03
+
+---
+
+### [ ] P2-T11 · Admin: manage services · `S`
+**Steps:**
+- `/admin/services`: list + edit form (names hi/en, descriptions, icon, fee in ₹ converted to paise, common issues editor, **rate card editor** (rows: name en/hi, kind, min ₹, max ₹; reorder), **featured toggle + label**, active, sort order).
+
+**Done when:**
+- [ ] Edits reflect in the customer app; existing bookings keep their fee snapshot
+
+**Depends on:** P2-T09 · **Refs:** FR-D-07
+
+---
+
+### [ ] P2-T12 · Help & support + FAQ · `S`
+**Steps:**
+- Help sheet (from booking detail and profile): call support (`tel:`), WhatsApp (`https://wa.me/<number>?text=<booking code>`), FAQ link.
+- `/faq` static page (hi/en): booking, fees, OTP, cancellation, payment, safety. (It moves to the CMS in AC-T12.)
+- **Floating WhatsApp button** on public pages (FR-A-10): number + prefilled message from `app_settings` (moves to the settings registry in AC-T07). Hidden on booking/payment steps to avoid covering the CTA.
+
+**Done when:**
+- [ ] The support number comes from `app_settings`; the WhatsApp message includes the booking code
+
+**Depends on:** P2-T07 · **Refs:** FR-A-09
+
+---
+
+### [ ] P2-T13 · E2E: booking + admin assignment · `S`
+**Done when:**
+- [ ] A Playwright test covers: customer books → admin assigns → the customer detail shows `assigned`; plus the cancellation rules
+
+**Depends on:** P2-T10 · **Refs:** guides/06 §2 · **Milestone M1** ✅ when done
+
+---
+
+### [ ] P2-T14 · Assisted (phone / WhatsApp) booking by admin · `M`
+**Steps:**
+- Migration: `booking_source` enum + `bookings.source`, `created_by`; service `adminCreateBooking` (audit-logged, 50/admin/day cap).
+- Server action (admin only): find a customer by phone, or create the Better Auth user (phone marked verified, no password) + profile name + verbal-consent record, in one transaction.
+- `/admin/bookings/new`: phone search → customer card (past bookings, addresses) → address (saved, or new; the map pin comes in Phase 4) → service + issue + slot → source (phone/WhatsApp/walk-in) → confirm.
+- After creating: show the booking code and a "Send SMS" status (the SMS itself comes in P6-T10).
+
+**Done when:**
+- [ ] Ops can create a booking for a new phone number in < 2 min; the customer can later log in with that phone and see it; `test:db` for the service
+- [ ] Bookings list shows a source filter/column
+
+**Depends on:** P2-T10 · **Refs:** FR-D-13, ADR-019, 06-module-booking §11
+
+---
+
+### [ ] P2-T15 · Booking funnel events · `S`
+**Steps:**
+- Instrument `service_viewed`, `booking_step_viewed` (1–3), `booking_confirmed`, `booking_abandoned` (on leaving the wizard without confirming; best effort) with props `{service, step, city, locale, source}`.
+
+**Done when:**
+- [ ] One test booking run produces the expected event sequence in `analytics_events`
+
+**Depends on:** P0-T12, P2-T06 · **Refs:** ADR-018, FR-D-15

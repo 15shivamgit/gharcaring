@@ -1,0 +1,311 @@
+# Admin Console & Website CMS — Task Track (AC)
+
+**Goal:** a complete back-office from which GharCare staff run operations and update the website without code.
+**Spec:** `specs/09-module-admin-console.md` · ADR-019, ADR-021, ADR-022, ADR-030
+**How this track works:** these tasks are not a separate phase. Each one has a **"Schedule with"** line — do it inside that phase, after the phase's core tasks it depends on. The roadmap includes the extra effort (≈ 18–24 days spread over Phases 2–8).
+**Reference:** patterns adopted from the Kratavo admin are listed in spec §12. When a task says "pattern from Kratavo", read the named Kratavo file first.
+
+---
+
+### [ ] AC-T01 · Staff roles, permissions & city scope · `M` · Schedule with: **Phase 2** (right after P2-T09)
+**Steps:**
+- Migrations: `staff_role` enum, `staff_members`, `role_permissions` (seed the matrix from spec §2), helper `hasPermission(session, perm, city)` in `lib/auth/permissions.ts`.
+- Refactor the admin checks in `lib/data`/`lib/services` from `isAdmin()` to `hasPermission()`; admin list queries filter by the staff member's city scope.
+- `requireRole('admin')` → `requirePermission('…')` helpers; a `<Can permission="…">` UI wrapper.
+- The seed admin becomes `super_admin`.
+- `test:db`: each role can only do what the matrix allows; city scope filters lists.
+- `adminAction(permission, handler)` wrapper for every admin server action/route + a **discovery test** that fails if any admin export is unwrapped (pattern from Kratavo `src/lib/admin-route.ts` + `tests/admin-endpoints.test.ts`).
+
+**Done when:**
+- [ ] An `ops_agent` for Begusarai can't see Patna bookings, edit prices or open Staff; a `content_editor` sees only Website + Communication menus
+
+**Depends on:** P2-T09 · **Refs:** spec §2, ADR-021
+
+---
+
+### [ ] AC-T02 · Admin UI kit · `M` · Schedule with: **Phase 2**
+**Steps:**
+- `components/admin/DataTable` (TanStack Table, server pagination/sort/filter via search params, column chooser, sticky header, row click), `FilterChips`, `SavedViews` (stored in localStorage in v1), `ExportMenu` (CSV / XLSX / PDF, reuses on-screen filters, 10k-row cap, permission + audit, PII masked by role — pattern from Kratavo `services/exports.ts`).
+- `CommandPalette` (Ctrl/⌘+K): search bookings / customers / partners / pages.
+- `ConfirmWithReason` dialog, `UndoToast`, `PiiReveal` (masked phone + logged reveal), `EnHiFields` (tabbed bilingual inputs with a missing-language warning).
+- Keyboard shortcuts (`g d`, `g b`, `n`, `/`, `?`).
+
+**Done when:**
+- [ ] The bookings list (P2-T10) is rebuilt on the kit; Ctrl+K finds a booking by code and a customer by the last 4 phone digits
+
+**Depends on:** AC-T01 · **Refs:** spec §5
+
+---
+
+### [ ] AC-T03 · Dashboard v2 (role-based widgets) · `M` · Schedule with: **Phase 5**
+**Steps:**
+- KPI tiles with comparison vs the same weekday last week, "Needs attention" list (all alert types in spec §4), "Partners now" with a mini static map, today by service/city, weekly trends (inline SVG sparklines), live activity feed (polls recent `booking_events` every ~15 s while visible), city filter, role-based widget set, mobile layout.
+
+**Done when:**
+- [ ] Each role sees its widget set; the alerts list refreshes by polling (≤ 15 s); the page meets the admin JS budget
+
+**Depends on:** AC-T01, P5-T07 · **Refs:** spec §4
+
+---
+
+### [ ] AC-T04 · Dispatch queue · `M` · Schedule with: **Phase 4** (after P4-T07)
+**Steps:**
+- `/admin/dispatch`: columns Unassigned (age timer, nearest 5 eligible mechanics with distance → one-click offer/assign), Offers in progress (countdown), At risk (no journey 30 min after slot start). Polls every ~10 s while visible; sound on a new unassigned item (toggle).
+
+**Done when:**
+- [ ] Ops can clear an unassigned booking in ≤ 3 clicks; the counts match the dashboard
+
+**Depends on:** P4-T07, AC-T02 · **Refs:** spec §6.1
+
+---
+
+### [ ] AC-T05 · Customers module (CRM-lite) · `M` · Schedule with: **Phase 3**
+**Steps:**
+- Migration: `profiles.tags`, `is_blocked`, `blocked_reason`, `blocked_by`; `customer_notes`. `createBooking` rejects blocked customers (`NOT_ALLOWED`).
+- `/admin/customers` list (LTV, bookings, last booking, tags) + profile tabs (overview, bookings, addresses, payments, complaints, notes, tags) + actions (block/unblock with reason, start a phone booking, privacy request).
+
+**Done when:**
+- [ ] A blocked customer can't book (`test:db` + UI message); notes and tags work; PII reveal is logged
+
+**Depends on:** AC-T02 · **Refs:** spec §6.2
+
+---
+
+### [ ] AC-T06 · Partner performance & quality actions · `M` · Schedule with: **Phase 6**
+**Steps:**
+- SQL view `mechanic_performance_30d` (metrics table in spec §6.3) + city averages.
+- Performance tab on the partner profile + a sortable Quality list.
+- `mechanic_actions` table: warning (shown in the partner app), pause from dispatch until a time (respected by `find_nearby_mechanics`), suspend/reinstate.
+- Threshold settings → "Needs attention" items.
+
+**Done when:**
+- [ ] A paused mechanic receives no offers until the pause ends; the warning appears in the partner app; metrics match sample data
+
+**Depends on:** P6-T06, AC-T02 · **Refs:** spec §6.3
+
+---
+
+### [ ] AC-T07 · Typed settings registry, settings v2 & feature flags · `M` · Schedule with: **Phase 4** (replaces the hand-built form from P4-T10)
+**Steps:**
+- `lib/settings/registry.ts` (ADR-023, spec §7.7 — pattern from Kratavo `src/lib/settings-schema.ts`): every key with zod schema, default, group, en/hi label, help, input type, permission. Groups: Site, Contact (incl. WhatsApp button), Business & grievance, Booking, Dispatch, Fees, Warranty, Payment (status of env keys only), Notifications, SEO, Tracking, Theme, Quality thresholds, Flags.
+- A generic Settings screen generated from the registry (tabs per group), cross-field validation, **optimistic concurrency**, before/after audit, `revalidateTag('settings')`.
+- `getSetting()` / `getSiteInfo()` with defaults fallback; a feature-flags panel (spec §6.8 table); `maintenance_mode` banner + booking block; per-city sign-up switch.
+
+**Done when:**
+- [ ] Turning off `auto_dispatch_enabled` sends new bookings to the manual queue; maintenance mode shows the banner and blocks bookings with the message
+
+**Depends on:** P4-T10, AC-T01 · **Refs:** spec §6.8
+
+---
+
+### [ ] AC-T08 · Notification templates & broadcasts · `M` · Schedule with: **Phase 6** (after P6-T03)
+**Steps:**
+- Migration `message_templates` (seed from the P6-T03 event table); the push sender reads templates (cached 1 min) instead of hard-coded strings. SMS templates are read-only with DLT IDs.
+- Editor: en/hi, variables helper, live preview, "send test to me", versions.
+- `broadcasts`: audience builder (customers/partners × cities × skills), push + in-app, schedule (sent by a Hostinger cron → `/api/cron/broadcasts`), estimated recipients, rate limit, audit.
+
+**Done when:**
+- [ ] Editing the "on the way" text changes the next notification without a deploy; a scheduled broadcast to Begusarai partners arrives on time
+
+**Depends on:** P6-T03, AC-T01 · **Refs:** spec §6.6
+
+---
+
+### [ ] AC-T09 · CMS foundation · `M` · Schedule with: **Phase 6**
+**Steps:**
+- Migrations: `cms_status`, `cms_settings`, `cms_blocks` (+ versions), `cms_pages` (+ versions), `media_assets`; public site media in a persistent folder outside the deploy directory, served by a route handler with long-lived cache headers; `lib/cms` reads published rows only for the public site.
+- Server library `lib/cms/`: `getBlocks(page, locale)`, `getPage(slug, locale)`, cache tags, `publish(entity)` → copy draft → published + version + `revalidateTag`.
+- Next.js **Draft Mode** preview route (secret, staff only).
+- **Media library** UI: upload (client WebP conversion, ≤ 300 KB), alt en/hi, grid, search, "used in", delete (blocked if used).
+- Sanitising Markdown renderer (server-only).
+
+**Done when:**
+- [ ] Publishing a test block revalidates only its page (verified via response headers/logs); the preview shows draft content to staff only; a signed-out visitor can't read drafts (`test:db`)
+
+**Depends on:** AC-T01 · **Refs:** spec §7, ADR-022
+
+---
+
+### [ ] AC-T10 · CMS: site settings & home page editor · `M` · Schedule with: **Phase 7**
+**Steps:**
+- Site settings form (contact, hours, social, footer, default SEO, OG image).
+- Home page editor (spec §7.4): sections list with drag-to-reorder + visibility; per-section forms (hero, how it works, trust badges, partner CTA, install CTA; auto sections show settings only); autosave draft; preview; publish; versions + restore.
+- The public home page (P0-T08) reads from the CMS, with code defaults as a fallback.
+
+**Done when:**
+- [ ] A content editor changes the hero headline (en + hi), previews it on mobile, publishes, and the live home page updates within a minute; Lighthouse is still ≥ 90
+
+**Depends on:** AC-T09 · **Refs:** spec §7.1, §7.2
+
+---
+
+### [ ] AC-T11 · CMS: pages (legal & info) with versioning · `M` · Schedule with: **Phase 7** (before pilot — the L1–L3 pages are published here)
+**Steps:**
+- Pages list + editor (Markdown en/hi with toolbar + preview, SEO fields, type, scheduled publish).
+- Version history with diff view; restore.
+- For `legal` pages: the "Requires users to re-accept" option bumps `consent_version` (links to P8-T01).
+- Public routes `/[locale]/[slug]` for info pages, plus the fixed legal routes, rendered from the CMS.
+
+**Done when:**
+- [ ] Privacy, Terms, Refund, Partner terms, About and Contact are managed in the CMS; publishing a legal version with re-accept triggers the re-consent sheet
+
+**Depends on:** AC-T09 · **Refs:** spec §7, P8-L1–L3
+
+---
+
+### [ ] AC-T12 · CMS: FAQs & testimonials · `S` · Schedule with: **Phase 7**
+**Steps:**
+- FAQ manager (categories, en/hi, order, "show on" home/FAQ/service pages) + the public `/faq` page and service pages read from it (replaces the static FAQ from P2-T12). Add `FAQPage` JSON-LD.
+- Testimonials manager (consent checkbox required to publish, optional link to a real review, photo from the media library) + the home section reads the published ones.
+
+**Done when:**
+- [ ] FAQs and testimonials are editable and appear on the right pages after publishing
+
+**Depends on:** AC-T09 · **Refs:** spec §7.1
+
+---
+
+### [ ] AC-T13 · CMS: banners & announcements · `S` · Schedule with: **Phase 7**
+**Steps:**
+- Banner editor (spec §7.5): placement, en/hi, link, style, audience, cities, schedule, priority, preview.
+- A `Banner` component reads active banners for the placement (server-side; cached with tags; time window checked at render, with a small 5-min revalidate for start/end edges); dismissible per user (localStorage); click tracked (`banner_clicked`).
+
+**Done when:**
+- [ ] A scheduled "Winter offer" banner appears only for Begusarai customers between the start and end times
+
+**Depends on:** AC-T09 · **Refs:** spec §7.1, §7.5
+
+---
+
+### [ ] AC-T14 · CMS: SEO & city × service content · `S` · Schedule with: **Phase 8** (with P8-T07)
+**Steps:**
+- `cms_city_service_content` editor (intro en/hi, local areas, SEO) in a city × service grid with completion status; SEO fields for the service pages; an OG image picker; sitemap reads published entries only.
+
+**Done when:**
+- [ ] All 36 city × service pages have unique published intros (or are excluded from the sitemap if empty)
+
+**Depends on:** AC-T09, P8-T07 · **Refs:** spec §7.1
+
+---
+
+### [ ] AC-T15 · Finance views · `M` · Schedule with: **Phase 7** (after P7-T03)
+**Steps:**
+- `/admin/payments` (filters: method, status, date; Razorpay ids; failed-payment follow-up), refund action (finance), invoice search & re-download, monthly GST-ready CSV export (columns confirmed with the CA — Q11).
+
+**Done when:**
+- [ ] Finance can find any payment by booking code or Razorpay id in seconds; the export opens correctly in Excel
+
+**Depends on:** P7-T03, AC-T02 · **Refs:** spec §6.5
+
+---
+
+### [ ] AC-T16 · Audit log viewer, privacy requests & integrations health · `M` · Schedule with: **Phase 8**
+**Steps:**
+- Audit log viewer (filters, before/after diff for settings, catalog and CMS).
+- `privacy_requests` queue (export / delete / correct) with an SLA timer, connected to P8-T02.
+- Integrations health page: last SMS sent and failures, last Razorpay webhook, cron last runs, plan resource usage + DB size vs 3 GB, Maps errors today — red/amber/green, with a "Needs attention" hook.
+
+**Done when:**
+- [ ] Stopping a cron job shows red on the health page within one cycle; a deletion request can be completed from the queue
+
+**Depends on:** P8-T02, AC-T01 · **Refs:** spec §6.8
+
+---
+
+### [ ] AC-T17 · Staff management UI, admin mobile pass & admin E2E · `M` · Schedule with: **Phase 8**
+**Steps:**
+- `/admin/staff`: invite by phone (creates the auth user + `staff_members`), set role + cities, deactivate (revoke sessions), MFA status.
+- Mobile pass: dashboard, bookings, dispatch queue and partner onboarding fully usable at 360 px.
+- Playwright: one test per staff role verifying menu visibility + a forbidden action being blocked; CMS publish flow test.
+
+**Done when:**
+- [ ] The role tests pass in CI; a field agent completes onboarding on a phone without horizontal scrolling
+
+**Depends on:** AC-T01, P8-T04 · **Refs:** spec §2, §9
+
+---
+
+### [ ] AC-T18 · Hero slides · `S` · Schedule with: **Phase 7** (with AC-T10)
+**Steps:**
+- `cms_hero_slides`: desktop + mobile image (media library), alt en/hi, title/subtitle/CTA en/hi, link, schedule, publish, **drag + keyboard reorder** (accessible sortable list — pattern from Kratavo `sortable-list.tsx`), max 4 live.
+- The public hero renders the first slide server-side as the LCP image (`priority`); the other slides are lazy-loaded; no autoplay on reduced-motion.
+
+**Done when:**
+- [ ] Slides can be scheduled and reordered; home LCP stays ≤ 2.0 s
+
+**Depends on:** AC-T09 · **Refs:** spec §7.6
+
+---
+
+### [ ] AC-T19 · Menu builder (header & footer) · `M` · Schedule with: **Phase 7**
+**Steps:**
+- `cms_menus` / `cms_menu_items`; editor with item types (page, service, city page, URL, auto services, auto cities), en/hi labels, nesting (1 level), drag/keyboard reorder, visibility, badge; draft/publish; broken-link check.
+- Header and footer components read the published menus (cached, tag `cms:menus`), with code defaults as a fallback.
+
+**Done when:**
+- [ ] Adding a "Careers" page to footer column 2 and publishing shows it on the live site; a menu item pointing to an unpublished page blocks publishing
+
+**Depends on:** AC-T09, AC-T11 · **Refs:** spec §7.10
+
+---
+
+### [ ] AC-T20 · Theme & branding · `S` · Schedule with: **Phase 7**
+**Steps:**
+- Settings group `theme.*`: logo, favicon, OG image, app icon source (generates 512/192/180/maskable on publish), **colour preset** select with live preview, optional scheduled festive accent.
+- The root layout injects the preset's CSS variables server-side.
+- Presets are defined in code with a contrast test (Vitest: every text/background pair ≥ AA).
+
+**Done when:**
+- [ ] Switching the preset changes the site colours without layout shift; the contrast test fails if a preset is edited to a failing colour
+
+**Depends on:** AC-T07, AC-T09 · **Refs:** spec §7.9, ADR-024
+
+---
+
+### [ ] AC-T21 · Redirect manager · `S` · Schedule with: **Phase 8** (with AC-T14)
+**Steps:**
+- `redirects` table; auto-create a 301 on any slug change (services, pages, city pages); manual CRUD + CSV import; loop/chain detection; middleware lookup from a cached map; batched hit counter.
+
+**Done when:**
+- [ ] Renaming `/services/ac-repair` → `/services/ac-service` keeps the old URL working with a 301; the hit count increases
+
+**Depends on:** AC-T09 · **Refs:** spec §7.11
+
+---
+
+### [ ] AC-T22 · Announcement bar, popups & tracking tags · `M` · Schedule with: **Phase 7** (with AC-T13)
+**Steps:**
+- Announcement bar: up to 5 rotating lines (en/hi, link) + **derived lines** (e.g. cities served from active areas) that can't contradict settings.
+- `cms_popups` with guardrails (spec §7.12): audience, cities, schedule, frequency cap, delay/scroll trigger, excluded routes, 1 active per audience, lazy overlay.
+- Tracking IDs (GA4 / Meta Pixel / Google Ads) in settings + a lightweight consent banner (shown only when a tag is configured); scripts loaded `lazyOnload` after consent.
+
+**Done when:**
+- [ ] A popup never appears on booking/payment/partner screens (e2e test); without consent no third-party request is made (network check); Lighthouse stays within budget
+
+**Depends on:** AC-T07, AC-T09 · **Refs:** spec §7.12, §7.13, ADR-024
+
+---
+
+### [ ] AC-T23 · Leads, enquiries & subscribers · `M` · Schedule with: **Phase 3**
+**Steps:**
+- `leads`, `lead_notes`, `marketing_subscribers` (spec §8); migrate P4-T05's "notify me" to `leads.type = 'area_interest'`.
+- Public forms: Contact page, "Request a call back" (service pages + booking help), "Become a partner" enquiry — zod validation, honeypot + rate limit, consent checkbox for marketing opt-in.
+- Admin: Leads list with type/status/assignee filters, detail with notes, follow-up date (→ "Needs attention" when due), **convert** to a phone booking / partner onboarding; Subscribers list + export.
+
+**Done when:**
+- [ ] A callback request appears in Leads within seconds, can be assigned, followed up and converted to a booking with prefilled data
+
+**Depends on:** AC-T02, P2-T14 · **Refs:** spec §6.7b, FR-A-11, FR-D-17
+
+---
+
+### [ ] AC-T24 · Live tokens, placeholder guard & defaults · `M` · Schedule with: **Phase 7** (with AC-T11)
+**Steps:**
+- Token parser (`{{…}}` + `{{#if}}`) producing typed nodes; token catalogue from settings + catalog (spec §7.8); an "Insert token" menu, preview with the public renderer, lint warnings — pattern from Kratavo `src/lib/policy-text.ts`.
+- `[OWNER: …]` placeholder counter per page + dashboard widget; **publish blocked** while placeholders remain (staging override only).
+- Built-in default content in `content/defaults/*` for every page and block + "Reset to default"; "Legal reviewed" flag per legal page version.
+
+**Done when:**
+- [ ] Changing the warranty days in settings updates the Terms page text automatically; a page with a placeholder can't be published in production
+
+**Depends on:** AC-T09, AC-T07 · **Refs:** spec §7.8

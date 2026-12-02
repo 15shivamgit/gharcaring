@@ -1,0 +1,198 @@
+# Phase 3 — Mechanic Registration & Partner App Job Flow
+
+**Goal:** a mechanic registers and gets approved, goes online, and completes a full job: **start journey → arrived → OTP → estimate → customer approval → complete (cash/UPI)**.
+**Milestone:** M2 — Full job loop · **Estimate:** 10–12 days
+**Specs:** FR-M-01…06, 08, 09, 12, 13 · FR-C-13, 15, 18 · FR-D-04, 05 · `06-module-booking.md` §2, §5, §6 · ADR-016, ADR-030
+
+---
+
+### [ ] P3-T01 · Mechanic onboarding data & services · `M`
+**Steps:**
+- Migration: remaining `mechanics` columns, `mechanic_documents` (+ enums). Files go to the private upload folder `mechanic-docs/<mechanic id>/` (outside `public/`); the file route allows owner write/read and admin read only.
+- Services: `submitMechanicApplication(session)` (requires profile, ≥ 1 skill, `id_front`, `id_back`, `selfie` → `pending_review`), `reviewMechanic(session, id, approve, reason)`, `setMechanicStatus(session, id, status, reason)` — admin only, audit-logged in the same transaction.
+- `test:db` for all of the above.
+
+**Done when:**
+- [ ] A mechanic can't self-approve or edit status/ratings; an admin can; tests pass
+
+**Depends on:** P2-T02 · **Refs:** 03-data-model mechanics, mechanic_documents
+
+---
+
+### [ ] P3-T02 · Onboarding wizard — personal, skills & area · `M`
+**Steps:**
+- `/partner/onboarding` (4-step progress):
+  - **Step 1:** photo (selfie camera capture), name, experience years, languages.
+  - **Step 2:** skills (multi-select service tiles), base city, service radius (slider 3–20 km).
+- Progress is saved per step (draft), so the mechanic can continue later.
+- Mobile-first, big controls, Hindi-first copy.
+
+**Done when:**
+- [ ] Leaving and returning resumes at the right step
+
+**Depends on:** P3-T01 · **Refs:** FR-M-01, 08-screens §1.4
+
+---
+
+### [ ] P3-T03 · Onboarding — documents & payout, submit · `M`
+**Steps:**
+- **Step 3:** ID front/back (**masked Aadhaar** — with a "How to download masked Aadhaar" help link — or Voter ID / Driving Licence / PAN; ADR-017) + optional certificate, using the camera (`<input capture="environment">`) or the gallery, with compression and retake. Shows upload status per document. **Never ask for or store a full Aadhaar number.**
+- **Step 4:** payout (UPI ID, or bank name + account + IFSC with format validation). Store only what ADR/data model allows.
+- Review & submit → `submitMechanicApplication`.
+
+**Done when:**
+- [ ] Files land in the private upload folder under the mechanic's id; other users get 403/404 from the file route (test)
+
+**Depends on:** P3-T02 · **Refs:** FR-M-02, FR-M-03, guides/05 §4
+
+---
+
+### [ ] P3-T04 · Application status & partner routing · `S`
+**Steps:**
+- `/partner/status`: Pending (what happens next, typical time), Rejected (reason + "Edit & resubmit"), Suspended (contact support).
+- The partner layout guard routes the mechanic by status: draft → onboarding; pending/rejected/suspended → status; approved → partner home.
+
+**Done when:**
+- [ ] Every status lands on the right screen
+
+**Depends on:** P3-T03 · **Refs:** FR-M-04, FR-M-05
+
+---
+
+### [ ] P3-T05 · Admin: partner applications & partner list · `M`
+**Steps:**
+- `/admin/partners` tabs: Applications (pending_review) / Approved / Rejected / Suspended.
+- `/admin/partners/[id]`: profile, skills, area, a document viewer (authorised file route, admin only, `no-store`, zoom), approve / reject (reason required) / suspend / reinstate, job history, ratings.
+
+**Done when:**
+- [ ] Approving moves the mechanic to approved and the partner app unlocks; every action is in the audit log
+
+**Depends on:** P3-T01, P2-T09 · **Refs:** FR-D-04, FR-D-05
+
+---
+
+### [ ] P3-T06 · Partner home: online toggle & jobs list · `M`
+**Steps:**
+- Service `setOnline(session, bool)` (approved only).
+- `/partner`: big Online/Offline switch (optimistic), today's summary (jobs, collected amount), next job card.
+- `/partner/jobs`: Today / Upcoming / Completed lists.
+
+**Done when:**
+- [ ] The toggle persists; non-approved mechanics can't go online (tested)
+
+**Depends on:** P3-T04 · **Refs:** FR-M-06, FR-M-08
+
+---
+
+### [ ] P3-T07 · Job state machine services (journey → complete) · `M`
+**Steps:**
+- Migrations: `estimates` (+ enum), `payments` (+ `payment_method` enum).
+- Services in `lib/services/jobs.ts`: `startJourney`, `markArrived`, `verifyStartOtp` (max 5 attempts, lock), `submitEstimate` (server-computed total, revise supersedes), `respondEstimate`, `completeJob` (records payment; checks the amount equals `total_due`). Each runs in one transaction with `SELECT … FOR UPDATE` on the booking.
+- Every transition writes `booking_events` and the timestamp columns in the same transaction.
+- `test:db`: the full allowed/disallowed transition matrix from 06-module-booking §2.
+
+**Done when:**
+- [ ] The entire state machine is covered by passing tests
+
+**Depends on:** P2-T03 · **Refs:** 06-module-booking §2, §5, §6
+
+---
+
+### [ ] P3-T08 · Partner job detail with one primary action · `M`
+**Steps:**
+- `/partner/jobs/[id]`: customer name + call button (phone visible only within the NFR-S-05 window), address, issue, photos, timeline.
+- A sticky bottom action that changes per status: **Start journey → I've arrived → Enter OTP → Send estimate → Complete job**.
+- OTP entry sheet (4 boxes, attempts left, "Call support" after the lock).
+- Location permission is **checked** before Start journey (the actual tracking comes in Phase 5).
+
+**Done when:**
+- [ ] A mechanic can walk through every step on a phone; invalid actions are never shown
+
+**Depends on:** P3-T07, P3-T06 · **Refs:** FR-M-09, wireframe "Partner — Job detail"
+
+---
+
+### [ ] P3-T09 · Estimate builder & customer approval · `M`
+**Steps:**
+- `/partner/jobs/[id]/estimate`: quick-pick items from the service's **rate card** (shows the usual range, ADR-020) + custom items, amount input (₹), live total, note, send.
+- An item above its rate-card max: a warning for the mechanic, "Above usual range" for the customer, and the booking flag `estimate_out_of_range` for admin.
+- Customer booking detail: estimate card (items, total, "inspection fee included") with **Approve** (green) / **Reject** (outline, optional reason). Both sides update via status polling (P2-T08, ~10 s).
+
+**Done when:**
+- [ ] Reject → booking completes with the inspection fee only; approve → `in_repair`; totals match the server
+
+**Depends on:** P3-T08 · **Refs:** FR-M-12, FR-C-15, 06-module-booking §6
+
+---
+
+### [ ] P3-T10 · Complete job & payment collection · `S`
+**Steps:**
+- Complete sheet: shows `total_due`; method Cash / UPI (to the mechanic or company UPI QR from `app_settings`); confirm.
+- Customer sees the "Payment received ₹X via Cash" summary (receipt view; PDF invoice comes in Phase 7).
+
+**Done when:**
+- [ ] The payment row is created; `payment_status` = paid; the booking is completed
+
+**Depends on:** P3-T09 · **Refs:** FR-M-13, FR-C-18
+
+---
+
+### [ ] P3-T11 · Customer: start OTP & mechanic card · `S`
+**Steps:**
+- Booking detail shows `OtpDisplay` once the status is `assigned` (from `booking_otps`, returned only by the customer's `lib/data` function), with the copy "Share this code when the technician arrives".
+- Mechanic card from `getMechanicPublic()` (photo, name, rating, jobs done, skills, call button).
+
+**Done when:**
+- [ ] The OTP is visible to the customer only; the mechanic API can't fetch it (test)
+
+**Depends on:** P3-T07, P2-T07 · **Refs:** FR-C-12, FR-C-13
+
+---
+
+### [ ] P3-T12 · Partner PWA polish · `S`
+**Steps:**
+- The "GharCare Partner" manifest is active on `/partner`; a partner install prompt; a partner-specific icon variant.
+- **First-launch language picker** (FR-M-17): full-screen "भाषा चुनें / Choose language" with two big buttons, saved to the profile + cookie, changeable later in Profile.
+- Large-text mode check; Hindi copy review with a real mechanic if possible.
+
+**Done when:**
+- [ ] A mechanic can install "GharCare Partner" separately from the customer app
+- [ ] The first launch asks for a language once; the partner app then opens in that language
+
+**Depends on:** P3-T06 · **Refs:** ADR-011
+
+---
+
+### [ ] P3-T13 · E2E: full job loop (two browser contexts) · `M`
+**Done when:**
+- [ ] Playwright: customer books → admin assigns → mechanic journey → arrived → OTP → estimate → customer approves → complete → both sides show completed
+- [ ] **Milestone M2**: the same flow is done manually on 2 real phones
+
+**Depends on:** P3-T10, P3-T11 · **Refs:** guides/06 §2
+
+---
+
+### [ ] P3-T14 · Assisted mechanic onboarding (field staff) · `M`
+**Steps:**
+- `/admin/partners/new` (mobile-friendly; field staff use it on their phone during a visit): phone → create the Better Auth user (server action, phone marked verified) + `setRole(mechanic)` on their behalf → the same onboarding steps as the partner wizard (reuse the components), with camera capture of documents → partner agreement read out and accepted ("accepted in person, by <admin>") → submit → optionally approve immediately (requires the `partner_approve` permission).
+- Service `adminUpsertMechanicProfile`; sets `onboarded_by`; audit-logged.
+- The mechanic gets an SMS: "Welcome to GharCare Partner — log in with this number: <link>".
+
+**Done when:**
+- [ ] A field agent can fully onboard a mechanic in < 10 min on a phone; the mechanic then logs in with OTP and goes online
+
+**Depends on:** P3-T05 · **Refs:** FR-D-14, ADR-019
+
+---
+
+### [ ] P3-T15 · Stores & in-house technicians · `M`
+**Steps:**
+- Migration: `stores` table (+ `lib/data/stores.ts`: public read of active stores, admin write); `mechanics.employment_type` + `store_id`.
+- Admin: `/admin/stores` (CRUD, map pin from Phase 4) and "Add in-house technician" (phone, name, skills, store; approved immediately, no self-registration, no payout fields).
+- Partner app: in-house technicians use the same app; earnings and ledger screens are hidden for them.
+- Dispatch hook for later (P4-T07): `dispatch.prefer_in_house` setting + score bonus.
+
+**Done when:**
+- [ ] Admin creates the store and an in-house technician, who logs in with OTP, goes online and completes a job; no commission entry is created for them
+
+**Depends on:** P3-T07, P3-T14 · **Refs:** ADR-028

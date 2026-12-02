@@ -1,0 +1,6 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  # Native binaries ship as optional platform packages; their postinstall checks are not needed.
+  "@swc/core": false
+  esbuild: false

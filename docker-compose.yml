@@ -1,0 +1,31 @@
+# Local development database only (ADR-030). Production MySQL lives on Hostinger.
+# Start: `pnpm db:up` (from web/) · Stop: `pnpm db:down`
+# Keep the image's major version in line with Hostinger's server (confirmed in P0-T13).
+services:
+  db:
+    image: mysql:8.4
+    container_name: gharcare-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: gharcare
+      MYSQL_USER: gharcare
+      MYSQL_PASSWORD: gharcare
+      MYSQL_ROOT_PASSWORD: gharcare-root
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "3307:3306"
+    volumes:
+      - gharcare-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ugharcare", "-pgharcare"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 180s
+
+volumes:
+  gharcare-mysql:

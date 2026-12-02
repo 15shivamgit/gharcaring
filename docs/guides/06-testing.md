@@ -1,0 +1,68 @@
+# 06 — Testing Strategy
+
+## 1. Test pyramid
+
+| Layer | Tool | What | Where |
+|---|---|---|---|
+| **Database** (most important) | Vitest against real MySQL (`pnpm test:db`) | Permission checks in `lib/data`, service rules in `lib/services` (state machine, OTP, dispatch, money), migrations apply cleanly | `web/tests/db/**` |
+| **Unit** | Vitest | Pure logic: money/date helpers, tracking throttle, ETA, zod schemas, error mapping | `web/tests/unit/**` or `*.test.ts` next to the file |
+| **Component** | Vitest + Testing Library | Complex components: OtpInput, BookingTimeline, EstimateBuilder | `*.test.tsx` |
+| **End-to-end** | Playwright (Chromium, mobile viewport 360×800 + Pixel 7 + iPhone 13 profiles) | Critical user flows across roles | `web/tests/e2e/**` |
+| **Performance & a11y** | Lighthouse CI | Budgets (guide 04), accessibility score ≥ 95 | CI workflow |
+| **Manual device testing** | Real phones | Install, push, GPS, offline, low-end performance | Checklist §5 |
+
+## 2. What must be tested (minimum)
+
+### Database (`pnpm test:db`)
+Each test file creates its own users/rows (or runs in a transaction that is rolled back), so tests don't depend on each other.
+- For **each `lib/data` function**: the owner can; another user can't (e.g. customer A can't read customer B's booking); a signed-out call can't; admin-only functions reject non-admins.
+- `createBooking`: rejects outside area, past slots, over the daily limit; snapshots the fee; creates the OTP.
+- State machine: every allowed transition succeeds for the right actor; every disallowed transition raises `INVALID_TRANSITION` / `NOT_ALLOWED`.
+- `respondOffer`: concurrent accepts (two parallel calls) → exactly one wins (`SELECT … FOR UPDATE`); expired offers are rejected.
+- `verifyStartOtp`: wrong OTP increments attempts; locks after 5; no mechanic-facing function returns `booking_otps` data.
+- `submitEstimate` / `respondEstimate`: totals are computed server-side; reject → total = inspection fee.
+- Live location: only the assigned mechanic can POST and only booking parties can GET, and only during `on_the_way` / `arrived`; the row is deleted when the job ends.
+
+### E2E (Playwright) — critical flows
+1. **Customer login** with a test phone number → role select → profile.
+2. **Booking** happy path: service → issue → address → slot → confirm → appears in My bookings and in admin.
+3. **Admin assign** → customer sees the mechanic + OTP.
+4. **Full job loop** (two browser contexts: customer + mechanic): start journey → arrived → OTP → estimate → approve → complete.
+5. **Mechanic onboarding** → admin approves → mechanic can go online.
+6. **Live tracking** (Phase 5): the mechanic context with `setGeolocation` moves; the customer marker updates.
+7. **Language toggle** persists across reloads.
+8. **Cancellation** rules (free before journey, fee after).
+
+Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) before the e2e run in CI. Tests must not depend on each other.
+
+## 3. Conventions
+
+- Test names describe behaviour: `it('rejects booking when address is outside service area')`.
+- Prefer real MySQL (local Docker / CI service container) over mocks for data tests. Mock only external vendors (MSG91, Razorpay, Ola) through their `lib/*` interfaces.
+- Fake timers for throttling and countdowns.
+- Stable selectors: `getByRole` / `getByLabel` first, `data-testid` only when needed.
+- Every bug fix adds a test that fails before the fix.
+
+## 4. CI pipeline (`.github/workflows/ci.yml`)
+
+```
+install (pnpm, cache) → lint → typecheck → i18n:check → unit tests
+→ build → playwright e2e → Lighthouse CI (against `pnpm start`)
+database job (parallel): mysql:8.4 service container → pnpm db:migrate → pnpm test:db
+```
+A PR can merge only when all steps pass.
+
+## 5. Manual device checklist (end of every phase)
+
+Devices: one low-end Android (2–3 GB RAM, Android 10–12), one mid-range Android, one iPhone (iOS 17+) if available.
+
+- [ ] Install the PWA from Chrome (Android) and via Share → Add to Home Screen (iOS). Icon, name and splash look right
+- [ ] Cold start and repeat start feel fast; no layout jumps
+- [ ] Login with a real OTP (staging, after DLT approval)
+- [ ] Booking flow under 60 s for a returning customer
+- [ ] Offline: open the app in airplane mode → shell + cached bookings + offline banner
+- [ ] Push notifications arrive with the app closed (Android) and installed (iOS)
+- [ ] Live tracking: walk/ride test; screen stays on; switching to Google Maps and back resumes tracking
+- [ ] Hindi and English screens: no truncation, correct fonts
+- [ ] Text zoom 200%: still usable
+- [ ] Battery/data: 30-min journey uses an acceptable amount (note the numbers in the PR)

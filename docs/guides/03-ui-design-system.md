@@ -1,0 +1,173 @@
+# 03 — UI Design System
+
+**Goal:** an interface that looks trustworthy and clean, is easy for first-time smartphone users, reads well in Hindi, and stays fast. The brand colours come from the prototype (navy · orange · green) and are tuned here so every combination passes **WCAG AA contrast**.
+
+---
+
+## 1. Design principles
+
+1. **One primary action per screen.** It's big, at the bottom, in the thumb zone (sticky CTA).
+2. **Icon + label, always.** Never an icon alone (except universally known: back ←, close ✕, call 📞, with an `aria-label`).
+3. **Show the price and what happens next.** No surprises.
+4. **Calm surfaces, bold actions.** Mostly white and light grey; colour is reserved for actions and status.
+5. **Big and readable.** 16 px base, 48 px touch targets, generous spacing, and extra line-height for Devanagari.
+6. **Fast feels good.** Skeletons instead of spinners, optimistic updates, no layout shift.
+
+## 2. Colour palette
+
+### Brand & semantic tokens
+
+| Token | Hex | Use | Contrast check |
+|---|---|---|---|
+| `navy-900` | `#0B2B50` | Hero gradient end, footer | White text 14.3:1 ✅ |
+| `navy-700` **primary** | `#123B69` | Header text, primary buttons (secondary style), links, selected states | White on it 11.3:1 ✅ |
+| `navy-100` | `#DCE6F2` | Selected chip background | Navy text ✅ |
+| `navy-50` | `#EEF3F9` | Tinted sections | — |
+| `orange-500` **accent / CTA** | `#F28C20` | **Main CTA buttons** ("Book now", "Confirm", "Accept") | **Dark text `#17283D` on it: 6.1:1 ✅** · White on it: 2.5:1 ❌ never |
+| `orange-700` | `#B45309` | Orange *text* on white (prices, highlights) | 5.0:1 ✅ |
+| `orange-50` | `#FFF4E6` | Highlight backgrounds, offer cards | — |
+| `green-600` | `#15966A` | Icons, check marks, decorative success | White on it 3.7:1 → large text / icons only |
+| `green-700` **success** | `#0F7A55` | Success text, "Approve" buttons (white text) | White 5.3:1 ✅ |
+| `green-50` | `#EAF7F1` | Success banners, trust strip | — |
+| `red-600` **danger** | `#DC2626` | Errors, destructive buttons | White 4.8:1 ✅ |
+| `red-50` | `#FEF2F2` | Error banner background | — |
+| `blue-600` **info / active** | `#2563EB` | "In progress" status, info banners | White 5.2:1 ✅ |
+| `blue-50` | `#EFF6FF` | Info backgrounds | — |
+| `amber-800` / `amber-100` | `#92400E` / `#FEF3C7` | "Pending" chips (text / bg) | ~7:1 ✅ |
+
+### Neutrals
+
+| Token | Hex | Use |
+|---|---|---|
+| `ink` | `#17283D` | Main text (14.9:1 on white) |
+| `ink-muted` | `#475569` | Secondary text. Use it everywhere instead of lighter greys: 7.6:1 on white, 7.1:1 on `bg` |
+| `ink-subtle` | `#94A3B8` | Placeholders and disabled only (never body text) |
+| `border` | `#E2E8F0` | Card and input borders |
+| `bg` | `#F5F7FA` | App background |
+| `surface` | `#FFFFFF` | Cards, sheets, inputs |
+
+> ⚠️ The prototype used `#64748B` for muted text on `#F5F7FA`. That is 4.4:1 and **fails AA**. Use `ink-muted #475569`.
+
+### Colour rules
+- **Orange = "do this now"** (one per screen). **Navy = brand and secondary actions.** **Green = success and trust.** Never use orange for errors.
+- Never use colour as the only signal. Status chips also have an icon and a text label.
+- Large colour areas: only the hero (navy gradient) and the active-booking card (navy-50).
+
+### Status chip mapping (booking_status)
+
+| Status | Chip | Icon (lucide) |
+|---|---|---|
+| pending | amber | `clock` |
+| assigned | blue | `user-check` |
+| on_the_way | blue | `bike` |
+| arrived | blue | `map-pin` |
+| inspecting | blue | `search` |
+| estimate_sent | **orange-50 / orange-700** (needs customer action) | `file-text` |
+| in_repair | blue | `wrench` |
+| completed | green | `check-circle-2` |
+| cancelled | grey (`#F1F5F9` / `#475569`) | `x-circle` |
+
+## 3. Tailwind v4 tokens (`web/app/globals.css`)
+
+```css
+@import "tailwindcss";
+
+@theme {
+  --color-navy-50:  #EEF3F9;  --color-navy-100: #DCE6F2;
+  --color-navy-700: #123B69;  --color-navy-900: #0B2B50;
+  --color-orange-50: #FFF4E6; --color-orange-500: #F28C20; --color-orange-700: #B45309;
+  --color-green-50: #EAF7F1;  --color-green-600: #15966A;  --color-green-700: #0F7A55;
+  --color-ink: #17283D; --color-ink-muted: #475569; --color-ink-subtle: #94A3B8;
+  --color-border: #E2E8F0; --color-bg: #F5F7FA; --color-surface: #FFFFFF;
+
+  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-sheet: 0 -8px 24px rgb(16 24 40 / 0.12);
+}
+```
+shadcn/ui CSS variables (`--primary`, `--accent`, `--destructive`…) map to these tokens. Primary maps to navy-700; the CTA button variant uses orange-500 + ink text.
+
+## 4. Typography
+
+- **Fonts:** **Inter** (variable, Latin subset) + **Noto Sans Devanagari** (variable, Devanagari subset), both self-hosted via `next/font/google` with `display: 'swap'`. Thanks to `unicode-range`, the Devanagari file downloads only when Hindi text is on the page.
+- **Scale** (mobile; desktop +2 px on headings):
+
+  | Token | Size / line-height | Weight | Use |
+  |---|---|---|---|
+  | `text-display` | 30 / 36 | 700 | Hero headline |
+  | `text-h1` | 24 / 32 | 700 | Screen titles |
+  | `text-h2` | 20 / 28 | 600 | Section titles |
+  | `text-h3` | 18 / 26 | 600 | Card titles |
+  | `text-body` | **16 / 26** | 400 | Default |
+  | `text-small` | 14 / 22 | 400–500 | Secondary info |
+  | `text-caption` | 12 / 18 | 500 | Chips, helper text (never smaller than 12) |
+
+- **Devanagari:** line-height ≥ 1.6 (the body token already gives 1.625). Avoid ALL CAPS and letter-spacing on Hindi text. Avoid weights above 700.
+- **Numbers** (OTP, prices, ETA): `font-variant-numeric: tabular-nums`. The OTP displays at 32 px / 700 with wide spacing.
+
+## 5. Layout & spacing
+
+- 4 px grid. Common gaps: 8, 12, 16, 24, 32.
+- Mobile page padding 16 px. Max content width 1120 px (marketing), 640 px (app forms), full width (admin tables).
+- **Customer and partner apps:** sticky top bar (56 px) + bottom nav (64 px, 4 items, icon + label) + sticky bottom CTA when a screen has a primary action.
+- **Admin:** left sidebar (240 px) on ≥ 1024 px; drawer on mobile.
+- Safe areas: `env(safe-area-inset-bottom)` padding on the bottom nav and CTA (iOS home indicator).
+
+## 6. Components (shadcn/ui based, in `components/ui` + `components/shared`)
+
+| Component | Notes |
+|---|---|
+| `Button` | Variants: `cta` (orange-500 bg, ink text), `primary` (navy-700, white), `outline`, `ghost`, `success` (green-700), `danger`. Heights: 48 px (default mobile), 40 px (dense/admin). A loading state keeps the width (no jump) |
+| `Card` | White, `radius-lg`, `border` 1 px, `shadow-card` only on interactive cards |
+| `ServiceTile` | Square card: SVG icon (48 px), name, "From ₹199". Selected state: 2 px navy border + navy-50 bg |
+| `StatusChip` | Icon + label, colours per the mapping table |
+| `BookingTimeline` | Vertical steps: done (green check), current (navy pulse dot), upcoming (grey) |
+| `OtpInput` | 6 boxes (login) / 4 boxes (start OTP), `inputmode="numeric"`, `autocomplete="one-time-code"`, paste support |
+| `OtpDisplay` | Big 4-digit code with a "Share with technician" caption |
+| `PriceRow` / `PriceSummary` | Label left, amount right, total bold; `₹` formatting via `formatINR()` |
+| `BottomSheet` | Vaul/Radix sheet for pickers (address, slot) on mobile; Dialog on desktop |
+| `Toast` | Sonner, top on mobile, 3 s, with an action (Undo/Retry) when useful |
+| `EmptyState` | Small illustration + one line + action |
+| `Skeleton` | Same size as the real content (prevents CLS) |
+| `MapView` / `LocationPicker` / `TrackingMap` | Lazy (`next/dynamic`, `ssr:false`), fixed-height container reserved to avoid CLS |
+| `CountdownRing` | Offer timer (SVG) |
+| `LanguageToggle` | "हिं / EN" segmented control |
+
+## 7. Iconography & illustrations
+
+- **UI icons:** lucide-react, 20 px (inline) / 24 px (nav), stroke 2, `currentColor`.
+- **Service icons:** a custom **duotone SVG set** (navy + orange accents), one per category, stored in `public/icons/services/*.svg`. **Do not use emoji** for services: emoji look different on every Android version and can't be themed (the prototype used emoji).
+- **Illustrations:** 3–5 simple flat SVGs (hero, empty bookings, offline, success, partner onboarding). Inline SVG under 8 KB each. No heavy PNG/Lottie on first load.
+- **App icon:** the existing house + check mark mark. Produce 192, 512 and **maskable** 512 variants plus an Apple touch icon (180).
+
+## 8. Motion
+
+- 150–200 ms ease-out for presses, sheets and toasts. Marker interpolation ~1 s linear.
+- Respect `prefers-reduced-motion` (disable pulses and animated transitions).
+- No parallax or decorative motion on load.
+
+## 9. Forms & inputs
+
+- Labels above inputs (never placeholder-only). Helper text below. Errors in red-600 with an icon and a fix suggestion.
+- Phone: fixed `+91` prefix, `type="tel"`, `inputmode="numeric"`, `maxLength=10`, validated as `^[6-9]\d{9}$`.
+- Use the native date picker only on desktop. On mobile, use **date pills** for the next 7 days, then "More dates".
+- Keyboard: the right `inputmode` (`numeric`, `decimal`, `text`) and `enterkeyhint`.
+- Disable the submit button while submitting. Show inline success.
+
+## 10. Accessibility checklist (every screen)
+
+- [ ] "Skip to content" link is the first focusable element on every page
+- [ ] Contrast meets the table above (text ≥ 4.5:1, large/icons ≥ 3:1) — also for every theme preset (AC-T20 contrast test)
+- [ ] Touch targets ≥ 48×48 px, ≥ 8 px apart
+- [ ] Every interactive element is reachable by keyboard with a visible focus ring (`outline: 2px solid navy-700; outline-offset: 2px`)
+- [ ] Images have `alt`. Icon-only buttons have `aria-label`
+- [ ] Status changes are announced (`role="status"` / `aria-live="polite"`)
+- [ ] `lang` attribute matches the locale (`hi` / `en`)
+- [ ] Works at 200% text zoom without horizontal scroll
+- [ ] Forms have associated labels and error messages linked with `aria-describedby`
+
+## 11. Screen states (required)
+
+Every data screen implements: **loading** (skeleton) · **empty** (EmptyState with a CTA) · **error** (message + Retry) · **offline** (banner "Aap offline hain", actions disabled) · **success**.

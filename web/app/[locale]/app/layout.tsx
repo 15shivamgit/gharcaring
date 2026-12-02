@@ -1,0 +1,32 @@
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { requireRole } from "@/lib/auth/guards";
+import { AppTopBar } from "@/components/layout/app-top-bar";
+import { BottomNav } from "@/components/layout/bottom-nav";
+import { InstallPrompt } from "@/components/shared/install-prompt";
+
+export default async function CustomerLayout({ children }: LayoutProps<"/[locale]/app">) {
+  await requireRole("customer");
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const base = `/${locale}/app`;
+
+  return (
+    <>
+      <AppTopBar homeHref={base} title={t.common.appName} locale={locale} languageLabel={t.language.label} />
+      <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
+        <BottomNav
+          label={t.nav.appNav}
+          items={[
+            { href: base, label: t.nav.home, icon: "home", exact: true },
+            { href: `${base}/bookings`, label: t.nav.bookings, icon: "bookings" },
+            { href: `${base}/notifications`, label: t.nav.alerts, icon: "alerts" },
+            { href: `${base}/profile`, label: t.nav.profile, icon: "profile" },
+          ]}
+        />
+      </div>
+      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-24 md:max-w-3xl md:pb-10">
+        {children}
+      </main>
+      <InstallPrompt text={t.install} />
+    </>
+  );
+}

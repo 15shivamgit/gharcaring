@@ -1,0 +1,465 @@
+# 03 — Data Model (MySQL 8 / MariaDB 10.11+, ADR-030)
+
+**Where it lives:** the schema is Drizzle TypeScript in `web/lib/db/schema/` (one file per area; enum value lists in `enums.ts`). `drizzle-kit` generates SQL migrations into `web/db/migrations/`, applied with `pnpm db:migrate` and reviewed like code. Only server code touches the database (`web/lib/db/` pool → `web/lib/data/*` reads → `web/lib/services/*` state changes).
+
+Conventions:
+- **Portable SQL.** Target MySQL 8 and keep everything valid on MariaDB 10.11+ until P0-T13 confirms the server version (`SELECT VERSION()`). No MySQL-only features (functional indexes, multi-valued JSON indexes, `->>`); use `JSON_UNQUOTE(JSON_EXTRACT(…))`.
+- **Charset `utf8mb4` everywhere** (Hindi text). Default collation is set at database level, not per column, so the same migrations run on both servers: `utf8mb4_0900_ai_ci` on MySQL 8; `utf8mb4_unicode_520_ci` on MariaDB (it has no `0900` collations; `uca1400_ai_ci` from 11.4). These are case-insensitive, so `phone`, `slug`, `email` compare like the old `citext`. Exact tokens (ids, OTPs, codes, file paths, push endpoints) use `CHARACTER SET ascii COLLATE ascii_bin`.
+- **Primary keys:** `CHAR(36) ascii_bin` holding a **UUID v7** generated in app code (`uuidv7()` in `web/lib/db/ids.ts`) — time-ordered, so inserts stay index-friendly, and readable in logs and SQL. Used for every id, including Better Auth's (`generateId` is configured to UUID v7). Exceptions: `profiles.id` and `mechanics.id` equal `user.id`; append-only logs use `BIGINT UNSIGNED AUTO_INCREMENT`.
+- **Timestamps:** `DATETIME(3)` in **UTC**. The pool sets the session time zone to `+00:00` (mysql2 `timezone: 'Z'`), so `CURRENT_TIMESTAMP(3)` is UTC; shown in IST via `lib/utils/dates.ts` (ADR-012). All tables have `created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`. Mutable tables also have `updated_at … DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`. `DATE` columns (e.g. `scheduled_date`) are IST calendar days.
+- **Money** is **integer paise** (`_paise` suffix), `INT UNSIGNED` (signed `INT` where +/− is allowed). ₹199 = `19900`.
+- **Location** is two columns, `lat DECIMAL(9,6)` and `lng DECIMAL(9,6)` (≈ 10 cm precision), always named — never pass a positional `(x, y)` pair. Nearby search = indexed bounding box on `(lat, lng)` + haversine distance in SQL (ADR-030 §7).
+- **Enums:** `ENUM(...)` columns for code-driven states (§1). Lists that admins edit are already tables (`service_categories`, `service_areas`, `stores`, `service_pincodes`).
+- **JSON** columns are `JSON` (on MariaDB an alias for `LONGTEXT` + `JSON_VALID` check — fine, we never index into them). Shapes are validated with zod in the service/data layer. Former text arrays are JSON arrays; the app writes `[]`, not `NULL`.
+- **Strings:** `varchar(255)` unless a length is given; long free text is `text`. `boolean` = `TINYINT(1)`.
+- **Foreign keys** are real InnoDB FKs, `ON DELETE RESTRICT` (we soft-delete with `deleted_at`).
+- **No database-level security.** Access rules (§3a) are enforced in `web/lib/data/*`; core state changes only through service functions (§4). A query without a permission check is a bug.
+
+---
+
+## 1. Enums
+
+Defined once in `web/lib/db/schema/enums.ts` as `const` arrays and reused by every column (`mysqlEnum('status', bookingStatus)`). Adding a value = a migration; **append new values at the end** (no reordering, no renames) so MySQL can change it in place.
+
+```
+user_role        ENUM('customer','mechanic','admin')
+mechanic_status  ENUM('draft','pending_review','approved','rejected','suspended')
+employment_type  ENUM('in_house','partner')
+document_type    ENUM('id_front','id_back','selfie','certificate')
+document_status  ENUM('pending','accepted','rejected')
+booking_status   ENUM('pending','assigned','on_the_way','arrived',
+                      'inspecting','estimate_sent','in_repair',
+                      'completed','cancelled')
+time_slot        ENUM('09_12','12_15','15_18','18_20')
+offer_status     ENUM('offered','accepted','rejected','expired','withdrawn')
+estimate_status  ENUM('pending','approved','rejected')
+payment_method   ENUM('cash','upi_direct','razorpay')
+payment_status   ENUM('unpaid','paid','refunded','partially_refunded')   -- bookings.payment_status
+payment_txn_status ENUM('created','captured','failed','refunded')        -- payments.status
+actor_type       ENUM('customer','mechanic','admin','system')
+booking_source   ENUM('app','phone','whatsapp','walk_in')
+photo_kind       ENUM('problem','before','after')
+ledger_entry     ENUM('job_earning','commission','payout','adjustment')
+push_app         ENUM('customer','partner')
+complaint_status ENUM('open','in_progress','resolved')
+file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media')
+```
+
+
+## 2. Entity relationships
+
+```
+user (Better Auth) 1─* session · 1─* account
+     │
+     1─1 profiles 1─* addresses
+                 │
+                 ├─1─1 mechanics 1─* mechanic_skills *─1 service_categories
+                 │        │ 1─* mechanic_documents *─1 files
+                 │        │ 1─1 mechanic_locations (last known)
+                 │        │ 1─* mechanic_ledger
+                 │
+                 └─1─* bookings *─1 service_categories
+                          │ 1─1 booking_otps
+                          │ 1─0..1 booking_live_location (only while travelling)
+                          │ 1─* booking_offers *─1 mechanics
+                          │ 1─* booking_events
+                          │ 1─* booking_photos *─1 files
+                          │ 1─* estimates
+                          │ 1─* payments
+                          │ 1─1 reviews
+profiles 1─* notifications · profiles 1─* push_subscriptions · profiles 1─* files (owner)
+service_areas (standalone) · app_settings (key/value) · admin_audit_log · booking_code_counters
+```
+
+## 3. Tables
+
+### Better Auth tables (`user`, `session`, `account`, `verification`)
+Owned by Better Auth (ADR-030 §5). Generated with the Better Auth CLI into `web/lib/db/schema/auth.ts` (columns mapped to snake_case) and migrated by drizzle-kit like everything else. **Don't add business columns here** — they go in `profiles`.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `user` | `id`, `name`, `email` unique, `email_verified`, `image`, `phone_number` unique, `phone_number_verified`, timestamps | `phone_number*` come from the phone-number plugin (E.164). Phone sign-up fills the required `email` with a placeholder (`getTempEmail`) |
+| `session` | `id`, `user_id`, `token` unique, `expires_at`, `ip_address`, `user_agent`, timestamps | Sessions in MySQL; cookie holds the token |
+| `account` | `id`, `user_id`, `account_id`, `provider_id`, … | Provider links (phone only for now) |
+| `verification` | `id`, `identifier`, `value`, `expires_at` | Holds pending phone OTPs (sent via MSG91 `sendOTP`; fixed test OTP in dev) |
+| `rate_limit` | `key`, `count`, `last_request` | Better Auth rate limiter with `storage: 'database'` — OTP send/verify limits (ADR-030 §5) |
+
+Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own table/columns the same way.
+
+### `profiles`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK → user.id | Created in Better Auth's `databaseHooks.user.create.after`; `requireSession()` creates it if missing |
+| role | user_role null | null until the user picks a role |
+| full_name | varchar(120) | |
+| phone | varchar(16) unique | E.164, copied from `user.phone_number` (`+91XXXXXXXXXX`) |
+| avatar_file_id | char(36) null → files | Kind `avatar`, served by `/api/files/{id}` (replaces `avatar_url` + public bucket) |
+| preferred_locale | ENUM('en','hi') default 'en' | ADR-009 |
+| consent_version | varchar(20) | Privacy notice version the user accepted |
+| consent_at | datetime(3) | |
+| deleted_at | datetime(3) | Soft delete → anonymisation job |
+
+### `addresses`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| user_id | char(36) → profiles | |
+| label | varchar(40) | Home / Office / custom |
+| line1 | varchar(255) | House no., building, street |
+| area | varchar(120) | Locality |
+| landmark | varchar(120) | |
+| city | varchar(64) | |
+| pincode | char(6) | 6 digits |
+| lat / lng | decimal(9,6) null | Set from the map pin (Phase 4; nullable until then) |
+| is_default | boolean | |
+
+### `service_categories`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| slug | varchar(64) unique | `ac-repair` |
+| name_en / name_hi | varchar(120) | |
+| description_en / description_hi | text | |
+| icon | varchar(120) | lucide icon name or `/icons/services/x.svg` |
+| inspection_fee_paise | int unsigned | |
+| common_issues | json | `[{ "en": "Not cooling", "hi": "ठंडा नहीं कर रहा" }]` |
+| rate_card | json | Indicative repair prices (FR-C-23), also used as estimate templates: `[{ "key": "gas_refill", "en": "Gas refill", "hi": "गैस रिफिल", "kind": "part", "min_paise": 150000, "max_paise": 250000 }]` |
+| is_featured | boolean default false | Seasonal highlight on home (FR-C-24) |
+| featured_label_en / featured_label_hi | varchar(60) | e.g. "Winter special" |
+| is_active | boolean | |
+| sort_order | int | |
+
+### `service_areas`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| city | varchar(64) | |
+| center_lat / center_lng | decimal(9,6) | |
+| radius_km | decimal(5,2) | |
+| is_active | boolean | |
+
+Service: `isServiceable(lat, lng) → boolean` (§4).
+
+### `stores` (ADR-028)
+`id`, `name`, `city`, `address`, `lat`/`lng decimal(9,6)`, `phone`, `opening_hours json`, `is_active`, timestamps. The service hub: home base of in-house technicians, a walk-in point, and parts stock later. Public read of active stores (shown on the Contact page); admin write.
+
+### "Notify me" from outside areas (Phase 4)
+Stored as `leads` rows with `type = 'area_interest'` (city + coarse location in `utm`/notes) — see `09-module-admin-console.md §8`. Fast pincode checks use `service_pincodes`.
+
+### `mechanics`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK → profiles.id | |
+| status | mechanic_status default 'draft' | |
+| employment_type | employment_type default 'partner' | ADR-028. In-house techs are created by admin, have no commission |
+| store_id | char(36) null → stores | Home hub for in-house technicians |
+| experience_years | tinyint unsigned | |
+| bio | text | |
+| base_city | varchar(64) | |
+| service_radius_km | tinyint unsigned default 8 | |
+| languages | json | Array, e.g. `["hi","en","mai"]` |
+| upi_id | varchar(100) | Optional |
+| bank_account_name / bank_account_number_last4 / bank_ifsc | varchar | Full account number is stored encrypted in app code (AES-256-GCM, key in env) or not at all until Phase 7 |
+| is_online | boolean default false | |
+| rating_avg | decimal(2,1) default 0 | Updated by `submitReview` / review moderation (no trigger) |
+| rating_count | int unsigned default 0 | |
+| jobs_completed | int unsigned default 0 | |
+| rejection_reason | text | |
+| reviewed_by / reviewed_at | char(36) / datetime(3) | Admin who approved/rejected |
+| onboarded_by | char(36) null | Admin who did assisted onboarding (FR-D-14) |
+| agreement_version / agreement_accepted_at | varchar(20) / datetime(3) | Partner agreement acceptance (P8-L3) |
+
+Customers only ever get the public subset `mechanicPublic` (name, photo, rating, skills, jobs_completed) — a data-layer function, not a DB view.
+
+### `mechanic_skills`
+`mechanic_id char(36) → mechanics`, `category_id char(36) → service_categories`, PK (mechanic_id, category_id).
+
+### `mechanic_documents`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| mechanic_id | char(36) → mechanics | |
+| doc_type | document_type | Masked Aadhaar / Voter ID / DL / PAN only — never a full Aadhaar number in any column (ADR-017) |
+| file_id | char(36) → files | Kind `mechanic_doc` (replaces `storage_path`) |
+| status | document_status | |
+| review_note | text | |
+
+### `mechanic_locations` (last known position — **not** a history table)
+| Column | Type | Notes |
+|---|---|---|
+| mechanic_id | char(36) PK → mechanics | |
+| lat / lng | decimal(9,6) | Index `(lat, lng)` for the dispatch bounding box |
+| heading | smallint unsigned null | degrees |
+| accuracy_m | smallint unsigned null | |
+| updated_at | datetime(3) | |
+
+Written by `updateMechanicLocation` (at most once per 30 s per mechanic). Read by dispatch and the admin live map.
+
+### `booking_live_location` (ADR-030 §6 — latest point only)
+| Column | Type | Notes |
+|---|---|---|
+| booking_id | char(36) PK → bookings | One row per active trip |
+| lat / lng | decimal(9,6) | |
+| accuracy_m | smallint unsigned null | |
+| heading | smallint unsigned null | degrees |
+| updated_at | datetime(3) | Customer UI shows "last updated Xs ago" |
+
+Upserted (`INSERT … ON DUPLICATE KEY UPDATE`) by `updateMechanicLocation` only while the booking is `on_the_way`/`arrived`. **Deleted** in the same transaction that moves the booking out of those states (`verifyStartOtp`, `cancelBooking`, `adminUnassign`); `purge_location_data` cron is the safety net. No history is kept (ADR-007).
+
+### `bookings`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| code | varchar(16) unique | `GC` + `YYMM` + `-` + 5-digit sequence, e.g. `GC2612-00042` (IST month; from `booking_code_counters`) |
+| customer_id | char(36) → profiles | |
+| mechanic_id | char(36) null → mechanics | Set when assigned |
+| category_id | char(36) → service_categories | |
+| status | booking_status default 'pending' | Changed **only** by service functions |
+| address_snapshot | json | Copy of the address at booking time (line1, area, landmark, city, pincode) |
+| city | varchar(64) generated stored | `JSON_UNQUOTE(JSON_EXTRACT(address_snapshot,'$.city'))` — indexed for staff city scope (ADR-021) |
+| lat / lng | decimal(9,6) | Copy of the address pin |
+| scheduled_date | date | IST day |
+| time_slot | time_slot | |
+| issue_tags | json | Array of quick-pick issue keys |
+| issue_note | varchar(500) | max 500 chars |
+| inspection_fee_paise | int unsigned | Snapshot of the category fee at booking time |
+| approved_estimate_paise | int unsigned null | |
+| total_due_paise | int unsigned | inspection fee (+ approved estimate) |
+| payment_status | payment_status default 'unpaid' | |
+| cancelled_by | actor_type null | |
+| cancel_reason | text | |
+| cancellation_fee_paise | int unsigned default 0 | |
+| assigned_at, journey_started_at, arrived_at, started_at, completed_at, cancelled_at | datetime(3) | Set by service functions |
+| dispatch_attempts | tinyint unsigned default 0 | |
+| client_request_id | char(36) null | Idempotency key sent by the client; unique (customer_id, client_request_id) |
+| source | booking_source default 'app' | How the booking came in (FR-D-13) |
+| created_by | char(36) | The customer, or the admin for assisted bookings |
+| parent_booking_id | char(36) null → bookings | Set on warranty re-visits (FR-C-25) |
+| is_warranty_revisit | boolean default false | Inspection fee = 0; no commission |
+| flags | json | Array, e.g. `["location_mismatch","estimate_out_of_range"]` — for admin review |
+
+Indexes: `(customer_id, created_at)`, `(mechanic_id, status)`, `(status, scheduled_date)`, `(city, status, created_at)`, `(lat, lng)`, unique `(customer_id, client_request_id)`.
+
+### `booking_code_counters`
+`yymm char(4) PK`, `last_seq int unsigned`. `createBooking` locks the month's row `FOR UPDATE`, increments it and builds `code` (portable replacement for a sequence).
+
+### `booking_otps`
+`booking_id char(36) PK → bookings`, `otp char(4) ascii` (4 digits), `attempts tinyint unsigned default 0`, `verified_at datetime(3)`.
+
+### `booking_offers`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| booking_id | char(36) → bookings | |
+| mechanic_id | char(36) → mechanics | |
+| status | offer_status | |
+| distance_m | int unsigned | At offer time |
+| offered_at / expires_at / responded_at | datetime(3) | |
+| open_booking_id | char(36) generated stored | `IF(status = 'offered', booking_id, NULL)` |
+
+At most one `offered` row per booking: **unique index on `open_booking_id`** (NULLs don't collide — portable stand-in for a partial unique index), plus the booking row lock in the services. Indexes: `(mechanic_id, status)`, `(status, expires_at)` for the expiry job.
+
+### `booking_events` (append-only audit trail)
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint unsigned auto_increment PK | |
+| booking_id | char(36) → bookings | Index `(booking_id, id)` |
+| actor_type | actor_type | |
+| actor_id | char(36) null | |
+| from_status / to_status | booking_status null | |
+| event | varchar(40) | `created`, `offer_sent`, `assigned`, `otp_failed`, `estimate_submitted`, `note`… |
+| payload | json | |
+| created_at | datetime(3) | |
+
+Inserted only inside service-function transactions. Nothing updates or deletes rows.
+
+### `booking_photos`
+`id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
+
+### `estimates`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| booking_id | char(36) → bookings | |
+| items | json | `[{ "kind": "part"\|"labour", "name": "Gas refill", "amount_paise": 150000 }]` |
+| total_paise | int unsigned | Computed in `submitEstimate`, never trusted from the client |
+| status | estimate_status | |
+| note | text | |
+| responded_at | datetime(3) | |
+| pending_booking_id | char(36) generated stored | `IF(status = 'pending', booking_id, NULL)`, unique |
+
+Only one `pending` estimate per booking at a time (the unique generated column + booking row lock).
+
+### `payments`
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| booking_id | char(36) → bookings | |
+| amount_paise | int unsigned | |
+| method | payment_method | |
+| status | payment_txn_status | `created` / `captured` / `failed` / `refunded` |
+| collected_by | char(36) null | Mechanic, for cash/UPI-direct |
+| razorpay_order_id / razorpay_payment_id | varchar(40) ascii | Phase 7. Unique on payment_id (idempotency) |
+| raw | json | Webhook payload (Phase 7) |
+
+### `reviews`
+`booking_id char(36) PK`, `customer_id`, `mechanic_id`, `rating tinyint unsigned CHECK (rating BETWEEN 1 AND 5)`, `tags json`, `comment text`, `is_hidden boolean` (admin moderation).
+`submitReview` (and hide/unhide moderation) recompute `mechanics.rating_avg/rating_count` in the same transaction — this replaces the trigger. (CHECK is enforced on MySQL 8.0.16+ and MariaDB.)
+
+### `mechanic_ledger` (Phase 7)
+`id`, `mechanic_id`, `booking_id null`, `entry_type ledger_entry` (`job_earning` | `commission` | `payout` | `adjustment`), `amount_paise int` (+/−), `note`, `created_at`. Balance = sum.
+
+### `notifications`
+`id`, `user_id`, `type`, `title_key`, `body_key`, `params json`, `booking_id null`, `read_at`, `created_at`. Titles are translation keys, so they render in the user's language. Index `(user_id, created_at)`.
+
+### `push_subscriptions`
+`id`, `user_id`, `endpoint varchar(1024) ascii unique`, `p256dh`, `auth`, `user_agent`, `app push_app` (`customer` | `partner`), `last_used_at`.
+
+### `app_settings`
+`key varchar(100) PK`, `value json`, `updated_at`. Examples:
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `support_phone: "+91…"`, `slots_enabled: ["09_12","12_15","15_18"]`.
+
+### `analytics_events` (ADR-018)
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint unsigned auto_increment PK | |
+| user_id | char(36) null | Set if logged in |
+| anon_id | varchar(40) | Random id in localStorage (not a fingerprint) |
+| event | varchar(40) | Allow-listed names: `service_viewed`, `booking_step_viewed`, `booking_confirmed`, `booking_abandoned`, `maps_lookup_failed`, `push_enabled`, `install_prompt_shown`, `app_installed`, `payment_started`, `payment_succeeded`, … |
+| props | json | Non-personal only: `{ "step": 2, "service": "ac-repair", "city": "Begusarai", "locale": "en" }` — never phone, name, address or exact coordinates |
+| created_at | datetime(3) | |
+
+Insert only via the `/api/events` route (server, validated against the allow-list, rate-limited). Admin read. Retention 180 days.
+
+### `admin_audit_log`
+`id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction.
+
+### `complaints` (Phase 8)
+`id`, `booking_id`, `raised_by`, `category`, `description`, `status complaint_status` (`open` | `in_progress` | `resolved`), `resolution_note`, `resolved_by`, timestamps.
+
+---
+
+## 3a. Access rules (enforced in `web/lib/data/*`)
+
+The browser never talks to MySQL. Every Server Component, Server Action and route handler goes through `web/lib/data/*` (reads) or `web/lib/services/*` (writes), which take the session from `requireSession()` and check role, ownership and staff permission + city (`hasPermission(perm, city)`, ADR-021) **before** querying. Staff city scope filters bookings by `bookings.city`. Tables not listed are server-only: services write them, staff read them with the matching permission. Each rule has a test (`pnpm test:db`, one case per role).
+
+| Table | Read | Write |
+|---|---|---|
+| `profiles` | Own row. Staff (`customer.view`). Mechanics see a customer's name only through booking-scoped reads (`getBookingForMechanic`) | Own row, except `role` (only `setRole`, once) and `phone` (copied from auth) |
+| `addresses` | Owner. Staff (`customer.view`) | Owner |
+| `service_categories` | Everyone (anon too): active rows. Staff: all | Staff (`catalog.edit`) |
+| `service_areas` / `stores` | Everyone (active rows; areas via `isServiceable`) | Staff (`areas.edit`) |
+| `mechanics` | Own row. Customers: `mechanicPublic` subset, only for their assigned bookings. Staff (`partner.view`) | Own profile fields only (not `status`, `rating_*`, `employment_type`, `store_id`). Everything else via services |
+| `mechanic_documents` | Own documents. Staff (`partner.view`). Files only via `/api/files/{id}` | Mechanic inserts own; staff (`partner.approve`) update status/note |
+| `mechanic_locations` | Staff (live map); dispatch service | `updateMechanicLocation` only |
+| `booking_live_location` | Booking's customer, assigned mechanic, staff (`booking.view`, city) | Assigned mechanic via `updateMechanicLocation`, only while `on_the_way`/`arrived` |
+| `bookings` | Customer: own. Mechanic: `mechanic_id` = them. Staff (`booking.view`, city) | **Service functions only** — no direct insert/update/delete |
+| `booking_otps` | Booking's customer only (to show the code). The mechanic **never** reads it; they verify through `verifyStartOtp` | Service functions only |
+| `booking_offers` | Mechanic: own offers. Staff (`booking.view`) | Service functions only |
+| `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |
+| `booking_photos` / `estimates` / `payments` | Booking parties + staff (`booking.view`; payments also `payment.view`) | Photos: booking's customer/mechanic. Estimates/payments: services only |
+| `notifications` / `push_subscriptions` | Own | Own (mark read; subscribe/unsubscribe) |
+| `analytics_events` | Staff (`reports.view`) | `/api/events` only |
+| `admin_audit_log` | Staff (`audit.view`) | Insert inside admin services only |
+| `files` | By `kind`: see §6 | Upload route only |
+
+## 4. Service functions (`web/lib/services/*`) — the only way to change important state
+
+Common rules for every function:
+- Signature `fn(actor, input)`. `actor` comes from the session, never from the client. `input` is zod-validated.
+- Runs in **one `db.transaction`**: lock the rows it changes with `SELECT … FOR UPDATE` (Drizzle `.for('update')`), validate the state machine (`assertTransition(from, to)`), write, insert the `booking_events` row (and `admin_audit_log` for staff actions), return the updated row.
+- **Lock order:** booking → its child row (offer / estimate / OTP) → mechanic. Always in this order, to avoid deadlocks. On deadlock or lock-wait timeout, retry once.
+- No network calls inside the transaction. Push, SMS and notifications are sent after commit.
+
+| Function (inputs) | Caller | Checks | Locks (`FOR UPDATE`) | Writes (same transaction) |
+|---|---|---|---|---|
+| `setRole(role)` | new user | `profiles.role` is null; role ∈ customer/mechanic (admin is never self-assignable) | profile | `profiles.role`; `mechanics` row (`draft`) for mechanics |
+| `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle (haversine ≤ `radius_km`) | — (read) | — |
+| `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable, category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | `booking_code_counters` row | `bookings` (fee + address snapshot), `booking_otps`, event `created`; then `dispatchNextOffer` |
+| `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking | `bookings` (cancelled, fee, `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location`, event (+ audit) |
+| `rescheduleBooking(bookingId, date, slot)` | customer | Owner; status before `on_the_way`; slot valid | booking | `bookings` date/slot, event |
+| `findNearbyMechanics(lat, lng, categoryId, radiusM)` | system (internal) | Approved, online, has skill, fresh location, within own `service_radius_km`. Bounding box on `mechanic_locations (lat, lng)`, then haversine ≤ radius, ordered by distance then rating | — (read) | — |
+| `dispatchNextOffer(bookingId)` | system / cron | Status `pending`, no open offer, `dispatch_attempts` < max | booking | `booking_offers` (`offered`, `expires_at`), `dispatch_attempts`+1, event `offer_sent` — or admin alert when nobody is left |
+| `respondOffer(offerId, accept)` | mechanic | Own offer, still `offered`, `expires_at` > now, booking still `pending` (first valid accept wins) | booking → offer | Accept: offer `accepted`, booking `assigned` + `mechanic_id` + `assigned_at`. Reject: offer `rejected`, then `dispatchNextOffer`. Event |
+| `adminAssign(bookingId, mechanicId)` / `adminUnassign(bookingId)` | admin (`booking.assign`) | Staff in city; mechanic approved + skilled; status before `inspecting` | booking | `bookings`, open offer → `withdrawn`, delete `booking_live_location` on unassign, event + audit |
+| `setOnline(isOnline)` | mechanic | Status `approved` | mechanic | `mechanics.is_online` |
+| `updateMechanicLocation(lat, lng, heading, accuracy, bookingId?)` | mechanic | Approved + online; plausible coordinates; ≥ 5 s since last post. With `bookingId`: assigned to them and status `on_the_way`/`arrived` | — (upserts) | `mechanic_locations` (at most every 30 s); `booking_live_location` upsert when `bookingId` is given |
+| `startJourney(bookingId)` | mechanic | Assigned to them | booking | assigned → on_the_way, `journey_started_at`, event |
+| `markArrived(bookingId)` | mechanic | Assigned to them | booking | on_the_way → arrived, `arrived_at`, distance from pin in event payload (+ `location_mismatch` flag if far) |
+| `verifyStartOtp(bookingId, otp)` | mechanic | Assigned to them; status `arrived`; `attempts` < 5; constant-time compare | booking → OTP | Wrong: `attempts`+1, event `otp_failed`. Right: `verified_at`, arrived → inspecting, `started_at`, delete `booking_live_location`, event |
+| `submitEstimate(bookingId, items)` | mechanic | Assigned; status `inspecting`; no pending estimate; total computed here; item above the rate-card max → flag `estimate_out_of_range` (not blocked) | booking | `estimates` (`pending`), inspecting → estimate_sent, `flags`, event |
+| `respondEstimate(estimateId, approve)` | customer | Owner; estimate `pending`; booking `estimate_sent` | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise`. Reject: → completed (inspection fee only). Estimate status + `responded_at`, event |
+| `completeJob(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `in_repair`; amount = `total_due_paise` | booking | in_repair → completed, `completed_at`, `payment_status`, `payments` row, `jobs_completed`+1, event |
+| `submitReview(bookingId, rating, tags, comment)` | customer | Owner; booking `completed`; no review yet | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event |
+| `submitMechanicApplication()` | mechanic | Status `draft`; required documents uploaded | mechanic | draft → pending_review; admin notification after commit |
+| `reviewMechanic(mechanicId, approve, reason)` | admin (`partner.approve`) | Status `pending_review` | mechanic | `status`, `rejection_reason`, `reviewed_by/at`, document statuses, audit; notify after commit |
+| `setMechanicStatus(mechanicId, status, reason)` | admin (`partner.suspend`) | Valid transition (suspend/reinstate) | mechanic | `status` (suspend → `is_online` = false), audit |
+| `adminCreateBooking(customerPhone, customerName, address, categoryId, date, slot, issue, source)` | admin (`booking.create_assisted`) | Same as `createBooking` | `booking_code_counters` row | Find or create the customer's Better Auth `user` (`phone_number_verified` = true) + `profiles` row, then the booking as in `createBooking` with `source`/`created_by` — all in one transaction (FR-D-13). Audit |
+| `adminUpsertMechanicProfile(mechanicId, …)` | admin (`partner.onboard_assisted`) | — | mechanic | Profile, skills, documents (FR-D-14), `onboarded_by`, audit |
+| `requestWarrantyRevisit(parentBookingId, issueNote)` | customer | Owner; within the warranty days of `completed_at`; no open re-visit | parent booking | New `pending` booking with `parent_booking_id`, `is_warranty_revisit`, fee 0, awaiting admin approval; event |
+| `reviewWarrantyRevisit(bookingId, approve, reason)` | admin (`booking.assign`) | Pending re-visit | booking | Approve → dispatch (same mechanic offered first); reject → cancelled with reason. Event + audit |
+
+## 5. Live updates (HTTP polling, ADR-030 §6)
+
+No WebSockets on Hostinger. Clients poll route handlers that apply the §3a rules and answer with `Cache-Control: no-store`. Polling pauses while the tab is hidden.
+
+| Was (Realtime channel) | Now | Who |
+|---|---|---|
+| `booking:{id}:loc` | Partner app `POST /api/bookings/{id}/location` every ~10 s while `on_the_way`/`arrived` (→ `updateMechanicLocation`). Customer page `GET` on the same route every ~10 s: `{lat, lng, heading, accuracy, updatedAt}` from `booking_live_location` | Post: assigned mechanic. Get: booking's customer, staff |
+| `booking:{id}` | The same `GET` also returns the booking `status`; other booking screens re-fetch every ~15–30 s. Push/SMS notifications are unchanged | Booking's customer, mechanic, staff |
+| `mechanic:{id}:offers` | Partner app polls `GET /api/partner/offers` every ~10 s while online, plus a push notification for each new offer | That mechanic |
+| `admin:ops` | Admin dashboard polls every ~15 s | Staff (`dashboard.view`) |
+
+Expect ~10 s lag (fine for a technician driving across town).
+
+## 6. Files (`files` table + private folder)
+
+Files live on the hosting disk under `UPLOADS_DIR` (env). This folder is outside `public/` and outside the deployed app folder, so a redeploy doesn't wipe it. They are served only by `GET /api/files/{id}`, which checks the read rule for the file's `kind`.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | Also the file name on disk |
+| owner_id | char(36) → profiles | Uploader |
+| kind | file_kind | Decides the read rule |
+| path | varchar(255) ascii | Relative to `UPLOADS_DIR`, built by the server, never from user input |
+| mime | varchar(100) | Allow-listed; checked from the file bytes, not the client header |
+| size_bytes | int unsigned | |
+| created_at | datetime(3) | |
+
+| Kind | Path | Who writes | Who reads |
+|---|---|---|---|
+| `avatar` | `avatars/{user_id}/{id}.webp` | Owner | Everyone (public cache headers) |
+| `mechanic_doc` | `mechanic-docs/{mechanic_id}/{id}.webp` | Owner mechanic | **Owner + staff (`partner.view`) only**, `private, no-store` |
+| `booking_photo` | `booking-photos/{booking_id}/{id}.webp` | Customer / mechanic of booking | Booking parties + staff |
+| `cms_media` | `site-media/{id}.webp` | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
+
+Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size.
+
+## 7. Scheduled jobs (Hostinger cron → `/api/cron/<job>`)
+
+Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`. Each route checks the secret and works in small batches so it finishes well within the 120 s request limit. Jobs must be safe to run twice (row locks / conditional updates).
+
+| Job | Route | Every | Does |
+|---|---|---|---|
+| `expire_offers` | `/api/cron/expire-offers` | 1 min* | Offers past `expires_at` → expired → `dispatchNextOffer` |
+| `stale_online_mechanics` | `/api/cron/stale-online-mechanics` | 5 min | Set `is_online = false` if no location update in 20 min |
+| `booking_reminders` | `/api/cron/booking-reminders` | 15 min | Slot-start reminders to customer and mechanic |
+| `unassigned_alert` | `/api/cron/unassigned-alert` | 5 min | Pending bookings older than 10 min → admin alert |
+| `purge_location_data` | `/api/cron/purge-location-data` | daily | Delete location-related payloads older than the retention period (see security guide); delete any `booking_live_location` row whose booking is no longer `on_the_way`/`arrived` |
+| `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | Profiles with `deleted_at` older than 30 days → anonymise |
+
+\*Cron can't do the old 15 s schedule, and the minimum interval is unconfirmed (P0-T13). Two safety nets cover the gap. `respondOffer` rejects an offer whose `expires_at` has passed. The booking status poll (§5) also calls `expireOffers(bookingId)` for its own booking when an offer is overdue. So dispatch moves on within ~10 s while someone is watching.
+
+## 8. Admin console & CMS tables
+
+Staff roles (`staff_members`, `role_permissions`), customer CRM fields (`profiles.tags`, `is_blocked`, `customer_notes`), partner quality actions (`mechanic_actions`), CMS (`cms_settings`, `cms_blocks`, `cms_pages`, versions, `cms_faqs`, `cms_testimonials`, `cms_banners`, `cms_city_service_content`, `media_assets`), communication (`message_templates`, `broadcasts`) and `privacy_requests` are specified in **`09-module-admin-console.md §8`**. They follow the conventions above (MySQL types, access rules in `lib/data`, `files` instead of buckets).
+
+Note: from AC-T01 onwards, admin checks use `hasPermission(perm, city)` (`web/lib/auth/`) instead of a plain "is admin" check.
+
+## 9. Seed data (local/staging)
+
+Seeded by a script (`web/db/seed.ts`) against the local MySQL 8.4 Docker database: 6 service categories (with hi/en names and common issues), 6 cities in `service_areas` (Begusarai active), 1 admin, 2 customers, 4 mechanics (2 approved with locations around Begusarai). Development uses the **fixed test OTP** (ADR-030 §5), so no SMS is sent.
+
+---
+
+**Upgrade path (ADR-030 "Moving to Supabase later"):** the schema ports to Postgres (`CHAR(36)` → `uuid`, `DATETIME(3)` UTC → `timestamptz`, `JSON` → `jsonb`, `lat`/`lng` → PostGIS `geography`, generated-column uniques → partial unique indexes). Polling becomes Realtime, and RLS can be added on top of the `lib/data` checks.

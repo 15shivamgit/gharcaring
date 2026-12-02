@@ -1,0 +1,334 @@
+# DECISIONS — Architecture Decision Records
+
+Format: each decision gets an ID, a status, context, the decision, and its consequences. **Never delete** an entry. If a decision changes, add a new ADR that supersedes the old one, and mark the old one `Superseded by ADR-xxx`.
+
+Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` · `Superseded`.
+
+---
+
+## ADR-001 — PWA-first, single codebase (no native apps in v1)
+- **Status:** Accepted · 2026-12-02
+- **Context:** We need a website and mobile apps for customers and mechanics, on a small budget with one developer. Customers in tier-2/3 towns are reluctant to install big apps.
+- **Decision:** Build one responsive web app that is installable as a PWA. The customer app, partner app and admin panel are route groups in the same codebase.
+- **Consequences:** ✅ One codebase, instant updates, no app-store review, SEO for free. ❌ No reliable background GPS; limited iOS features (push only after home-screen install). → Mitigated by ADR-011 and the Phase 9 Capacitor wrapper.
+
+## ADR-002 — Next.js 16 (App Router) + React 19 + TypeScript strict
+- **Status:** Accepted · 2026-12-02
+- **Context:** We need SEO for marketing and city pages, fast first load on cheap phones, and a large ecosystem.
+- **Decision:** Next.js 16 with Server Components by default; Turbopack (the default in v16).
+- **Alternatives considered:**
+  - **SvelteKit** — smaller bundles, but a smaller ecosystem and fewer Supabase/shadcn examples.
+  - **Astro + islands** — great for marketing pages, but awkward for app-like screens.
+  - **Plain Vite SPA** — no SSR/SEO.
+- **Consequences:** The React runtime costs ~100 KB+ gzipped of baseline JS. We control the rest with strict budgets (`guides/04-performance-budget.md`), Server Components and lazy loading.
+
+## ADR-003 — Supabase as the backend
+- **Status:** Superseded by ADR-030 (Hostinger + MySQL for the pilot) · was Accepted 2026-12-02
+- **Context:** We need a relational database (bookings, payments, ledger), auth, realtime, file storage and geo queries without running servers.
+- **Decision:** Supabase (Postgres + PostGIS, Auth, Realtime, Storage, Edge Functions, Cron), Mumbai region.
+- **Alternatives considered:**
+  - **Firebase** — NoSQL is a poor fit for relational, money-handling data; geo queries are weaker; vendor lock-in.
+  - **Custom Node/NestJS + Postgres** — more control, but much more work and ops.
+- **Consequences:** ✅ SQL, RLS, PostGIS, realtime in one place; open source, so we can self-host later. ❌ Business logic in SQL needs discipline: migrations, pgTAP tests.
+
+## ADR-004 — Business rules in Postgres RPC functions + RLS
+- **Status:** Superseded by ADR-030 (rules move to TypeScript service functions + server-side permission checks) · was Accepted 2026-12-02
+- **Decision:** Booking state transitions, dispatch, OTP checks and money calculations are `security definer` SQL functions. Clients can't insert or update core tables directly.
+- **Consequences:** The same rules apply to every client (customer, partner, admin, scripts). Rules are testable with pgTAP. The UI stays thin.
+
+## ADR-005 — Phone OTP via Supabase Send SMS Hook + MSG91
+- **Status:** Partly superseded by ADR-030 (Better Auth phone OTP instead of Supabase Auth; MSG91 + DLT unchanged) · was Accepted 2026-12-02
+- **Context:** Indian users prefer OTP login. India requires DLT-registered templates. Supabase's built-in SMS providers are limited or expensive for India.
+- **Decision:** Supabase Auth phone OTP; the Send SMS Hook calls an Edge Function that sends through MSG91 with a DLT template. Supabase test numbers in development.
+- **Consequences:** DLT registration is on the critical path — start in Phase 0. WhatsApp OTP can be added later as a cheaper channel.
+
+## ADR-006 — Maps: Ola Maps + MapLibre, lazy-loaded, behind a provider interface
+- **Status:** Accepted · 2026-12-02 (owner confirmed: **Ola Maps first, Google Maps later**)
+- **Context:** We need address search, a pin picker, route/ETA, and a live map. Cost and page weight matter.
+- **Decision:**
+  - Ola Maps for tiles, geocoding, autocomplete and directions, rendered with MapLibre GL JS.
+  - MapLibre is loaded only on map screens. Other screens use static map images.
+  - Mechanics navigate with a Google Maps deep link.
+  - All map calls go through `lib/maps/provider.ts`, so we can switch to Google Maps (India pricing: 70K free Essentials requests/month).
+- **Consequences:** ✅ India-focused data, generous free tier, no heavy SDK on most pages. ❌ Ola's data quality in small towns must be verified during Phase 4 (task P4-T01).
+- **Switch-to-Google plan:** a Google implementation of `lib/maps/provider.ts` is added in Phase 9 (P9-E10), or earlier if a trigger is hit. Triggers, measured from `maps_lookup_failed` events:
+  - more than 15% of address searches end in "not found" or a manual pin;
+  - repeated complaints that the map is wrong;
+  - Ola pricing or availability changes.
+  The provider can also be mixed: Ola tiles with Google autocomplete.
+
+## ADR-007 — Live tracking over Supabase Realtime Broadcast (private channels), no location history
+- **Status:** Partly superseded by ADR-030 (HTTP polling instead of Realtime Broadcast; the no-history rule stays) · was Accepted 2026-12-02
+- **Decision:**
+  - GPS points go over private Broadcast channels authorised by RLS.
+  - Only the last-known position is stored (overwritten at most every 60 s).
+  - No location history.
+- **Consequences:** ✅ Low latency, low DB load, strong privacy. ❌ No route replay for disputes; we keep only the arrival distance in `booking_events`.
+
+## ADR-008 — Tailwind CSS v4 + shadcn/ui + design tokens
+- **Status:** Accepted · 2026-12-02
+- **Decision:** Tailwind v4 (CSS-first config with `@theme` tokens) and shadcn/ui components copied into `components/ui`. Brand tokens are defined once (`guides/03-ui-design-system.md`).
+- **Consequences:** No CSS-in-JS runtime. Accessible primitives (Radix). We own and can trim component code.
+
+## ADR-009 — Hindi + English from day 1 (next-intl)
+- **Status:** Accepted · 2026-12-02 (owner confirmed: **default English**)
+- **Decision:**
+  - All strings live in `messages/en.json` and `messages/hi.json`.
+  - Locale is in the URL (`/en/…`, `/hi/…`) for SEO on public pages.
+  - The user's choice is saved in a cookie and in `profiles.preferred_locale`.
+  - **Default: English.** The हिं/EN toggle is always visible in the header.
+  - Browser language detection is **not** used to override the default.
+- **Consequences:** A little extra work per screen, but no costly retrofit later.
+
+## ADR-010 — Payments: cash/UPI **and** online (Razorpay) both at pilot
+- **Status:** Accepted · 2026-12-02 (owner confirmed: **cash and online both**)
+- **Context:** Customers should be able to choose at the pilot. Razorpay KYC needs a live website with policies, a business bank account and business documents, so it takes time.
+- **Decision:**
+  - At job completion the customer can pay by **Cash**, **UPI to the mechanic/company QR**, or **Online (Razorpay Checkout: UPI, cards, netbanking)**.
+  - Phase 7 (payments, ledger, invoices, payouts report) moves **before the pilot**.
+  - Razorpay KYC starts in **Phase 0** (owner task P0-T11).
+  - Automated payouts via Route or RazorpayX stay post-launch (P9-E8). Payouts are recorded manually through the admin payouts screen.
+- **Consequences:**
+  - The pilot starts ~1.5–2 weeks later than in the original plan.
+  - The `mechanic_ledger` is needed from day 1 of the pilot:
+    - cash jobs → the mechanic owes the commission;
+    - online jobs → GharCare owes the mechanic their earning.
+  - The legal pages (L1–L3) must be live before KYC can complete.
+
+## ADR-011 — Separate "GharCare Partner" install for mechanics
+- **Status:** Accepted · 2026-12-02
+- **Decision:** The partner area `/partner` has its own web manifest (name "GharCare Partner", its own icon, `scope` and `start_url` = `/{locale}/partner`), linked from the partner layout. Customers install "GharCare".
+- **Consequences:** Mechanics get a dedicated app icon. Both share one service worker at the root scope.
+
+## ADR-012 — Money in integer paise; times in UTC shown as IST
+- **Status:** Accepted · 2026-12-02
+- **Decision:** All amounts are `int` paise. All timestamps are `timestamptz`, displayed in `Asia/Kolkata`. Helpers live in `lib/utils/money.ts` and `lib/utils/dates.ts`.
+
+## ADR-013 — Hosting in Mumbai: Vercel `bom1` + Supabase `ap-south-1`
+- **Status:** Superseded by ADR-030 (Hostinger Business web hosting, app + MySQL on one plan) · was Accepted 2026-12-02
+- **Decision:** Production compute and database are in Mumbai. Vercel Pro and Supabase Pro are required for commercial production (Vercel Hobby is non-commercial only; Supabase Free pauses inactive projects).
+
+## ADR-014 — Service worker via Serwist (`@serwist/turbopack`)
+- **Status:** Accepted · 2026-12-02
+- **Decision:** Serwist for precaching, runtime caching, the offline fallback and push handling. If the Turbopack integration causes problems, fall back to `@serwist/next` with `next build --webpack` (document this in a new ADR).
+- **Consequences:** Workbox-grade caching without writing a service worker from scratch. The service worker is disabled in `next dev`.
+
+## ADR-015 — pnpm, GitHub, GitHub Actions
+- **Status:** Accepted · 2026-12-02
+- **Decision:** pnpm for packages, GitHub for the repo, GitHub Actions for CI (lint, typecheck, tests, build, Lighthouse CI), Vercel Git integration for deploys.
+
+## ADR-016 — Start-job OTP and customer-approved estimates are mandatory
+- **Status:** Accepted · 2026-12-02
+- **Context:** Trust is the main problem we solve.
+- **Decision:** A job can't start without the customer's 4-digit OTP, and repair can't proceed without an estimate the customer approves in their own account. Admin overrides are audit-logged.
+
+## ADR-017 — Mechanic ID: masked Aadhaar or other govt ID, never full Aadhaar numbers
+- **Status:** Accepted · 2026-12-02 (correction to the first draft of FR-M-02)
+- **Context:** The first draft asked for Aadhaar front/back images. The Aadhaar framework restricts collecting and storing Aadhaar numbers. A leaked Aadhaar copy is high-risk under the DPDP Act.
+- **Decision:**
+  - Accept a **masked Aadhaar** (only the last 4 digits visible — downloadable from the UIDAI portal), or a Voter ID / Driving Licence / PAN.
+  - The UI explains how to download a masked Aadhaar.
+  - Never store a full Aadhaar number in any database column.
+  - Later (P9 / PARKING-LOT): DigiLocker-based verification, so we store only a verification result.
+- **Consequences:** Lower legal and breach risk. Admins verify the photo and name match against the selfie.
+
+## ADR-018 — Lightweight, first-party analytics
+- **Status:** Accepted · 2026-12-02
+- **Context:** We need to know where customers drop out of booking, which sources and services work, and whether Ola Maps fails (ADR-006 triggers). Big analytics SDKs (~50 KB+) would break our JS budget, and they send data to third parties.
+- **Decision:**
+  - **Vercel Web Analytics** for page views (tiny script, no cookies).
+  - **First-party events** sent with `navigator.sendBeacon` to `/api/events` → table `analytics_events`. Events are allow-listed and carry no personal data.
+  - Admin funnel report in Phase 8.
+  - Reconsider PostHog or similar only if we need session replay or experiments (new ADR).
+- **Consequences:** ~1 KB of client code, data stays in our database, DPDP-friendly. Fewer features than a full product-analytics tool.
+
+## ADR-019 — Assisted operations: admins can act on behalf of customers and mechanics
+- **Status:** Accepted · 2026-12-02
+- **Context:** In our towns many customers will call or WhatsApp instead of using the app. Many mechanics will need help uploading documents.
+- **Decision:**
+  - Admins can create bookings for customers (FR-D-13) and onboard mechanics (FR-D-14).
+  - Creating the auth user uses the Supabase Admin API in a server action (service role, server only). Everything else goes through admin RPCs.
+  - Every on-behalf action is audit-logged with the admin id. Bookings store `source` and `created_by`.
+  - Customers without the app get SMS status updates (FR-C-26).
+- **Consequences:** Ops can run the business even with low app adoption. Admin UI and SMS templates need extra work, and SMS costs go up.
+
+## ADR-020 — Rate card lives in the database and doubles as estimate templates
+- **Status:** Accepted · 2026-12-02 (replaces "estimate templates in `lib/estimates/templates.ts`" from the first draft)
+- **Decision:**
+  - `service_categories.rate_card` (jsonb) holds indicative price ranges per common repair.
+  - Customers see it before booking (FR-C-23).
+  - Mechanics pick from it in the estimate builder.
+  - An estimate item above the range max adds the flag `estimate_out_of_range` for admin review. It is not blocked.
+- **Consequences:** One source of truth that admin can edit without a deploy. Price transparency builds trust and reduces disputes.
+
+## ADR-021 — Staff roles with permissions and city scope (RBAC)
+- **Status:** Accepted · 2026-12-02
+- **Context:** One `admin` role is too coarse. Support agents shouldn't change prices, marketing shouldn't see customer data, and city staff should see only their city.
+- **Decision:**
+  - Keep `profiles.role = 'admin'` to mark staff.
+  - Add `staff_members` (staff role + cities) and a seeded `role_permissions` matrix (6 roles: super_admin, ops_manager, ops_agent, field_agent, finance, content_editor).
+  - Every admin RLS policy and RPC checks `has_permission(perm, city)`. The UI hides what isn't allowed.
+  - MFA is required for all staff.
+- **Consequences:** Safer operations as the team grows. Slightly more complex policies, covered by pgTAP tests per role.
+
+## ADR-022 — Built-in structured CMS (in Supabase) instead of a headless CMS
+- **Context:** The owner wants to update the website (home page, banners, FAQs, testimonials, legal pages, SEO, contact details) from the admin dashboard, in English and Hindi, without code.
+- **Status:** Accepted · 2026-12-02
+- **Alternatives considered:**
+  - **Sanity / Contentful / Strapi** — powerful, but a separate login, another vendor and bill, a separate permission system, and data outside our DB.
+  - **Free-form page builder** — risky for design consistency and performance.
+- **Decision:**
+  - Structured content types in Supabase tables (`cms_*`) with draft → preview (Next.js Draft Mode) → publish → version history → rollback.
+  - Pages are rendered on the server and cached with ISR + tag revalidation.
+  - Media goes in a public bucket, auto-optimised to WebP.
+  - The same staff accounts and RBAC (`cms.edit`, `cms.publish`) are used.
+- **Consequences:** ✅ One system, one login, bilingual by design, fast static pages, no extra cost. ❌ New *section types* still need code (by design). Editors get simple forms and Markdown, not a drag-and-drop page builder.
+
+## ADR-023 — Typed settings registry (pattern adopted from Kratavo)
+- **Status:** Accepted · 2026-12-02
+- **Context:** Many business values (contact, fees, warranty, dispatch, SEO defaults, flags, theme) must be editable by staff, validated, and safe on a fresh database. The reference project Kratavo solves this well with a key → zod → default registry.
+- **Decision:**
+  - `lib/settings/registry.ts` defines every key: schema, default, group, en/hi label, input type and permission.
+  - The admin Settings UI is generated from it. Values are stored in `app_settings`.
+  - Cross-field validation, optimistic concurrency and audit run on save. Reads fall back to defaults.
+  - Secrets stay in env.
+- **Consequences:** Adding a setting takes ~2 lines of code. There is one source of truth for validation, and no broken site from a bad value.
+
+## ADR-024 — Theme presets (not free colour pickers) and no arbitrary script injection
+- **Status:** Accepted · 2026-12-02
+- **Context:** The owner wants to control the site's look from admin. Free colour pickers can break contrast (we already fixed failing colours in the prototype). Free script boxes are an XSS and performance risk.
+- **Decision:**
+  - Staff can change logo, favicon, app icon, OG image and pick a **colour preset** from palettes pre-validated for WCAG AA, plus an optional scheduled festive accent.
+  - Tracking is limited to **GA4 / Meta Pixel / Google Ads IDs**, loaded lazily after consent.
+  - New presets or tag types are added in code after review.
+- **Consequences:** The brand can be refreshed without a developer. Accessibility, performance and security budgets stay intact.
+
+## ADR-025 — Built-in i18n (root params + dictionaries) instead of next-intl
+- **Status:** Accepted · 2026-12-02 (during P0-T05; replaces the "next-intl" part of ADR-009 — the language decisions themselves are unchanged)
+- **Context:** The installed Next.js is **16.4.6**, with `cacheComponents` and Partial Prefetching on by default.
+  - Its bundled docs recommend `app/[locale]` + `next/root-params` + server-side dictionaries.
+  - Third-party i18n libraries were not verified against this version.
+- **Decision:**
+  - Translations live in `web/messages/{en,hi}.json`.
+  - Server Components call `getDictionary()` (`lib/i18n/dictionaries.ts`, reads the locale via `next/root-params`).
+  - Client components receive their strings as props.
+  - `fmt()` handles `{placeholders}`.
+  - The locale redirect lives in **`proxy.ts`** — Next 16 renamed `middleware.ts` to `proxy.ts`.
+  - `pnpm i18n:check` and a unit test enforce key parity.
+- **Consequences:** Zero i18n JavaScript in the browser and one less dependency. No ICU plural engine — use `Intl.PluralRules` in a helper when plurals are first needed.
+
+## ADR-026 — Realistic JS budget for Next.js 16.4 (framework baseline measured)
+- **Status:** Accepted · 2026-12-02 (corrects NFR-P-03 and guides/04 §1)
+- **Context:** Measured in P0, from a production build served locally, totals gzipped:
+  - A page with almost no client code (`/en/offline`) ships **~189 KB** of JS. This is React 19.3 + the Next 16.4 router and prefetch runtime.
+  - GharCare's own client code on the home page adds **~3–4 KB**.
+  - The original 150 KB public-page budget is therefore impossible with this framework version.
+- **Decision:**
+  - Budgets now limit **our own client JS on top of the framework baseline**: public pages ≤ +25 KB, app pages ≤ +60 KB, admin ≤ +150 KB, all excluding lazy chunks (maps, charts).
+  - Total first-load JS is tracked as a trend, and must not grow more than 10 KB without an ADR.
+  - **Lighthouse mobile ≥ 90 (public) and Core Web Vitals stay the hard gates.**
+  - The service worker caches the framework chunks after the first visit, so repeat visits don't re-download them.
+- **Consequences:** Honest, enforceable numbers. If Lighthouse shows JS hurting LCP/INP on low-end phones, revisit ADR-002 (e.g. turning off `partialPrefetching`, or lighter alternatives for marketing pages).
+
+## ADR-027 — Supabase CLI v3 conventions
+- **Status:** Superseded by ADR-030 (Supabase is not used in the pilot) · was Accepted 2026-12-02
+- **Decision:**
+  - The local config is `supabase/config.jsonc` (CLI v3 replaced `config.toml`).
+  - API keys use the new names: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (browser-safe, replaces "anon key") and `SUPABASE_SECRET_KEY` (server only, replaces "service role key").
+  - The CLI is run with `npx supabase@latest` (no global install).
+  - Database tests live in `supabase/tests/database/*.test.sql`.
+
+## ADR-028 — Hybrid workforce: own technicians + partner mechanics, with a store (service hub)
+- **Status:** Accepted · 2026-12-02 (owner: "apna store bhi hoga, apne mechanic bhi honge")
+- **Context:** GharCare will run its own store and employ salaried technicians, and still onboard verified partner mechanics.
+- **Decision:**
+  - `mechanics.employment_type` = `in_house` | `partner`.
+  - **In-house:** created by admin (no self-registration), salaried outside the app, no commission, linked to a `store`. Jobs are assigned by dispatch like partners.
+  - **Partner:** self-registration + verification, commission ledger (Phase 7) as before.
+  - **Dispatch:** setting `dispatch.prefer_in_house` (default on). Eligible in-house technicians get a score bonus, so salaried capacity is used first; partners fill the gaps.
+  - A `stores` table (name, address, location, hours, phone, city) acts as the service hub. It is the default start point for in-house technicians, a pickup point for parts, and a walk-in location (`bookings.source = 'walk_in'`).
+  - Spare-parts inventory stays in the PARKING-LOT, but its priority goes up (the store holds stock).
+- **Consequences:** The admin needs a "Technicians" view with a type filter. Earnings/ledger screens show only for partners. Reports split jobs by in-house vs partner (utilisation of salaried staff).
+
+## ADR-029 — Play Store distribution before the pilot (TWA), native partner app later
+- **Status:** Accepted · 2026-12-02 (owner wants the app on the Play Store)
+- **Decision:**
+  - Publish both PWAs to Google Play as **Trusted Web Activities** (Bubblewrap): "GharCare" (customer) and "GharCare Partner".
+  - A TWA opens our website full-screen with no browser bar. Updates ship instantly with the website — no app update needed.
+  - Requirements:
+    - Digital Asset Links file (`/.well-known/assetlinks.json`)
+    - privacy policy URL
+    - Data safety form
+    - app icons and screenshots
+  - **Google Play account type:** prefer an **Organization** account (needs the registered business + a free D-U-N-S number). New **personal** accounts must first run a closed test with a minimum number of testers for about two weeks before production access. Check the current rule in Play Console.
+  - The partner app stays a TWA for the pilot. Phase 9 replaces it with the Capacitor build when background location is needed (same Play listing, new version).
+- **Consequences:** One-time $25 Play fee, ~2–3 days of work (P7-T11), and the Play listing becomes part of the pilot gate.
+
+## ADR-030 — Pilot runs fully on Hostinger web hosting: Next.js (Node.js) + MySQL; Supabase later
+- **Status:** Accepted · 2026-12-02 (owner: "abhi MySQL hi rakhte hain, sab web hosting mein ho jaaye; business badhe to Supabase le lenge")
+- **Context:**
+  - The owner wants one bill and one place for the pilot. The company VPS can't be used.
+  - Hostinger facts (support pages, plan version v6 from 22 Sep 2026; re-check in P0-T13):
+    - Only the **Business/"Unlimited"** web plan (and Cloud) runs Node.js apps, so Next.js needs at least Business. Premium/Single can't run it.
+    - Business/Unlimited limits: 2 CPU cores, 3 GB RAM, 120 processes/threads shared by all sites (one Next.js app uses ~10–11 threads; `www` and the bare domain each run a process), 60 entry processes, 50 GB disk, 600k inodes.
+    - Each request is stopped after **120 s**.
+    - **No inbound WebSockets** (outbound is fine), no always-running workers (queues and timers stop on redeploy), no own ports, no Docker/Redis. Cron jobs are the recommended way to run scheduled work.
+    - Database is **MySQL only**: 3 GB per database, 75 connections per user, 120 s max query time.
+    - Not stated: MySQL/MariaDB server version, backup frequency, cron minimum interval.
+- **Decision:**
+  1. **Hosting:** the Next.js app runs as a Node.js app on Hostinger Business, deployed from GitHub. MySQL is on the same plan.
+  2. **Database access:** Drizzle ORM + `mysql2` connection pool, server-only (`web/lib/db/`).
+     - The schema is TypeScript in `web/lib/db/schema/`.
+     - Migrations are generated by `drizzle-kit` into `web/db/migrations/` and applied with `pnpm db:migrate`. They are reviewed like code.
+  3. **Security model (replaces RLS):**
+     - The browser never talks to the database. Every read and write goes through server code (Server Components, Server Actions, route handlers).
+     - That server code calls the data-access layer `web/lib/data/*`, which checks session, role, city scope and ownership before touching rows.
+     - A query without a permission check is a bug. Code review and tests check for it.
+  4. **Business rules (replaces Postgres RPC):**
+     - Core state changes (booking transitions, dispatch, OTP checks, money) happen only in service functions in `web/lib/services/*`.
+     - Each one runs in a transaction with `SELECT … FOR UPDATE` and validates the state machine.
+     - The audit/booking event row is written in the same transaction.
+     - Nothing else updates those tables.
+  5. **Auth:** Better Auth (an open-source library, not a hosted service) with the phone-number OTP plugin, sessions in MySQL.
+     - `sendOTP` calls MSG91 with a DLT template (ADR-005's SMS part stays).
+     - A fixed test OTP is used in development.
+     - OTP rate limits live in the database.
+  6. **Live tracking (replaces Realtime Broadcast):** HTTP polling.
+     - The partner app POSTs its position every ~10 s, only while the booking is `on_the_way`/`arrived`.
+     - The customer page GETs the position every ~10 s and pauses while the tab is hidden.
+     - Only the latest point per active booking is stored (`booking_live_location`). It is deleted when the job ends, so ADR-007's no-history rule is kept.
+     - Expect ~10 s lag, which is fine for a technician driving across town.
+  7. **Geo:** `lat`/`lng` are `DECIMAL(9,6)` columns. Nearest technician = bounding-box filter (indexed) + haversine distance in SQL. That is enough for tens or hundreds of technicians.
+  8. **Files:** kept on the hosting disk in a private folder outside `public/`, served only through an authorised route handler.
+     - Images are compressed in the browser before upload.
+     - ID documents are never public.
+  9. **Scheduled jobs (replaces pg_cron):**
+     - Hostinger cron calls `/api/cron/<job>` with a secret header.
+     - Jobs must finish well within 120 s, so they process in small batches.
+  10. **Local development:**
+      - MySQL 8.4 runs in Docker (`docker compose up -d` at the repo root).
+      - SQL stays portable between MySQL 8 and MariaDB 10.11+ until P0-T13 confirms the server version with `SELECT VERSION()`.
+      - DB integration tests use Vitest (`pnpm test:db`, replacing pgTAP).
+  11. **Unchanged:** money in integer paise (ADR-012). Times are stored in UTC (the connection time zone is set to `+00:00`) and shown in IST.
+- **Moving to Supabase later:**
+  - **Triggers:**
+    - many simultaneous live trackings
+    - 503s from the process limit
+    - the database nearing 3 GB
+    - the need for instant realtime
+    - more than one developer
+  - **Why it's manageable:** all database access is in `lib/db`, `lib/data` and `lib/services`, so the move stays contained.
+  - **Steps:**
+    - port the schema to Postgres
+    - export and import the data
+    - switch tracking to Realtime
+    - optionally add RLS
+  - **Rough effort:** 2–4 weeks.
+- **Consequences:**
+  - ✅ One plan, one bill, no extra database cost; MySQL is familiar and has a large ecosystem.
+  - ❌ More code we own: auth, permission checks and tracking.
+  - ❌ No RLS safety net: one missed check = a data leak.
+  - ❌ Polling is less smooth and makes more requests.
+  - ❌ Shared-plan limits apply: processes, RAM, 3 GB database.
+  - ❌ Backups depend on Hostinger. We add our own weekly export via cron (P0-T13 confirms the backup policy).
+- **Supersedes:** ADR-003, ADR-004, ADR-013, ADR-027; parts of ADR-005 and ADR-007. ADR-022's CMS tables now live in MySQL.

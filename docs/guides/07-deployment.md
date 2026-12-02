@@ -1,0 +1,89 @@
+# 07 — Deployment & Environments
+
+> Per ADR-030 the pilot runs entirely on **Hostinger Business** web hosting: the Next.js app as a Node.js app deployed from GitHub, MySQL on the same plan. Items marked **(P0-T13)** are confirmed by the Hostinger spike.
+
+## 1. Environments
+
+| Env | Web | Database | Branch | Who uses it |
+|---|---|---|---|---|
+| Local | `pnpm dev` | MySQL 8.4 in Docker (`pnpm db:up`) | any | Developer |
+| Staging | Hostinger Node.js app on `staging.<domain>` | MySQL DB `gharcare_staging` (hPanel) | `main` | Developer, testers, pilot rehearsals |
+| Production | Hostinger Node.js app on `<domain>` + `www` | MySQL DB `gharcare_prod` (hPanel) | `production` (until Phase 8 go-live, then `main` → prod after staging check) | Real users |
+
+There are no per-PR preview deployments. Test locally (incl. phone via tunnel) and on staging.
+
+## 2. One-time setup (hPanel)
+
+### MySQL (for each of staging / prod)
+1. hPanel → Databases → create the database + user. Save the password in a password manager.
+2. If allowed, create two users: an **app user** (SELECT/INSERT/UPDATE/DELETE only) and a **migration user** (DDL). Otherwise one user. **(P0-T13)**
+3. Run `SELECT VERSION()` and record it. The local Docker image (`mysql:8.4`) is pinned to match (MariaDB if that's what Hostinger runs). **(P0-T13)**
+4. Remote MySQL access: allow the IPs that run migrations (developer machine / CI) if Hostinger supports it. **(P0-T13)**
+
+### Node.js app (for each of staging / prod)
+1. hPanel → Websites → add a **Node.js app** from the GitHub repo. Root/app directory: `web`. Node 24. Build `pnpm build`, start `pnpm start`.
+2. Branch: `main` for staging, `production` for prod. Auto-deploy on push.
+3. Env vars in hPanel (see `01-getting-started.md §3`): `DATABASE_URL` (the hPanel DB, app user), `BETTER_AUTH_SECRET`/`BETTER_AUTH_URL`, `UPLOADS_DIR`, `CRON_SECRET`, MSG91, Razorpay, VAPID, Sentry. Production values differ from staging values.
+4. Domains: `<domain>` + `www` (prod), `staging.<domain>` (staging). Each domain runs its own process and counts against the 120-process limit **(P0-T13 measures this)**. HTTPS via the free SSL in hPanel.
+5. Private upload folder outside `public/` (e.g. `~/gharcare-files/<env>/`), path set in `UPLOADS_DIR`. Not inside the deploy directory, so redeploys don't wipe it.
+6. Add the Sentry integration (DSN + auth token for source maps).
+
+### Cron jobs (hPanel → Advanced → Cron Jobs)
+- Each job calls `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`.
+- Jobs: `expire-offers`, `unassigned-alert`, `purge` (retention, daily), `db-backup` (weekly), others as tasks add them.
+- Each run must finish well within **120 s**; jobs work in small batches. Minimum interval is **(P0-T13)**.
+
+### DNS & domain
+- Point the apex and `www` to Hostinger (or use Hostinger nameservers). HTTPS is automatic once SSL is issued.
+- Add SPF/DKIM if sending email later.
+
+## 3. Release process
+
+1. Merge PRs into `main` → CI passes → Hostinger auto-deploys `main` to staging.
+2. Database migrations, **before** the code that needs them:
+   - Preferred: `pnpm db:migrate` with `DATABASE_URL` pointing at the staging/prod DB (migration user), from a GitHub Actions workflow (`deploy-db`, manual approval for prod) or the developer machine — needs remote MySQL access.
+   - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
+3. Smoke-test staging (checklist §5).
+4. Promote to production: fast-forward `production` to the tested `main` commit (prod DB migrated first).
+5. Watch Sentry and the Web Vitals report for 30 min.
+
+**Migration rule:** migrations must be **backward compatible** with the currently deployed web version (add columns as nullable first, backfill, then enforce in a later migration). This keeps deploys safe even though code and schema don't switch at the same instant.
+
+## 4. Rollback
+
+- **Web:** hPanel → redeploy the previous commit, or reset the `production` branch to the last good commit and push.
+- **Database:** never "down-migrate" in production. Write a forward fix migration. For data disasters, restore a backup into a new database first, verify, then switch `DATABASE_URL`.
+- **Service worker:** each build is versioned. If a bad SW ships, deploy a fix — Serwist's `skipWaiting` + `clientsClaim` update clients on the next load.
+
+## 5. Smoke test checklist (staging and after each prod deploy)
+
+- [ ] Home page loads; Lighthouse mobile ≥ 90
+- [ ] Login with OTP (test number on staging, real number on prod)
+- [ ] Create a booking → visible in admin
+- [ ] Partner: go online / offline
+- [ ] Push notification received (once Phase 6 is shipped)
+- [ ] Map loads on the address picker (once Phase 4 is shipped)
+- [ ] No new Sentry errors
+
+## 6. Monitoring & alerts
+
+| What | Tool | Alert to |
+|---|---|---|
+| App errors | Sentry (new issue, error spike) | Email + phone (Sentry app) |
+| Web Vitals regressions | `web-vitals` beacon → admin report | Weekly review |
+| Plan limits (CPU, RAM, processes, entry processes, 503s) | hPanel resource usage | Weekly review; act at 80% (ADR-030 Supabase triggers) |
+| DB size (3 GB limit), slow queries | hPanel / `information_schema` query in an admin report | Monthly review; alert at 2.4 GB |
+| Unassigned bookings > 10 min | In-app admin alert + push to ops (from the `unassigned-alert` cron) | Ops phone |
+| Uptime | Free uptime monitor (e.g. Better Stack / UptimeRobot) on `/api/health` | Ops phone |
+
+## 7. Backups & data safety
+
+- Hostinger's own backups (frequency/retention per plan **(P0-T13)**). Test a restore **once before launch** (task P8-T09).
+- Weekly own export: `db-backup` cron runs `mysqldump` (or an app-level export if `mysqldump` isn't available), gzips it into the private folder, keeps 4 weeks, and a copy is pulled off the server (GitHub Actions scheduled job or manual download). **(P0-T13)**
+- Uploaded files: mechanic documents are re-uploadable; booking photos are non-critical. Include the private upload folder in Hostinger's backup.
+
+## 8. Cost control
+
+- One Hostinger Business plan covers app + DB. Usage alerts on for Ola Maps, MSG91, Razorpay.
+- Restrict map API keys by domain and set daily quotas in the provider console.
+- Review at the end of each month: plan resource usage, DB size, Maps calls, SMS count. If limits are close, see the "Moving to Supabase later" triggers in ADR-030.

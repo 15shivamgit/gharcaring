@@ -1,0 +1,6 @@
+# Keep LF in the repo on every OS (Windows checkouts included)
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.ico binary
+*.bat text eol=crlf

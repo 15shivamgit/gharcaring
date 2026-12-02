@@ -1,0 +1,30 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = 3200;
+// Locally we use the installed Chrome; CI installs Playwright's Chromium.
+const channel = process.env.CI ? undefined : "chrome";
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+  // Low-end CI runners / busy dev machines need more than the 5 s default.
+  expect: { timeout: 10_000 },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "mobile", use: { ...devices["Pixel 7"], channel } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel } },
+  ],
+  // Tests run against the production build (service worker on, like real users).
+  webServer: {
+    command: `pnpm start -p ${PORT}`,
+    url: `http://localhost:${PORT}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

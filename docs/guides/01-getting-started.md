@@ -1,0 +1,93 @@
+# 01 — Getting Started (local development)
+
+> Stack per ADR-030: Next.js (Node.js) + MySQL 8.4, accessed through Drizzle ORM. Locally MySQL runs in Docker; in production both run on Hostinger Business.
+
+## 1. Prerequisites (Windows 11 / macOS / Linux)
+
+| Tool | Version | Install |
+|---|---|---|
+| Git | latest | https://git-scm.com |
+| Node.js | **24 LTS** | https://nodejs.org (or `nvm-windows` / `fnm`) |
+| pnpm | 10+ | `corepack enable` then `corepack prepare pnpm@latest --activate` |
+| Docker Desktop | latest (WSL 2 backend on Windows) | Runs local MySQL (`docker-compose.yml` at the repo root) |
+| VS Code extensions | — | ESLint, Prettier, Tailwind CSS IntelliSense, a MySQL client (optional), i18n Ally (optional) |
+
+## 2. First-time setup
+
+```bash
+git clone <repo-url> gharCare
+cd gharCare/web
+cp .env.example .env.local       # DATABASE_URL is already filled for local Docker
+pnpm install
+pnpm db:up                       # starts MySQL 8.4 in Docker (service `db`, host port 3307)
+pnpm db:migrate                  # applies web/db/migrations/
+pnpm dev                         # http://localhost:3000
+```
+
+Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local only, never used anywhere else). `pnpm db:studio` opens Drizzle Studio to browse the data.
+
+## 3. Environment variables (`web/.env.local`)
+
+| Variable | Where it is used | Example / source |
+|---|---|---|
+| `DATABASE_URL` | **Server only** (`lib/db/client.ts`) | `mysql://gharcare:gharcare@localhost:3307/gharcare` — never prefix with `NEXT_PUBLIC_` |
+| `NEXT_PUBLIC_SITE_URL` | Links, manifest | `http://localhost:3000` |
+| `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | **Server only** — sessions (Phase 1) | random 32+ chars / the site URL |
+| `UPLOADS_DIR` | **Server only** — private upload folder outside `public/` (Phase 1+) | e.g. `../.uploads` locally (git-ignored) |
+| `NEXT_PUBLIC_OLA_MAPS_API_KEY` | Maps (Phase 4) | Ola Maps console — restrict by HTTP referrer |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push (Phase 6) | `pnpm dlx web-push generate-vapid-keys`; subject `mailto:support@<domain>` |
+| `CRON_SECRET` | Header checked by `/api/cron/<job>` (Hostinger cron) | random 32+ chars |
+| `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | **Server only** — Better Auth `sendOTP` (Phase 1) | MSG91 dashboard; not needed locally (test OTP) |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7) | Razorpay dashboard (test mode locally) |
+| `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | Monitoring | Sentry project |
+
+`.env.example` is committed with empty values (except the local `DATABASE_URL`). `.env.local` is git-ignored.
+
+## 4. Logging in locally (no SMS)
+
+In development, Better Auth's phone OTP plugin does not send SMS: every number accepts the fixed test OTP `123456` (set up in Phase 1). The dev seed creates these users with their roles:
+
+| Phone | Role |
+|---|---|
+| `9999900001` | admin |
+| `9999900002` | customer |
+| `9999900003` | mechanic (approved) |
+
+Log in with `9999900002` and OTP `123456`.
+
+## 5. Common scripts (`web/package.json`)
+
+| Command | Does |
+|---|---|
+| `pnpm dev` | Dev server (Turbopack). The service worker is disabled in dev |
+| `pnpm build && pnpm start` | Production build locally (service worker active — use this to test PWA/offline) |
+| `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |
+| `pnpm test` | Vitest unit tests |
+| `pnpm test:e2e` | Playwright (starts the app automatically) |
+| `pnpm db:up` / `pnpm db:down` | Start / stop local MySQL (`docker compose up -d db` / `down`) |
+| `pnpm db:generate` | `drizzle-kit generate` — writes a migration in `db/migrations/` from changes in `lib/db/schema/` |
+| `pnpm db:migrate` | `drizzle-kit migrate` — applies pending migrations to `DATABASE_URL` |
+| `pnpm db:studio` | Drizzle Studio (browse/edit local data) |
+| `pnpm test:db` | Vitest DB integration tests (`tests/db/`) — needs `pnpm db:up` |
+
+## 6. Testing on a real phone (same Wi-Fi)
+
+1. `pnpm build && pnpm start -- -H 0.0.0.0`
+2. Find your PC's IP (`ipconfig` → IPv4, e.g. `192.168.1.5`). Open `http://192.168.1.5:3000` on the phone.
+3. ⚠️ Over plain `http://` on a LAN IP, the **service worker, install, geolocation and push are blocked**: browsers require HTTPS or localhost. For full PWA testing use either:
+   - **USB port forwarding** (Android): `chrome://inspect` → Port forwarding `3000 → localhost:3000`, then open `http://localhost:3000` on the phone; or
+   - **An HTTPS tunnel** (e.g. `cloudflared tunnel --url http://localhost:3000`); or
+   - **The staging site** on Hostinger (`staging.<domain>`, see `07-deployment.md`).
+4. With USB forwarding or a tunnel, the phone talks to your PC's Next.js server, which talks to local MySQL — nothing else to expose.
+
+## 7. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `pnpm db:up` fails on Windows | Make sure Docker Desktop is running with the WSL 2 backend. Restart Docker. Run the terminal as a normal user (not admin) |
+| Port 3307 in use | Stop the other MySQL, or change the host port in `docker-compose.yml` **and** `DATABASE_URL` |
+| `ECONNREFUSED` / `ER_ACCESS_DENIED` from the app | `pnpm db:up` not run, or `DATABASE_URL` in `.env.local` doesn't match `docker-compose.yml` |
+| Schema change not in the DB | `pnpm db:generate` then `pnpm db:migrate` |
+| Want a clean local DB | `pnpm db:down`, remove the volume (`docker compose down -v` at the repo root), then `pnpm db:up && pnpm db:migrate` |
+| PWA changes not showing | DevTools → Application → Service Workers → "Update on reload", or unregister. Remember the SW is only active in `pnpm start` |
+| Geolocation not working on phone | Needs HTTPS/localhost (see §6) and location permission |

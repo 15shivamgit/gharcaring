@@ -1,0 +1,232 @@
+# 08 — Screens & User Flows
+
+Mobile-first (designed at 360×800, the most common Android size). The desktop layout uses the same components with wider containers. Visual rules are in `guides/03-ui-design-system.md`.
+
+---
+
+## 1. Screen inventory
+
+### 1.1 Public / marketing (SSG, SEO)
+| Route | Screen | Key elements |
+|---|---|---|
+| `/` | Home | Hero (headline, "Book a service" CTA), service grid, how it works (4 steps), trust badges (Verified technicians · Price before repair · OTP-secured visit), cities served, testimonials (later), footer |
+| `/services/[slug]` | Service page | What's included, common issues, inspection fee, FAQ, "Book now" |
+| `/[city]/[service]` | City landing (Phase 8) | Local SEO copy, JSON-LD, "Book in {city}" |
+| `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy`, `/partner-terms` | Static pages | |
+| `/become-a-partner` | Partner landing | Benefits, earnings example, "Register" CTA → login as mechanic |
+| `/offline` | Offline fallback | Illustration, "Internet nahi hai", retry |
+| `/track` | Track booking (no login) | Booking code + phone → status, slot, technician first name, ETA band (FR-C-27) |
+| `/contact` | Contact | Contact form (→ leads), call/WhatsApp buttons, support hours, address, grievance officer, map link |
+| *(global)* | Site chrome | Announcement bar, header menu, footer menus + business/grievance block, **floating WhatsApp button**, consent banner (only if tracking tags are set), popups — all admin-controlled (`09 §7.6`) |
+| *(widget)* | "Do we serve my area?" | Pincode input on home and service pages (FR-A-12) |
+
+### 1.2 Auth
+| Route | Screen |
+|---|---|
+| `/login` | Phone number input (+91 fixed prefix, numeric keypad) → "Send OTP" |
+| `/login/verify` | 6-box OTP input (auto-read via WebOTP API on Android Chrome), resend timer 30 s, change number |
+| `/login/role` | First time only: two big cards — "Mujhe service chahiye" / "Main technician hoon" |
+| `/login/profile` | Name (+ consent checkbox with privacy notice link, hi/en) |
+
+### 1.3 Customer app (`/app`) — bottom nav: **Home · Bookings · Alerts · Profile**
+| Route | Screen | Key elements |
+|---|---|---|
+| `/app` | Home | Greeting, address chip (tap to change), service grid, active booking card (if any) pinned on top |
+| `/app/book/[service]` | Book — Step 1: Problem | Service header + fee, issue quick-pick chips, note, add photos |
+| `/app/book/[service]/address` | Step 2: Address | Saved addresses (radio), "+ Add new" → address form with map pin |
+| `/app/book/[service]/slot` | Step 3: Slot & review | Date pills (next 7 days), slot cards, summary, fee note, **Confirm booking** |
+| `/app/bookings` | My bookings | Tabs: Active / Past. Cards with status chip |
+| `/app/bookings/[id]` | Booking detail | Status timeline, mechanic card, **Start OTP** (big digits), live map (when on the way, refreshed every ~10 s), estimate card (approve/reject), payment summary, help, cancel/reschedule. Status refreshes by push + polling while open |
+| `/app/bookings/[id]/review` | Rate | Stars, tags, comment |
+| `/app/addresses` | Addresses | List, edit, delete, set default |
+| `/app/addresses/new` | Address form | Map pin picker (Phase 4), fields |
+| `/app/notifications` | Alerts | List, unread dot |
+| `/app/profile` | Profile | Name, phone, language toggle, notifications toggle, help, privacy, sign out, delete account |
+
+### 1.4 Partner app (`/partner`) — bottom nav: **Home · Jobs · Earnings · Profile**
+| Route | Screen | Key elements |
+|---|---|---|
+| `/partner/onboarding` | Registration wizard | 1 Personal → 2 Skills & area → 3 Documents → 4 Payout → Submit |
+| `/partner/status` | Application status | Pending / Rejected (reason + edit) / Suspended |
+| `/partner` | Home | Big **Online/Offline** switch, today's summary (jobs, earnings), next job card, incoming offer modal (push + offer poll every ~10 s while open) |
+| `/partner/offer/[id]` | Offer (full-screen modal) | Service, area, distance, slot, fee, countdown ring, **Accept** / Reject |
+| `/partner/jobs` | Jobs | Today / Upcoming / Completed |
+| `/partner/jobs/[id]` | Job detail | Customer name, address, call, map + navigate, **one primary action button** for the current step, issue + photos, estimate builder |
+| `/partner/jobs/[id]/estimate` | Estimate builder | Template items, add custom, total, send |
+| `/partner/earnings` | Earnings (Phase 7) | Today / week / month, list, pending payout |
+| `/partner/profile` | Profile | Photo, skills, area, documents, payout, language, ratings & reviews, help |
+
+### 1.5 Admin (`/admin`) — sidebar on desktop, drawer on mobile
+
+> The **complete admin information architecture, dashboard wireframes, staff roles and website CMS screens** are in `09-module-admin-console.md`. The table below lists only the core operational screens.
+
+Also added on 2026-12-02:
+- `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
+- `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14)
+- `/admin/dispatch` — dispatch queue
+- `/admin/customers` — customers (CRM-lite)
+- `/admin/website/*` — CMS
+- `/admin/reports/*` — insights
+- `/admin/staff` — staff & roles
+
+Customer- and partner-side additions:
+- Rate card on service pages and booking step 1 (FR-C-23)
+- Featured seasonal strip on home (FR-C-24)
+- "Request free re-visit" on completed bookings (FR-C-25)
+- Partner first-launch language picker (FR-M-17)
+| Route | Screen |
+|---|---|
+| `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity |
+| `/admin/bookings` | Table with filters, search, status chips, quick assign |
+| `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
+| `/admin/partners` | Tabs: Applications / Approved / Suspended. Table |
+| `/admin/partners/[id]` | Profile, documents viewer, approve/reject/suspend, jobs, ratings |
+| `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s |
+| `/admin/services` | CRUD service categories |
+| `/admin/areas` | Service areas (map circle editor, Phase 4) |
+| `/admin/settings` | `app_settings` form |
+| `/admin/payouts` | Phase 7 |
+| `/admin/complaints` | Phase 8 |
+
+---
+
+## 2. Key wireframes (mobile)
+
+### Customer — Home
+```
+┌────────────────────────────────┐
+│ ⌂✓ GharCare        हिं/EN  🔔  │
+│ 📍 Home · Ward 12, Begusarai ▾ │
+├────────────────────────────────┤
+│ ┌────────────────────────────┐ │  ← active booking card (only if any)
+│ │ AC Repair · On the way 🛵  │ │
+│ │ Amit K. · ~12 min    Track›│ │
+│ └────────────────────────────┘ │
+│ Kya theek karwana hai?         │
+│ ┌──────┐ ┌──────┐ ┌──────┐     │
+│ │ ❄️   │ │ 🧊   │ │ 💧   │     │
+│ │AC    │ │Fridge│ │RO    │     │
+│ │₹199  │ │₹149  │ │₹99   │     │
+│ └──────┘ └──────┘ └──────┘     │
+│ ┌──────┐ ┌──────┐ ┌──────┐     │
+│ │Geyser│ │Induct│ │Washng│     │
+│ └──────┘ └──────┘ └──────┘     │
+│ ✓ Verified  ✓ Price first  ✓ OTP│
+├────────────────────────────────┤
+│  🏠Home  📋Bookings 🔔Alerts 👤 │
+└────────────────────────────────┘
+```
+
+### Customer — Book step 3 (slot & review)
+```
+┌────────────────────────────────┐
+│ ←  Book AC Repair      Step 3/3│
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │
+│ Date                           │
+│ [Aaj 2] [Kal 3] [Thu 4] [Fri 5]│
+│ Time                           │
+│ ┌──────────┐ ┌──────────┐      │
+│ │ 9 – 12   │ │ 12 – 3 ✓ │      │
+│ └──────────┘ └──────────┘      │
+│ ┌──────────┐                   │
+│ │ 3 – 6    │                   │
+│ └──────────┘                   │
+│ ── Summary ──────────────────  │
+│ Not cooling · Home, Ward 12    │
+│ Inspection fee          ₹199   │
+│ ⓘ Repair cost extra, only after│
+│   your approval                │
+├────────────────────────────────┤
+│ [      Confirm booking  ₹199  ]│  ← sticky bottom CTA (orange)
+└────────────────────────────────┘
+```
+
+### Customer — Booking detail (on the way)
+```
+┌────────────────────────────────┐
+│ ←  GC2612-00042                │
+│ ┌────────────────────────────┐ │
+│ │        [  MAP  ]           │ │  ← lazy-loaded MapLibre
+│ │   🛵 ·····→ 🏠             │ │
+│ └────────────────────────────┘ │
+│ On the way · ~12 min · 3.4 km  │
+│ ┌────────────────────────────┐ │
+│ │ 👤 Amit Kumar  ★4.8 · 212  │ │
+│ │ AC, Fridge expert   [📞]   │ │
+│ └────────────────────────────┘ │
+│ Start code (share on arrival)  │
+│        4  8  2  1              │
+│ ● Booked  ● Assigned  ◉ On way │
+│ ○ Arrived ○ Inspection ○ Done  │
+│ Need help?   Cancel (₹49 fee)  │
+└────────────────────────────────┘
+```
+
+### Partner — Job detail (one big action)
+```
+┌────────────────────────────────┐
+│ ←  AC Repair · 12–3 PM         │
+│ Sunita Devi            [📞]    │
+│ Ward 12, near Durga Mandir     │
+│ [ Static map preview ] Navigate│
+│ Problem: Not cooling, noise    │
+│ 📷 📷                          │
+│                                │
+│                                │
+├────────────────────────────────┤
+│ [   ▶  START JOURNEY          ]│  ← changes per step:
+└────────────────────────────────┘    Start journey → I've arrived →
+                                      Enter OTP → Send estimate → Complete
+```
+
+### Partner — Offer
+```
+┌────────────────────────────────┐
+│        New job request          │
+│            ( 74s )              │  ← countdown ring
+│  ❄️  AC Repair                  │
+│  📍 Ward 12 · 2.1 km away       │
+│  🕐 Today 12–3 PM               │
+│  💰 Inspection ₹199 + repair    │
+│                                 │
+│ [ Reject ]   [   ACCEPT      ]  │
+└────────────────────────────────┘
+```
+
+---
+
+## 3. User flows
+
+### F1 — First booking (new customer)
+`Home (logged out) → tap AC Repair → Login (phone) → OTP → Role auto-set to customer (came from booking) → Name + consent → Step 1 Problem → Step 2 Add address (pin) → Step 3 Slot → Confirm → Booking detail ("Finding technician…") → push: Assigned → OTP visible → push: On the way → live map → push: Arrived → share OTP → push: Estimate → Approve → push: Completed → pay cash/UPI → Rate`
+
+Target: **under 60 seconds** from Step 1 to Confirm, for a returning customer with a saved address.
+
+### F2 — Mechanic onboarding
+`/become-a-partner → Login → role mechanic → Wizard (personal → skills & area → documents → payout) → Submit → Status: Pending → (admin approves) → push: Approved → Partner home → Go online`
+
+### F3 — Mechanic job
+`Online → offer modal (sound + vibration) → Accept → Job detail → Start journey (location permission check, wake lock) → in-app route → I've arrived → Enter OTP → Inspect → Estimate builder → Send → (customer approves) → Repair → Complete (cash/UPI collected) → Earnings updated`
+
+### F4 — Admin daily ops
+`Dashboard → unassigned alert → booking detail → assign mechanic → monitor live map → handle complaint → approve new partner applications`
+
+### F5 — Edge flows
+- Outside area → "Not available yet" + notify-me.
+- No technician found → ops calls the customer.
+- Wrong OTP × 5 → locked → mechanic calls support → admin force-start.
+- Customer rejects estimate → completes with inspection fee only.
+- Offline → cached booking detail with OTP still visible. Actions disabled with a message.
+
+### Live updates (ADR-030)
+There are no WebSockets on our hosting. Open screens poll while visible (status ~10–15 s, tracking ~10 s, admin badges 30 s) and pause when the tab is hidden; push notifications cover closed screens. A small "Updated 10 s ago" hint is shown where freshness matters (tracking, dispatch queue).
+
+---
+
+## 4. Microcopy principles (hi/en)
+
+- Short, friendly, respectful ("aap"). Example: **"Technician raste mein hain — lagbhag 12 min"**.
+- Prices always use the `₹` prefix, no decimals unless needed (₹199, not ₹199.00).
+- Always say what happens next: "Booking ho gayi! Hum 10 minute mein technician confirm karenge."
+- Errors tell the user how to fix the problem: "Mobile number 10 digit ka hona chahiye", not "Invalid input".
+- Hindi strings are written natively (not machine-translated word by word), in Devanagari. A Hinglish tone is fine for button labels where clearer (e.g. "OTP bhejein").

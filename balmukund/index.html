@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b69">
+  <meta name="description" content="GharCare home appliance repair and service booking.">
+  <title>GharCare — Your Home, Our Responsibility</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="GharCare home">
+      <span class="brandmark">⌂<b>✓</b></span>
+      <span><strong>GharCare</strong><small>Your Home, Our Responsibility</small></span>
+    </a>
+    <button id="installBtn" class="btn btn-light hidden">Install App</button>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">TRUSTED HOME APPLIANCE SERVICES</p>
+        <h1>Repairs made easy.<br><span>Care you can trust.</span></h1>
+        <p>Book a verified local technician for your home appliances.</p>
+        <a class="btn btn-orange" href="#booking">Book a Service</a>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="house">⌂</div><div class="tool">🔧</div><div class="tick">✓</div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><div><p class="eyebrow">OUR SERVICES</p><h2>What needs fixing?</h2></div><span class="muted">Choose a service</span></div>
+      <div id="serviceGrid" class="service-grid"></div>
+    </section>
+
+    <section id="booking" class="section booking-layout">
+      <div>
+        <p class="eyebrow">QUICK BOOKING</p><h2>Book your technician</h2>
+        <p class="muted">Share a few details. Our team will confirm availability before dispatch.</p>
+        <form id="bookingForm" class="panel form-grid">
+          <label>Full name<input name="name" required minlength="2" placeholder="Your name"></label>
+          <label>Mobile number<input name="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number"></label>
+          <label>City
+            <select name="city" required>
+              <option value="Begusarai">Begusarai</option><option>Patna</option><option>Samastipur</option>
+              <option>Khagaria</option><option>Muzaffarpur</option><option>Darbhanga</option><option>Other</option>
+            </select>
+          </label>
+          <label>Service address<textarea name="address" required rows="2" placeholder="House, street, area and landmark"></textarea></label>
+          <label>Preferred date<input name="date" id="dateInput" type="date" required></label>
+          <label>Preferred time
+            <select name="time"><option>Any time</option><option>9 AM – 12 PM</option><option>12 PM – 3 PM</option><option>3 PM – 6 PM</option></select>
+          </label>
+          <label class="full">Appliance issue<textarea name="issue" rows="3" placeholder="Describe the problem (optional)"></textarea></label>
+          <div class="estimate full"><span>Selected service: <b id="selectedServiceLabel">AC Repair</b></span><span>Inspection fee: <b id="selectedFee">₹199</b></span></div>
+          <p class="tiny full">Inspection fee is indicative and will be confirmed before booking. Repair, parts and additional labour may cost extra after your approval.</p>
+          <button class="btn btn-primary full" type="submit">Submit Booking Request</button>
+        </form>
+        <div id="bookingResult" class="notice hidden" role="status"></div>
+      </div>
+      <aside class="side-card">
+        <h3>How it works</h3>
+        <ol><li><b>Book</b><span>Choose appliance and share details.</span></li><li><b>Confirmation</b><span>Our team confirms your request.</span></li><li><b>Technician visit</b><span>Technician inspects and shares estimate.</span></li><li><b>Repair & feedback</b><span>Work starts after your approval.</span></li></ol>
+        <div class="trust-note">✓ No repair begins without your estimate approval.</div>
+      </aside>
+    </section>
+
+    <section class="section" id="myBookings">
+      <div class="section-head"><div><p class="eyebrow">YOUR REQUESTS</p><h2>My bookings</h2></div><button id="refreshBookings" class="btn btn-light">Refresh</button></div>
+      <div id="customerBookings" class="booking-list"><p class="muted">Bookings made on this device will appear here.</p></div>
+    </section>
+
+    <section class="section admin-section">
+      <div class="section-head"><div><p class="eyebrow">OPERATIONS</p><h2>Demo management panel</h2></div><span class="demo-pill">DEMO DATA</span></div>
+      <div class="tabs"><button class="tab active" data-tab="admin">Admin</button><button class="tab" data-tab="technicians">Technicians</button></div>
+      <div id="adminView"></div>
+      <div id="techView" class="hidden"></div>
+      <p class="tiny">This management area is a local prototype, not a secure live admin system. Do not enter real customer or payment data until authentication and a server database are connected.</p>
+    </section>
+  </main>
+
+  <footer><strong>GharCare</strong><span>Your Home, Our Responsibility</span><small>Service availability is confirmed by our team. Emergency electrical work is not supported.</small></footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

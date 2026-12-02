@@ -1,0 +1,564 @@
+# 09 — Module: Admin Console & Website CMS
+
+**Goal:** GharCare staff can **run the whole business and update the whole website from one admin console**, without a developer or a deploy. That covers bookings, mechanics, customers, prices, cities, website content, banners, notifications, money, reports, staff and settings.
+
+Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staff, ops on the move) · `noindex` · Tasks: `docs/tasks/admin-console.md` (track **AC**) plus the admin tasks already in the phase files.
+
+---
+
+## 1. Principles
+
+1. **Everything operational is editable in the console.** Code changes are needed only for new *features* or layout, never for content, prices, cities, texts or settings.
+2. **Permission-aware.** Each staff member sees only the menus and actions their role allows, and only for their cities.
+3. **Safe by default.** Content has draft → preview → publish with version history and one-click rollback. Destructive actions need a reason. Everything is audit-logged.
+4. **Fast to operate.** Global search (Ctrl/⌘ + K), keyboard shortcuts, saved filters, bulk actions, and live (polled) counters for things that need attention.
+5. **The public site stays fast.** CMS content is rendered on the server and cached (ISR + tag revalidation). Publishing refreshes only the affected pages. No CMS JavaScript reaches customers.
+6. **Truthful by construction** (learned from reviewing Kratavo, see §12):
+   - Numbers shown to visitors (fees, warranty days, cancellation fee, cities served) are pulled live from settings and the catalog, never typed twice.
+   - Testimonials come only from real reviews or consented entries.
+   - "Popular" or "Top rated" labels appear only when real data exists.
+   - Unfilled `[OWNER: …]` placeholders can never be published.
+
+## 2. Staff roles & permissions (RBAC) — ADR-021
+
+`profiles.role = 'admin'` marks a staff member. Their **staff role** and **city scope** live in `staff_members`.
+
+| Staff role | Who | Typical scope |
+|---|---|---|
+| `super_admin` | Founder / owner | Everything, all cities, manages staff |
+| `ops_manager` | City/operations head | All operations + partners + reports for assigned cities |
+| `ops_agent` | Support / dispatch desk | Bookings, phone bookings, customers, complaints in assigned cities |
+| `field_agent` | Partner recruitment in the field | Assisted partner onboarding, partner documents (assigned cities), phone-friendly |
+| `finance` | Accounts | Payments, refunds, payouts, invoices, financial reports |
+| `content_editor` | Marketing | Website CMS, banners, FAQs, testimonials, notification texts — **no** prices, money or personal data |
+
+### Permission matrix (v1)
+
+| Permission | super_admin | ops_manager | ops_agent | field_agent | finance | content_editor |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `dashboard.view` | ✅ | ✅ | ✅ | ✅ (own cities, limited) | ✅ | ✅ (content stats) |
+| `booking.view` / `booking.create_assisted` / `booking.assign` / `booking.cancel` | ✅ | ✅ | ✅ | — | view | — |
+| `booking.override` (force-start, approve estimate on behalf) | ✅ | ✅ | — | — | — | — |
+| `customer.view` / `customer.note` | ✅ | ✅ | ✅ | — | view | — |
+| `customer.block` | ✅ | ✅ | — | — | — | — |
+| `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
+| `partner.approve` / `partner.suspend` | ✅ | ✅ | — | approve only if `field_can_approve` setting is on | — | — |
+| `quality.reviews_moderate` / `complaint.manage` | ✅ | ✅ | ✅ | — | — | — |
+| `catalog.edit` (services, rate cards, fees) | ✅ | ✅ | — | — | — | — |
+| `areas.edit` | ✅ | ✅ | — | — | — | — |
+| `payment.view` / `payment.refund` / `payout.manage` | ✅ | view | — | — | ✅ | — |
+| `cms.edit` / `cms.publish` | ✅ | — | — | — | — | ✅ |
+| `comms.templates` / `comms.broadcast` | ✅ | ✅ (broadcast own cities) | — | — | — | templates only |
+| `reports.view` | ✅ | ✅ | limited | — | ✅ (finance) | content/funnel |
+| `settings.edit` / `flags.edit` | ✅ | — | — | — | — | — |
+| `staff.manage` | ✅ | — | — | — | — | — |
+| `audit.view` / `privacy.requests` | ✅ | audit (own cities) | — | — | — | — |
+
+- Implementation: a `role_permissions` table seeded by migration. The server helper `hasPermission(session, perm, city?)` (in `web/lib/data/`) is called by **every admin data-access function and service function** (ADR-030). The UI hides what the role can't do, but the server is the real gate.
+- **City scoping:** `staff_members.cities` (JSON array; empty = all). Lists and services filter by it.
+- **MFA (TOTP) is required for every staff account** (Better Auth two-factor plugin; Phase 8, P8-T04).
+- **PII masking:** in lists, `ops_agent` and `field_agent` see phone numbers masked (`98•••••210`). "Reveal" shows the full number and writes a `pii_revealed` audit entry.
+
+## 3. Information architecture (sidebar)
+
+```
+🏠 Dashboard
+── OPERATIONS
+   📋 Bookings            (list · detail · ➕ New booking (phone/WhatsApp))
+   🚦 Dispatch queue      (unassigned · offers in progress · late starts)      [badge]
+   🗺️ Live map
+   🔁 Warranty re-visits                                                       [badge]
+── PEOPLE
+   👥 Customers
+   📥 Leads & enquiries   (contact form · callback requests · partner enquiries · "notify me" areas · AMC/bulk)  [badge]
+   📰 Subscribers         (WhatsApp/SMS/email marketing opt-ins)
+   🧰 Partners            (applications [badge] · approved · suspended · ➕ Onboard partner)
+   ⭐ Quality             (partner performance · reviews moderation)
+   🆘 Complaints                                                               [badge]
+── MONEY
+   💳 Payments & refunds
+   💸 Payouts
+   🧾 Invoices
+── CATALOG
+   🛠️ Services & rate cards
+   📍 Cities, service areas & pincodes
+   🕒 Slots, fees & dispatch rules   (settings subset)
+── WEBSITE (CMS)
+   🏡 Home page           (sections + hero slides)
+   🧭 Menus               (header, footer columns, quick links)
+   📢 Banners, announcement bar & popups
+   📄 Pages (About, Contact, Privacy, Terms, Refund, Partner terms, custom pages)
+   ❓ FAQs
+   💬 Testimonials
+   🔎 SEO, city pages & redirects
+   🖼️ Media library
+   🎨 Theme & branding    (logo, favicon, colour preset, OG image)
+   🌐 Site settings       (contact, WhatsApp button, social, footer, business & grievance details, tracking IDs)
+── COMMUNICATION
+   ✉️ Notification templates
+   📣 Broadcasts
+── INSIGHTS
+   📈 Funnel
+   📊 Operations & finance reports
+── SYSTEM
+   🧑‍💼 Staff & roles
+   ⚙️ Settings & feature flags
+   🗂️ Audit log
+   🔐 Privacy requests (DPDP)
+   🩺 Integrations health
+```
+Menus that a role can't access are not rendered. Badges refresh with a 30 s poll while the tab is visible (no WebSockets on our hosting, ADR-030).
+
+## 4. Dashboard design
+
+### Desktop (≥ 1280 px)
+```
+┌──────────────┬──────────────────────────────────────────────────────────────────────┐
+│ ⌂✓ GharCare  │ 🔍 Search booking code, phone, name…  (Ctrl+K)   City: [All ▾]  🔔3  👤 │
+│ Admin        ├──────────────────────────────────────────────────────────────────────┤
+│              │ Good morning, Admin · Tue 2 Dec                      [ ➕ New booking ]│
+│ 🏠 Dashboard │ ┌─────────┐┌─────────┐┌─────────┐┌─────────┐┌─────────┐┌──────────┐ │
+│ 📋 Bookings  │ │Today 42 ││Pending 5││Active 11││Done 24  ││Cancel 2 ││₹18,450   │ │
+│ 🚦 Dispatch 5│ │▲12% vs  ││⚠ 2 >10m ││         ││         ││         ││revenue   │ │
+│ 🗺️ Live map  │ │last Tue ││         ││         ││         ││         ││▁▂▃▅▇     │ │
+│ …            │ └─────────┘└─────────┘└─────────┘└─────────┘└─────────┘└──────────┘ │
+│              │ ┌─ Needs attention ──────────────────┐ ┌─ Partners now ────────────┐ │
+│              │ │ ⚠ GC2612-00041 unassigned 14 min  →│ │ 🟢 Online 9  🔵 On job 6  │ │
+│              │ │ ⚠ OTP locked · GC2612-00038       →│ │ ⚪ Offline 7               │ │
+│              │ │ ⚠ Late start · Amit K. (12–3 slot)→│ │ [mini map preview]        │ │
+│              │ │ 🆕 3 partner applications          →│ └───────────────────────────┘ │
+│              │ │ 🆘 1 complaint (overcharge)        →│ ┌─ Today by service ─────────┐ │
+│              │ └────────────────────────────────────┘ │ Geyser ████████ 18         │ │
+│              │ ┌─ Live activity ────────────────────┐ │ RO     █████ 11            │ │
+│              │ │ 10:42 GC…42 assigned → Ravi K.     │ │ WM     ████ 9              │ │
+│              │ │ 10:40 New booking (phone) GC…42    │ └───────────────────────────┘ │
+│              │ │ 10:31 Payment ₹1,749 online GC…35  │ ┌─ This week ───────────────┐ │
+│              │ └────────────────────────────────────┘ │ Bookings ▁▃▄▆▅▇█  Rating 4.7│ │
+│              │                                        │ On-time 92%  Avg assign 4m │ │
+└──────────────┴────────────────────────────────────────┴───────────────────────────┘
+```
+
+### Mobile (ops on the phone)
+Stacked: KPI tiles in a horizontal scroll → "Needs attention" list → quick actions (New booking, Dispatch queue, Onboard partner) → activity feed. Bottom bar: Dashboard · Bookings · Dispatch · More.
+
+### Widgets per role
+| Widget | Roles |
+|---|---|
+| KPI tiles (bookings, pending, active, completed, cancelled, revenue) | super_admin, ops_manager, ops_agent (no revenue), finance (revenue focus) |
+| Needs attention (unassigned > 10 min, OTP locked, late start, complaints, applications, out-of-range estimates, failed payments) | ops roles |
+| Partners now (online / on job / offline + mini map) | ops roles |
+| Today by service / city | ops_manager, super_admin |
+| Weekly trends (bookings, rating, on-time %, average assignment time) | ops_manager, super_admin |
+| Field agent: my onboardings this week, pending documents | field_agent |
+| Finance: today's collections by method, refunds pending, payouts due | finance |
+| Content: pages in draft, banners live / scheduled, last publish | content_editor |
+
+Charts are small **inline SVG sparklines and bars** (no heavy chart library). Larger report charts can use a small lazy-loaded library (`uPlot` ~50 KB), loaded only on report pages.
+
+## 5. Shared admin UX patterns
+
+| Pattern | Spec |
+|---|---|
+| **DataTable** | TanStack Table (headless) + shadcn styling; **server-side** pagination/sort/filter; column chooser; sticky header; row click → detail; **saved views** ("My city · Pending today"); CSV export (permission-checked, audit-logged) |
+| **Filters** | Chips at the top (status, city, date range, service, source). Shareable through the URL query |
+| **Global search** | Ctrl/⌘+K command palette: booking code, phone (last 4+ digits), customer/partner name, and pages ("go to Payouts") |
+| **Detail view** | Full page for bookings, customers and partners (tabs). Side drawer for quick edits (service, banner, FAQ) |
+| **Actions** | Primary action top-right. Destructive actions → confirm dialog with a **required reason**. Toast with **Undo** for reversible actions (e.g. unpublish) |
+| **Bulk actions** | Select rows → assign, export, publish/unpublish (CMS), mark payouts paid |
+| **Live counters** | Badges and the "Needs attention" list refresh every 30 s (polling, paused when the tab is hidden). Tables show "3 new — refresh" instead of jumping |
+| **Forms** | Same components as the app; en/hi fields side by side ("English" · "हिंदी" tabs); character counters; inline validation |
+| **Shortcuts** | `g d` dashboard, `g b` bookings, `n` new booking, `/` focus search, `?` shortcut help |
+| **States** | Skeletons, empty states with the next action, error with retry, permission-denied state |
+
+## 6. Operational modules
+
+Existing phase tasks are referenced; new work is in the AC track.
+
+### 6.1 Bookings — *P2-T09, P2-T10, P2-T14, AC-T04*
+- List: code, customer (masked phone), service, city, slot, status chip, source, mechanic, amount, flags. Saved views.
+- Detail tabs:
+  - **Overview** — timeline, parties, address with map, issue + photos.
+  - **Estimate & payment** — estimates history, payments, invoice.
+  - **Dispatch** — offers history with distances and responses.
+  - **Notes & SMS log.**
+  - **Audit.**
+- Actions: assign / reassign / unassign, cancel (reason), reschedule, add note, resend SMS, force-start (override), approve estimate on behalf (override, with call confirmation), refund (finance), approve warranty re-visit.
+- **New booking (phone/WhatsApp)** — 06-module-booking §11.
+- **Dispatch queue (AC-T04):** three columns — *Unassigned* (age timer, "Offer to…" quick pick with nearest mechanics + distance), *Offers in progress* (countdown, who), *At risk* (assigned but no journey started 30 min after slot start).
+
+### 6.2 Customers (CRM-lite) — *AC-T05*
+- List: name, masked phone, city, bookings count, last booking, lifetime value, rating given, tags, status.
+- Profile tabs: overview (LTV, average rating given, cancellations), bookings, addresses, payments, complaints, **notes** (internal, timestamped), **tags** (`vip`, `corporate`, `frequent_canceller`, custom).
+- Actions: **block / unblock** (a blocked customer can't create bookings; reason required), start a phone booking for them, data export / deletion (privacy requests).
+
+### 6.3 Partners & quality — *P3-T05, P3-T14, AC-T06*
+- Applications queue, approved list, suspended list, **Onboard partner** (assisted, mobile-friendly).
+- Partner profile tabs: overview, documents (served through the authorised file route, ADR-030), skills & area (editable), jobs, earnings & ledger, reviews, complaints, **performance**, notes, audit.
+- **Performance metrics** (last 30 days, with city averages for comparison):
+
+  | Metric | Definition |
+  |---|---|
+  | Acceptance rate | Accepted offers ÷ offers received |
+  | Avg response time | Offer → response |
+  | Drop rate | Assigned jobs dropped ÷ assigned |
+  | On-time arrival | Arrived before slot end ÷ jobs |
+  | Avg rating | From reviews |
+  | Complaint rate | Complaints ÷ completed |
+  | Re-visit rate | Warranty re-visits ÷ repaired jobs |
+  | Out-of-range estimates | Count of `estimate_out_of_range` flags |
+
+- **Quality actions:** warning note (the partner sees it in the app), temporary pause from dispatch (hours/days), suspend. Thresholds from settings trigger "Needs attention" items (e.g. rating < 3.8 or drop rate > 15%).
+- *Later:* partner tiers (New / Standard / Top) feeding the dispatch score.
+
+### 6.4 Catalog & pricing — *P2-T11, P4-T05, P4-T10*
+- Services: names/descriptions en/hi, icon (media library), inspection fee, **rate card editor**, common issues, featured + label, active, sort order. Optional per-service commission override (later).
+- Cities & service areas: map circle editor, active toggle, **per-city launch switch**, city-specific support number (optional).
+- Slots, fees & dispatch rules: slots enabled, booking window (days), late-cancel fee, warranty days, offer timeout, radius, max attempts, score weights.
+
+### 6.5 Money — *P7-T06, P7-T08, AC-T15*
+- **Payments:** list (method, status, amount, booking, Razorpay ids), failed-payment follow-up, refund action (finance).
+- **Payouts:** balances per mechanic, mark paid with UTR, history, CSV.
+- **Invoices:** search by number/booking, re-download, void/credit note (later).
+- **Exports:** monthly GST-ready CSV (invoice no., date, taxable value, tax, total, customer state) — format to be confirmed with the CA (Q11).
+
+### 6.6 Communication — *AC-T08*
+- **Notification templates:**
+  - Push / in-app titles and bodies for every event (06 / P6-T03), in en + hi, with variables (`{{customer_name}}`, `{{booking_code}}`, `{{eta}}`), live preview, and "send test to me".
+  - Versioned; publishing takes effect immediately (cached 1 min).
+- **SMS templates:** shown **read-only**, mapped to DLT template IDs. SMS text can't be changed freely, because it must match the DLT-registered template. Changing it requires re-registration (owner).
+- **Broadcasts:**
+  - Audience: all customers / customers in city X / all partners / partners in city X / partners with skill Y.
+  - Channel: push + in-app (SMS broadcasts are disabled in v1 — cost & DLT promotional rules).
+  - Message en/hi, link, schedule time.
+  - Preview + "estimated recipients".
+  - Requires `comms.broadcast`. Rate-limited to 2 per audience per day. Audit-logged.
+
+### 6.7 Insights — *P8-T14*
+- **Funnel:** service viewed → step 1 → 2 → 3 → confirmed, drop-off % per step, by city/service/source/locale.
+- **Ops:** bookings by source/city/service/status, average assignment time, on-time %, cancellation reasons, SMS count, map lookup failure rate (ADR-006 trigger).
+- **Finance:** revenue by day/method, commission, refunds, outstanding mechanic balances.
+- **Content:** page views per CMS page (first-party `page_view` events), banner click-through (first-party events).
+
+### 6.7b Leads, enquiries & subscribers — *AC-T23*
+Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox; GharCare gets a small lead pipeline.
+- **Lead sources** (one `leads` table with a `type`):
+
+  | Type | Comes from |
+  |---|---|
+  | `contact` | Contact page form |
+  | `callback` | "Request a call back" button on service pages / booking help |
+  | `partner_enquiry` | "Become a partner" form for people who don't register directly |
+  | `area_interest` | "Notify me" from outside service areas (P4-T05) |
+  | `bulk_amc` | Offices, PGs, shops asking for bulk or annual maintenance |
+
+- **Pipeline:** `new → contacted → follow_up (date) → converted (linked booking / partner) → closed (reason)`. Each lead has an assignee, notes, a follow-up reminder ("Needs attention" when due), and a source/UTM.
+- **Convert actions:** "Create phone booking" (prefills §6.1), "Start partner onboarding" (prefills P3-T14).
+- **Subscribers:** marketing opt-ins (WhatsApp / SMS / email) with consent timestamp and source; unsubscribe; export (permission + audit). Used later by broadcasts and campaigns.
+
+### 6.7c Exports framework — *AC-T02*
+- Every list screen has an **Export** menu (CSV / XLSX / PDF) that **reuses the on-screen filters**.
+- Capped at 10,000 rows; larger exports are emailed as a file later.
+- Permission-gated (`*.export`), audit-logged, and personal data is masked unless the role has reveal rights.
+- One builder per resource (`lib/export/<resource>.ts`) — pattern taken from Kratavo `services/exports.ts`.
+
+### 6.8 System — *AC-T01, AC-T07, AC-T16*
+- **Staff & roles:** invite by phone (creates the auth user + `staff_members`), set role + cities, deactivate (revokes sessions), MFA status.
+- **Settings & feature flags** (grouped, with descriptions and validation):
+
+  | Flag | Purpose |
+  |---|---|
+  | `online_payment_enabled` | Show the Razorpay option |
+  | `auto_dispatch_enabled` | Off = all bookings go to the manual queue |
+  | `new_signups_enabled` (per city) | Pause customer sign-ups in a city |
+  | `partner_signups_enabled` | Pause partner registration |
+  | `maintenance_mode` | Public banner + bookings disabled, with a message en/hi |
+  | `field_can_approve` | Field agents can approve partners on the spot |
+  | `sms_status_updates_enabled` | Turn off status SMS (FR-C-26) |
+
+- **Audit log viewer:** filter by staff member, action, target, date. Read-only. CSV export (super_admin).
+- **Privacy requests (DPDP):** queue of data export / deletion / correction requests, with SLA timer, actions and a completion record.
+- **Integrations health:**
+  - last SMS sent / failures, last Razorpay webhook received, cron jobs (last run, status, duration vs the 120 s limit), database size vs the 3 GB limit, disk use, Maps API errors today.
+  - Red / amber / green states.
+
+## 7. Website CMS (manage the public site without code) — ADR-022
+
+### 7.1 What is editable
+
+| Area | Editable content | Storage |
+|---|---|---|
+| **Site settings** | Brand tagline en/hi, support phone, WhatsApp, email, office address, business hours, social links, footer text, default SEO title/description, default OG image | `cms_settings` (key/value, public read) |
+| **Home page** | Ordered, show/hide sections: **Hero** (headline, subtext, CTA label, image) · **Featured services** (auto from `is_featured`, section title editable) · **How it works** (4 steps: icon, title, text) · **Trust badges** (icon + text, up to 4) · **Cities served** (auto from active areas) · **Testimonials** (pick which) · **FAQ preview** (pick which) · **Become a partner** CTA (title, text, button) · **Install app** CTA | `cms_blocks` (page = `home`) |
+| **Service pages** | Long description, "what's included", FAQs per service, hero image, SEO title/description (fees and rate card come from the catalog) | `service_categories` + `cms_blocks` (page = `service:<slug>`) |
+| **City × service pages** (local SEO) | Intro paragraph en/hi, local areas served list, SEO title/description | `cms_city_service_content` |
+| **Pages** | About, Contact, Privacy, Terms, Refund policy, Partner terms, custom pages (e.g. "Careers") — Markdown body en/hi, SEO, page type (`legal` / `info`) | `cms_pages` + `cms_page_versions` |
+| **FAQs** | Category, question/answer en/hi, order, where shown (FAQ page, service pages, home) | `cms_faqs` |
+| **Testimonials** | Name (or initials), city, text en/hi, rating, optional photo (with consent), link to a real review (optional), published flag | `cms_testimonials` |
+| **Banners & announcements** | Placement (`site_top`, `app_home`, `partner_home`, `booking_flow`), message en/hi, link, style (`info` / `offer` / `warning`), audience (customers / partners / all; cities), start/end time, priority | `cms_banners` |
+| **Media library** | Upload images (auto-converted to WebP, max 1600 px, ≤ 300 KB), alt text en/hi, usage list ("used in: Home hero") | `media_assets` + `site-media` folder on the hosting disk, served by `/media/{id}` |
+
+**Not editable in the CMS (needs code):** page layouts and component design, new section types, app screens and their UI labels (buttons, form labels — they live in `messages/*.json`). *Later:* "copy overrides" for UI strings (PARKING-LOT).
+
+### 7.2 Workflow: draft → preview → publish → rollback
+```
+Editor changes content ──► saved as DRAFT (autosave every 10 s, "Saved" indicator)
+        │
+        ├─► Preview  → opens the real page in Next.js Draft Mode (secret cookie), en/hi switch, mobile/desktop frame
+        │
+        └─► Publish (cms.publish) → copy draft → published + new row in *_versions (who, when, note)
+                 → server action calls revalidateTag('cms:home' | 'cms:page:privacy' | 'cms:faqs' | …)
+                 → only the affected static pages rebuild on the next request (ISR)
+Rollback: Versions tab → pick a version → "Restore as draft" → Publish
+Schedule: banners use start/end times; pages can be "Publish at <time>" (cron publishes)
+```
+- **Legal pages:** publishing a new Privacy/Terms version offers the checkbox **"Requires users to re-accept"**. If ticked, it bumps `consent_version` and triggers the re-consent sheet (P8-T01).
+- **Validation before publish:** required fields in **both** languages (or an explicit "English only" override), image alt text present, links valid, SEO title ≤ 60 chars, description ≤ 160.
+- **Concurrency:** optimistic locking with `updated_at`. If someone else published meanwhile, show a diff and ask.
+
+### 7.3 Rendering & performance
+- Public pages read CMS content **on the server** (Server Components) with `fetch` cache tags or `unstable_cache`. Pages stay static (ISR); no client-side CMS calls.
+- Markdown is rendered on the server with a small, sanitising pipeline (no raw HTML, allow-listed links, headings shifted to h2+). Zero client JS.
+- Images use `next/image` with stored width/height (no CLS).
+- If a CMS row is missing or empty, fall back to safe defaults from code, so the site never breaks.
+
+### 7.4 CMS editor UX (wireframe — Home page)
+```
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ Website › Home page                    Draft · saved 10:42   [Preview] [Publish]│
+├──────────────────────────────┬────────────────────────────────────────────────┤
+│ Sections (drag to reorder)   │  Hero                                    [👁 On] │
+│ ≡ Hero                  👁   │  ┌ English ┬ हिंदी ┐                            │
+│ ≡ Featured services     👁   │  Headline  [Repairs made easy. Care you trust.] │
+│ ≡ How it works          👁   │  Subtext   [Book a verified technician…      ]  │
+│ ≡ Trust badges          👁   │  CTA label [Book a service]                     │
+│ ≡ Cities served         👁   │  Image     [hero.webp ▾]  [Choose from library] │
+│ ≡ Testimonials          ⊘   │                                                 │
+│ ≡ FAQ preview           👁   │  ⓘ Hindi missing for "Subtext" — required        │
+│ ≡ Become a partner      👁   │                                                 │
+│ ≡ Install app           👁   │  Versions ▸  v12 (live) · v11 · v10 …           │
+└──────────────────────────────┴────────────────────────────────────────────────┘
+```
+
+### 7.5 Banner editor (wireframe)
+```
+┌ New banner ───────────────────────────────────────────────┐
+│ Placement  (•) Site top  ( ) App home  ( ) Partner home    │
+│ Message EN [Winter offer: Geyser service at ₹149      ]   │
+│ Message HI [सर्दी ऑफर: गीज़र सर्विस सिर्फ ₹149            ]   │
+│ Link       [/services/geyser-repair]   Style [Offer ▾]    │
+│ Audience   [Customers ▾]  Cities [Begusarai ✕] [+]        │
+│ Starts [01 Dec 09:00]  Ends [31 Jan 23:59]  Priority [2]  │
+│ Preview:  ┌──────────────────────────────────────────┐   │
+│           │ 🔥 Winter offer: Geyser service at ₹149 › │   │
+│           └──────────────────────────────────────────┘   │
+│                              [Save draft]  [Publish]      │
+└───────────────────────────────────────────────────────────┘
+```
+
+### 7.6 Full website control map — "what controls what"
+
+Every visible part of the public site and apps, and where staff change it. Anything marked **code** needs a developer by design.
+
+| Public element | Controlled from | Notes |
+|---|---|---|
+| Logo, favicon, app icon, OG image | Theme & branding | App icons need a rebuild of the manifest icons → auto-generated on publish (§7.9) |
+| Brand colours | Theme & branding → **presets only** | Contrast-checked presets (§7.9) |
+| Fonts, layout, component design | code | Performance and consistency |
+| Announcement bar (top strip, up to 5 rotating lines) | Banners → Announcement bar | Some lines are **derived** (e.g. "Now serving Begusarai & Patna" from active areas) |
+| Header menu | Menus → Header | Items: page, service, city page, custom URL; en/hi labels; order; visibility |
+| Footer columns, quick links, policy links | Menus → Footer | Policy link labels come from page titles |
+| Footer business block (legal name, address, GSTIN, grievance officer) | Site settings → Business | Required before launch; placeholders block publishing |
+| Floating WhatsApp button | Site settings → Contact | Number, prefilled message (en/hi), show on which pages |
+| Support phone / hours / email | Site settings → Contact | Used everywhere through tokens |
+| Home hero (slides) | Home page → Hero slides | Up to 4 slides: desktop + mobile image, alt, title, subtitle, CTA, schedule, drag reorder |
+| Home sections (order, show/hide, texts) | Home page | §7.1 |
+| Featured / seasonal services | Services → featured toggle | |
+| Service pages (text, FAQs, images, SEO) | Services + Home page (`service:<slug>` blocks) | Fees and rate card come from the catalog |
+| City × service landing pages | SEO & city pages | |
+| About, Contact, legal and custom pages | Pages | Live tokens (§7.8) |
+| FAQs (FAQ page, home, service pages) | FAQs | |
+| Testimonials | Testimonials / approved reviews | Real reviews 4–5★ or consented entries only |
+| Popups / announcement modal | Banners → Popups | Guardrails (§7.12) |
+| Contact / callback / partner-enquiry forms | Fields fixed in code; recipients & auto-reply text in Site settings | Submissions go to Leads |
+| SEO defaults, sitemap inclusion, redirects | SEO & redirects | Sitemap and robots are generated from published content |
+| Tracking IDs (GA4, Meta Pixel, Google Ads) | Site settings → Tracking | IDs only, loaded after consent (§7.13) |
+| Maintenance mode, sign-ups on/off per city | Settings & feature flags | |
+| Push / in-app notification texts | Notification templates | SMS texts read-only (DLT) |
+| UI labels (buttons, form labels) | code (`messages/*.json`) | Copy overrides → PARKING-LOT |
+
+### 7.7 Typed settings registry (pattern from Kratavo, ADR-023)
+- One file, `lib/settings/registry.ts`, maps every setting key to `{ zod schema, default, group, label (en/hi), help text, input type, permission }`. Input types: `text | textarea | email | phone | money | int | boolean | lines | image | select | colorPreset | json`.
+- Keys are namespaced: `site.*`, `contact.*`, `business.*`, `grievance.*`, `booking.*`, `dispatch.*`, `fees.*`, `warranty.*`, `payment.*`, `notify.*`, `seo.*`, `tracking.*`, `theme.*`, `flags.*`.
+- The admin **Settings** screen is generated from the registry (tabs = groups). Adding a setting takes ~2 lines of code and needs no new UI.
+- **Write path:**
+  - The server validates each key against its schema and rejects unknown keys.
+  - Cross-field rules run on the merged result (e.g. late-cancel fee ≤ smallest inspection fee; GSTIN state code matches the business state).
+  - All keys are saved in one transaction, with **optimistic concurrency** (reject if changed since load; show a diff).
+  - Before/after values are audit-logged.
+  - The save triggers `revalidateTag('settings')`.
+- **Read path:**
+  - `getSetting(key)` is cached (tag `settings`).
+  - An invalid or missing value falls back to the default, so a fresh database works like a seeded one.
+  - `getSiteInfo()` builds a typed view for the layout (header, footer, WhatsApp button, JSON-LD). A `null` field renders a visible "[to be filled]" only in preview/staging, never in production.
+- **Secrets never live in settings.** API keys stay in env; the admin shows only "configured / not configured" (Integrations health).
+
+### 7.8 Live tokens & placeholder guard (pattern from Kratavo)
+- Pages, FAQs, banners and notification templates can use **tokens** that render current values:
+  - `{{support_phone}}`, `{{support_hours}}`
+  - `{{fee.ac-repair}}`, `{{rate.ac-repair.gas_refill}}`
+  - `{{warranty_days}}`, `{{late_cancel_fee}}`
+  - `{{cities_served}}`
+  - `{{grievance.name}}`, `{{business.gstin}}`
+- **Conditional blocks:** `{{#if payment.online_enabled}}…{{/if}}`.
+- The policy text therefore **can never contradict** the actual fees, warranty or payment options.
+- The token parser produces typed nodes (never raw HTML).
+- The editor offers an "Insert token" menu, a live preview using the public renderer, and lint warnings (unknown token, missing Hindi, very long lines).
+- **Placeholder guard:** text like `[OWNER: grievance officer phone]` is counted per page and shown in a "Needs attention" widget.
+  - Publishing is **blocked** while placeholders remain (super_admin can override for staging only).
+  - The public-launch gate requires zero placeholders.
+  - Kratavo's live contact page shows unfilled placeholders; we prevent that by design.
+- **Reset to default:** every page and block has built-in default text in code (`content/defaults/*`), used until the first publish and available via "Reset to default".
+- A "Legal reviewed on <date> by <name>" flag is stored per legal page version.
+
+### 7.9 Theme & branding (guard-railed, ADR-024)
+- **Editable:** logo (SVG/PNG), favicon, OG/default share image, app icon source (512 px — maskable/192/180 variants generated on publish), and the **colour preset**.
+- **Colour presets:** 3–5 palettes defined in code, each pre-validated for WCAG AA in the design system: "GharCare Navy" (default), "Deep Teal", "Royal Blue", "Festive" (seasonal accent).
+  - A preset sets CSS variables (`--color-navy-700`, `--color-orange-500`…) through a server-rendered `<style>` in the root layout. No client JS, no layout shift.
+  - **Free colour pickers are not offered.** A bad colour choice could make buttons unreadable. A new preset is added in code after a contrast check.
+- **Seasonal accent:** an optional festive accent (Diwali, Holi, Chhath) for banners and badges, with a schedule. The base palette stays the same.
+- **Not editable:** fonts, spacing, component shapes (performance + consistency).
+
+### 7.10 Menu builder
+- Menus: `header`, `footer_col_1..3`, `footer_bottom` (policy links), `partner_footer`.
+- Item types: page, service, city page, custom URL, or "auto: active services" / "auto: active cities".
+- Each item: en/hi label, order (drag + keyboard up/down — accessible sortable list, as in Kratavo `sortable-list.tsx`), visibility, open in new tab, optional badge ("New").
+- Draft → publish like other CMS content.
+- Broken-link check on publish (an internal target must exist and be published).
+
+### 7.11 Redirect manager
+- Table `redirects (from_path, to_path, status 301|302, hits, last_hit_at, created_by)`.
+- **Automatic:** changing a slug (service, page, city page) creates a 301 from the old path, so SEO and shared links never break. Kratavo only shows a warning.
+- **Manual:** add/edit redirects; detect loops/chains; CSV import.
+- Applied in `middleware.ts` from a cached map (tag `redirects`). Hit counts are batched.
+
+### 7.12 Popups (with guardrails)
+- One popup type: an **announcement bottom-sheet / modal** (title, text, image, CTA, en/hi).
+- **Rules:** audience + cities, schedule, frequency cap (once per user per campaign), trigger (after 10 s or 50% scroll — never on first paint), and **never** on login, booking, payment or partner job screens.
+- At most 1 active popup per audience at a time. Dismiss is remembered.
+- No layout shift: the popup is an overlay loaded lazily after interaction-idle. Clicks are tracked.
+
+### 7.13 Tracking & marketing tags (no arbitrary scripts)
+- Settings fields for **GA4 ID, Meta Pixel ID, Google Ads conversion ID** only.
+- Loaded with `next/script` `lazyOnload`, **only after the visitor accepts analytics/marketing cookies** (a small consent banner, shown only when any tag is configured).
+- **No free-text "head/body script" box.** That is an XSS and performance risk. A new tag type is added in code after review.
+- First-party events (ADR-018) keep working without consent because they hold no personal data.
+
+## 8. Data model additions (summary — details go in the Drizzle schema and migrations)
+
+MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list columns are `JSON` arrays, timestamps are `DATETIME` in UTC.
+
+| Enum | Values |
+|---|---|
+| `staff_role` | `super_admin`, `ops_manager`, `ops_agent`, `field_agent`, `finance`, `content_editor` |
+| `cms_status` | `draft`, `published`, `archived` |
+| `banner_place` | `site_top`, `app_home`, `partner_home`, `booking_flow` |
+
+| Table | Key columns |
+|---|---|
+| `staff_members` | `user_id PK → profiles`, `staff_role`, `cities json array`, `is_active`, `invited_by`, `created_at` |
+| `role_permissions` | `staff_role`, `permission text` — PK (staff_role, permission); seeded by migration |
+| `customer_notes` | `id`, `customer_id`, `author_id`, `body`, `created_at` |
+| `profiles` (+cols) | `tags json array`, `is_blocked bool`, `blocked_reason text`, `blocked_by uuid` |
+| `mechanic_actions` | `id`, `mechanic_id`, `type` (`warning` / `pause` / `suspend` / `reinstate`), `reason`, `until datetime`, `by`, `created_at` |
+| `cms_settings` | `key PK`, `value json`, `updated_by`, `updated_at` |
+| `cms_blocks` | `id`, `page text` (`home`, `service:<slug>`), `type text` (`hero`, `how_it_works`…), `sort int`, `is_visible`, `draft json`, `published json`, `status`, `updated_by`, `updated_at`, `published_at` |
+| `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |
+| `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `title_en/hi`, `draft json` (body_md_en/hi, seo), `published json`, `status`, `publish_at`, `requires_reconsent bool`, timestamps |
+| `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note` |
+| `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published` |
+| `cms_testimonials` | `id`, `name`, `city`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort` |
+| `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |
+| `cms_city_service_content` | `city`, `service_id`, `intro_en/hi`, `areas json array`, `seo json`, `is_published` — PK (city, service_id) |
+| `media_assets` | `id`, `storage_path`, `width`, `height`, `bytes`, `alt_en/hi`, `uploaded_by`, `created_at` |
+| `message_templates` | `id`, `event`, `channel` (`push` / `in_app` / `sms`), `title_en/hi`, `body_en/hi`, `dlt_template_id null`, `variables json array`, `is_active`, `version`, `updated_by` |
+| `broadcasts` | `id`, `audience json`, `channel`, `title_en/hi`, `body_en/hi`, `link`, `scheduled_at`, `sent_at`, `recipients_count`, `created_by` |
+| `privacy_requests` | `id`, `user_id`, `type` (`export` / `delete` / `correct`), `status`, `due_at`, `handled_by`, `note`, timestamps |
+| `cms_hero_slides` | `id`, `title_en/hi`, `subtitle_en/hi`, `cta_label_en/hi`, `link`, `desktop_asset_id`, `mobile_asset_id`, `alt_en/hi`, `sort`, `starts_at`, `ends_at`, `is_published` |
+| `cms_menus` / `cms_menu_items` | menus: `key PK` (`header`, `footer_col_1`…); items: `id`, `menu_key`, `parent_id null`, `type` (`page` / `service` / `city_page` / `url` / `auto_services` / `auto_cities`), `target`, `label_en/hi`, `sort`, `is_visible`, `new_tab`, `badge`, `status` (draft/published) |
+| `cms_popups` | `id`, `title_en/hi`, `body_en/hi`, `asset_id`, `cta_label_en/hi`, `link`, `audience`, `cities json array`, `trigger` (`delay` / `scroll`), `trigger_value`, `starts_at`, `ends_at`, `is_published` |
+| `redirects` | `id`, `from_path unique`, `to_path`, `status_code` (301/302), `hits`, `last_hit_at`, `auto bool`, `created_by` |
+| `leads` | `id`, `type` (`contact` / `callback` / `partner_enquiry` / `area_interest` / `bulk_amc`), `name`, `phone`, `email null`, `city`, `message`, `source`, `utm json`, `status`, `assignee_id`, `follow_up_at`, `converted_booking_id null`, `converted_mechanic_id null`, `closed_reason`, timestamps (replaces the separate `area_interest` table from P4-T05 — use `type = 'area_interest'`) |
+| `lead_notes` | `id`, `lead_id`, `author_id`, `body`, `created_at` |
+| `marketing_subscribers` | `id`, `user_id null`, `phone null`, `email null`, `channels json array` (`whatsapp` / `sms` / `email`), `consent_at`, `source`, `unsubscribed_at` |
+| `service_pincodes` | `pincode PK`, `city`, `is_active` — fast "Do we serve my area?" check on the marketing site before the map pin |
+| Settings | Stored in the existing `app_settings (key, value json)`; the **registry in code** defines the schema, defaults and UI (§7.7). Theme preset = `theme.preset`; logo etc. = `theme.*` asset ids |
+
+**Access rules** (enforced in `web/lib/data/*` and `web/lib/services/*`, ADR-030):
+- `cms_*` published content: public pages read published rows only. Write needs `cms.edit`; publish needs `cms.publish`.
+- `staff_members` / `role_permissions`: `staff.manage` writes. Each staff member can read their own row.
+- All other admin tables: `hasPermission()` + city scope.
+
+**Files:** `site-media` folder on the hosting disk, outside `public/`, served publicly by `/media/{id}` (write: `cms.edit`).
+
+## 9. Security notes
+- Only server actions and route handlers that call `lib/services/*` change data. Staff invites and assisted flows create users through a service function (Better Auth server API); there is no all-powerful browser key.
+- Every admin mutation writes `admin_audit_log` (who, what, before/after for settings, catalog and CMS).
+- CMS Markdown is sanitised on render. Uploads are images only, re-encoded, size-capped.
+- PII reveal is logged. CSV exports are permission-gated and logged. Staff sessions expire after 12 h of inactivity.
+- Deactivating a staff member revokes their sessions immediately (their rows in the Better Auth session table are deleted).
+- **Guarded by construction** (pattern from Kratavo `adminRoute()` + discovery test):
+  - Every admin server action and route handler is wrapped in `adminAction(permission, handler)`. The wrapper re-reads the staff role and active status from the database, checks the permission and city scope, and returns a standard error shape.
+  - A unit test **discovers every file under `app/[locale]/admin/**/actions.ts` and `app/api/admin/**`** and fails if any export isn't wrapped.
+  - Server Actions keep Next.js's built-in origin check. Route handlers add a same-origin check on mutating methods.
+- **Idempotent notifications:** each notification is keyed `(event_id, recipient_id, channel)` (unique) and claimed before sending, so retries never double-send (pattern from Kratavo `NotificationLog`).
+
+## 10. Performance budget (admin)
+- First-load JS ≤ 350 KB per admin route. Charts, map and Markdown editor are lazy-loaded.
+- Tables always paginate on the server (25 rows default). Heavy reports use summary tables refreshed by cron (`/api/cron/<job>`, small batches under 120 s).
+- The CMS editor's Markdown input is a plain textarea with toolbar + preview — no heavy WYSIWYG in v1.
+
+## 11. Where the work is planned
+- Already in phases: P2-T09 (shell, dashboard v1), P2-T10 (bookings), P2-T11 (services), P2-T14 (phone booking), P3-T05 (partners), P3-T14 (assisted onboarding), P4-T05 (areas), P4-T10 (settings v1), P5-T07 (live map), P7-T06 (payouts), P7-T08 (refunds), P8-T03 (complaints), P8-T04 (MFA), P8-T13 (warranty), P8-T14 (reports).
+- New admin track: **`docs/tasks/admin-console.md`** (AC-T01 … AC-T24), each task scheduled alongside a phase.
+
+## 12. Review of a reference project — Kratavo (2026-12-02)
+
+The owner's other project, **Kratavo** (kratavo.com, code at `D:\Code\Kratavo`), was reviewed as a reference: a Next.js 15 + Prisma/MySQL D2C store with an admin console.
+
+**Adopted from Kratavo (proven patterns):**
+
+| Pattern | Kratavo source | GharCare section |
+|---|---|---|
+| Typed settings registry (key → zod → default → generated form) | `src/lib/settings-schema.ts`, `components/admin/settings-manager.tsx` | §7.7, ADR-023 |
+| Tag-based revalidation helpers after every mutation | `src/lib/cache.ts` | §7.2, §7.7 |
+| Live tokens + conditional blocks in policy text, safe mini-markup, live preview, owner-placeholder counter, reset to default, "legal reviewed" flag | `src/lib/policy-text.ts`, `components/admin/policy-editor.tsx` | §7.8 |
+| Banner manager with mobile image, schedule window, accessible drag + keyboard reorder | `components/admin/banners-manager.tsx`, `sortable-list.tsx` | §7.6 hero slides, §7.10 |
+| Integrations behind provider interfaces that hide when unconfigured; secrets in env, admin shows status | ADR-055 in Kratavo docs | §6.8 Integrations health |
+| Truthfulness guards (derived announcement lines, no placeholder testimonials in production, "popular" only with real data) | `src/lib/announcements.ts`, testimonials fallback | §1 principle 6 |
+| Export framework (CSV/XLSX/PDF, same filters as the list, row cap) | `services/exports.ts`, `components/admin/export-menu.tsx` | §6.7c |
+| `adminRoute()` guard + test that discovers routes from disk | `src/lib/admin-route.ts`, `tests/admin-endpoints.test.ts` | §9 |
+| Idempotent once-only notifications, domain audit trails | `NotificationLog`, `OrderStatusHistory` | §9, `booking_events` |
+| Dashboard date ranges (today / 7d / 30d / financial year), "items still on placeholder images" counter | `services/dashboard.ts` | §4 |
+| Public order tracking by number + phone | `/track-order` | FR-C-27 `/track` |
+| Floating WhatsApp button with prefilled message; grievance officer + GSTIN in the footer | storefront layout | §7.6 |
+
+**Added because Kratavo lacks them** (needed for "admin controls almost everything"):
+- staff roles & city scope (Kratavo has a single ADMIN role)
+- draft/publish/versioning
+- home section ordering & visibility
+- menu builder
+- theme presets
+- redirect manager
+- media library
+- popups with guardrails
+- editable notification templates
+- lead pipeline & subscribers screen
+- general audit log
+- i18n
+- settings concurrency check
+- maintenance mode
+- privacy-request queue
+
+**Different by choice:**
+- GharCare also uses MySQL (ADR-030), but with Drizzle instead of Prisma, on Hostinger Business web hosting instead of a VPS (the company VPS can't be used — PARKING-LOT Q16).
+- Live tracking uses HTTP polling, phone auth uses Better Auth, geo search uses bounding box + haversine. Supabase stays the upgrade path when the business grows.

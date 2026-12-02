@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js / build
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# private uploads (ADR-030 — never in git)
+.uploads/
+
+# testing
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# serwist generated
+web/public/sw.js
+web/public/sw.js.map
+web/public/swe-worker-*.js
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
