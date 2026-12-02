@@ -127,9 +127,7 @@
     "bookingsTitle": "My bookings",
     "bookingsEmpty": "Your bookings will appear here.",
     "alertsTitle": "Alerts",
-    "alertsEmpty": "No notifications yet.",
-    "profileTitle": "Profile",
-    "profileEmpty": "Login and profile settings arrive in the next update."
+    "alertsEmpty": "No notifications yet."
   },
   "partner": {
     "homeTitle": "Partner home",
@@ -237,5 +235,48 @@
     "summary": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.",
     "placeholder": "The full privacy policy is being finalised and will be published here before launch.",
     "version": "Notice version: {version}"
+  },
+  "profile": {
+    "title": "Profile",
+    "detailsTitle": "Your details",
+    "photoAlt": "Your profile photo",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "photoHelp": "We crop it to a square and make it small, so it uploads fast.",
+    "preview": "New photo preview",
+    "savePhoto": "Save photo",
+    "cancel": "Cancel",
+    "preparingPhoto": "Preparing photo…",
+    "uploading": "Uploading…",
+    "photoSaved": "Photo updated.",
+    "photoErrors": {
+      "tooLarge": "This photo is too large. Please choose another one.",
+      "type": "Please choose a photo (JPG, PNG or WebP).",
+      "generic": "Couldn't save the photo. Please try again."
+    },
+    "nameLabel": "Full name",
+    "saveName": "Save name",
+    "saving": "Saving…",
+    "nameSaved": "Name saved.",
+    "nameError": "Please enter your name (at least 2 letters).",
+    "phoneLabel": "Mobile number",
+    "phoneHelp": "This is your login number. To change it, contact support.",
+    "languageTitle": "Language",
+    "languageHelp": "Saved to your account, so you get it on any phone you log in from.",
+    "selected": "Selected",
+    "moreTitle": "More",
+    "help": "Help & support",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "signOut": "Sign out"
+  },
+  "terms": {
+    "title": "Terms of Service",
+    "placeholder": "The full terms of service are being finalised and will be published here before launch."
+  },
+  "contact": {
+    "title": "Help & support",
+    "body": "Have a question about a booking or your account? Our team is here to help.",
+    "placeholder": "Support phone and WhatsApp numbers, hours and the grievance officer's details will be listed here before launch."
   }
 }

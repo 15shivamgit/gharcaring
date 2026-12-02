@@ -1,13 +1,21 @@
-import { User } from "lucide-react";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { EmptyState } from "@/components/shared/empty-state";
+import type { Metadata } from "next";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { requireRole } from "@/lib/auth/guards";
+import { ProfileSettings } from "@/components/profile/profile-settings";
 
-export default async function PartnerProfilePage() {
+export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
+  return { title: t.partner.profileTitle };
+}
+
+/** Partner profile basics (P1-T06 component). Skills, area, documents and payout come in Phase 2. */
+export default async function PartnerProfilePage() {
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const session = await requireRole("mechanic", locale);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.partner.profileTitle}</h1>
-      <EmptyState icon={User} title={t.common.comingSoon} body={t.partner.homeBody} />
+      <ProfileSettings profile={session.profile} locale={locale} path={`/${locale}/partner/profile`} t={t.profile} />
     </div>
   );
 }

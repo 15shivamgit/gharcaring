@@ -93,7 +93,7 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | role | user_role null | null until the user picks a role |
 | full_name | varchar(120) | |
 | phone | varchar(16) unique | E.164, copied from `user.phone_number` (`+91XXXXXXXXXX`) |
-| avatar_file_id | char(36) null → files | Kind `avatar`, served by `/api/files/{id}` (replaces `avatar_url` + public bucket) |
+| avatar_file_id | char(36) null → files (on delete set null) | Kind `avatar`, served by `/api/files/{id}` (replaces `avatar_url` + public bucket). Changed only by `setAvatar` |
 | preferred_locale | ENUM('en','hi') default 'en' | ADR-009 |
 | consent_version | varchar(20) | Privacy notice version the user accepted |
 | consent_at | datetime(3) | |
@@ -433,7 +433,7 @@ Files live on the hosting disk under `UPLOADS_DIR` (env). This folder is outside
 | `booking_photo` | `booking-photos/{booking_id}/{id}.webp` | Customer / mechanic of booking | Booking parties + staff |
 | `cms_media` | `site-media/{id}.webp` | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
 
-Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size.
+Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size. **Avatars** are centre-cropped to a square, max 512 px, ≤ 100 KB (`lib/files/limits.ts`). Browsers that can't encode WebP (Safari) send JPEG instead; the server accepts `image/webp` and `image/jpeg` for avatars, detected from the bytes, and the stored file gets the matching extension (`.webp` / `.jpg`). Unknown or private file ids both answer 404. In production `UPLOADS_DIR` must be set (the app refuses to guess).
 
 ## 7. Scheduled jobs (Hostinger cron → `/api/cron/<job>`)
 

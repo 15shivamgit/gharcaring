@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 // Database integration tests (`pnpm test:db`): need MySQL running (`pnpm db:up`) and migrated.
 if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -8,6 +9,8 @@ if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile("
 process.env.AUTH_TEST_OTP ??= "123456";
 process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
 process.env.BETTER_AUTH_SECRET ??= "test-secret-not-for-production-0123456789";
+// Uploaded files go to a throwaway folder, never the dev uploads.
+process.env.UPLOADS_DIR = mkdtempSync(path.join(tmpdir(), "gharcare-uploads-"));
 
 export default defineConfig({
   resolve: {

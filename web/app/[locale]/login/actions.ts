@@ -62,7 +62,12 @@ export async function saveProfileAction(
 
   let profile;
   try {
-    profile = await updateOwnProfile(session.actor, { fullName, consentVersion: CONSENT_VERSION });
+    // The language they onboarded in becomes their saved preference (FR-A-03).
+    profile = await updateOwnProfile(session.actor, {
+      fullName,
+      consentVersion: CONSENT_VERSION,
+      preferredLocale: locale,
+    });
   } catch {
     return { error: "generic", values };
   }

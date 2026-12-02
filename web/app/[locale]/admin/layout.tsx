@@ -17,6 +17,8 @@ import { RoleGate } from "@/components/auth/role-gate";
 import { GateFallback } from "@/components/auth/gate-fallback";
 import { LogoMark } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { savePreferredLocaleAction } from "@/lib/actions/profile";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -85,7 +87,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             </nav>
           </details>
           <span className="hidden font-semibold text-ink-muted lg:block">{t.admin.title}</span>
-          <LanguageToggle current={locale} label={t.language.label} />
+          <div className="flex items-center gap-2">
+            <LanguageToggle current={locale} label={t.language.label} remember persist={savePreferredLocaleAction} />
+            <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" />
+          </div>
         </header>
         <main id="main" className="flex-1 p-4 md:p-6">
           {/* Pages render only for a fully onboarded admin (lib/auth/guards.ts). */}

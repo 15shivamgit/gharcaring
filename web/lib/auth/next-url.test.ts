@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCustomerIntent, postLoginPath, safeNextPath } from "./next-url";
+import { isCustomerIntent, postLoginPath, safeNextPath, withLocale } from "./next-url";
 
 describe("safeNextPath", () => {
   it("keeps same-site app paths", () => {
@@ -51,6 +51,31 @@ describe("postLoginPath", () => {
     expect(postLoginPath({ role: "customer", ...done }, "en", null)).toBe("/en/app");
     expect(postLoginPath({ role: "mechanic", ...done }, "hi", null)).toBe("/hi/partner");
     expect(postLoginPath({ role: "admin", ...done }, "en", null)).toBe("/en/admin");
+  });
+});
+
+describe("saved language (P1-T06)", () => {
+  const done = { fullName: "Ravi", consentAt: new Date() };
+
+  it("lands an onboarded user in their saved language, keeping next", () => {
+    expect(postLoginPath({ role: "customer", ...done, preferredLocale: "hi" }, "en", null)).toBe("/hi/app");
+    expect(
+      postLoginPath({ role: "customer", ...done, preferredLocale: "hi" }, "en", "/en/services/ac-repair?x=1"),
+    ).toBe("/hi/services/ac-repair?x=1");
+    expect(postLoginPath({ role: "mechanic", ...done, preferredLocale: "en" }, "hi", "/hi/app")).toBe("/en/partner");
+  });
+
+  it("keeps onboarding steps in the current language", () => {
+    expect(postLoginPath({ role: null, fullName: null, consentAt: null, preferredLocale: "en" }, "hi", null)).toBe(
+      "/hi/login/role",
+    );
+  });
+
+  it("withLocale swaps only the first segment", () => {
+    expect(withLocale("/en", "hi")).toBe("/hi");
+    expect(withLocale("/en/app/profile", "hi")).toBe("/hi/app/profile");
+    expect(withLocale("/hi?x=1", "en")).toBe("/en?x=1");
+    expect(withLocale("/hi/en/x", "en")).toBe("/en/en/x");
   });
 });
 

@@ -2,8 +2,12 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n/config";
 import { LogoMark } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
+import { savePreferredLocaleAction } from "@/lib/actions/profile";
 
-/** 56 px top bar shared by the customer and partner apps. */
+/**
+ * 56 px top bar shared by the customer and partner apps. Switching language here is also
+ * saved on the profile (FR-A-03).
+ */
 export function AppTopBar({
   homeHref,
   title,
@@ -22,7 +26,7 @@ export function AppTopBar({
           <LogoMark className="size-8" />
           <span>{title}</span>
         </Link>
-        <LanguageToggle current={locale} label={languageLabel} />
+        <LanguageToggle current={locale} label={languageLabel} remember persist={savePreferredLocaleAction} />
       </div>
     </header>
   );

@@ -1,17 +1,38 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { locales, type Locale } from "@/lib/i18n/config";
+import { LOCALE_COOKIE, locales, type Locale } from "@/lib/i18n/config";
 import { persistLocale } from "@/lib/i18n/persist-locale";
 import { cn } from "@/lib/utils/cn";
 
 const LABELS: Record<Locale, string> = { en: "EN", hi: "हिं" };
 const NAMES: Record<Locale, string> = { en: "English", hi: "हिंदी" };
 
-/** Swaps the first path segment (`/en/...` ↔ `/hi/...`) and remembers the choice. */
-export function LanguageToggle({ current, label }: { current: Locale; label: string }) {
+/**
+ * Swaps the first path segment (`/en/...` ↔ `/hi/...`) and remembers the choice.
+ * Inside the signed-in apps: `persist` also saves it on the profile, and `remember` keeps the
+ * cookie in step with the language shown (e.g. after logging in on a new phone, P1-T06).
+ */
+export function LanguageToggle({
+  current,
+  label,
+  remember = false,
+  persist,
+}: {
+  current: Locale;
+  label: string;
+  remember?: boolean;
+  persist?: (locale: Locale) => Promise<void>;
+}) {
   const pathname = usePathname() ?? "/";
+
+  useEffect(() => {
+    if (remember && !document.cookie.split("; ").includes(`${LOCALE_COOKIE}=${current}`)) {
+      persistLocale(current);
+    }
+  }, [remember, current]);
 
   const hrefFor = (target: Locale) => {
     const parts = pathname.split("/");
@@ -34,7 +55,10 @@ export function LanguageToggle({ current, label }: { current: Locale; label: str
             lang={loc}
             aria-current={active ? "true" : undefined}
             prefetch={false}
-            onClick={() => persistLocale(loc)}
+            onClick={() => {
+              persistLocale(loc);
+              if (persist && !active) void persist(loc).catch(() => {});
+            }}
             className={cn(
               "grid h-9 min-w-11 place-items-center rounded-[8px] px-2.5 transition-colors",
               active ? "bg-navy-700 text-white" : "text-navy-700 hover:bg-navy-50",

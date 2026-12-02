@@ -1,4 +1,4 @@
-import type { UserRole } from "@/lib/db/schema/enums";
+import type { AppLocale, UserRole } from "@/lib/db/schema/enums";
 
 /**
  * Returns `next` only if it is a same-site path inside the app, e.g. `/en/services/ac-repair`.
@@ -31,7 +31,14 @@ type ProfileState = {
   role: UserRole | null;
   fullName: string | null;
   consentAt: Date | null;
+  /** Saved language (P1-T06). Once onboarded, the user lands in it on any device. */
+  preferredLocale?: AppLocale;
 };
+
+/** `/en/services/x` → `/hi/services/x` (input must already be a safe app path). */
+export function withLocale(path: string, locale: string): string {
+  return path.replace(/^\/(en|hi)(?=\/|\?|#|$)/, `/${locale}`);
+}
 
 const ROLE_HOME: Record<UserRole, string> = {
   customer: "app",
@@ -50,12 +57,15 @@ function allowedFor(role: UserRole, locale: string, path: string): boolean {
 
 /**
  * Where to go after a successful login (P1-T04 router):
- * no role → role page; no name/consent → profile page; then `next` or the role's home.
+ * no role → role page; no name/consent → profile page; then `next` or the role's home,
+ * in the user's saved language (onboarding steps stay in the language they started in).
  */
 export function postLoginPath(profile: ProfileState, locale: string, next: string | null): string {
   const keepNext = next ? `?next=${encodeURIComponent(next)}` : "";
   if (!profile.role) return `/${locale}/login/role${keepNext}`;
   if (!profile.fullName || !profile.consentAt) return `/${locale}/login/profile${keepNext}`;
-  if (next && allowedFor(profile.role, locale, next)) return next;
-  return `/${locale}/${ROLE_HOME[profile.role]}`;
+  const target = profile.preferredLocale ?? locale;
+  const localisedNext = next ? withLocale(next, target) : null;
+  if (localisedNext && allowedFor(profile.role, target, localisedNext)) return localisedNext;
+  return `/${target}/${ROLE_HOME[profile.role]}`;
 }

@@ -74,7 +74,7 @@
 
 ---
 
-### [~] P1-T05 · Route protection & session handling · `S`
+### [x] P1-T05 · Route protection & session handling · `S`
 **Steps:**
 - Implement `requireRole(role)` (server): reads the session + profile; redirects to login or the correct home.
 - Use it in the customer, partner and admin layouts.
@@ -83,19 +83,23 @@
 **Done when:**
 - [x] A customer visiting `/admin` is redirected; a logged-out user is sent to login with `?next=` *(built in P1-T04)*
 - [x] Playwright test covers the redirects *(smoke + onboarding specs)*
-- [ ] Sign out (clears the session, goes to home) — remaining
+- [x] Sign out (clears the session, goes to home)
+
+> Done 2026-12-02. `signOutAction` (`lib/actions/auth.ts`) calls Better Auth `signOut` (session row deleted, cookies cleared via `nextCookies()`) and redirects to `/{locale}`. `<SignOutButton>` is a plain form (works without JS): on the customer/partner profile and in the admin header. Playwright `profile.spec.ts` checks the cookie is gone and `/app` redirects to login afterwards.
 
 **Depends on:** P1-T04 · **Refs:** 02-architecture §5
 
 ---
 
-### [ ] P1-T06 · Customer profile screen · `M`
+### [x] P1-T06 · Customer profile screen · `M`
 **Steps:**
-- `/app/profile`: name (edit), phone (read-only), avatar upload (crop to square, compress to WebP, stored in the private upload folder, served via `/api/files/avatar/[id]`; only the owner can replace it), language preference (saved to `profiles.preferred_locale` + cookie), links (help, privacy, terms), sign out.
+- `/app/profile`: name (edit), phone (read-only), avatar upload (crop to square, compress to WebP, stored in the private upload folder, served via `/api/files/[id]` (03-data-model §6); only the owner can replace it), language preference (saved to `profiles.preferred_locale` + cookie), links (help, privacy, terms), sign out.
 - The same component is reused later for the partner profile basics.
 
 **Done when:**
-- [ ] Avatar upload works and is under 100 KB; language preference persists across devices after login
+- [x] Avatar upload works and is under 100 KB; language preference persists across devices after login
+
+> Done 2026-12-02. Migration `0002_files` (`files` table + FK `profiles.avatar_file_id` → `files`, on delete set null). Browser centre-crops to 512 px and steps WebP quality down until ≤ 100 KB (`lib/files/compress.ts`; JPEG fallback for Safari, which can't encode WebP). `setAvatar` (`lib/services/files.ts`) checks type from the bytes + size, writes to `UPLOADS_DIR` first, then moves the pointer under a row lock and deletes the old row/file. `GET /api/files/[id]` applies per-kind read rules (`lib/data/files.ts`): avatars public + `immutable`, other kinds owner/staff only with `private, no-store`, unknown or forbidden → 404. Language: profile buttons save `preferred_locale` + cookie; the top-bar toggle in the signed-in apps also saves it; onboarding stores the language used; after login an onboarded user lands in their saved language (`postLoginPath`). Placeholder `/terms` and `/contact` (help) pages. `ProfileSettings` is already reused on `/partner/profile`. Tests: `test:db` 26, unit 45, Playwright 38/38 (worst-case noisy 1600×1200 photo → 85.6 KB WebP).
 
 **Depends on:** P1-T05 · **Refs:** FR-A-03, FR-A-04
 

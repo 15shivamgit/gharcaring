@@ -34,6 +34,8 @@ export default defineConfig({
       AUTH_TEST_PHONES: "+9199999*",
       AUTH_RATE_LIMIT: "off",
       BETTER_AUTH_URL: `http://localhost:${PORT}`,
+      // Production builds require an explicit upload folder (lib/files/storage.ts).
+      UPLOADS_DIR: "../.uploads/e2e",
     },
   },
 });

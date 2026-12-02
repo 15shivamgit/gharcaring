@@ -15,6 +15,13 @@
       "when": 1796231899988,
       "tag": "0001_auth_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796235213955,
+      "tag": "0002_files",
+      "breakpoints": true
     }
   ]
 }

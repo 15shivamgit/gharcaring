@@ -1,7 +1,7 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { profiles, user, verification } from "@/lib/db/schema";
+import { files, profiles, user, verification } from "@/lib/db/schema";
 import type { UserRole } from "@/lib/db/schema/enums";
 import type { Actor } from "@/lib/auth/actor";
 
@@ -27,10 +27,12 @@ export async function createTestUser(role: UserRole | null = null): Promise<Acto
   return { userId: id, role, phone };
 }
 
-/** Removes test users (profiles first — profiles.id restricts deleting the user). */
+/** Removes test users: files → profiles → user (each restricts deleting the next). */
 export async function deleteTestUsers(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const db = requireDb();
+  await db.update(profiles).set({ avatarFileId: null }).where(inArray(profiles.id, ids));
+  await db.delete(files).where(inArray(files.ownerId, ids));
   await db.delete(profiles).where(inArray(profiles.id, ids));
   await db.delete(user).where(inArray(user.id, ids)); // cascades session + account
 }

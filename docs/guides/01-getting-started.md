@@ -33,7 +33,7 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `DATABASE_URL` | **Server only** (`lib/db/client.ts`) | `mysql://gharcare:gharcare@localhost:3307/gharcare` — never prefix with `NEXT_PUBLIC_` |
 | `NEXT_PUBLIC_SITE_URL` | Links, manifest | `http://localhost:3000` |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | **Server only** — sessions (Phase 1) | random 32+ chars / the site URL |
-| `UPLOADS_DIR` | **Server only** — private upload folder outside `public/` (Phase 1+) | e.g. `../.uploads` locally (git-ignored) |
+| `UPLOADS_DIR` | **Server only** — private upload folder outside `public/` and outside the deploy folder. Required in production; defaults to `../.uploads` in dev | e.g. `../.uploads` locally (git-ignored) |
 | `NEXT_PUBLIC_OLA_MAPS_API_KEY` | Maps (Phase 4) | Ola Maps console — restrict by HTTP referrer |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push (Phase 6) | `pnpm dlx web-push generate-vapid-keys`; subject `mailto:support@<domain>` |
 | `AUTH_TEST_OTP` / `AUTH_TEST_PHONES` | **Server only** — fixed test OTP, no SMS (`lib/auth/test-otp.ts`) | `123456` locally. Production builds ignore it unless `AUTH_TEST_PHONES` (comma list; a trailing `*` matches a prefix — automated tests only) is set — staging before DLT only |

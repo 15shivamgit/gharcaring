@@ -11,6 +11,8 @@ export const errorCodes = [
   "ROLE_NOT_ALLOWED",
   "SMS_NOT_CONFIGURED",
   "SMS_SEND_FAILED",
+  "FILE_TOO_LARGE",
+  "FILE_TYPE_NOT_ALLOWED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

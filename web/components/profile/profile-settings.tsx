@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { ChevronRight, FileText, LifeBuoy, ShieldCheck } from "lucide-react";
+import type { Profile } from "@/lib/db/schema";
+import type { Locale } from "@/lib/i18n/config";
+import type { Messages } from "@/lib/i18n/messages";
+import { formatPhoneForDisplay } from "@/components/auth/auth-errors";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AvatarPicker } from "./avatar-picker";
+import { NameForm } from "./name-form";
+import { LanguageForm } from "./language-form";
+
+/**
+ * Profile basics (P1-T06): photo, name, phone (read-only), language, links, sign out.
+ * Shared by the customer profile and (later) the partner profile.
+ */
+export function ProfileSettings({
+  profile,
+  locale,
+  path,
+  t,
+}: {
+  profile: Profile;
+  locale: Locale;
+  /** This page's own path, e.g. `/en/app/profile` (the language switch reloads it). */
+  path: string;
+  t: Messages["profile"];
+}) {
+  const avatarSrc = profile.avatarFileId ? `/api/files/${profile.avatarFileId}` : null;
+  const links = [
+    { href: `/${locale}/contact`, label: t.help, Icon: LifeBuoy },
+    { href: `/${locale}/privacy`, label: t.privacy, Icon: ShieldCheck },
+    { href: `/${locale}/terms`, label: t.terms, Icon: FileText },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-5 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <AvatarPicker src={avatarSrc} name={profile.fullName ?? ""} t={t} />
+        <NameForm defaultName={profile.fullName ?? ""} t={t} />
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-ink">{t.phoneLabel}</p>
+          <p className="text-lg text-ink" dir="ltr" data-testid="profile-phone">
+            {formatPhoneForDisplay(profile.phone)}
+          </p>
+          <p className="text-sm text-ink-muted">{t.phoneHelp}</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="profile-language" className="space-y-2">
+        <h2 id="profile-language" className="text-lg font-bold text-ink">
+          {t.languageTitle}
+        </h2>
+        <LanguageForm current={profile.preferredLocale} path={path} t={t} />
+        <p className="text-sm text-ink-muted">{t.languageHelp}</p>
+      </section>
+
+      <section aria-labelledby="profile-more" className="space-y-2">
+        <h2 id="profile-more" className="text-lg font-bold text-ink">
+          {t.moreTitle}
+        </h2>
+        <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
+          {links.map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href} prefetch={false} className="flex min-h-12 items-center gap-3 px-4 py-3 text-ink hover:bg-navy-50">
+                <Icon aria-hidden="true" className="size-5 text-navy-700" />
+                <span className="flex-1">{label}</span>
+                <ChevronRight aria-hidden="true" className="size-5 text-ink-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <SignOutButton locale={locale} label={t.signOut} block />
+    </div>
+  );
+}
