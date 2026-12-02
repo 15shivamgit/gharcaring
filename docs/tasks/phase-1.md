@@ -105,13 +105,15 @@
 
 ---
 
-### [ ] P1-T07 · Addresses table · `S`
+### [x] P1-T07 · Addresses table · `S`
 **Steps:**
 - Migration `create_addresses` (the `lat`/`lng` `DECIMAL(9,6)` columns exist but are nullable until Phase 4), with a single default per user (enforced in `lib/data/addresses.ts`: setting a default clears the old one in the same transaction).
 - `lib/data/addresses.ts`: owner CRUD; admin read. `test:db` tests (another user can't read/edit).
 
 **Done when:**
-- [ ] `pnpm test:db` passes
+- [x] `pnpm test:db` passes
+
+> Done 2026-12-03. Migration `0003_addresses` (soft delete via `deleted_at`, since bookings will point at addresses). `lib/data/addresses.ts`: `listOwnAddresses`, `getAddress` (owner or staff; others get NOT_FOUND), `getDefaultAddress`, `listAddressesForUser` (staff), `createAddress` (first one = default, optional `makeDefault`), `updateAddress`, `setDefaultAddress`, `deleteAddress` (default passes to the newest remaining). Each write locks the owner's profile row. Shared zod schema `lib/validation/address.ts` (+ field → error-key mapping for the P1-T08 form). Tests: unit 54, `test:db` 37 (incl. parallel set-default, 20-address limit, other user / staff cases).
 
 **Depends on:** P1-T01 · **Refs:** 03-data-model §3 addresses
 

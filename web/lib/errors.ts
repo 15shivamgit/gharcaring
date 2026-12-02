@@ -13,6 +13,7 @@ export const errorCodes = [
   "SMS_SEND_FAILED",
   "FILE_TOO_LARGE",
   "FILE_TYPE_NOT_ALLOWED",
+  "LIMIT_REACHED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

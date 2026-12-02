@@ -111,7 +111,11 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | city | varchar(64) | |
 | pincode | char(6) | 6 digits |
 | lat / lng | decimal(9,6) null | Set from the map pin (Phase 4; nullable until then) |
-| is_default | boolean | |
+| is_default | boolean | Exactly one live address per user is the default (when they have any) |
+| deleted_at | datetime(3) null | Soft delete — bookings reference addresses (and keep `address_snapshot`) |
+| created_at / updated_at | datetime(3) | |
+
+Rules (`lib/data/addresses.ts`, input schema `lib/validation/address.ts`, shared with the form): the first address is the default; setting a default clears the old one in the same transaction; deleting the default hands it to the newest remaining address. Every write locks the owner's `profiles` row first, so parallel requests can't break the one-default rule. Max 20 live addresses per user (`LIMIT_REACHED`). PIN = 6 digits, not starting with 0. Another user's address answers `NOT_FOUND`.
 
 ### `service_categories`
 | Column | Type | Notes |

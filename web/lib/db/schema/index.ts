@@ -3,4 +3,5 @@ export * from "./enums";
 export * from "./auth";
 export * from "./profiles";
 export * from "./files";
+export * from "./addresses";
 export * from "./analytics";
