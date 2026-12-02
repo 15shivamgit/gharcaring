@@ -1,12 +1,27 @@
 import "server-only";
+import { redirect } from "next/navigation";
+import type { UserRole } from "@/lib/db/schema/enums";
+import { getSession, type AppSession } from "./session";
+import { postLoginPath } from "./next-url";
 
-export type AppRole = "customer" | "mechanic" | "admin";
+export type AppRole = UserRole;
+
+/** Role, name and consent are all done (P1-T04). */
+export function isOnboarded(session: AppSession): boolean {
+  const p = session.profile;
+  return Boolean(p.role && p.fullName && p.consentAt);
+}
 
 /**
- * Placeholder role guard (P0-T06). The real implementation in P1-T05 reads the
- * Better Auth session + profile (ADR-030) and redirects to login or the correct home.
- * Until login exists, every surface stays open for layout development.
+ * Server guard for a surface (P1-T04/T05). Logged out → login; onboarding not finished →
+ * the next onboarding step; wrong role → that user's own home. Returns the session otherwise.
+ * `proxy.ts` already redirects requests without a session cookie (with `?next=`); this is the real check.
  */
-export async function requireRole(_role: AppRole): Promise<void> {
-  // Intentionally empty until P1-T05.
+export async function requireRole(role: AppRole, locale: string): Promise<AppSession> {
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+  if (!isOnboarded(session) || session.profile.role !== role) {
+    redirect(postLoginPath(session.profile, locale, null));
+  }
+  return session;
 }

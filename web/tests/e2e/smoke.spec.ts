@@ -33,14 +33,20 @@ test("unknown pages return the localized 404", async ({ page }) => {
   await expect(page.getByText("Page not found")).toBeVisible();
 });
 
-test("customer and partner apps link their own manifests", async ({ page }) => {
-  await page.goto("/en/app");
+test("customer and partner apps have their own manifests", async ({ page, request }) => {
+  await page.goto("/en");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
-  await page.goto("/en/partner");
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
-    "href",
-    "/en/partner/manifest.webmanifest",
-  );
+  // The partner layout links this route (signed-in only); check the manifest itself here.
+  const res = await request.get("/en/partner/manifest.webmanifest");
+  expect(res.ok()).toBe(true);
+  expect((await res.json()).name).toBe("GharCare Partner");
+});
+
+test("signed-in surfaces redirect logged-out users to login with ?next=", async ({ page }) => {
+  for (const surface of ["app", "partner", "admin"]) {
+    await page.goto(`/en/${surface}`);
+    await expect(page).toHaveURL(new RegExp(`/en/login\\?next=%2Fen%2F${surface}$`));
+  }
 });
 
 test("skip link is the first focusable element", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postLoginPath, safeNextPath } from "./next-url";
+import { isCustomerIntent, postLoginPath, safeNextPath } from "./next-url";
 
 describe("safeNextPath", () => {
   it("keeps same-site app paths", () => {
@@ -51,5 +51,20 @@ describe("postLoginPath", () => {
     expect(postLoginPath({ role: "customer", ...done }, "en", null)).toBe("/en/app");
     expect(postLoginPath({ role: "mechanic", ...done }, "hi", null)).toBe("/hi/partner");
     expect(postLoginPath({ role: "admin", ...done }, "en", null)).toBe("/en/admin");
+  });
+});
+
+describe("isCustomerIntent", () => {
+  it("is true for service and customer-app destinations", () => {
+    expect(isCustomerIntent("/en/services/ac-repair")).toBe(true);
+    expect(isCustomerIntent("/hi/app/bookings")).toBe(true);
+    expect(isCustomerIntent("/en/app")).toBe(true);
+  });
+
+  it("is false otherwise", () => {
+    expect(isCustomerIntent(null)).toBe(false);
+    expect(isCustomerIntent("/en/partner")).toBe(false);
+    expect(isCustomerIntent("/en")).toBe(false);
+    expect(isCustomerIntent("/en/apple")).toBe(false);
   });
 });

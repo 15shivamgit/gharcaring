@@ -7,6 +7,8 @@ const channel = process.env.CI ? undefined : "chrome";
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // Login flows hit MySQL + server actions; more than 2 workers on a laptop/CI runner causes timeouts.
+  workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",

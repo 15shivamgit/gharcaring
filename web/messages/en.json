@@ -209,5 +209,33 @@
       "verifyFailed": "We couldn't check the OTP. Please try again.",
       "network": "No internet connection. Check your network and try again."
     }
+  },
+  "onboarding": {
+    "roleTitle": "How will you use GharCare?",
+    "roleSubtitle": "Choose once. You can't change this later yourself.",
+    "customerTitle": "I need a service",
+    "customerBody": "Book a technician for AC, fridge, RO, geyser and more.",
+    "mechanicTitle": "I'm a technician",
+    "mechanicBody": "Join GharCare Partner, get repair jobs near you and earn.",
+    "profileTitle": "Your details",
+    "profileSubtitle": "Tell us your name so our technician knows whom to meet.",
+    "nameLabel": "Full name",
+    "nameHelp": "As you'd like the technician to call you",
+    "consentBefore": "I agree that GharCare may use my name, phone number and address to provide repair services and send booking updates. Read the ",
+    "consentLink": "Privacy Policy",
+    "consentAfter": ".",
+    "continue": "Continue",
+    "saving": "Saving…",
+    "errors": {
+      "nameRequired": "Enter your name (at least 2 letters).",
+      "consentRequired": "Please tick the box to continue.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "summary": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.",
+    "placeholder": "The full privacy policy is being finalised and will be published here before launch.",
+    "version": "Notice version: {version}"
   }
 }

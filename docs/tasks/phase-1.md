@@ -58,29 +58,32 @@
 
 ---
 
-### [ ] P1-T04 · Role select & profile completion (with consent) · `M`
+### [x] P1-T04 · Role select & profile completion (with consent) · `M`
 **Steps:**
 - `/login/role` (first login only): two big cards → `setRole`. If the user came from a booking link, the role is set to customer automatically.
 - `/login/profile`: full name + consent checkbox (short notice text hi/en + link to the privacy page placeholder). Saves `consent_version` and `consent_at`.
 - Post-login router: no role → role page; no name → profile page; customer → `/app`; mechanic → `/partner/onboarding` or `/partner`; admin → `/admin`.
 
 **Done when:**
-- [ ] A new user can't reach `/app` or `/partner` without a role, name and consent
-- [ ] Returning users skip these steps
+- [x] A new user can't reach `/app` or `/partner` without a role, name and consent
+- [x] Returning users skip these steps
+
+> Done 2026-12-02. `/login/role` (two submit-button cards → `chooseRoleAction` → `setRole`), `/login/profile` (name + consent → `saveProfileAction`, stores `CONSENT_VERSION` from `lib/legal/consent.ts` + `consent_at`), placeholder `/privacy` page. Coming from `/services/*` or `/app/*` sets the role to customer automatically in the continue router (`isCustomerIntent`). Server actions return the submitted values so React 19's post-action form reset doesn't wipe the typed name (bug found by e2e). To meet "can't reach /app or /partner", the P1-T05 guard was built here: `requireRole(role, locale)` + `<RoleGate>` inside `<Suspense>` in the app/partner/admin layouts, and the `proxy.ts` cookie-presence redirect with `?next=`. Playwright `onboarding.spec.ts` + updated smoke/login specs: 32/32 (workers limited to 2 — more caused timeouts on this machine).
 
 **Depends on:** P1-T03 · **Refs:** FR-A-02, guides/05 §5
 
 ---
 
-### [ ] P1-T05 · Route protection & session handling · `S`
+### [~] P1-T05 · Route protection & session handling · `S`
 **Steps:**
 - Implement `requireRole(role)` (server): reads the session + profile; redirects to login or the correct home.
 - Use it in the customer, partner and admin layouts.
 - Sign out (clears the session, goes to home). Better Auth session cookie is checked server-side; `proxy.ts` only does a cheap cookie-presence redirect (real checks stay in `requireRole`).
 
 **Done when:**
-- [ ] A customer visiting `/admin` is redirected; a logged-out user is sent to login with `?next=`
-- [ ] Playwright test covers the redirects
+- [x] A customer visiting `/admin` is redirected; a logged-out user is sent to login with `?next=` *(built in P1-T04)*
+- [x] Playwright test covers the redirects *(smoke + onboarding specs)*
+- [ ] Sign out (clears the session, goes to home) — remaining
 
 **Depends on:** P1-T04 · **Refs:** 02-architecture §5
 

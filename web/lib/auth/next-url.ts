@@ -19,6 +19,14 @@ export function safeNextPath(next: unknown): string | null {
   return url.pathname + url.search + url.hash;
 }
 
+/**
+ * True when the user started login from a booking/service page, so they are clearly a customer
+ * and the role page can be skipped (P1-T04).
+ */
+export function isCustomerIntent(next: string | null): boolean {
+  return next !== null && /^\/(en|hi)\/(services|app)(\/|\?|$)/.test(next);
+}
+
 type ProfileState = {
   role: UserRole | null;
   fullName: string | null;

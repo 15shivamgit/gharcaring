@@ -1,0 +1,70 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { postLoginPath, safeNextPath } from "@/lib/auth/next-url";
+import { setRole } from "@/lib/services/profiles";
+import { updateOwnProfile } from "@/lib/data/profiles";
+import { CONSENT_VERSION } from "@/lib/legal/consent";
+import { isAppError } from "@/lib/errors";
+import { isLocale } from "@/lib/i18n/config";
+
+export type OnboardingState = {
+  error: "nameRequired" | "consentRequired" | "generic" | null;
+  /**
+   * What the user submitted. React 19 resets a form after its action runs, so the form uses
+   * these as default values — otherwise a consent error would also wipe the typed name.
+   */
+  values?: { fullName: string; consent: boolean };
+};
+
+/** Locale + next come from hidden fields (actions can't read root params); both are validated. */
+function readContext(formData: FormData) {
+  const raw = String(formData.get("locale") ?? "");
+  const locale = isLocale(raw) ? raw : "en";
+  const next = safeNextPath(formData.get("next"));
+  return { locale, next };
+}
+
+/** Role page: one form, two submit buttons (`role=customer|mechanic`). */
+export async function chooseRoleAction(
+  _prev: OnboardingState,
+  formData: FormData,
+): Promise<OnboardingState> {
+  const { locale, next } = readContext(formData);
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+
+  let profile = session.profile;
+  try {
+    profile = await setRole(session.actor, formData.get("role"));
+  } catch (error) {
+    // Already set (double tap / second tab): just move on with the stored role.
+    if (!(isAppError(error) && error.code === "ROLE_ALREADY_SET")) return { error: "generic" };
+  }
+  redirect(postLoginPath(profile, locale, next));
+}
+
+/** Profile page: full name + consent (guides/05 §5). */
+export async function saveProfileAction(
+  _prev: OnboardingState,
+  formData: FormData,
+): Promise<OnboardingState> {
+  const { locale, next } = readContext(formData);
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+
+  const fullName = String(formData.get("fullName") ?? "").trim().replace(/\s+/g, " ");
+  const consent = formData.get("consent") === "on";
+  const values = { fullName, consent };
+  if (fullName.length < 2 || fullName.length > 120) return { error: "nameRequired", values };
+  if (!consent) return { error: "consentRequired", values };
+
+  let profile;
+  try {
+    profile = await updateOwnProfile(session.actor, { fullName, consentVersion: CONSENT_VERSION });
+  } catch {
+    return { error: "generic", values };
+  }
+  redirect(postLoginPath(profile, locale, next));
+}

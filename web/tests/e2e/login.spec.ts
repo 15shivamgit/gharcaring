@@ -34,8 +34,8 @@ test.describe("login (P1-T03)", () => {
     await expect(page.locator("form").getByRole("alert")).toContainText("OTP is wrong");
 
     await page.getByLabel("6-digit OTP").fill(TEST_OTP);
-    // New user → role selection (P1-T04), with the original destination preserved.
-    await expect(page).toHaveURL(/\/en\/login\/role\?next=%2Fen%2Fservices%2Fac-repair$/);
+    // Came from a service page → customer is set automatically (P1-T04); next is preserved.
+    await expect(page).toHaveURL(/\/en\/login\/profile\?next=%2Fen%2Fservices%2Fac-repair$/);
     const cookies = await context.cookies();
     expect(cookies.some((c) => c.name.endsWith("gharcare.session_token") && c.httpOnly)).toBe(true);
   });

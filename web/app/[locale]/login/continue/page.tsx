@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getSession } from "@/lib/auth/session";
-import { postLoginPath, safeNextPath } from "@/lib/auth/next-url";
+import { isCustomerIntent, postLoginPath, safeNextPath } from "@/lib/auth/next-url";
+import { setRole } from "@/lib/services/profiles";
 
 /** Post-login router: role → profile → `next` or the role's home (lib/auth/next-url.ts). */
 export default async function ContinuePage({ searchParams }: PageProps<"/[locale]/login/continue">) {
@@ -27,5 +28,17 @@ async function RouteAfterLogin({
 }): Promise<null> {
   const [current, params] = await Promise.all([getSession(), searchParams]);
   if (!current) redirect(`/${locale}/login`);
-  redirect(postLoginPath(current.profile, locale, safeNextPath(params.next)));
+  const next = safeNextPath(params.next);
+
+  // Came from a booking/service page: clearly a customer, skip the role question (P1-T04).
+  // Only reached by the full-page navigation after OTP verify (never prefetched).
+  let profile = current.profile;
+  if (!profile.role && isCustomerIntent(next)) {
+    try {
+      profile = await setRole(current.actor, "customer");
+    } catch {
+      // Role was set in parallel (another tab): fall through with what we have.
+    }
+  }
+  redirect(postLoginPath(profile, locale, next));
 }

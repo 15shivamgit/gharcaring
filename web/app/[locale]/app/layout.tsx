@@ -1,11 +1,12 @@
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { Suspense } from "react";
+import { RoleGate } from "@/components/auth/role-gate";
+import { GateFallback } from "@/components/auth/gate-fallback";
 import { AppTopBar } from "@/components/layout/app-top-bar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { InstallPrompt } from "@/components/shared/install-prompt";
 
 export default async function CustomerLayout({ children }: LayoutProps<"/[locale]/app">) {
-  await requireRole("customer");
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const base = `/${locale}/app`;
 
@@ -24,7 +25,12 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
         />
       </div>
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-24 md:max-w-3xl md:pb-10">
-        {children}
+        {/* Pages render only for a fully onboarded customer (lib/auth/guards.ts). */}
+        <Suspense fallback={<GateFallback />}>
+          <RoleGate role="customer" locale={locale}>
+            {children}
+          </RoleGate>
+        </Suspense>
       </main>
       <InstallPrompt text={t.install} />
     </>

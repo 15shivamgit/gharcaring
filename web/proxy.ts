@@ -1,22 +1,36 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
 import { defaultLocale, isLocale, LOCALE_COOKIE } from "@/lib/i18n/config";
 
+/** Signed-in surfaces. The real role check is RoleGate/requireRole (lib/auth/guards.ts). */
+const PROTECTED = /^\/(en|hi)\/(app|partner|admin)(\/|$)/;
+
 /**
- * Locale routing: every page lives under /en or /hi.
- * A path without a locale is redirected to the remembered choice, else English (ADR-009).
- * (Better Auth session checks are added here in P1-T05 — ADR-030.)
+ * 1. Locale routing: every page lives under /en or /hi. A path without a locale is redirected
+ *    to the remembered choice, else English (ADR-009).
+ * 2. Cheap auth redirect (P1-T05): no session cookie on a signed-in surface → login with `?next=`.
+ *    Cookie presence only — never trust it for access; the server guard validates the session.
  */
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const first = pathname.split("/")[1];
-  if (isLocale(first)) return NextResponse.next();
 
-  const saved = request.cookies.get(LOCALE_COOKIE)?.value;
-  const locale = isLocale(saved) ? saved : defaultLocale;
+  if (!isLocale(first)) {
+    const saved = request.cookies.get(LOCALE_COOKIE)?.value;
+    const locale = isLocale(saved) ? saved : defaultLocale;
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
+    return NextResponse.redirect(url);
+  }
 
-  const url = request.nextUrl.clone();
-  url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.redirect(url);
+  if (PROTECTED.test(pathname) && !getSessionCookie(request, { cookiePrefix: "gharcare" })) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${first}/login`;
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

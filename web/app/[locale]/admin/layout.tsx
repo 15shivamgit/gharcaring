@@ -12,7 +12,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { Suspense } from "react";
+import { RoleGate } from "@/components/auth/role-gate";
+import { GateFallback } from "@/components/auth/gate-fallback";
 import { LogoMark } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
 
@@ -21,7 +23,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminLayout({ children }: LayoutProps<"/[locale]/admin">) {
-  await requireRole("admin");
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const base = `/${locale}/admin`;
 
@@ -87,7 +88,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
           <LanguageToggle current={locale} label={t.language.label} />
         </header>
         <main id="main" className="flex-1 p-4 md:p-6">
-          {children}
+          {/* Pages render only for a fully onboarded admin (lib/auth/guards.ts). */}
+          <Suspense fallback={<GateFallback />}>
+            <RoleGate role="admin" locale={locale}>
+              {children}
+            </RoleGate>
+          </Suspense>
         </main>
       </div>
     </div>
