@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -22,12 +23,41 @@ const ICONS = {
   earnings: Wallet,
 } satisfies Record<string, LucideIcon>;
 
-export type BottomNavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean };
+export type BottomNavItem = {
+  href: string;
+  label: string;
+  icon: keyof typeof ICONS;
+  exact?: boolean;
+  /** Other path prefixes that belong to this tab (e.g. addresses under Profile). */
+  also?: string[];
+};
 
-/** Mobile bottom navigation (64 px, icon + label, safe-area aware). */
-export function BottomNav({ items, label }: { items: BottomNavItem[]; label: string }) {
-  const pathname = usePathname() ?? "";
+type NavProps = { items: BottomNavItem[]; label: string };
 
+/**
+ * Mobile bottom navigation (64 px, icon + label, safe-area aware).
+ * The active tab comes from the path, which is request data on routes with unknown params, so
+ * it sits inside <Suspense> (cacheComponents); the prerendered fallback has no active tab.
+ */
+export function BottomNav(props: NavProps) {
+  return (
+    <Suspense fallback={<Nav {...props} pathname="" />}>
+      <NavWithPath {...props} />
+    </Suspense>
+  );
+}
+
+function NavWithPath(props: NavProps) {
+  return <Nav {...props} pathname={usePathname() ?? ""} />;
+}
+
+function isActive(item: BottomNavItem, pathname: string): boolean {
+  if (!pathname) return false;
+  if (item.exact ? pathname === item.href : pathname.startsWith(item.href)) return true;
+  return (item.also ?? []).some((prefix) => pathname.startsWith(prefix));
+}
+
+function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
   return (
     <nav
       aria-label={label}
@@ -35,7 +65,7 @@ export function BottomNav({ items, label }: { items: BottomNavItem[]; label: str
     >
       <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around md:h-auto md:justify-start md:gap-2">
         {items.map((item) => {
-          const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          const active = isActive(item, pathname);
           const Icon = ICONS[item.icon];
           return (
             <li key={item.href} className="flex flex-1 md:flex-none">

@@ -119,15 +119,17 @@
 
 ---
 
-### [ ] P1-T08 · Address list & form (no map yet) · `M`
+### [x] P1-T08 · Address list & form (no map yet) · `M`
 **Steps:**
 - `/app/addresses`: list cards (label, line1, area, city), set default, edit, delete (confirm dialog).
 - `/app/addresses/new` and `/[id]/edit`: label chips (Home / Office / Other + custom), line1, area, landmark, city (select from service cities + Other), pincode (6 digits). Shared zod schema.
 - Reusable `AddressPicker` sheet (for the booking flow in Phase 2).
 
 **Done when:**
-- [ ] Create/edit/delete/default work with validation messages in hi/en
-- [ ] Empty state shows "Add your first address"
+- [x] Create/edit/delete/default work with validation messages in hi/en
+- [x] Empty state shows "Add your first address"
+
+> Done 2026-12-03. `/app/addresses` (cards: label + Default badge, line1, area · landmark, city + PIN; set default, edit, delete with a confirm sheet), `/app/addresses/new` (`?next=` returns to the caller, for the booking flow) and `/[id]/edit` (someone else's id → not found). Form: label chips Home / Office / Other + custom name, city select from `CITIES` + "Other city" (stored as the English name, shown in the page language — `lib/address/display.ts`), PIN accepts spaces; server-side validation with the shared zod schema, one hi/en message per field, typed values kept after an error. Linked from the profile ("Saved addresses"); the Profile tab stays active on address pages. `AddressPicker` (`components/address/address-picker.tsx`): chosen address + "Change" → sheet of radio cards + "Add new address", submits a hidden `addressId` (component tests). `components/ui/sheet.tsx` = native `<dialog>` bottom sheet. Build fix: with an unknown route param (`[id]`), `usePathname()` is request data, so `LanguageToggle` and `BottomNav` now read it inside `<Suspense>` (prerendered fallback without the path). Tests: unit 61, `test:db` 37, Playwright 42/42 (note: Next keeps recently visited pages mounted but hidden, so e2e locators filter `visible: true`).
 
 **Depends on:** P1-T07, P1-T05 · **Refs:** FR-C-02, 08-screens §1.3
 

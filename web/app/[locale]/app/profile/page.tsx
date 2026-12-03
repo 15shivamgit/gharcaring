@@ -15,7 +15,13 @@ export default async function ProfilePage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
-      <ProfileSettings profile={session.profile} locale={locale} path={`/${locale}/app/profile`} t={t.profile} />
+      <ProfileSettings
+        profile={session.profile}
+        locale={locale}
+        path={`/${locale}/app/profile`}
+        t={t.profile}
+        addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
+      />
     </div>
   );
 }

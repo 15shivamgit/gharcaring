@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LOCALE_COOKIE, locales, type Locale } from "@/lib/i18n/config";
@@ -10,24 +10,35 @@ import { cn } from "@/lib/utils/cn";
 const LABELS: Record<Locale, string> = { en: "EN", hi: "हिं" };
 const NAMES: Record<Locale, string> = { en: "English", hi: "हिंदी" };
 
-/**
- * Swaps the first path segment (`/en/...` ↔ `/hi/...`) and remembers the choice.
- * Inside the signed-in apps: `persist` also saves it on the profile, and `remember` keeps the
- * cookie in step with the language shown (e.g. after logging in on a new phone, P1-T06).
- */
-export function LanguageToggle({
-  current,
-  label,
-  remember = false,
-  persist,
-}: {
+type ToggleProps = {
   current: Locale;
   label: string;
   remember?: boolean;
   persist?: (locale: Locale) => Promise<void>;
-}) {
-  const pathname = usePathname() ?? "/";
+};
 
+/**
+ * Swaps the first path segment (`/en/...` ↔ `/hi/...`) and remembers the choice.
+ * Inside the signed-in apps: `persist` also saves it on the profile, and `remember` keeps the
+ * cookie in step with the language shown (e.g. after logging in on a new phone, P1-T06).
+ *
+ * The current path is request data on routes with unknown params (e.g. `/app/addresses/[id]`),
+ * so with cacheComponents it must sit inside <Suspense>. The prerendered fallback links to the
+ * other language's home until the real path is known.
+ */
+export function LanguageToggle(props: ToggleProps) {
+  return (
+    <Suspense fallback={<Toggle {...props} pathname={`/${props.current}`} />}>
+      <ToggleWithPath {...props} />
+    </Suspense>
+  );
+}
+
+function ToggleWithPath(props: ToggleProps) {
+  return <Toggle {...props} pathname={usePathname() ?? "/"} />;
+}
+
+function Toggle({ current, label, remember = false, persist, pathname }: ToggleProps & { pathname: string }) {
   useEffect(() => {
     if (remember && !document.cookie.split("; ").includes(`${LOCALE_COOKIE}=${current}`)) {
       persistLocale(current);

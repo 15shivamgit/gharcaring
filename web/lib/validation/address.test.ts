@@ -22,7 +22,12 @@ describe("addressInput", () => {
     });
   });
 
-  it.each(["85110", "8511011", "051101", "85A101", ""])("rejects PIN %s", (pincode) => {
+  it("an empty required field says 'required'", () => {
+    const result = addressInput.safeParse({ ...valid, line1: "  ", pincode: "" });
+    expect(addressErrors(result.error!)).toEqual({ line1: "required", pincode: "required" });
+  });
+
+  it.each(["85110", "8511011", "051101", "85A101"])("rejects PIN %s", (pincode) => {
     const result = addressInput.safeParse({ ...valid, pincode });
     expect(result.success).toBe(false);
     expect(addressErrors(result.error!)).toEqual({ pincode: "invalidPincode" });
@@ -30,7 +35,7 @@ describe("addressInput", () => {
 
   it("maps each field to an error key", () => {
     const result = addressInput.safeParse({ ...valid, label: "", line1: "x", area: "a".repeat(121) });
-    expect(addressErrors(result.error!)).toEqual({ label: "tooShort", line1: "tooShort", area: "tooLong" });
+    expect(addressErrors(result.error!)).toEqual({ label: "required", line1: "tooShort", area: "tooLong" });
     const missing = addressInput.safeParse({ ...valid, city: undefined });
     expect(addressErrors(missing.error!)).toEqual({ city: "invalid" });
   });

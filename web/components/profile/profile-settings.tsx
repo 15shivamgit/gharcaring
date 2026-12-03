@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, FileText, LifeBuoy, ShieldCheck } from "lucide-react";
+import { ChevronRight, FileText, LifeBuoy, MapPin, ShieldCheck } from "lucide-react";
 import type { Profile } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -18,7 +18,10 @@ export function ProfileSettings({
   locale,
   path,
   t,
+  addressesLink,
 }: {
+  /** Customer profile only: link to saved addresses. */
+  addressesLink?: { href: string; label: string };
   profile: Profile;
   locale: Locale;
   /** This page's own path, e.g. `/en/app/profile` (the language switch reloads it). */
@@ -27,6 +30,7 @@ export function ProfileSettings({
 }) {
   const avatarSrc = profile.avatarFileId ? `/api/files/${profile.avatarFileId}` : null;
   const links = [
+    ...(addressesLink ? [{ ...addressesLink, Icon: MapPin }] : []),
     { href: `/${locale}/contact`, label: t.help, Icon: LifeBuoy },
     { href: `/${locale}/privacy`, label: t.privacy, Icon: ShieldCheck },
     { href: `/${locale}/terms`, label: t.terms, Icon: FileText },

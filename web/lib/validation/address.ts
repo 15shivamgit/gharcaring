@@ -11,7 +11,7 @@ const text = (min: number, max: number) =>
   z
     .string()
     .transform((s) => s.trim().replace(/\s+/g, " "))
-    .pipe(z.string().min(min, "tooShort").max(max, "tooLong"));
+    .pipe(z.string().min(1, "required").min(min, "tooShort").max(max, "tooLong"));
 
 /** Optional text: empty → null. */
 const optionalText = (max: number) =>
@@ -37,7 +37,7 @@ export const addressInput = z
     pincode: z
       .string()
       .transform((s) => s.replace(/\s+/g, ""))
-      .pipe(z.string().regex(PINCODE, "invalidPincode")),
+      .pipe(z.string().min(1, "required").regex(PINCODE, "invalidPincode")),
     // Map pin arrives in Phase 4.
     lat: z.number().min(-90).max(90).nullish(),
     lng: z.number().min(-180).max(180).nullish(),
@@ -47,8 +47,8 @@ export const addressInput = z
 export type AddressInput = z.input<typeof addressInput>;
 export type AddressValues = z.output<typeof addressInput>;
 
-export type AddressErrorKey = "tooShort" | "tooLong" | "invalidPincode" | "invalid";
-const KNOWN = new Set<string>(["tooShort", "tooLong", "invalidPincode"]);
+export type AddressErrorKey = "required" | "tooShort" | "tooLong" | "invalidPincode" | "invalid";
+const KNOWN = new Set<string>(["required", "tooShort", "tooLong", "invalidPincode"]);
 
 /** Field → first error key, for showing a message next to each field. */
 export function addressErrors(error: z.ZodError): Partial<Record<keyof AddressValues, AddressErrorKey>> {

@@ -1,0 +1,104 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { safeNextPath } from "@/lib/auth/next-url";
+import { createAddress, deleteAddress, setDefaultAddress, updateAddress } from "@/lib/data/addresses";
+import { isAppError } from "@/lib/errors";
+import { isLocale } from "@/lib/i18n/config";
+import { addressErrors, addressInput, type AddressErrorKey, type AddressValues } from "@/lib/validation/address";
+import { cityFromChoice, labelFromChoice } from "@/lib/address/display";
+
+/*
+ * Address screens (P1-T08). All checks live in lib/data/addresses.ts + the shared zod schema;
+ * these actions only translate form fields and results.
+ */
+
+const FIELDS = [
+  "labelChoice",
+  "labelCustom",
+  "line1",
+  "area",
+  "landmark",
+  "cityChoice",
+  "cityCustom",
+  "pincode",
+] as const;
+type FormField = (typeof FIELDS)[number];
+
+export type AddressFormState = {
+  errors: Partial<Record<keyof AddressValues, AddressErrorKey>>;
+  formError: "limit" | "notFound" | "generic" | null;
+  /** What was submitted (React resets the form after an action; the form re-fills from this). */
+  values?: Partial<Record<FormField, string>> & { makeDefault?: boolean };
+};
+
+function readContext(formData: FormData) {
+  const raw = String(formData.get("locale") ?? "");
+  const locale = isLocale(raw) ? raw : "en";
+  return { locale, next: safeNextPath(formData.get("next")) };
+}
+
+/** New address (no `id`) or edit (`id`). On success goes to `next` or the address list. */
+export async function saveAddressAction(_prev: AddressFormState, formData: FormData): Promise<AddressFormState> {
+  const { locale, next } = readContext(formData);
+  const session = await getSession();
+  if (!session) redirect(`/${locale}/login`);
+
+  const values: NonNullable<AddressFormState["values"]> = {};
+  for (const field of FIELDS) values[field] = String(formData.get(field) ?? "");
+  values.makeDefault = formData.get("makeDefault") === "on";
+
+  const parsed = addressInput.safeParse({
+    label: labelFromChoice(values.labelChoice!, values.labelCustom!),
+    line1: values.line1,
+    area: values.area,
+    landmark: values.landmark,
+    city: cityFromChoice(values.cityChoice!, values.cityCustom!),
+    pincode: values.pincode,
+  });
+  if (!parsed.success) return { errors: addressErrors(parsed.error), formError: null, values };
+
+  const id = formData.get("id");
+  try {
+    if (typeof id === "string" && id) {
+      await updateAddress(session.actor, id, parsed.data);
+      if (values.makeDefault) await setDefaultAddress(session.actor, id);
+    } else {
+      await createAddress(session.actor, parsed.data, { makeDefault: values.makeDefault });
+    }
+  } catch (error) {
+    const code = isAppError(error) ? error.code : null;
+    const formError = code === "LIMIT_REACHED" ? "limit" : code === "NOT_FOUND" ? "notFound" : "generic";
+    if (formError === "generic") console.error("saveAddress failed", error);
+    return { errors: {}, formError, values };
+  }
+  redirect(next ?? `/${locale}/app/addresses`);
+}
+
+/** "Set as default" button on an address card. */
+export async function setDefaultAddressAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  const id = formData.get("id");
+  if (!session || typeof id !== "string") return;
+  try {
+    await setDefaultAddress(session.actor, id);
+  } catch {
+    // Deleted in another tab: the refreshed list shows the truth.
+  }
+  refresh();
+}
+
+/** Confirmed delete from the card's dialog. */
+export async function deleteAddressAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  const id = formData.get("id");
+  if (!session || typeof id !== "string") return;
+  try {
+    await deleteAddress(session.actor, id);
+  } catch {
+    // Already gone.
+  }
+  refresh();
+}
