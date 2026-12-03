@@ -45,6 +45,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
    - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
    - First deploy only: `pnpm db:seed` (idempotent — inserts the catalog, areas and default settings if missing; existing rows are never changed). Confirm the draft rate-card prices with the owner first.
    - First deploy only: create the admin with `pnpm db:seed --admin 98765xxxxx --name "Owner Name"` (the owner's own mobile number). It is the only way to get an admin; the app never lets anyone choose that role. The admin logs in with that number by OTP and accepts the privacy notice once. Re-running it is safe (`Admin exists`). A customer number is promoted; a technician number is refused.
+   - Set the support number once it is known (PARKING-LOT Q6): `pnpm db:seed --set support_phone=+9198765xxxxx`. Add `--set support_whatsapp=+91…` only if WhatsApp uses a different number. Until a number is set, the help sheet offers only the FAQ and the website's WhatsApp button stays hidden. The site picks the new value up within an hour, or straight away after a restart.
 3. Smoke-test staging (checklist §5).
 4. Promote to production: fast-forward `production` to the tested `main` commit (prod DB migrated first).
 5. Watch Sentry and the Web Vitals report for 30 min.

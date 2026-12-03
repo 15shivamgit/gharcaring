@@ -34,6 +34,10 @@ export async function getAllSettings(): Promise<Settings> {
   return out as Settings;
 }
 
+/**
+ * Writes one setting (admin). Callers in a Server Action must also expire the public settings
+ * cache: updateTag(SETTINGS_TAG) from lib/settings/cached.ts (AC-T07's Settings page will).
+ */
 export async function setSetting(actor: Actor, key: string, value: unknown): Promise<void> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   if (!isSettingKey(key)) throw new AppError("VALIDATION", `Unknown setting ${key}`);

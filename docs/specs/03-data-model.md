@@ -321,7 +321,8 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `slots_enabled: ["09_12","12_15","15_18"]`.
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`.
+Public pages read the support contact, late-cancel fee and warranty days through `lib/settings/cached.ts` (cache tag `settings`, ≤ 1 h). Whoever changes them in the app expires that tag. Until the admin Settings page (AC-T07), `pnpm db:seed --set key=value` writes a value.
 
 ### `analytics_events` (ADR-018)
 | Column | Type | Notes |

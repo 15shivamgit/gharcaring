@@ -97,7 +97,10 @@
     "services": "Services",
     "company": "Company",
     "note": "Service availability is confirmed by our team. Emergency electrical work is not supported.",
-    "rights": "© {year} GharCare. All rights reserved."
+    "rights": "© {year} GharCare. All rights reserved.",
+    "help": "Help",
+    "faq": "FAQ",
+    "contact": "Contact us"
   },
   "app": {
     "homeTitle": "Hello!",
@@ -632,7 +635,6 @@
     "cancelledFee": "Cancellation fee due: {fee}",
     "helpTitle": "Need help?",
     "helpBody": "Questions about this booking? Our team can help.",
-    "helpLink": "Contact support",
     "cancel": "Cancel booking",
     "cancelTitle": "Cancel this booking?",
     "cancelFree": "Cancelling is free right now.",
@@ -656,5 +658,109 @@
     "rescheduleSame": "This is the current time. Pick a different date or slot.",
     "rescheduleDone": "New time saved.",
     "close": "Close"
+  },
+  "help": {
+    "button": "Help & support",
+    "title": "Help & support",
+    "body": "Our team can help with bookings, prices and visits.",
+    "call": "Call support",
+    "whatsapp": "Chat on WhatsApp",
+    "faq": "Read common questions",
+    "noNumber": "Our support number will be added here soon. Meanwhile, the common questions may help.",
+    "bookingMessage": "Namaste GharCare! I need help with my booking {code}.",
+    "close": "Close",
+    "fab": "Chat with us on WhatsApp",
+    "profileTitle": "Need help?",
+    "profileBody": "Call or WhatsApp our team, or read the common questions."
+  },
+  "faq": {
+    "title": "Common questions",
+    "intro": "Quick answers about booking, prices, the start code, cancelling, paying and safety.",
+    "stillNeedHelp": "Still need help?",
+    "stillNeedHelpBody": "Call or WhatsApp our team. Keep your booking code handy.",
+    "sections": {
+      "booking": {
+        "title": "Booking",
+        "items": {
+          "how": {
+            "q": "How do I book a repair?",
+            "a": "Pick a service, tell us the problem (photos help), choose your address and a time slot, then confirm. You can also call or WhatsApp us and our team will book it for you."
+          },
+          "area": {
+            "q": "Which areas do you serve?",
+            "a": "We are starting in Begusarai and adding more towns in Bihar. If your address is outside our area, the app tells you before you book."
+          },
+          "change": {
+            "q": "Can I change the date or time?",
+            "a": "Yes. Open the booking in My bookings and tap Reschedule, any time before the technician sets off."
+          }
+        }
+      },
+      "fees": {
+        "title": "Prices and fees",
+        "items": {
+          "inspection": {
+            "q": "What is the inspection fee?",
+            "a": "A fixed visit charge, from {fee}, shown on each service before you book. The technician checks the appliance and tells you what the repair will cost."
+          },
+          "estimate": {
+            "q": "How is the repair price decided?",
+            "a": "After the inspection the technician sends an estimate in the app. Work starts only after you approve it. The usual prices on each service page give you an idea in advance."
+          }
+        }
+      },
+      "otp": {
+        "title": "Start code (OTP)",
+        "items": {
+          "what": {
+            "q": "What is the 4-digit start code?",
+            "a": "Every booking has a 4-digit code on its page. Tell it to the technician only when they are at your door; the job starts after they enter it. It proves the visit really happened."
+          },
+          "login": {
+            "q": "Is it the same as the login OTP?",
+            "a": "No. Never share the login OTP we send by SMS with anyone, including our technicians and staff."
+          }
+        }
+      },
+      "cancel": {
+        "title": "Cancelling",
+        "items": {
+          "how": {
+            "q": "Can I cancel a booking?",
+            "a": "Yes, from My bookings. It is free until the technician sets off. After that a fee of {lateFee} applies, because the technician is already on the way."
+          },
+          "tech": {
+            "q": "What if the technician can't come?",
+            "a": "We find you another technician, and your booking page shows the update."
+          }
+        }
+      },
+      "payment": {
+        "title": "Payment and warranty",
+        "items": {
+          "pay": {
+            "q": "How do I pay?",
+            "a": "Pay the technician by cash or UPI after the work is done, for the amount shown in the app. Paying online in the app is coming soon."
+          },
+          "warranty": {
+            "q": "Is there a warranty?",
+            "a": "Yes. If the same problem comes back within {warranty} days of a repair, contact us and we send a technician back."
+          }
+        }
+      },
+      "safety": {
+        "title": "Safety",
+        "items": {
+          "verified": {
+            "q": "Are the technicians verified?",
+            "a": "Yes. Our team checks every technician's ID and documents before they get any job, and you see who is coming in the app before the visit."
+          },
+          "problem": {
+            "q": "What if something goes wrong?",
+            "a": "Call or WhatsApp support with your booking code. We don't take emergency electrical work: for sparks, burning smells or shocks, switch off the mains and call an electrician or emergency services."
+          }
+        }
+      }
+    }
   }
 }

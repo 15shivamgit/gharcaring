@@ -8,6 +8,10 @@
  *
  * `pnpm db:seed --admin 98765xxxxx [--name "Full Name"]` creates (or promotes) the admin —
  * db/seed/admin.ts. Allowed in production; it is the only way to get an admin.
+ *
+ * `pnpm db:seed --set support_phone=+9198765xxxxx` sets one app setting (repeatable) —
+ * db/seed/settings.ts. Allowed in production, until the admin Settings page exists (AC-T07).
+ * The running site shows the new value within an hour (public settings cache), or after a restart.
  */
 import { existsSync } from "node:fs";
 import mysql from "mysql2/promise";
@@ -16,6 +20,7 @@ import * as schema from "@/lib/db/schema";
 import { seedCatalog } from "./seed/catalog";
 import { seedDemoUsers } from "./seed/demo";
 import { seedAdmin } from "./seed/admin";
+import { setSettingFromCli } from "./seed/settings";
 
 const demo = process.argv.includes("--demo");
 const argValue = (flag: string) => {
@@ -23,6 +28,7 @@ const argValue = (flag: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 const adminPhone = argValue("--admin");
+const assignments = process.argv.flatMap((a, i) => (a === "--set" ? [process.argv[i + 1] ?? ""] : []));
 if (process.argv.includes("--admin") && !adminPhone) {
   console.error('Usage: pnpm db:seed --admin 98765xxxxx [--name "Full Name"]');
   process.exit(1);
@@ -48,6 +54,10 @@ async function main(url: string) {
       `Seed done — added ${added.categories} categories, ${added.areas} areas, ${added.settings} settings (existing rows kept).`,
     );
     if (demo) console.log(`Demo users added: ${await seedDemoUsers(db)} (log in with 99999000xx + OTP 123456).`);
+    for (const assignment of assignments) {
+      const { key, value } = await setSettingFromCli(db, assignment);
+      console.log(`Setting ${key} = ${JSON.stringify(value)}`);
+    }
     if (adminPhone) {
       const result = await seedAdmin(db, adminPhone, argValue("--name"));
       console.log(`Admin ${result}. They log in with that number and finish name + consent on first login.`);

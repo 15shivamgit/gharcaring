@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { requireRole } from "@/lib/auth/guards";
+import { LifeBuoy } from "lucide-react";
 import { ProfileSettings } from "@/components/profile/profile-settings";
+import { HelpSheet } from "@/components/support/help-sheet";
+import { helpSheetProps } from "@/lib/support/help-props";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -12,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ProfilePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("customer", locale);
+  const help = await helpSheetProps(locale);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
@@ -22,6 +26,16 @@ export default async function ProfilePage() {
         t={t.profile}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
       />
+      <section aria-labelledby="profile-help" className="flex items-start gap-3 rounded-[var(--radius-lg)] bg-navy-50 p-4">
+        <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+        <div className="space-y-1">
+          <h2 id="profile-help" className="font-semibold">
+            {t.help.profileTitle}
+          </h2>
+          <p className="text-sm text-ink-muted">{t.help.profileBody}</p>
+          <HelpSheet {...help} className="mt-1" />
+        </div>
+      </section>
     </div>
   );
 }

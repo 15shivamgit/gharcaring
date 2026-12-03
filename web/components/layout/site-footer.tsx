@@ -16,7 +16,7 @@ export async function SiteFooter() {
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
-      <div className="mx-auto grid max-w-[1120px] gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
+      <div className="mx-auto grid max-w-[1120px] gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
         <div className="space-y-3">
           <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={t.common.tagline} />
           <p className="max-w-sm text-sm text-[#c1d0df]">{t.footer.about}</p>
@@ -35,6 +35,22 @@ export async function SiteFooter() {
                   className="text-[#dbe6f2] hover:text-white hover:underline"
                 >
                   {localized(s.name, locale)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">{t.footer.help}</h2>
+          <ul className="space-y-2 text-sm">
+            {[
+              { href: `/${locale}/faq`, label: t.footer.faq },
+              { href: `/${locale}/contact`, label: t.footer.contact },
+            ].map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} prefetch={false} className="text-[#dbe6f2] hover:text-white hover:underline">
+                  {l.label}
                 </Link>
               </li>
             ))}

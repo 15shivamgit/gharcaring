@@ -20,6 +20,8 @@ import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { MechanicCard } from "@/components/booking/mechanic-card";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { HelpSheet } from "@/components/support/help-sheet";
+import { helpSheetProps } from "@/lib/support/help-props";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -51,6 +53,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("late_cancel_fee_paise"),
     getSetting("slots_enabled"),
   ]);
+  const help = await helpSheetProps(locale, booking.code);
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
   const tb = t.bookings;
@@ -192,9 +195,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             {tb.helpTitle}
           </h2>
           <p className="text-sm text-ink-muted">{tb.helpBody}</p>
-          <Link href={`/${locale}/contact`} className="text-sm font-semibold text-navy-700 underline">
-            {tb.helpLink}
-          </Link>
+          <HelpSheet {...help} className="mt-1" />
         </div>
       </section>
     </div>

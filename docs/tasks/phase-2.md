@@ -257,16 +257,39 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T12 · Help & support + FAQ · `S`
+### [x] P2-T12 · Help & support + FAQ · `S`
 **Steps:**
 - Help sheet (from booking detail and profile): call support (`tel:`), WhatsApp (`https://wa.me/<number>?text=<booking code>`), FAQ link.
 - `/faq` static page (hi/en): booking, fees, OTP, cancellation, payment, safety. (It moves to the CMS in AC-T12.)
 - **Floating WhatsApp button** on public pages (FR-A-10): number + prefilled message from `app_settings` (moves to the settings registry in AC-T07). Hidden on booking/payment steps to avoid covering the CTA.
 
 **Done when:**
-- [ ] The support number comes from `app_settings`; the WhatsApp message includes the booking code
+- [x] The support number comes from `app_settings`; the WhatsApp message includes the booking code
 
 **Depends on:** P2-T07 · **Refs:** FR-A-09
+
+> **Done (2026-12-03):**
+> - **Settings:**
+>   - New registry keys: `support_whatsapp` (empty = use `support_phone`) and `whatsapp_greeting` `{en, hi}`.
+>   - Public pages read them through `getPublicSettings()` (`lib/settings/cached.ts`, `"use cache"`, tag `settings`, profile `settings` = the catalog's timing). It also gives the late-cancel fee and warranty days, so the FAQ never repeats numbers by hand.
+>   - `pnpm db:seed --set key=value` (validated against the registry) is how the owner sets the number until AC-T07. Documented in guides/07.
+> - **Links:** `lib/support/links.ts` builds `tel:` and `wa.me/<digits>?text=` links (URL-encoded) and formats the number as "+91 98765 43210". With no number set, there is no call and no WhatsApp.
+> - **Help sheet** (`components/support/help-sheet.tsx`):
+>   - On booking detail it replaces the "Contact support" link; the profile gets a new help card.
+>   - It offers call, WhatsApp and the FAQ. On a booking the WhatsApp text is "…help with my booking GC…", with the code.
+>   - With no number set, it says the number is coming soon and shows only the FAQ.
+>   - Links are built on the server (`lib/support/help-props.ts`); the client only opens and closes the sheet.
+> - **`/faq`** (hi/en, static):
+>   - 6 sections (booking, fees, start code, cancelling, payment + warranty, safety) as `<details>`, so no JS.
+>   - The lowest inspection fee comes from the catalog; the late-cancel fee and warranty days come from settings.
+>   - Has FAQPage JSON-LD, plus "Still need help?" call/WhatsApp buttons.
+>   - Linked from a new footer "Help" column (FAQ, Contact us) and added to the sitemap.
+> - **Floating WhatsApp button** (`components/support/whatsapp-fab.tsx`): a plain link, no client JS, only in the marketing layout, so it never covers the booking steps inside `/app`. Hidden while no number is set.
+> - **Note:** prerendered pages (home, FAQ) may serve the old copy for one more load after a settings change, as with the catalog (P2-T11).
+> - **Tests:**
+>   - Unit `lib/support/links.test.ts`.
+>   - DB `130-support-settings`: `--set` for a phone, JSON and bad input; the app reads the stored contact.
+>   - e2e `support.spec.ts`: sets the number in MySQL, then checks the WhatsApp button link, the FAQ sections with live fee and call link (en + hi), the help sheet on a new booking (tel + WhatsApp text with the code + FAQ link), and that the profile sheet's text has no code. Settings are put back after the test. Also: the help sheet on a phone opens the FAQ.
 
 ---
 

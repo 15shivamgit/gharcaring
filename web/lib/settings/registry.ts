@@ -19,6 +19,13 @@ export const SETTINGS = {
   warranty_days: { schema: z.number().int().min(0).max(365), default: 30 },
   // E.164; empty until the owner sets the support number (P0-T11).
   support_phone: { schema: z.union([z.literal(""), z.string().regex(/^\+91[6-9]\d{9}$/)]), default: "" },
+  // WhatsApp chat number (P2-T12); empty = same as support_phone.
+  support_whatsapp: { schema: z.union([z.literal(""), z.string().regex(/^\+91[6-9]\d{9}$/)]), default: "" },
+  // First message of a chat started from the website's WhatsApp button (P2-T12).
+  whatsapp_greeting: {
+    schema: z.object({ en: z.string().trim().min(1).max(200), hi: z.string().trim().min(1).max(200) }).strict(),
+    default: { en: "Namaste GharCare! I need help with an appliance repair.", hi: "नमस्ते GharCare! मुझे उपकरण रिपेयर के लिए मदद चाहिए।" },
+  },
   slots_enabled: {
     schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
     default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],
