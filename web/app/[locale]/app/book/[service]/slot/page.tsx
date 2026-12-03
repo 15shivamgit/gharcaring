@@ -7,9 +7,7 @@ import { listOwnAddresses } from "@/lib/data/addresses";
 import { getSetting } from "@/lib/data/settings";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
-import { bookableDays } from "@/lib/booking/days";
-import { addDays } from "@/lib/bookings/slots";
-import { formatDayIST, todayIST } from "@/lib/utils/dates";
+import { labelledBookableDays } from "@/lib/booking/days";
 import { formatINR } from "@/lib/utils/money";
 import { WizardHeader } from "@/components/booking/wizard-header";
 import { StepViewed } from "@/components/booking/step-viewed";
@@ -29,10 +27,6 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
   const session = await requireRole("customer", locale);
   const [addresses, enabled] = await Promise.all([listOwnAddresses(session.actor), getSetting("slots_enabled")]);
 
-  const now = new Date();
-  const today = todayIST(now);
-  const dayLabel = (date: string) =>
-    date === today ? t.book.today : date === addDays(today, 1) ? t.book.tomorrow : formatDayIST(date, locale);
   const base = `/${locale}/app/book/${service.slug}`;
   const name = localized(service.name, locale);
 
@@ -42,7 +36,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
       <WizardHeader title={fmt(t.book.title, { service: name })} step={3} backHref={`${base}/address`} t={t} />
       <SlotStep
         service={{ id: service.id, slug: service.slug, name, fee: formatINR(service.inspectionFeePaise, locale) }}
-        days={bookableDays(enabled, now).map((d) => ({ ...d, label: dayLabel(d.date) }))}
+        days={labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow })}
         slotLabels={t.slots}
         issueLabels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
         addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault }) => ({ id, label, line1, area, city, pincode, isDefault }))}

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import mysql from "mysql2/promise";
 
 /** OTP accepted by the e2e server for +9199999XXXXX numbers (playwright.config.ts). */
 export const TEST_OTP = "123456";
@@ -31,4 +32,39 @@ export async function completeProfile(page: Page, name = "Test User") {
  */
 export function field(page: Page, label: string) {
   return page.getByLabel(label, { exact: true }).filter({ visible: true });
+}
+
+/** Direct DB access for e2e checks (the test MySQL from .env.local or CI). */
+export async function queryDb<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  if (!process.env.DATABASE_URL) process.loadEnvFile(".env.local");
+  const db = await mysql.createConnection(process.env.DATABASE_URL!);
+  try {
+    const [rows] = await db.query(sql, params);
+    return rows as T[];
+  } finally {
+    await db.end();
+  }
+}
+
+export async function bookingsOf(phone: string) {
+  return queryDb<{ id: string; code: string; status: string; cancel_reason: string | null; cancellation_fee_paise: number }>(
+    "SELECT b.id, b.code, b.status, b.cancel_reason, b.cancellation_fee_paise FROM bookings b JOIN profiles p ON p.id = b.customer_id WHERE p.phone = ? ORDER BY b.id",
+    [`+91${phone}`],
+  );
+}
+
+/** New customer with one saved (default) address — i.e. a "returning customer". */
+export async function customerWithAddress(page: Page): Promise<string> {
+  const phone = randomTestNumber();
+  await loginWithTestOtp(page, phone);
+  await page.getByRole("button", { name: /I need a service/ }).click();
+  await completeProfile(page, "Ravi Kumar");
+  await expect(page).toHaveURL(/\/en\/app$/);
+  await page.goto("/en/app/addresses/new");
+  await field(page, "House / flat no., building, street").fill("Ward 12, Near Durga Mandir");
+  await field(page, "Area / locality").fill("Vishnupur");
+  await field(page, "PIN code").fill("851101");
+  await page.getByRole("button", { name: "Save address" }).click();
+  await expect(page).toHaveURL(/\/en\/app\/addresses$/);
+  return phone;
 }

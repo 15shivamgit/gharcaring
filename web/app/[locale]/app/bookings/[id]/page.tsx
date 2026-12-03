@@ -1,16 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CheckCircle2, MapPin, Search } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, KeyRound, LifeBuoy, MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { getBookingForCustomer } from "@/lib/data/bookings";
+import { getSetting } from "@/lib/data/settings";
+import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
+import { buildTimeline } from "@/lib/bookings/timeline";
+import { labelledBookableDays } from "@/lib/booking/days";
 import { isAppError } from "@/lib/errors";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { StatusChip } from "@/components/shared/status-chip";
 import { FormMessage } from "@/components/auth/form-message";
+import { BookingTimeline } from "@/components/booking/booking-timeline";
+import { MechanicCard } from "@/components/booking/mechanic-card";
+import { BookingActions } from "@/components/booking/booking-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -26,16 +34,35 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
   }
 }
 
+/** The start code is shown once a technician is assigned, until the job starts (06 §5; full block in P3-T11). */
+const OTP_SHOWN = ["assigned", "on_the_way", "arrived"] as const;
+
 /**
- * Booking detail — first version (P2-T06: where the wizard lands, with the success message).
- * P2-T07 adds the timeline, OTP, cancel and reschedule.
+ * Booking detail (P2-T07, FR-C-10/12/16/17): status, technician (or "finding…"), start code,
+ * timeline, summary, photos, help, and Cancel / Reschedule when the rules allow them.
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
   const session = await requireRole("customer", locale);
-  const booking = await load(session.actor, id);
+  const [booking, lateFee, enabled] = await Promise.all([
+    load(session.actor, id),
+    getSetting("late_cancel_fee_paise"),
+    getSetting("slots_enabled"),
+  ]);
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
+  const tb = t.bookings;
+
+  const fee = cancellationFeeFor(booking.status, "customer", lateFee);
+  const cancel = canCancel(booking.status, "customer") ? { fee: fee > 0 ? formatINR(fee, locale) : null } : null;
+  const reschedule = canReschedule(booking.status)
+    ? {
+        days: labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow }),
+        date: booking.scheduledDate,
+        slot: booking.timeSlot,
+      }
+    : null;
+  const showOtp = booking.startOtp && (OTP_SHOWN as readonly string[]).includes(booking.status);
 
   return (
     <div className="space-y-5">
@@ -65,22 +92,42 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             {t.book.detailCode}: <span className="font-semibold text-ink tabular-nums">{booking.code}</span>
           </p>
         </div>
-        <StatusChip status={booking.status} label={t.status[booking.status]} />
+        <span data-testid="booking-status">
+          <StatusChip status={booking.status} label={t.status[booking.status]} />
+        </span>
       </header>
 
-      {booking.status === "pending" ? (
-        <p className="flex items-center gap-2 rounded-[var(--radius-md)] bg-navy-50 p-3 text-sm text-navy-700">
-          <Search aria-hidden="true" className="size-4 shrink-0" />
-          {t.book.detailFinding}
+      {!isFinal(booking.status) || booking.mechanic ? (
+        <MechanicCard mechanic={booking.mechanic} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
+      ) : null}
+
+      {showOtp ? (
+        <section aria-labelledby="otp-title" className="space-y-2 rounded-[var(--radius-lg)] border-2 border-navy-700 bg-surface p-4 text-center">
+          <h2 id="otp-title" className="flex items-center justify-center gap-2 font-semibold">
+            <KeyRound aria-hidden="true" className="size-4 text-navy-700" />
+            {tb.otpTitle}
+          </h2>
+          <p className="text-4xl font-bold tracking-[0.4em] tabular-nums" data-testid="start-otp">
+            {booking.startOtp}
+          </p>
+          <p className="text-xs text-ink-muted">{tb.otpHelp}</p>
+        </section>
+      ) : null}
+
+      {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (
+        <p className="rounded-[var(--radius-md)] bg-orange-50 p-3 text-sm font-medium text-orange-700">
+          {fmt(tb.cancelledFee, { fee: formatINR(booking.cancellationFeePaise, locale) })}
         </p>
       ) : null}
+
+      <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
 
       <dl className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
         <div className="flex gap-2">
           <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy-700" />
           <div>
             <dt className="text-ink-muted">{t.book.summaryWhen}</dt>
-            <dd className="font-medium">
+            <dd className="font-medium" data-testid="booking-when">
               {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
             </dd>
           </div>
@@ -124,6 +171,29 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           </ul>
         </section>
       ) : null}
+
+      <BookingActions
+        bookingId={booking.id}
+        cancel={cancel}
+        reschedule={reschedule}
+        slotLabels={t.slots}
+        t={tb}
+        tPicker={t.book}
+        te={t.errors}
+      />
+
+      <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-[var(--radius-lg)] bg-navy-50 p-4">
+        <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+        <div className="space-y-1">
+          <h2 id="help-title" className="font-semibold">
+            {tb.helpTitle}
+          </h2>
+          <p className="text-sm text-ink-muted">{tb.helpBody}</p>
+          <Link href={`/${locale}/contact`} className="text-sm font-semibold text-navy-700 underline">
+            {tb.helpLink}
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

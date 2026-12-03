@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, notInArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   bookingEvents,
@@ -10,9 +10,10 @@ import {
   serviceCategories,
   type BookingEvent,
 } from "@/lib/db/schema";
-import type { BookingStatus } from "@/lib/db/schema/enums";
+import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { getMechanicPublic } from "./mechanics";
 
 /*
@@ -39,6 +40,8 @@ export const INTERNAL_EVENTS: readonly string[] = [
 
 /** OTP is shown to the customer until it is used, while the job hasn't started. */
 const OTP_VISIBLE: readonly BookingStatus[] = ["pending", "assigned", "on_the_way", "arrived"];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const listColumns = {
   id: bookings.id,
@@ -79,7 +82,10 @@ const partyColumns = {
   cancelledAt: bookings.cancelledAt,
 };
 
-export type PublicBookingEvent = Pick<BookingEvent, "id" | "event" | "fromStatus" | "toStatus" | "actorType" | "createdAt">;
+export type PublicBookingEvent = Pick<BookingEvent, "id" | "event" | "fromStatus" | "toStatus" | "actorType" | "createdAt"> & {
+  /** Only for `rescheduled`: the new date + slot. Other payloads stay internal. */
+  rescheduledTo?: { date: string; slot: TimeSlot };
+};
 export type BookingPhotoRef = { id: string; fileId: string; kind: "problem" | "before" | "after"; createdAt: Date };
 
 async function eventsFor(bookingId: string, includeInternal: boolean) {
@@ -91,14 +97,14 @@ async function eventsFor(bookingId: string, includeInternal: boolean) {
   if (includeInternal) return rows;
   return rows
     .filter((e) => !INTERNAL_EVENTS.includes(e.event))
-    .map(({ id, event, fromStatus, toStatus, actorType, createdAt }) => ({
-      id,
-      event,
-      fromStatus,
-      toStatus,
-      actorType,
-      createdAt,
-    }));
+    .map(({ id, event, fromStatus, toStatus, actorType, createdAt, payload }) => {
+      const publicEvent: PublicBookingEvent = { id, event, fromStatus, toStatus, actorType, createdAt };
+      const to = event === "rescheduled" ? (payload as { to?: { date?: unknown; slot?: unknown } } | null)?.to : undefined;
+      if (to && typeof to.date === "string" && typeof to.slot === "string") {
+        publicEvent.rescheduledTo = { date: to.date, slot: to.slot as TimeSlot };
+      }
+      return publicEvent;
+    });
 }
 
 async function photosFor(bookingId: string): Promise<BookingPhotoRef[]> {
@@ -111,14 +117,33 @@ async function photosFor(bookingId: string): Promise<BookingPhotoRef[]> {
 
 // ── Customer ──────────────────────────────────────────────────────────────────
 
-export async function listOwnBookings(actor: Actor, { limit = 50 }: { limit?: number } = {}) {
-  return requireDb()
+export const BOOKINGS_PAGE_SIZE = 20;
+export type BookingTab = "active" | "past";
+
+/**
+ * The customer's bookings for one tab ("active" = not completed/cancelled), newest first.
+ * Cursor pagination on the id: ids are UUID v7, so they sort by creation time. Pass the last
+ * page's `nextCursor` to get the next (older) page.
+ */
+export async function listOwnBookings(
+  actor: Actor,
+  { tab = "active", cursor, limit = BOOKINGS_PAGE_SIZE }: { tab?: BookingTab; cursor?: string | null; limit?: number } = {},
+) {
+  const size = Math.min(Math.max(limit, 1), 100);
+  const filters: SQL[] = [
+    eq(bookings.customerId, actor.userId),
+    tab === "past" ? inArray(bookings.status, [...FINAL_STATUSES]) : notInArray(bookings.status, [...FINAL_STATUSES]),
+  ];
+  if (cursor && UUID.test(cursor)) filters.push(lt(bookings.id, cursor));
+  const rows = await requireDb()
     .select(listColumns)
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
-    .where(eq(bookings.customerId, actor.userId))
-    .orderBy(desc(bookings.createdAt))
-    .limit(Math.min(Math.max(limit, 1), 200));
+    .where(and(...filters))
+    .orderBy(desc(bookings.id))
+    .limit(size + 1);
+  const items = rows.slice(0, size);
+  return { items, nextCursor: rows.length > size ? items.at(-1)!.id : null };
 }
 
 /** The customer's most recent booking that isn't completed/cancelled — the home-screen card. */
@@ -127,13 +152,13 @@ export async function getActiveBookingForCustomer(actor: Actor) {
     .select(listColumns)
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
-    .where(and(eq(bookings.customerId, actor.userId), notInArray(bookings.status, ["completed", "cancelled"])))
+    .where(and(eq(bookings.customerId, actor.userId), notInArray(bookings.status, [...FINAL_STATUSES])))
     .orderBy(desc(bookings.createdAt))
     .limit(1);
   return row ?? null;
 }
 
-export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>[number];
+export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>["items"][number];
 
 export async function getBookingForCustomer(actor: Actor, id: string) {
   const [row] = await requireDb()

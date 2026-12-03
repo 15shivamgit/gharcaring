@@ -1,41 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import mysql from "mysql2/promise";
-import { completeProfile, field, loginWithTestOtp, randomTestNumber } from "./helpers";
+import { bookingsOf, customerWithAddress } from "./helpers";
 
 /*
  * P2-T06: the whole wizard — a returning customer with a saved address books in under 60 s,
  * photos are uploaded with the booking, and a double tap on Confirm makes only one booking.
  */
-
-async function bookingsOf(phone: string) {
-  if (!process.env.DATABASE_URL) process.loadEnvFile(".env.local");
-  const db = await mysql.createConnection(process.env.DATABASE_URL!);
-  try {
-    const [rows] = await db.query(
-      "SELECT b.code, b.status FROM bookings b JOIN profiles p ON p.id = b.customer_id WHERE p.phone = ?",
-      [`+91${phone}`],
-    );
-    return rows as { code: string; status: string }[];
-  } finally {
-    await db.end();
-  }
-}
-
-/** New customer with one saved (default) address — i.e. a "returning customer". */
-async function customerWithAddress(page: Page): Promise<string> {
-  const phone = randomTestNumber();
-  await loginWithTestOtp(page, phone);
-  await page.getByRole("button", { name: /I need a service/ }).click();
-  await completeProfile(page, "Ravi Kumar");
-  await expect(page).toHaveURL(/\/en\/app$/);
-  await page.goto("/en/app/addresses/new");
-  await field(page, "House / flat no., building, street").fill("Ward 12, Near Durga Mandir");
-  await field(page, "Area / locality").fill("Vishnupur");
-  await field(page, "PIN code").fill("851101");
-  await page.getByRole("button", { name: "Save address" }).click();
-  await expect(page).toHaveURL(/\/en\/app\/addresses$/);
-  return phone;
-}
 
 async function smallPhoto(page: Page): Promise<Buffer> {
   const base64 = await page.evaluate(() => {

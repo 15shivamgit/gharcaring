@@ -129,12 +129,12 @@ describe("customer", () => {
       ["avatarFileId", "fullName", "id", "jobsCompleted", "ratingAvg", "ratingCount", "skills"].sort(),
     );
     expect(b).not.toHaveProperty("flags");
-    expect((await listOwnBookings(alice)).map((x) => x.id)).toContain(bookingId);
+    expect((await listOwnBookings(alice)).items.map((x) => x.id)).toContain(bookingId);
   });
 
   it("another customer can't see it", async () => {
     await expectCode(getBookingForCustomer(bob, bookingId), "NOT_FOUND");
-    expect((await listOwnBookings(bob)).map((x) => x.id)).not.toContain(bookingId);
+    expect((await listOwnBookings(bob)).items.map((x) => x.id)).not.toContain(bookingId);
   });
 
   it("the OTP disappears once used", async () => {

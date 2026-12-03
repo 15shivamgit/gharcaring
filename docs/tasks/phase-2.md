@@ -103,15 +103,33 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T07 · My bookings & booking detail · `M`
+### [x] P2-T07 · My bookings & booking detail · `M`
 **Steps:**
 - `/app/bookings`: tabs Active / Past, cards (service icon, code, date/slot, status chip), cursor pagination (20).
 - `/app/bookings/[id]`: `BookingTimeline`; mechanic card placeholder ("Finding the best technician…"); OTP block (hidden until `assigned` — implemented in P3-T11); summary; Help; Cancel (confirm dialog, shows the fee if any) and Reschedule (sheet) when allowed.
 
 **Done when:**
-- [ ] Loading/empty/error states exist; cancel and reschedule follow the rules and update the timeline
+- [x] Loading/empty/error states exist; cancel and reschedule follow the rules and update the timeline
 
 **Depends on:** P2-T06 · **Refs:** FR-C-10–12, 16, 17
+
+> **Done (2026-12-03):**
+> - **List (`/app/bookings`):** Active / Past tabs are links (`?tab=past`) and work without JS. Cards link to the detail. 20 per page, newest first. "Older bookings" uses `?cursor=<last id>` (UUID v7 sorts by creation time) and "Back to latest" returns to page one. `listOwnBookings` now returns `{ items, nextCursor }`.
+> - **Detail (`/app/bookings/[id]`):** shows the technician card (name, avatar, rating, jobs, skills), or the "Finding…" placeholder until one is assigned.
+>   - Start code: shown for `assigned` / `on_the_way` / `arrived`. P3-T11 adds offline caching.
+>   - Timeline: built by `lib/bookings/timeline.ts` `buildTimeline` from the public events. It lists what happened with IST times (booked, rescheduled to date · slot, reassigning, each status, cancelled), then the steps still to come in grey. Public events now carry `rescheduledTo`; all other event payloads stay internal.
+>   - Also on the page: summary, photos, and a Help card linking to `/contact`.
+> - **Cancel / Reschedule** (`BookingActions`, `Sheet`):
+>   - Shown only when `canCancel` / `canReschedule` allow it.
+>   - The cancel dialog says "free right now", or shows the late fee from `late_cancel_fee_paise` ("Cancel and pay ₹49"). It also offers an optional quick reason; `CANCEL_REASONS` keys are stored as English text.
+>   - Reschedule reuses the step-3 picker, now pulled out into `DateSlotPicker`.
+>   - Server actions `cancelBookingAction` / `rescheduleBookingAction` call the services and then `refresh()`. Errors are shown in both languages; `errors.INVALID_TRANSITION` and `errors.NOT_ALLOWED` were added.
+> - **Loading and error states:** `loading.tsx` skeletons for the list and the detail, plus a bookings `error.tsx` (top bar and nav stay usable). An unknown or someone else's id gives a 404.
+> - **Not done here:** no call button on the technician card yet (no phone in `MechanicPublic`; Phase 3). Status polling arrives with Phase 3/5.
+> - **Tests:**
+>   - unit: `timeline.test.ts`
+>   - DB: `090-booking-lists` (tabs, cursor pages, other customer, reschedule detail, reason keys)
+>   - e2e: `my-bookings.spec.ts` (empty states, list → detail, reschedule updates "when" + timeline, free cancel moves the booking to Past, on-the-way booking shows the start code / hides reschedule / charges ₹49, 404, Hindi). The shared e2e helpers moved to `tests/e2e/helpers.ts`.
 
 ---
 

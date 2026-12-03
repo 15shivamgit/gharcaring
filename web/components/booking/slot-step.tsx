@@ -8,7 +8,6 @@ import { addressSummary } from "@/lib/address/display";
 import type { TimeSlot } from "@/lib/db/schema/enums";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
-import type { DayOption } from "@/lib/booking/days";
 import { clearDraft, loadDraft, updateDraft, type BookingDraft } from "@/lib/booking/draft";
 import { clearPhotos, listPhotos } from "@/lib/booking/photo-store";
 import { confirmBookingAction } from "@/lib/actions/bookings";
@@ -18,11 +17,11 @@ import type { PickerAddress } from "@/components/address/address-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
-import { cn } from "@/lib/utils/cn";
+import { DateSlotPicker, firstOpenDate, isSlotOpen, type LabelledDay } from "./date-slot-picker";
 
 type Props = {
   service: { id: string; slug: string; name: string; fee: string };
-  days: (DayOption & { label: string })[];
+  days: LabelledDay[];
   slotLabels: Record<TimeSlot, string>;
   issueLabels: Record<string, string>;
   addresses: PickerAddress[];
@@ -42,10 +41,6 @@ export function SlotStep(props: Props) {
   return <SlotForm {...props} />;
 }
 
-function firstOpenDate(days: DayOption[]): string | undefined {
-  return days.find((d) => d.slots.some((s) => s.available))?.date;
-}
-
 function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
@@ -55,7 +50,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
   const validDate = days.some((d) => d.date === draft.date) ? draft.date : firstOpenDate(days);
   const [date, setDate] = useState(validDate ?? days[0]?.date ?? "");
   const day = days.find((d) => d.date === date);
-  const slotOpen = (slot: string | undefined) => day?.slots.some((s) => s.slot === slot && s.available) ?? false;
+  const slotOpen = (slot: string | undefined) => isSlotOpen(days, date, slot);
   const [slot, setSlot] = useState<string | undefined>(slotOpen(draft.slot) ? draft.slot : undefined);
 
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -137,60 +132,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
 
   return (
     <div className="space-y-6">
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-semibold">{t.dateLabel}</legend>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
-          {days.map((d) => {
-            const open = d.slots.some((s) => s.available);
-            const on = d.date === date;
-            return (
-              <button
-                key={d.date}
-                type="button"
-                aria-pressed={on}
-                onClick={() => pickDate(d.date)}
-                className={cn(
-                  "min-h-12 shrink-0 rounded-full border-2 px-4 text-sm font-semibold whitespace-nowrap",
-                  on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:border-navy-700",
-                  !open && !on && "text-ink-subtle",
-                )}
-              >
-                {d.label}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-semibold">{t.timeLabel}</legend>
-        {day && !day.slots.some((s) => s.available) ? <p className="text-sm text-ink-muted">{t.noSlotsDay}</p> : null}
-        <div className="grid grid-cols-2 gap-3">
-          {day?.slots.map((s) => (
-            <label
-              key={s.slot}
-              className={cn(
-                "flex min-h-16 flex-col justify-center rounded-[var(--radius-lg)] border-2 px-4 py-3",
-                !s.available && "cursor-not-allowed border-border bg-navy-50 text-ink-subtle",
-                s.available && slot === s.slot && "cursor-pointer border-navy-700 bg-navy-50",
-                s.available && slot !== s.slot && "cursor-pointer border-border bg-surface hover:border-navy-700",
-              )}
-            >
-              <input
-                type="radio"
-                name="timeSlot"
-                value={s.slot}
-                checked={slot === s.slot}
-                disabled={!s.available}
-                onChange={() => pickSlot(s.slot)}
-                className="sr-only"
-              />
-              <span className="font-semibold">{slotLabels[s.slot]}</span>
-              {!s.available ? <span className="text-xs">{t.slotFull}</span> : null}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <DateSlotPicker days={days} date={date} slot={slot} onDate={pickDate} onSlot={pickSlot} slotLabels={slotLabels} t={t} />
 
       <section aria-labelledby="summary-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
         <h2 id="summary-title" className="font-semibold">

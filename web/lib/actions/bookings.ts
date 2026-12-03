@@ -1,10 +1,12 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
-import { createBooking } from "@/lib/services/bookings";
+import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { MAX_BOOKING_PHOTOS } from "@/lib/files/limits";
+import { cancelReasonText } from "@/lib/bookings/cancel-reasons";
 
 /*
  * Booking wizard confirm (P2-T06). One request: createBooking, then the problem photos.
@@ -59,4 +61,35 @@ export async function confirmBookingAction(formData: FormData): Promise<ConfirmB
   }
 
   return { ok: true, id: booking.id, code: booking.code, photosSaved, photosFailed };
+}
+
+// ── Booking detail actions (P2-T07) ──────────────────────────────────────────
+
+export type BookingActionResult = { ok: true } | { ok: false; code: ErrorCode };
+
+/** Runs a booking service for the signed-in customer and refreshes the page on success. */
+async function run(work: (actor: NonNullable<Awaited<ReturnType<typeof getSession>>>["actor"]) => Promise<unknown>): Promise<BookingActionResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    await work(session.actor);
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, code: error.code };
+    console.error("[booking] action failed", error);
+    return { ok: false, code: "VALIDATION" };
+  }
+  refresh();
+  return { ok: true };
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Customer cancels their booking; the fee (if any) was shown in the confirm dialog. `reason` is a CANCEL_REASONS key. */
+export async function cancelBookingAction(id: unknown, reason: unknown): Promise<BookingActionResult> {
+  return run((actor) => cancelBooking(actor, str(id), cancelReasonText(reason)));
+}
+
+/** Customer moves the visit to another date/slot (pending/assigned only). */
+export async function rescheduleBookingAction(id: unknown, scheduledDate: unknown, timeSlot: unknown): Promise<BookingActionResult> {
+  return run((actor) => rescheduleBooking(actor, str(id), { scheduledDate: str(scheduledDate), timeSlot: str(timeSlot) as never }));
 }
