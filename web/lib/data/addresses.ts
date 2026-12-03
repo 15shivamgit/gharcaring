@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { requireDb, type Db } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
 import { addresses, profiles, type Address } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
@@ -12,7 +13,9 @@ import { addressInput } from "@/lib/validation/address";
  *
  * Exactly one live address per user is the default (when they have any). Every write runs in a
  * transaction that first locks the owner's profile row, so two parallel requests (two tabs,
- * a double tap) can't both leave a default or pass the limit check.
+ * a double tap) can't both leave a default or pass the limit check. InnoDB gap locks can still make
+ * two *different* users' writes deadlock under load; MySQL rolls the loser back whole, so every
+ * write is retried with withTxRetry.
  * Deleting is a soft delete: bookings reference addresses and keep their own snapshot.
  */
 
@@ -108,37 +111,43 @@ export async function createAddress(
   const values = parse(input);
   const id = uuidv7();
 
-  await requireDb().transaction(async (tx) => {
-    await lockOwner(tx, actor.userId);
-    const existing = await tx.select({ id: addresses.id }).from(addresses).where(live(actor.userId));
-    if (existing.length >= MAX_ADDRESSES) throw new AppError("LIMIT_REACHED");
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwner(tx, actor.userId);
+      const existing = await tx.select({ id: addresses.id }).from(addresses).where(live(actor.userId));
+      if (existing.length >= MAX_ADDRESSES) throw new AppError("LIMIT_REACHED");
 
-    const isDefault = makeDefault || existing.length === 0;
-    if (isDefault) await clearDefault(tx, actor.userId, id);
-    await tx.insert(addresses).values({ ...values, id, userId: actor.userId, isDefault });
-  });
+      const isDefault = makeDefault || existing.length === 0;
+      if (isDefault) await clearDefault(tx, actor.userId, id);
+      await tx.insert(addresses).values({ ...values, id, userId: actor.userId, isDefault });
+    }),
+  );
   return getAddress(actor, id);
 }
 
 /** Edits the caller's own address (all fields; the default flag changes only via setDefaultAddress). */
 export async function updateAddress(actor: Actor, id: string, input: unknown): Promise<Address> {
   const values = parse(input);
-  await requireDb().transaction(async (tx) => {
-    await lockOwner(tx, actor.userId);
-    await ownForUpdate(tx, actor, id);
-    await tx.update(addresses).set(values).where(eq(addresses.id, id));
-  });
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwner(tx, actor.userId);
+      await ownForUpdate(tx, actor, id);
+      await tx.update(addresses).set(values).where(eq(addresses.id, id));
+    }),
+  );
   return getAddress(actor, id);
 }
 
 /** Makes one of the caller's addresses the default and clears the old one, atomically. */
 export async function setDefaultAddress(actor: Actor, id: string): Promise<Address> {
-  await requireDb().transaction(async (tx) => {
-    await lockOwner(tx, actor.userId);
-    await ownForUpdate(tx, actor, id);
-    await clearDefault(tx, actor.userId, id);
-    await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, id));
-  });
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwner(tx, actor.userId);
+      await ownForUpdate(tx, actor, id);
+      await clearDefault(tx, actor.userId, id);
+      await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, id));
+    }),
+  );
   return getAddress(actor, id);
 }
 
@@ -147,19 +156,21 @@ export async function setDefaultAddress(actor: Actor, id: string): Promise<Addre
  * takes over, so a user with addresses always has a default.
  */
 export async function deleteAddress(actor: Actor, id: string): Promise<void> {
-  await requireDb().transaction(async (tx) => {
-    await lockOwner(tx, actor.userId);
-    const row = await ownForUpdate(tx, actor, id);
-    await tx.update(addresses).set({ deletedAt: new Date(), isDefault: false }).where(eq(addresses.id, id));
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwner(tx, actor.userId);
+      const row = await ownForUpdate(tx, actor, id);
+      await tx.update(addresses).set({ deletedAt: new Date(), isDefault: false }).where(eq(addresses.id, id));
 
-    if (row.isDefault) {
-      const [next] = await tx
-        .select({ id: addresses.id })
-        .from(addresses)
-        .where(live(actor.userId))
-        .orderBy(desc(addresses.createdAt))
-        .limit(1);
-      if (next) await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, next.id));
-    }
-  });
+      if (row.isDefault) {
+        const [next] = await tx
+          .select({ id: addresses.id })
+          .from(addresses)
+          .where(live(actor.userId))
+          .orderBy(desc(addresses.createdAt))
+          .limit(1);
+        if (next) await tx.update(addresses).set({ isDefault: true }).where(eq(addresses.id, next.id));
+      }
+    }),
+  );
 }

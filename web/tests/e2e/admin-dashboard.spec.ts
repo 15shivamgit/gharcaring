@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-import { completeProfile, customerWithAddress, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { completeProfile, customerWithAddress, loginWithTestOtp, queryDb, randomTestNumber, seedBooking } from "./helpers";
 
 /*
  * P2-T09: only admins open /admin; the KPI tiles match MySQL; an admin created with
@@ -41,8 +41,9 @@ test("logged-out visitors are sent to login", async ({ page }) => {
   await expect(page).toHaveURL(/\/en\/login/);
 });
 
-test("admin dashboard: KPI tiles match the database", async ({ page }) => {
+test("admin dashboard: KPI tiles match the database", async ({ page, browser }) => {
   test.slow();
+  await seedBooking(browser); // "Recent activity" needs at least one event, whatever ran before
   await loginWithTestOtp(page, DEMO_ADMIN);
   await expect(page).toHaveURL(/\/en\/admin$/);
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();

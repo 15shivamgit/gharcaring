@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import mysql from "mysql2/promise";
 
 /** OTP accepted by the e2e server for +9199999XXXXX numbers (playwright.config.ts). */
@@ -84,4 +84,24 @@ export async function bookAc(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Confirm booking" }).click();
   await expect(page).toHaveURL(/\/en\/app\/bookings\/[0-9a-f-]{36}\?booked=1$/);
   return page.url().match(/bookings\/([0-9a-f-]{36})/)![1]!;
+}
+
+/**
+ * Books an AC repair as a fresh customer in a separate browser context, so a staff test never
+ * depends on what other tests (or the order they run in) left behind. CI starts with an empty DB.
+ * `cancelled: true` then marks it cancelled directly in MySQL.
+ */
+export async function seedBooking(browser: Browser, { cancelled = false } = {}): Promise<{ id: string; phone: string }> {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const phone = await customerWithAddress(page);
+    const id = await bookAc(page);
+    if (cancelled) {
+      await queryDb("UPDATE bookings SET status = 'cancelled', cancelled_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [id]);
+    }
+    return { id, phone };
+  } finally {
+    await context.close();
+  }
 }

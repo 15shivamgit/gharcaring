@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb } from "./helpers";
+import { bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb, seedBooking } from "./helpers";
 
 /*
  * P2-T10: staff bookings — find a booking, assign a seeded technician, note, unassign, cancel.
@@ -102,8 +102,9 @@ test("customers can't open the staff bookings pages", async ({ page }, testInfo)
   await expect(page).toHaveURL(/\/en\/app$/);
 });
 
-test("bookings table filters by status and keeps filters across pages", async ({ page }) => {
+test("bookings table filters by status and keeps filters across pages", async ({ page, browser }) => {
   test.slow();
+  await seedBooking(browser, { cancelled: true }); // at least one row, whatever ran before
   await loginWithTestOtp(page, DEMO_ADMIN);
   await page.goto("/en/admin/bookings?status=cancelled");
   const statuses = page.getByTestId("admin-bookings").locator("tbody tr td:nth-child(5)");
