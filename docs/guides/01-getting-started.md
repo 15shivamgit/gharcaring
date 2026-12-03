@@ -76,7 +76,7 @@ Log in with `9999900002` and OTP `123456`.
 | `pnpm db:up` / `pnpm db:down` | Start / stop local MySQL (`docker compose up -d db` / `down`) |
 | `pnpm db:generate` | `drizzle-kit generate` — writes a migration in `db/migrations/` from changes in `lib/db/schema/` |
 | `pnpm db:migrate` | `drizzle-kit migrate` — applies pending migrations to `DATABASE_URL` |
-| `pnpm db:seed` | `db/seed.ts` — inserts missing services (with draft rate cards), service areas and default settings; never overwrites existing rows. `--demo` adds the demo users above (not in production) |
+| `pnpm db:seed` | `db/seed.ts` — inserts missing services (with draft rate cards), service areas and default settings; never overwrites existing rows. `--demo` adds the demo users above (not in production). `--admin 98765xxxxx [--name "…"]` creates or promotes an admin (allowed in production, see guides/07) |
 | `pnpm db:studio` | Drizzle Studio (browse/edit local data) |
 | `pnpm test:db` | Vitest DB integration tests (`tests/db/`) — needs `pnpm db:up` |
 

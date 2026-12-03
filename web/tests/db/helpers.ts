@@ -3,6 +3,7 @@ import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import {
   addresses,
+  adminAuditLog,
   bookingEvents,
   bookingOtps,
   bookingPhotos,
@@ -53,7 +54,7 @@ export async function createTestMechanic(
 
 /**
  * Removes test users and everything that points at them, children first
- * (bookings → mechanics → addresses/files → profiles → user; every FK is RESTRICT).
+ * (bookings → audit rows → mechanics → addresses/files → profiles → user; every FK is RESTRICT).
  */
 export async function deleteTestUsers(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
@@ -69,6 +70,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
+  await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
   await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
   await db.delete(mechanics).where(inArray(mechanics.id, ids));
   await db.update(profiles).set({ avatarFileId: null }).where(inArray(profiles.id, ids));

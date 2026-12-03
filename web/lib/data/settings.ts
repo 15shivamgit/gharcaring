@@ -4,6 +4,7 @@ import { requireDb } from "@/lib/db/client";
 import { appSettings } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { writeAudit } from "@/lib/services/audit";
 import {
   SETTINGS,
   defaultSettings,
@@ -38,8 +39,11 @@ export async function setSetting(actor: Actor, key: string, value: unknown): Pro
   if (!isSettingKey(key)) throw new AppError("VALIDATION", `Unknown setting ${key}`);
   const parsed = SETTINGS[key].schema.safeParse(value);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
-  await requireDb()
-    .insert(appSettings)
-    .values({ key, value: parsed.data })
-    .onDuplicateKeyUpdate({ set: { value: parsed.data } });
+  await requireDb().transaction(async (tx) => {
+    await tx
+      .insert(appSettings)
+      .values({ key, value: parsed.data })
+      .onDuplicateKeyUpdate({ set: { value: parsed.data } });
+    await writeAudit(tx, actor, { action: "setting.update", targetTable: "app_settings", targetId: key, payload: { value: parsed.data } });
+  });
 }

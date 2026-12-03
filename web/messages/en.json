@@ -130,8 +130,42 @@
     "services": "Services",
     "website": "Website",
     "settings": "Settings",
-    "dashboardEmpty": "The admin console is being built. Bookings, partners and website controls arrive phase by phase.",
-    "menu": "Menu"
+    "menu": "Menu",
+    "dash": {
+      "todayLabel": "Today · {date}",
+      "kpisLabel": "Today's numbers",
+      "kpiTotal": "Today's bookings",
+      "kpiPending": "Pending",
+      "kpiInProgress": "In progress",
+      "kpiCompleted": "Completed",
+      "kpiCancelled": "Cancelled",
+      "kpiRevenue": "Revenue",
+      "revenueSoon": "Arrives with payments",
+      "kpiNote": "Counts bookings scheduled for today (India time).",
+      "attentionTitle": "Needs attention",
+      "attentionHint": "Pending for more than {minutes} min",
+      "attentionEmpty": "Nothing waiting. No booking has been pending for more than {minutes} min.",
+      "waiting": "waiting {duration}",
+      "durMinutes": "{n} min",
+      "durHours": "{n} h",
+      "durDays": "{n} d",
+      "activityTitle": "Recent activity",
+      "activityEmpty": "No booking activity yet.",
+      "events": {
+        "created": "New booking",
+        "cancelled": "Cancelled",
+        "rescheduled": "Rescheduled",
+        "photos_added": "Photos added",
+        "status": "Status: {status}",
+        "other": "Updated"
+      },
+      "actors": {
+        "customer": "customer",
+        "mechanic": "technician",
+        "admin": "staff",
+        "system": "system"
+      }
+    }
   },
   "offline": {
     "title": "You are offline",

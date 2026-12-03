@@ -44,6 +44,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
    - Preferred: `pnpm db:migrate` with `DATABASE_URL` pointing at the staging/prod DB (migration user), from a GitHub Actions workflow (`deploy-db`, manual approval for prod) or the developer machine — needs remote MySQL access.
    - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
    - First deploy only: `pnpm db:seed` (idempotent — inserts the catalog, areas and default settings if missing; existing rows are never changed). Confirm the draft rate-card prices with the owner first.
+   - First deploy only: create the admin with `pnpm db:seed --admin 98765xxxxx --name "Owner Name"` (the owner's own mobile number). It is the only way to get an admin; the app never lets anyone choose that role. The admin logs in with that number by OTP and accepts the privacy notice once. Re-running it is safe (`Admin exists`). A customer number is promoted; a technician number is refused.
 3. Smoke-test staging (checklist §5).
 4. Promote to production: fast-forward `production` to the tested `main` commit (prod DB migrated first).
 5. Watch Sentry and the Web Vitals report for 30 min.

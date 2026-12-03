@@ -31,6 +31,16 @@ export function formatDateTimeIST(value: DateInput, locale: Locale = "en"): stri
   }).format(toDate(value));
 }
 
+/** e.g. "4:30 pm" */
+export function formatTimeIST(value: DateInput, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    timeZone: APP_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    numberingSystem: "latn",
+  }).format(toDate(value));
+}
+
 /** Calendar date (YYYY-MM-DD) in India time — used for "today" checks and slot rules. */
 export function todayIST(now: DateInput = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {

@@ -159,15 +159,36 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T09 · Admin shell, dashboard & audit log · `M`
+### [x] P2-T09 · Admin shell, dashboard & audit log · `M`
 **Steps:**
 - Migration `admin_audit_log`. Create the admin user via seed (test number) — admins are never self-assigned.
 - `/admin` dashboard: KPI tiles (today: total, pending, in progress, completed, cancelled; revenue placeholder), list of pending bookings older than 10 min, recent `booking_events`.
 
 **Done when:**
-- [ ] Only role `admin` can open `/admin`; KPI counts match the DB
+- [x] Only role `admin` can open `/admin`; KPI counts match the DB
 
 **Depends on:** P2-T02, P1-T05 · **Refs:** FR-D-01, FR-D-12
+
+> **Done (2026-12-03):**
+> - **Audit log:**
+>   - Migration `0006_admin_audit_log`, written by `lib/services/audit.ts` `writeAudit` in the same transaction as the change.
+>   - Now used by staff `cancelBooking`, `setSetting` and `createCategory` / `updateCategory` (the last three now run in a transaction).
+>   - Actions are listed in 03-data-model §3.
+> - **Admin user:** `pnpm db:seed --admin 98765xxxxx [--name "…"]` (`db/seed/admin.ts`).
+>   - Allowed in production, and the only way to get an admin.
+>   - New number → role admin. Existing customer → promoted. Technician → refused. Re-run → "exists".
+>   - Consent is left empty, so the admin accepts the notice at first login.
+>   - Writes `admin.grant` to the audit log.
+>   - Documented in guides/07 (first deploy) and guides/01. Dev and CI keep the demo admin `9999900001`.
+> - **Dashboard (`/admin`):**
+>   - KPI tiles for bookings scheduled today (IST): total, pending, in progress, completed, cancelled; revenue "—" until Phase 7.
+>   - "Needs attention": the count + the 20 oldest pending bookings created more than 10 min ago, with how long each has waited (min / h / d).
+>   - "Recent activity": the latest 20 booking events.
+>   - Data comes from `lib/data/admin-dashboard.ts`, staff only. Definitions are in 09 §4 "Dashboard v1".
+> - **Shell:** the admin shell from P1 is unchanged; the layout's role gate plus `requireRole("admin")` keep others out.
+> - **Tests:**
+>   - DB `100-admin`: staff-only, KPI deltas on a fixed future day, the 10-minute rule, audit rows for staff vs customer cancel and settings, and the seed (create / exists / promote / refuse).
+>   - e2e `admin-dashboard.spec.ts`: a customer is redirected to `/app` and a logged-out visitor to login; the tiles equal the MySQL counts (re-checked until one read lines up, since other workers book in parallel); a seeded admin logs in, gives consent and lands on `/admin`.
 
 ---
 

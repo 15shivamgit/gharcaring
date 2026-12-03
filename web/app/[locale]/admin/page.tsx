@@ -1,13 +1,138 @@
-import { LayoutDashboard } from "lucide-react";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { EmptyState } from "@/components/shared/empty-state";
+import type { Metadata } from "next";
+import { AlertTriangle, CheckCircle2, Clock, IndianRupee, Activity, ListChecks, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { fmt } from "@/lib/i18n/format";
+import { requireRole } from "@/lib/auth/guards";
+import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
+import type { BookingStatus } from "@/lib/db/schema/enums";
+import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
+import { cn } from "@/lib/utils/cn";
 
-export default async function AdminDashboardPage() {
+export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
+  return { title: `${t.admin.dashboard} · ${t.admin.title}` };
+}
+
+function Tile({ label, value, Icon, tone, testId, note }: { label: string; value: string; Icon: LucideIcon; tone: string; testId: string; note?: string }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
-      <EmptyState icon={LayoutDashboard} title={t.common.comingSoon} body={t.admin.dashboardEmpty} />
+    <div className="space-y-1 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid={testId}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-ink-muted">{label}</span>
+        <span className={cn("grid size-8 place-items-center rounded-full", tone)}>
+          <Icon aria-hidden="true" className="size-4" />
+        </span>
+      </div>
+      <p className="text-3xl font-bold tabular-nums" data-value>
+        {value}
+      </p>
+      {note ? <p className="text-xs text-ink-muted">{note}</p> : null}
+    </div>
+  );
+}
+
+/** Admin dashboard v1 (P2-T09, 09-module-admin-console §4): today's KPIs, stale pending bookings, recent activity. */
+export default async function AdminDashboardPage() {
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const session = await requireRole("admin", locale);
+  const now = new Date();
+  const { today, kpis, stalePending, stalePendingCount, recentEvents } = await getAdminDashboard(session.actor, { now });
+  const d = t.admin.dash;
+
+  /** 45 min · 3 h · 2 d */
+  const waitedFor = (ms: number) => {
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 60) return fmt(d.durMinutes, { n: minutes });
+    if (minutes < 24 * 60) return fmt(d.durHours, { n: Math.floor(minutes / 60) });
+    return fmt(d.durDays, { n: Math.floor(minutes / (24 * 60)) });
+  };
+
+  const eventLabel = (e: (typeof recentEvents)[number]) => {
+    if (e.event in d.events && e.event !== "status" && e.event !== "other") return d.events[e.event as keyof typeof d.events];
+    if (e.toStatus) return fmt(d.events.status, { status: t.status[e.toStatus as BookingStatus] });
+    return d.events.other;
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
+        <p className="text-sm text-ink-muted">{fmt(d.todayLabel, { date: formatDayIST(today, locale) })}</p>
+      </div>
+
+      <section aria-label={d.kpisLabel} className="space-y-2">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <Tile testId="kpi-total" label={d.kpiTotal} value={String(kpis.total)} Icon={ListChecks} tone="bg-navy-50 text-navy-700" />
+          <Tile testId="kpi-pending" label={d.kpiPending} value={String(kpis.pending)} Icon={Clock} tone="bg-amber-100 text-amber-800" />
+          <Tile testId="kpi-in-progress" label={d.kpiInProgress} value={String(kpis.inProgress)} Icon={Wrench} tone="bg-blue-50 text-blue-600" />
+          <Tile testId="kpi-completed" label={d.kpiCompleted} value={String(kpis.completed)} Icon={CheckCircle2} tone="bg-green-50 text-green-700" />
+          <Tile testId="kpi-cancelled" label={d.kpiCancelled} value={String(kpis.cancelled)} Icon={XCircle} tone="bg-slate-100 text-ink-muted" />
+          <Tile testId="kpi-revenue" label={d.kpiRevenue} value="—" Icon={IndianRupee} tone="bg-orange-50 text-orange-700" note={d.revenueSoon} />
+        </div>
+        <p className="text-xs text-ink-muted">{d.kpiNote}</p>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section aria-labelledby="attention-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <div>
+            <h2 id="attention-title" className="flex items-center gap-2 font-semibold">
+              <AlertTriangle aria-hidden="true" className="size-4 text-amber-800" />
+              {d.attentionTitle}
+              {stalePendingCount > 0 ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 tabular-nums" data-testid="stale-count">
+                  {stalePendingCount}
+                </span>
+              ) : null}
+            </h2>
+            <p className="text-xs text-ink-muted">{fmt(d.attentionHint, { minutes: STALE_PENDING_MINUTES })}</p>
+          </div>
+          {stalePending.length === 0 ? (
+            <p className="text-sm text-ink-muted">{fmt(d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}</p>
+          ) : (
+            <ul className="divide-y divide-border" data-testid="stale-pending">
+              {stalePending.map((b) => (
+                <li key={b.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-semibold tabular-nums">{b.code}</p>
+                    <p className="truncate text-ink-muted">
+                      {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {formatDayIST(b.scheduledDate, locale)} · {t.slots[b.timeSlot]}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                    {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime()) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="activity-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <h2 id="activity-title" className="flex items-center gap-2 font-semibold">
+            <Activity aria-hidden="true" className="size-4 text-navy-700" />
+            {d.activityTitle}
+          </h2>
+          {recentEvents.length === 0 ? (
+            <p className="text-sm text-ink-muted">{d.activityEmpty}</p>
+          ) : (
+            <ol className="divide-y divide-border" data-testid="recent-activity">
+              {recentEvents.map((e) => (
+                <li key={e.id} className="flex items-baseline gap-3 py-2 text-sm">
+                  <time dateTime={e.createdAt.toISOString()} className="w-16 shrink-0 text-xs text-ink-muted tabular-nums">
+                    {formatTimeIST(e.createdAt, locale)}
+                  </time>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold tabular-nums">{e.code}</span> · {eventLabel(e)}
+                    <span className="text-ink-muted"> · {d.actors[e.actorType]}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

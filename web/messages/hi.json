@@ -130,8 +130,42 @@
     "services": "सर्विस",
     "website": "वेबसाइट",
     "settings": "सेटिंग्स",
-    "dashboardEmpty": "एडमिन कंसोल बन रहा है। बुकिंग, पार्टनर और वेबसाइट कंट्रोल चरणबद्ध तरीके से आएँगे।",
-    "menu": "मेन्यू"
+    "menu": "मेन्यू",
+    "dash": {
+      "todayLabel": "आज · {date}",
+      "kpisLabel": "आज के आँकड़े",
+      "kpiTotal": "आज की बुकिंग",
+      "kpiPending": "बाकी",
+      "kpiInProgress": "चल रही",
+      "kpiCompleted": "पूरी",
+      "kpiCancelled": "रद्द",
+      "kpiRevenue": "कमाई",
+      "revenueSoon": "पेमेंट के साथ आएगा",
+      "kpiNote": "आज (भारत समय) के लिए तय बुकिंग गिनी जाती हैं।",
+      "attentionTitle": "ध्यान दें",
+      "attentionHint": "{minutes} मिनट से ज़्यादा से बाकी",
+      "attentionEmpty": "कुछ बाकी नहीं। कोई बुकिंग {minutes} मिनट से ज़्यादा से बाकी नहीं है।",
+      "waiting": "{duration} से इंतज़ार",
+      "durMinutes": "{n} मिनट",
+      "durHours": "{n} घंटे",
+      "durDays": "{n} दिन",
+      "activityTitle": "हाल की गतिविधि",
+      "activityEmpty": "अभी कोई बुकिंग गतिविधि नहीं।",
+      "events": {
+        "created": "नई बुकिंग",
+        "cancelled": "रद्द हुई",
+        "rescheduled": "समय बदला",
+        "photos_added": "फ़ोटो जोड़ी",
+        "status": "स्थिति: {status}",
+        "other": "बदलाव"
+      },
+      "actors": {
+        "customer": "ग्राहक",
+        "mechanic": "टेक्नीशियन",
+        "admin": "स्टाफ़",
+        "system": "सिस्टम"
+      }
+    }
   },
   "offline": {
     "title": "आप ऑफ़लाइन हैं",

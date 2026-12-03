@@ -138,6 +138,12 @@ Menus that a role can't access are not rendered. Badges refresh with a 30 s poll
 └──────────────┴────────────────────────────────────────┴───────────────────────────┘
 ```
 
+### Dashboard v1 (P2-T09): what the numbers mean
+- **KPI tiles** count bookings **scheduled for today** (IST): total, pending, in progress (`assigned` … `in_repair`), completed, cancelled. Revenue shows "—" until payments (Phase 7). Trend vs last week, city filter and the other widgets come later.
+- **Needs attention** shows pending bookings of any date that were created more than 10 min ago: the total count plus the 20 oldest. Other alert types (OTP locked, late start, applications, complaints) come with their features.
+- **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included.
+- Data: `lib/data/admin-dashboard.ts` `getAdminDashboard(actor, { now })`, staff only.
+
 ### Mobile (ops on the phone)
 Stacked: KPI tiles in a horizontal scroll → "Needs attention" list → quick actions (New booking, Dispatch queue, Onboard partner) → activity feed. Bottom bar: Dashboard · Bookings · Dispatch · More.
 

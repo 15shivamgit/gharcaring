@@ -5,6 +5,7 @@ import { uuidv7 } from "@/lib/db/ids";
 import { serviceCategories, type ServiceCategory } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { writeAudit } from "@/lib/services/audit";
 import { categoryInput, categoryUpdate } from "@/lib/validation/catalog";
 
 /*
@@ -50,7 +51,10 @@ export async function createCategory(actor: Actor, input: unknown): Promise<Serv
   const parsed = categoryInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const id = uuidv7();
-  await requireDb().insert(serviceCategories).values({ ...parsed.data, id });
+  await requireDb().transaction(async (tx) => {
+    await tx.insert(serviceCategories).values({ ...parsed.data, id });
+    await writeAudit(tx, actor, { action: "category.create", targetTable: "service_categories", targetId: id, payload: { slug: parsed.data.slug } });
+  });
   return byId(id);
 }
 
@@ -60,7 +64,10 @@ export async function updateCategory(actor: Actor, id: string, input: unknown): 
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   await byId(id);
   if (Object.keys(parsed.data).length > 0) {
-    await requireDb().update(serviceCategories).set(parsed.data).where(eq(serviceCategories.id, id));
+    await requireDb().transaction(async (tx) => {
+      await tx.update(serviceCategories).set(parsed.data).where(eq(serviceCategories.id, id));
+      await writeAudit(tx, actor, { action: "category.update", targetTable: "service_categories", targetId: id, payload: { changes: parsed.data } });
+    });
   }
   return byId(id);
 }

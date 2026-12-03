@@ -19,6 +19,7 @@ import type { ActorType, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { getSetting } from "@/lib/data/settings";
+import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
 import {
@@ -217,7 +218,14 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
         event: "cancelled",
         payload: { reason: why, feePaise: fee },
       });
-      // Staff cancels also go to admin_audit_log once that table exists (P2-T09).
+      if (by === "admin") {
+        await writeAudit(tx, actor, {
+          action: "booking.cancel",
+          targetTable: "bookings",
+          targetId: id,
+          payload: { fromStatus: booking.status, reason: why },
+        });
+      }
       return { id, status: "cancelled" as const, cancellationFeePaise: fee, totalDuePaise: totalDue };
     }),
   );

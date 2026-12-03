@@ -5,6 +5,9 @@
  *
  * `pnpm db:seed --demo` also adds demo users (admin, customers, mechanics — db/seed/demo.ts)
  * for development and CI. Refused when NODE_ENV=production.
+ *
+ * `pnpm db:seed --admin 98765xxxxx [--name "Full Name"]` creates (or promotes) the admin —
+ * db/seed/admin.ts. Allowed in production; it is the only way to get an admin.
  */
 import { existsSync } from "node:fs";
 import mysql from "mysql2/promise";
@@ -12,8 +15,18 @@ import { drizzle } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/db/schema";
 import { seedCatalog } from "./seed/catalog";
 import { seedDemoUsers } from "./seed/demo";
+import { seedAdmin } from "./seed/admin";
 
 const demo = process.argv.includes("--demo");
+const argValue = (flag: string) => {
+  const i = process.argv.indexOf(flag);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+const adminPhone = argValue("--admin");
+if (process.argv.includes("--admin") && !adminPhone) {
+  console.error('Usage: pnpm db:seed --admin 98765xxxxx [--name "Full Name"]');
+  process.exit(1);
+}
 if (demo && process.env.NODE_ENV === "production") {
   console.error("Refusing to create demo users with NODE_ENV=production.");
   process.exit(1);
@@ -35,6 +48,10 @@ async function main(url: string) {
       `Seed done — added ${added.categories} categories, ${added.areas} areas, ${added.settings} settings (existing rows kept).`,
     );
     if (demo) console.log(`Demo users added: ${await seedDemoUsers(db)} (log in with 99999000xx + OTP 123456).`);
+    if (adminPhone) {
+      const result = await seedAdmin(db, adminPhone, argValue("--name"));
+      console.log(`Admin ${result}. They log in with that number and finish name + consent on first login.`);
+    }
   } finally {
     await pool.end();
   }
