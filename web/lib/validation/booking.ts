@@ -48,3 +48,21 @@ export const rescheduleBookingInput = z.object({
   timeSlot: z.enum(timeSlots),
 });
 export type RescheduleBookingInput = z.input<typeof rescheduleBookingInput>;
+
+// ── Staff actions (P2-T10) ────────────────────────────────────────────────────
+
+export const NOTE_MAX = 1000;
+const optionalReason = z
+  .string()
+  .nullish()
+  .transform((s) => (s?.trim() ? clean(s) : null))
+  .pipe(z.string().max(CANCEL_REASON_MAX, "tooLong").nullable());
+
+export const adminAssignInput = z.object({ mechanicId: uuid, overrideReason: optionalReason });
+export type AdminAssignInput = z.input<typeof adminAssignInput>;
+
+export const adminUnassignInput = z.object({ reason: optionalReason });
+
+export const bookingNoteInput = z.object({
+  text: z.string().trim().min(1, "required").max(NOTE_MAX, "tooLong"),
+});

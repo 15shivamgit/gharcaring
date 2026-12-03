@@ -165,9 +165,9 @@ describe("mechanic", () => {
 
 describe("staff", () => {
   it("admin lists/filters all bookings and sees internal events, but not the OTP", async () => {
-    const list = await listBookingsForAdmin(admin, { status: "assigned", city: "Begusarai", limit: 200 });
-    expect(list.map((x) => x.id)).toContain(bookingId);
-    expect(await listBookingsForAdmin(admin, { status: "completed", city: "Nowhere" })).toEqual([]);
+    const list = await listBookingsForAdmin(admin, { status: "assigned", city: "Begusarai", pageSize: 200 });
+    expect(list.items.map((x) => x.id)).toContain(bookingId);
+    expect(await listBookingsForAdmin(admin, { status: "completed", city: "Nowhere" })).toMatchObject({ items: [], total: 0 });
 
     const b = await getBookingForAdmin(admin, bookingId);
     expect(b.events.map((e) => e.event)).toContain("note");

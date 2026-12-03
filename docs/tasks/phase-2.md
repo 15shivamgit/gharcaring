@@ -192,7 +192,7 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T10 · Admin bookings: list, detail, assign, cancel · `M`
+### [x] P2-T10 · Admin bookings: list, detail, assign, cancel · `M`
 **Steps:**
 - `/admin/bookings`: table with filters (status, city, date range, service), search by code/phone, pagination.
 - `/admin/bookings/[id]`: full timeline (all events), customer, address, issue, photos (authorised file route), actions:
@@ -203,9 +203,23 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 - Services `adminAssign`, `adminUnassign` (+ audit log, same transaction). `test:db`.
 
 **Done when:**
-- [ ] Admin assigns a seeded mechanic → the booking becomes `assigned` → the customer sees it live
+- [x] Admin assigns a seeded mechanic → the booking becomes `assigned` → the customer sees it live
 
 **Depends on:** P2-T09, P2-T08 · **Refs:** FR-D-02, FR-D-03
+
+> **Done (2026-12-03):**
+> - **Services (`lib/services/admin-bookings.ts`):** each runs in one transaction with the event and the audit row.
+>   - `adminAssign`: assign or reassign while `pending`/`assigned`. Locks booking, then mechanic. The mechanic must be approved. Missing skill (`MECHANIC_NO_SKILL`) or another open job in the same date + slot (`MECHANIC_BUSY`) can be overridden with a reason, which is saved in the event payload. Picking the same mechanic again changes nothing.
+>   - `adminUnassign`: `assigned` → `pending` (optional reason). Cancel reuses `cancelBooking` (reason required).
+>   - `addBookingNote`: internal `note` event (≤ 1000 chars). Customers never see it.
+>   - Audit actions: `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` / `booking.cancel`.
+>   - Spec fixes first: 03 service rows (assign/unassign follow the state machine, override rule, `addBookingNote`); 06 §2 and §10 (`MECHANIC_NO_SKILL`).
+> - **List (`/admin/bookings`):** GET filter form (status, city, service, date range), search by booking code or mobile, 25 per page, newest first, Previous/Next keep the filters. Masked phone in the table. Data: `listBookingsForAdmin`, staff only.
+> - **Detail (`/admin/bookings/[id]`):** full timeline incl. internal events, with who did it and details (assigned to, override, reason, moved to, fee). Problem + photos, customer with a call link, visit, address + map link, amounts, flags. The picker (`listAssignableMechanics`) lists approved mechanics with badges for same city / no skill / busy, best match first. The page watches the status (P2-T08), so a change by someone else shows without a reload.
+> - **Scope:** this is the v1 of 09 §6.1. Detail tabs, saved views and the other actions come with later tasks (see the note there).
+> - **Tests:**
+>   - DB `110-admin-bookings` (12): assign, reassign, overrides, busy, unassign, note, final states, list filters/search/paging, the picker.
+>   - e2e `admin-bookings.spec.ts`: in two browsers, the admin finds a booking by code and assigns Mohan, and the customer's open page turns "Assigned" with the mechanic card. Then note (hidden from the customer), unassign (back to "finding"), cancel (reason required), and the audit rows are checked. Also: customers are kept out, and the status filter still applies on page 2.
 
 ---
 

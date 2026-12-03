@@ -1,11 +1,14 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, lt, notInArray, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, like, lt, lte, ne, notInArray, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
 import { requireDb } from "@/lib/db/client";
 import {
   bookingEvents,
   bookingOtps,
   bookingPhotos,
   bookings,
+  mechanicSkills,
+  mechanics,
   profiles,
   serviceCategories,
   type BookingEvent,
@@ -260,32 +263,130 @@ export type MechanicBookingDetail = Awaited<ReturnType<typeof getBookingForMecha
 
 // ── Staff ─────────────────────────────────────────────────────────────────────
 
-export async function listBookingsForAdmin(
-  actor: Actor,
-  { status, city, limit = 50, offset = 0 }: { status?: BookingStatus; city?: string; limit?: number; offset?: number } = {},
-) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
-  const filters: SQL[] = [];
-  if (status) filters.push(eq(bookings.status, status));
-  if (city) filters.push(eq(bookings.city, city));
-  return requireDb()
-    .select({
-      ...listColumns,
-      city: bookings.city,
-      source: bookings.source,
-      customerId: bookings.customerId,
-      customerName: profiles.fullName,
-      customerPhone: profiles.phone,
-      mechanicId: bookings.mechanicId,
-    })
-    .from(bookings)
-    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
-    .innerJoin(profiles, eq(profiles.id, bookings.customerId))
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(bookings.createdAt))
-    .limit(Math.min(Math.max(limit, 1), 200))
-    .offset(Math.max(offset, 0));
+export const ADMIN_PAGE_SIZE = 25;
+
+export type AdminBookingFilters = {
+  status?: BookingStatus;
+  city?: string;
+  categoryId?: string;
+  /** Scheduled date range, YYYY-MM-DD (inclusive). */
+  dateFrom?: string;
+  dateTo?: string;
+  /** Booking code (whole or part, e.g. "00042") or the customer's 10-digit mobile. */
+  q?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const mechanicProfile = alias(profiles, "mechanic_profile");
+
+/** Turns the search box into a filter: a mobile number matches the customer, anything else the code. */
+function searchFilter(q: string): SQL | undefined {
+  const compact = q.replace(/[\s-]/g, "");
+  const phone = compact.match(/^(?:\+?91)?([6-9]\d{9})$/);
+  if (phone) return eq(profiles.phone, `+91${phone[1]}`);
+  const code = q.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  return code ? like(bookings.code, `%${code}%`) : undefined;
 }
+
+/** Staff bookings table (P2-T10): filters, search, newest first, page-numbered with a total. */
+export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const { status, city, categoryId, dateFrom, dateTo, q } = filters;
+  const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
+  const page = Math.max(Math.floor(filters.page ?? 1), 1);
+
+  const where: SQL[] = [];
+  if (status) where.push(eq(bookings.status, status));
+  if (city) where.push(eq(bookings.city, city));
+  if (categoryId && UUID.test(categoryId)) where.push(eq(bookings.categoryId, categoryId));
+  if (dateFrom && ISO_DAY.test(dateFrom)) where.push(gte(bookings.scheduledDate, dateFrom));
+  if (dateTo && ISO_DAY.test(dateTo)) where.push(lte(bookings.scheduledDate, dateTo));
+  const search = q?.trim() ? searchFilter(q) : undefined;
+  if (search) where.push(search);
+  const condition = where.length ? and(...where) : undefined;
+
+  const db = requireDb();
+  const [items, [totalRow]] = await Promise.all([
+    db
+      .select({
+        ...listColumns,
+        city: bookings.city,
+        source: bookings.source,
+        customerId: bookings.customerId,
+        customerName: profiles.fullName,
+        customerPhone: profiles.phone,
+        mechanicId: bookings.mechanicId,
+        mechanicName: mechanicProfile.fullName,
+      })
+      .from(bookings)
+      .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+      .innerJoin(profiles, eq(profiles.id, bookings.customerId))
+      .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
+      .where(condition)
+      .orderBy(desc(bookings.id))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db
+      .select({ n: count() })
+      .from(bookings)
+      .innerJoin(profiles, eq(profiles.id, bookings.customerId))
+      .where(condition),
+  ]);
+  return { items, total: Number(totalRow?.n ?? 0), page, pageSize };
+}
+
+export type AdminBookingRow = Awaited<ReturnType<typeof listBookingsForAdmin>>["items"][number];
+
+/** Cities that have bookings, for the filter dropdown. */
+export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const rows = await requireDb().selectDistinct({ city: bookings.city }).from(bookings).orderBy(asc(bookings.city));
+  return rows.map((r) => r.city).filter((c): c is string => Boolean(c));
+}
+
+/**
+ * Approved mechanics for the assign picker, flagged with what the service will check: has the
+ * booking's skill, and is free in its date/slot. Skilled + free first, then same city, then name.
+ */
+export async function listAssignableMechanics(actor: Actor, bookingId: string) {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const db = requireDb();
+  const [booking] = await db
+    .select({ categoryId: bookings.categoryId, scheduledDate: bookings.scheduledDate, timeSlot: bookings.timeSlot, city: bookings.city })
+    .from(bookings)
+    .where(eq(bookings.id, bookingId))
+    .limit(1);
+  if (!booking) throw new AppError("NOT_FOUND");
+
+  const [rows, skilled, busy] = await Promise.all([
+    db
+      .select({ id: mechanics.id, fullName: profiles.fullName, phone: profiles.phone, baseCity: mechanics.baseCity, ratingAvg: mechanics.ratingAvg })
+      .from(mechanics)
+      .innerJoin(profiles, eq(profiles.id, mechanics.id))
+      .where(eq(mechanics.status, "approved")),
+    db.select({ id: mechanicSkills.mechanicId }).from(mechanicSkills).where(eq(mechanicSkills.categoryId, booking.categoryId)),
+    db
+      .select({ id: bookings.mechanicId })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.scheduledDate, booking.scheduledDate),
+          eq(bookings.timeSlot, booking.timeSlot),
+          notInArray(bookings.status, [...FINAL_STATUSES]),
+          ne(bookings.id, bookingId),
+        ),
+      ),
+  ]);
+  const skilledIds = new Set(skilled.map((r) => r.id));
+  const busyIds = new Set(busy.map((r) => r.id).filter(Boolean));
+  const list = rows.map((m) => ({ ...m, hasSkill: skilledIds.has(m.id), busy: busyIds.has(m.id), sameCity: m.baseCity === booking.city }));
+  const score = (m: (typeof list)[number]) => (m.hasSkill && !m.busy ? 0 : m.hasSkill ? 1 : 2) * 2 + (m.sameCity ? 0 : 1);
+  return list.sort((a, b) => score(a) - score(b) || (a.fullName ?? "").localeCompare(b.fullName ?? ""));
+}
+
+export type AssignableMechanic = Awaited<ReturnType<typeof listAssignableMechanics>>[number];
 
 /** Full booking for the admin console: everything except the start OTP. */
 export async function getBookingForAdmin(actor: Actor, id: string) {
@@ -302,12 +403,27 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     .where(eq(bookings.id, id))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
+  const events = (await eventsFor(id, true)) as BookingEvent[];
   return {
     ...row.booking,
     category: row.category,
     customer: row.customer,
     mechanic: row.booking.mechanicId ? await getMechanicPublic(row.booking.mechanicId) : null,
-    events: await eventsFor(id, true),
+    events,
+    /** Display names for everyone the events mention (actors + assigned/previous mechanics). */
+    names: await namesFor(events),
     photos: await photosFor(id),
   };
+}
+
+async function namesFor(events: BookingEvent[]): Promise<Record<string, string | null>> {
+  const ids = new Set<string>();
+  for (const e of events) {
+    if (e.actorId) ids.add(e.actorId);
+    const p = (e.payload ?? {}) as { mechanicId?: unknown; previousMechanicId?: unknown };
+    for (const v of [p.mechanicId, p.previousMechanicId]) if (typeof v === "string") ids.add(v);
+  }
+  if (ids.size === 0) return {};
+  const rows = await requireDb().select({ id: profiles.id, fullName: profiles.fullName }).from(profiles).where(inArray(profiles.id, [...ids]));
+  return Object.fromEntries(rows.map((r) => [r.id, r.fullName]));
 }

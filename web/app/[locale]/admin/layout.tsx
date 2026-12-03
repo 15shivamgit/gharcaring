@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
   // Full IA lives in docs/specs/09-module-admin-console.md §3; items light up phase by phase.
   const items: { href: string; label: string; Icon: LucideIcon; ready: boolean }[] = [
     { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, ready: true },
-    { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, ready: false },
+    { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, ready: true },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, ready: false },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, ready: false },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, ready: false },

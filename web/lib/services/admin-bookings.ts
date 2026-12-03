@@ -1,0 +1,139 @@
+import "server-only";
+import { and, eq, ne, notInArray } from "drizzle-orm";
+import type { z } from "zod";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { withTxRetry } from "@/lib/db/retry";
+import { bookingEvents, bookings, mechanicSkills, mechanics } from "@/lib/db/schema";
+import type { BookingStatus } from "@/lib/db/schema/enums";
+import { AppError } from "@/lib/errors";
+import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
+import { writeAudit } from "./audit";
+
+/*
+ * Staff booking actions (P2-T10; 06-module-booking §2, 03-data-model §4). Each is one
+ * transaction: lock booking → (mechanic) → check → write → booking event + admin audit row.
+ *
+ *   adminAssign     pending → assigned, or swap the mechanic while assigned ("reassigned").
+ *                   Mechanic must be approved; skill and "free in that slot" are checked too,
+ *                   and an override reason lets staff skip those two.
+ *   adminUnassign   assigned → pending (the booking goes back to "finding a technician").
+ *   addBookingNote  internal `note` event (customers never see it).
+ *
+ * Open dispatch offers are withdrawn here once offers exist (Phase 4).
+ */
+
+const ASSIGNABLE: readonly BookingStatus[] = ["pending", "assigned"];
+
+function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
+  return parsed.data;
+}
+
+function requireStaff(actor: Actor) {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+}
+
+async function lockBooking(tx: Tx, id: string) {
+  const [row] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
+  if (!row) throw new AppError("NOT_FOUND");
+  return row;
+}
+
+export type AssignResult = { id: string; status: "assigned"; mechanicId: string; changed: boolean };
+
+export async function adminAssign(actor: Actor, bookingId: string, input: AdminAssignInput): Promise<AssignResult> {
+  requireStaff(actor);
+  const { mechanicId, overrideReason } = parse(adminAssignInput, input);
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, bookingId);
+      if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
+      if (!ASSIGNABLE.includes(booking.status)) throw new AppError("NOT_ALLOWED");
+      if (booking.mechanicId === mechanicId) return { id: bookingId, status: "assigned" as const, mechanicId, changed: false };
+
+      const [mechanic] = await tx.select({ id: mechanics.id, status: mechanics.status }).from(mechanics).where(eq(mechanics.id, mechanicId)).for("update");
+      if (!mechanic) throw new AppError("NOT_FOUND");
+      if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+
+      if (!overrideReason) {
+        const [skill] = await tx
+          .select({ id: mechanicSkills.mechanicId })
+          .from(mechanicSkills)
+          .where(and(eq(mechanicSkills.mechanicId, mechanicId), eq(mechanicSkills.categoryId, booking.categoryId)))
+          .limit(1);
+        if (!skill) throw new AppError("MECHANIC_NO_SKILL");
+
+        const [clash] = await tx
+          .select({ id: bookings.id })
+          .from(bookings)
+          .where(
+            and(
+              eq(bookings.mechanicId, mechanicId),
+              eq(bookings.scheduledDate, booking.scheduledDate),
+              eq(bookings.timeSlot, booking.timeSlot),
+              notInArray(bookings.status, [...FINAL_STATUSES]),
+              ne(bookings.id, bookingId),
+            ),
+          )
+          .limit(1);
+        if (clash) throw new AppError("MECHANIC_BUSY");
+      }
+
+      const reassign = booking.status === "assigned";
+      await tx.update(bookings).set({ status: "assigned", mechanicId, assignedAt: new Date() }).where(eq(bookings.id, bookingId));
+      const payload = { mechanicId, previousMechanicId: booking.mechanicId, overrideReason };
+      await tx.insert(bookingEvents).values({
+        bookingId,
+        actorType: "admin",
+        actorId: actor.userId,
+        fromStatus: booking.status,
+        toStatus: "assigned",
+        event: reassign ? "reassigned" : "assigned",
+        payload,
+      });
+      await writeAudit(tx, actor, { action: reassign ? "booking.reassign" : "booking.assign", targetTable: "bookings", targetId: bookingId, payload });
+      return { id: bookingId, status: "assigned" as const, mechanicId, changed: true };
+    }),
+  );
+}
+
+export async function adminUnassign(actor: Actor, bookingId: string, reason?: string | null): Promise<{ id: string; status: "pending" }> {
+  requireStaff(actor);
+  const { reason: why } = parse(adminUnassignInput, { reason });
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, bookingId);
+      if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
+      if (booking.status !== "assigned") throw new AppError("NOT_ALLOWED");
+
+      await tx.update(bookings).set({ status: "pending", mechanicId: null, assignedAt: null }).where(eq(bookings.id, bookingId));
+      const payload = { previousMechanicId: booking.mechanicId, reason: why };
+      await tx.insert(bookingEvents).values({
+        bookingId,
+        actorType: "admin",
+        actorId: actor.userId,
+        fromStatus: "assigned",
+        toStatus: "pending",
+        event: "unassigned",
+        payload,
+      });
+      await writeAudit(tx, actor, { action: "booking.unassign", targetTable: "bookings", targetId: bookingId, payload });
+      return { id: bookingId, status: "pending" as const };
+    }),
+  );
+}
+
+export async function addBookingNote(actor: Actor, bookingId: string, text: unknown): Promise<void> {
+  requireStaff(actor);
+  const note = parse(bookingNoteInput, { text });
+  await requireDb().transaction(async (tx) => {
+    await lockBooking(tx, bookingId);
+    await tx.insert(bookingEvents).values({ bookingId, actorType: "admin", actorId: actor.userId, event: "note", payload: { text: note.text } });
+    await writeAudit(tx, actor, { action: "booking.note", targetTable: "bookings", targetId: bookingId, payload: { length: note.text.length } });
+  });
+}

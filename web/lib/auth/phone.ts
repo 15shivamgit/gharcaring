@@ -14,3 +14,9 @@ export function toE164(tenDigits: string): string {
 export function placeholderEmail(phoneE164: string): string {
   return `${phoneE164.replace(/^\+/, "")}@phone.gharcare.invalid`;
 }
+
+/** `+919876543210` → `98•••••210` (staff lists show it masked; the detail shows it in full). */
+export function maskPhone(phoneE164: string): string {
+  const digits = phoneE164.replace(/^\+91/, "");
+  return digits.length === 10 ? `${digits.slice(0, 2)}•••••${digits.slice(-3)}` : "•••";
+}

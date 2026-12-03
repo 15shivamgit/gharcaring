@@ -190,6 +190,7 @@ Existing phase tasks are referenced; new work is in the AC track.
   - **Audit.**
 - Actions: assign / reassign / unassign, cancel (reason), reschedule, add note, resend SMS, force-start (override), approve estimate on behalf (override, with call confirmation), refund (finance), approve warranty re-visit.
 - **New booking (phone/WhatsApp)** — 06-module-booking §11.
+- **v1 (P2-T10, built):** list with filters (status, city, service, date range), search by code / mobile and 25-row pages; detail = the Overview content on one page (no tabs yet); actions: assign / reassign / unassign, cancel, add note. Saved views, the other tabs and the other actions come with their own tasks.
 - **Dispatch queue (AC-T04):** three columns — *Unassigned* (age timer, "Offer to…" quick pick with nearest mechanics + distance), *Offers in progress* (countdown, who), *At risk* (assigned but no journey started 30 min after slot start).
 
 ### 6.2 Customers (CRM-lite) — *AC-T05*

@@ -1,0 +1,225 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ExternalLink, Phone } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { fmt } from "@/lib/i18n/format";
+import type { Messages } from "@/lib/i18n/messages";
+import type { Locale } from "@/lib/i18n/config";
+import { requireRole } from "@/lib/auth/guards";
+import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
+import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingEvent } from "@/lib/db/schema";
+import { canCancel } from "@/lib/bookings/state";
+import { isAppError } from "@/lib/errors";
+import { formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
+import { formatINR } from "@/lib/utils/money";
+import { StatusChip } from "@/components/shared/status-chip";
+import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
+import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDictionary();
+  return { title: `${t.admin.bk.title} · ${t.admin.title}` };
+}
+
+type Payload = {
+  text?: string;
+  reason?: string | null;
+  overrideReason?: string | null;
+  mechanicId?: string;
+  to?: { date?: string; slot?: string };
+  feePaise?: number;
+};
+
+/** One line of extra detail per event: who got assigned, why, the note text… */
+function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: Messages, locale: Locale): string[] {
+  const p = (e.payload ?? {}) as Payload;
+  const b = t.admin.bk;
+  const out: string[] = [];
+  if ((e.event === "assigned" || e.event === "reassigned") && p.mechanicId) out.push(fmt(b.assignedTo, { name: names[p.mechanicId] ?? "—" }));
+  if (e.event === "rescheduled" && p.to?.date && p.to.slot) {
+    out.push(fmt(b.movedTo, { when: `${formatDayIST(p.to.date, locale)} · ${t.slots[p.to.slot as TimeSlot] ?? p.to.slot}` }));
+  }
+  if (p.overrideReason) out.push(fmt(b.override, { reason: p.overrideReason }));
+  if (p.reason) out.push(fmt(b.reason, { reason: p.reason }));
+  if (e.event === "cancelled" && p.feePaise) out.push(`${b.cancellationFee}: ${formatINR(p.feePaise, locale)}`);
+  return out;
+}
+
+/** Staff booking detail (P2-T10, 09 §6.1 Overview): full timeline incl. internal events, parties, actions. */
+export default async function AdminBookingDetailPage({ params }: PageProps<"/[locale]/admin/bookings/[id]">) {
+  const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
+  const session = await requireRole("admin", locale);
+  let booking;
+  try {
+    booking = await getBookingForAdmin(session.actor, id);
+  } catch (error) {
+    if (isAppError(error) && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+  const status: BookingStatus = booking.status;
+  const can = {
+    assign: status === "pending" || status === "assigned",
+    unassign: status === "assigned",
+    cancel: canCancel(status, "admin"),
+  };
+  const mechanics: AssignableMechanic[] = can.assign ? await listAssignableMechanics(session.actor, id) : [];
+  const b = t.admin.bk;
+  const d = t.admin.dash;
+  const a = booking.addressSnapshot;
+  const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
+  const eventLabel = (e: BookingEvent) =>
+    e.event in d.events && e.event !== "status" && e.event !== "other"
+      ? d.events[e.event as keyof typeof d.events]
+      : e.toStatus
+        ? fmt(d.events.status, { status: t.status[e.toStatus] })
+        : d.events.other;
+  const actorLabel = (e: BookingEvent) => (e.actorId && booking.names[e.actorId]) || d.actors[e.actorType];
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />
+      <Link href={`/${locale}/admin/bookings`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        {b.back}
+      </Link>
+
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold tabular-nums">{booking.code}</h1>
+        <span data-testid="admin-booking-status">
+          <StatusChip status={status} label={t.status[status]} />
+        </span>
+        <span className="text-sm text-ink-muted">
+          {name} · {b.sources[booking.source]} · {formatDateTimeIST(booking.createdAt, locale)}
+        </span>
+      </header>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <section aria-labelledby="admin-timeline" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+            <h2 id="admin-timeline" className="font-semibold">
+              {b.timelineTitle}
+            </h2>
+            <ol className="space-y-3" data-testid="admin-timeline">
+              {booking.events.map((e) => (
+                <li key={e.id} className="border-l-2 border-border pl-3 text-sm" data-event={e.event}>
+                  <p>
+                    <span className="font-semibold">{eventLabel(e)}</span>
+                    <span className="text-ink-muted"> · {fmt(b.by, { name: actorLabel(e) })}</span>
+                  </p>
+                  {e.event === "note" && (e.payload as Payload | null)?.text ? (
+                    <p className="mt-1 rounded-[var(--radius-md)] bg-amber-50 p-2 whitespace-pre-line">{(e.payload as Payload).text}</p>
+                  ) : null}
+                  {eventDetail(e, booking.names, t, locale).map((line) => (
+                    <p key={line} className="text-ink-muted">
+                      {line}
+                    </p>
+                  ))}
+                  <p className="text-xs text-ink-subtle">{formatDateTimeIST(e.createdAt, locale)}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section aria-labelledby="admin-issue" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+            <h2 id="admin-issue" className="font-semibold">
+              {b.issueTitle}
+            </h2>
+            <p className="text-sm">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</p>
+            {booking.photos.length > 0 ? (
+              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                {booking.photos.map((p, i) => (
+                  <li key={p.id} className="aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+                    <a href={`/api/files/${p.fileId}`} target="_blank" rel="noreferrer">
+                      {/* Private, session-checked file route. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api/files/${p.fileId}`} alt={`${b.photosTitle} ${i + 1}`} loading="lazy" className="size-full object-cover" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        </div>
+
+        <div className="space-y-5">
+          <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
+
+          <dl className="space-y-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
+            <div>
+              <dt className="text-ink-muted">{b.mechanicTitle}</dt>
+              <dd className="font-semibold" data-testid="admin-booking-mechanic">
+                {booking.mechanic ? (booking.mechanic.fullName ?? "—") : <span className="font-normal text-ink-subtle">{b.noMechanic}</span>}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">{b.customerTitle}</dt>
+              <dd className="font-semibold">{booking.customer.fullName ?? "—"}</dd>
+              <dd>
+                <a href={`tel:${booking.customer.phone}`} className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline">
+                  <Phone aria-hidden="true" className="size-3.5" />
+                  {booking.customer.phone} · {b.call}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">{b.whenTitle}</dt>
+              <dd className="font-medium">
+                {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">{b.addressTitle}</dt>
+              <dd className="font-medium">
+                {[a.line1, a.landmark, a.area, `${a.city} ${a.pincode}`].filter(Boolean).join(", ")}
+              </dd>
+              {booking.lat != null && booking.lng != null ? (
+                <dd>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${booking.lat},${booking.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline"
+                  >
+                    {b.openMap}
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                </dd>
+              ) : null}
+            </div>
+            <div className="space-y-1 border-t border-border pt-3">
+              <dt className="text-ink-muted">{b.amountsTitle}</dt>
+              <dd className="flex justify-between">
+                <span>{b.fee}</span>
+                <span className="tabular-nums">{formatINR(booking.inspectionFeePaise, locale)}</span>
+              </dd>
+              {booking.cancellationFeePaise > 0 ? (
+                <dd className="flex justify-between">
+                  <span>{b.cancellationFee}</span>
+                  <span className="tabular-nums">{formatINR(booking.cancellationFeePaise, locale)}</span>
+                </dd>
+              ) : null}
+              <dd className="flex justify-between font-semibold">
+                <span>{b.totalDue}</span>
+                <span className="tabular-nums">{formatINR(booking.totalDuePaise, locale)}</span>
+              </dd>
+            </div>
+            {booking.flags.length > 0 ? (
+              <div>
+                <dt className="text-ink-muted">{b.flags}</dt>
+                <dd className="flex flex-wrap gap-1">
+                  {booking.flags.map((f) => (
+                    <span key={f} className="rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                      {f}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
+}

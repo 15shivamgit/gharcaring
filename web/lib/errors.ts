@@ -21,6 +21,10 @@ export const errorCodes = [
   "INVALID_TRANSITION",
   "NOT_ALLOWED",
   "DUPLICATE_REQUEST",
+  // Staff assignment (P2-T10)
+  "MECHANIC_NOT_APPROVED",
+  "MECHANIC_BUSY",
+  "MECHANIC_NO_SKILL",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
