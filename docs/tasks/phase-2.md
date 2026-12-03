@@ -6,13 +6,15 @@
 
 ---
 
-### [ ] P2-T01 · Catalog, areas & settings tables + seed · `S`
+### [x] P2-T01 · Catalog, areas & settings tables + seed · `S`
 **Steps:**
 - Migrations: `service_categories`, `service_areas`, `app_settings` (+ `lib/data/catalog.ts`: public read of active categories; admin write).
 - Seed 6 services (hi/en names, descriptions, `common_issues`, **`rate_card`** with 4–8 common repairs each and price ranges — draft values confirmed by owner/mechanics from P0-T00, `is_featured`), 6 cities (Begusarai active), and default `app_settings` (including `warranty_days: 30`).
 
 **Done when:**
-- [ ] The seed gives 6 active categories; a signed-out read works; a customer can't write (`test:db`)
+- [x] The seed gives 6 active categories; a signed-out read works; a customer can't write (`test:db`)
+
+> Done 2026-12-03. Migration `0004_catalog`. `lib/data/catalog.ts` (public `listActiveCategories` / `getActiveCategoryBySlug`; admin `listAllCategories`, `createCategory`, `updateCategory`, zod-validated incl. JSON shapes — `lib/validation/catalog.ts`), `lib/data/areas.ts` (`listActiveAreas`, `isServiceable` via haversine), `lib/data/settings.ts` + registry `lib/settings/registry.ts` (keys, schemas, defaults; invalid stored values fall back). `pnpm db:seed` (`db/seed.ts`, `tsx`): 6 services with hi/en text, 4–6 common issues and 5–7 rate-card items each, Geyser featured as "Winter special"; 6 cities (Begusarai active, 15 km); 8 default settings incl. `warranty_days: 30`. Idempotent (insert-missing only) — CI seeds twice. **Rate-card prices are drafts → owner/mechanics confirm (P0-T00).** The static `lib/catalog/services.ts` is replaced by DB reads in P2-T04. Tests: unit 66, `test:db` 45.
 
 **Depends on:** P1-T01 · **Refs:** 03-data-model §3
 

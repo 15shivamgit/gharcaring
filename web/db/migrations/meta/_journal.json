@@ -29,6 +29,13 @@
       "when": 1796236696890,
       "tag": "0003_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796263992895,
+      "tag": "0004_catalog",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Apply migrations
         run: pnpm db:migrate
+      - name: Seed (twice — must be idempotent)
+        run: pnpm db:seed && pnpm db:seed
       - name: Database tests
         run: pnpm test:db
 
@@ -119,6 +121,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Apply migrations
         run: pnpm db:migrate
+      - name: Seed
+        run: pnpm db:seed
       - run: pnpm build
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium

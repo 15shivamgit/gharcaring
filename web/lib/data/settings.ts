@@ -1,0 +1,45 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { requireDb } from "@/lib/db/client";
+import { appSettings } from "@/lib/db/schema";
+import { AppError } from "@/lib/errors";
+import { isAdmin, type Actor } from "@/lib/auth/actor";
+import {
+  SETTINGS,
+  defaultSettings,
+  isSettingKey,
+  resolveSetting,
+  type SettingKey,
+  type SettingValue,
+  type Settings,
+} from "@/lib/settings/registry";
+
+/*
+ * App settings (03-data-model §3 app_settings). Reads are server-side only (they feed services
+ * and pages); writes are admin only and validated against the registry.
+ */
+
+export async function getSetting<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
+  const [row] = await requireDb().select().from(appSettings).where(eq(appSettings.key, key)).limit(1);
+  return resolveSetting(key, row?.value);
+}
+
+export async function getAllSettings(): Promise<Settings> {
+  const rows = await requireDb().select().from(appSettings);
+  const out = defaultSettings() as Record<SettingKey, unknown>;
+  for (const row of rows) {
+    if (isSettingKey(row.key)) out[row.key] = resolveSetting(row.key, row.value);
+  }
+  return out as Settings;
+}
+
+export async function setSetting(actor: Actor, key: string, value: unknown): Promise<void> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!isSettingKey(key)) throw new AppError("VALIDATION", `Unknown setting ${key}`);
+  const parsed = SETTINGS[key].schema.safeParse(value);
+  if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
+  await requireDb()
+    .insert(appSettings)
+    .values({ key, value: parsed.data })
+    .onDuplicateKeyUpdate({ set: { value: parsed.data } });
+}

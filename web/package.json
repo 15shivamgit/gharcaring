@@ -19,6 +19,7 @@
     "db:down": "docker compose -f ../docker-compose.yml down",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx db/seed.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
@@ -56,6 +57,7 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "serwist": "^9.6.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

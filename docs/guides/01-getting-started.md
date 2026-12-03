@@ -21,6 +21,7 @@ cp .env.example .env.local       # DATABASE_URL is already filled for local Dock
 pnpm install
 pnpm db:up                       # starts MySQL 8.4 in Docker (service `db`, host port 3307)
 pnpm db:migrate                  # applies web/db/migrations/
+pnpm db:seed                     # services, cities, default settings (safe to re-run)
 pnpm dev                         # http://localhost:3000
 ```
 
@@ -69,6 +70,7 @@ Log in with `9999900002` and OTP `123456`.
 | `pnpm db:up` / `pnpm db:down` | Start / stop local MySQL (`docker compose up -d db` / `down`) |
 | `pnpm db:generate` | `drizzle-kit generate` — writes a migration in `db/migrations/` from changes in `lib/db/schema/` |
 | `pnpm db:migrate` | `drizzle-kit migrate` — applies pending migrations to `DATABASE_URL` |
+| `pnpm db:seed` | `db/seed.ts` — inserts missing services (with draft rate cards), service areas and default settings; never overwrites existing rows |
 | `pnpm db:studio` | Drizzle Studio (browse/edit local data) |
 | `pnpm test:db` | Vitest DB integration tests (`tests/db/`) — needs `pnpm db:up` |
 
@@ -90,6 +92,6 @@ Log in with `9999900002` and OTP `123456`.
 | Port 3307 in use | Stop the other MySQL, or change the host port in `docker-compose.yml` **and** `DATABASE_URL` |
 | `ECONNREFUSED` / `ER_ACCESS_DENIED` from the app | `pnpm db:up` not run, or `DATABASE_URL` in `.env.local` doesn't match `docker-compose.yml` |
 | Schema change not in the DB | `pnpm db:generate` then `pnpm db:migrate` |
-| Want a clean local DB | `pnpm db:down`, remove the volume (`docker compose down -v` at the repo root), then `pnpm db:up && pnpm db:migrate` |
+| Want a clean local DB | `pnpm db:down`, remove the volume (`docker compose down -v` at the repo root), then `pnpm db:up && pnpm db:migrate && pnpm db:seed` |
 | PWA changes not showing | DevTools → Application → Service Workers → "Update on reload", or unregister. Remember the SW is only active in `pnpm start` |
 | Geolocation not working on phone | Needs HTTPS/localhost (see §6) and location permission |

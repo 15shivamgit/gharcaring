@@ -4,4 +4,5 @@ export * from "./auth";
 export * from "./profiles";
 export * from "./files";
 export * from "./addresses";
+export * from "./catalog";
 export * from "./analytics";

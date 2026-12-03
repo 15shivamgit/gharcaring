@@ -124,7 +124,7 @@ Rules (`lib/data/addresses.ts`, input schema `lib/validation/address.ts`, shared
 | slug | varchar(64) unique | `ac-repair` |
 | name_en / name_hi | varchar(120) | |
 | description_en / description_hi | text | |
-| icon | varchar(120) | lucide icon name or `/icons/services/x.svg` |
+| icon | varchar(120) | Built-in duotone icon key (`ac`, `fridge`, … — `components/shared/service-icon.tsx`), or `/icons/services/x.svg` |
 | inspection_fee_paise | int unsigned | |
 | common_issues | json | `[{ "en": "Not cooling", "hi": "ठंडा नहीं कर रहा" }]` |
 | rate_card | json | Indicative repair prices (FR-C-23), also used as estimate templates: `[{ "key": "gas_refill", "en": "Gas refill", "hi": "गैस रिफिल", "kind": "part", "min_paise": 150000, "max_paise": 250000 }]` |
@@ -320,8 +320,8 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 `id`, `user_id`, `endpoint varchar(1024) ascii unique`, `p256dh`, `auth`, `user_agent`, `app push_app` (`customer` | `partner`), `last_used_at`.
 
 ### `app_settings`
-`key varchar(100) PK`, `value json`, `updated_at`. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `support_phone: "+91…"`, `slots_enabled: ["09_12","12_15","15_18"]`.
+`key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `slots_enabled: ["09_12","12_15","15_18"]`.
 
 ### `analytics_events` (ADR-018)
 | Column | Type | Notes |

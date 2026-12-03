@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+/*
+ * Settings registry (ADR-021 / 09 §7.7): every `app_settings` key, its schema and its default
+ * live here. The table only stores overrides; a missing or invalid row falls back to the
+ * default, so the app never breaks on a bad value. The admin Settings form is generated from
+ * this list later (P2-T09+).
+ */
+
+export const timeSlots = ["09_12", "12_15", "15_18", "18_20"] as const;
+
+export const SETTINGS = {
+  offer_timeout_seconds: { schema: z.number().int().min(30).max(600), default: 90 },
+  dispatch_radius_km: { schema: z.number().min(1).max(50), default: 10 },
+  max_dispatch_attempts: { schema: z.number().int().min(1).max(20), default: 5 },
+  commission_percent: { schema: z.number().min(0).max(100), default: 20 },
+  // PARKING-LOT Q5: ₹49
+  late_cancel_fee_paise: { schema: z.number().int().min(0).max(100_000), default: 4900 },
+  // Q8: re-visit warranty window
+  warranty_days: { schema: z.number().int().min(0).max(365), default: 30 },
+  // E.164; empty until the owner sets the support number (P0-T11).
+  support_phone: { schema: z.union([z.literal(""), z.string().regex(/^\+91[6-9]\d{9}$/)]), default: "" },
+  slots_enabled: {
+    schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
+    default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],
+  },
+} as const;
+
+export type SettingKey = keyof typeof SETTINGS;
+export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTINGS)[K]["schema"]>;
+export type Settings = { [K in SettingKey]: SettingValue<K> };
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.hasOwn(SETTINGS, key);
+}
+
+/** Stored value if it is valid for the key, else the default. */
+export function resolveSetting<K extends SettingKey>(key: K, stored: unknown): SettingValue<K> {
+  const parsed = SETTINGS[key].schema.safeParse(stored);
+  return (parsed.success ? parsed.data : SETTINGS[key].default) as SettingValue<K>;
+}
+
+export function defaultSettings(): Settings {
+  return Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, v.default])) as Settings;
+}

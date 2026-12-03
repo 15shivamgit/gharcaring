@@ -43,6 +43,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 2. Database migrations, **before** the code that needs them:
    - Preferred: `pnpm db:migrate` with `DATABASE_URL` pointing at the staging/prod DB (migration user), from a GitHub Actions workflow (`deploy-db`, manual approval for prod) or the developer machine — needs remote MySQL access.
    - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
+   - First deploy only: `pnpm db:seed` (idempotent — inserts the catalog, areas and default settings if missing; existing rows are never changed). Confirm the draft rate-card prices with the owner first.
 3. Smoke-test staging (checklist §5).
 4. Promote to production: fast-forward `production` to the tested `main` commit (prod DB migrated first).
 5. Watch Sentry and the Web Vitals report for 30 min.
