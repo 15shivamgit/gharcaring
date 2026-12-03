@@ -293,11 +293,25 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T13 · E2E: booking + admin assignment · `S`
+### [x] P2-T13 · E2E: booking + admin assignment · `S`
 **Done when:**
-- [ ] A Playwright test covers: customer books → admin assigns → the customer detail shows `assigned`; plus the cancellation rules
+- [x] A Playwright test covers: customer books → admin assigns → the customer detail shows `assigned`; plus the cancellation rules
 
 **Depends on:** P2-T10 · **Refs:** guides/06 §2 · **Milestone M1** ✅ when done
+
+> **Done (2026-12-04):** `tests/e2e/m1-journey.spec.ts`, desktop project, two browsers.
+> - **Test 1 (M1 journey):**
+>   - The customer books through the whole wizard. The booking shows as Pending in My bookings and as Pending / Unassigned in the admin list.
+>   - The admin assigns Mohan (giving a reason if he is busy in that slot). The customer's detail then shows Assigned, Mohan, and the start code that equals `booking_otps.otp`; Reschedule is still offered.
+>   - The customer cancels for free (fee 0). The admin page follows by polling, and its timeline says "Cancelled · by <customer>".
+> - **Test 2 (cancellation rules after the technician sets off):**
+>   - At `arrived` the customer can cancel, with ₹49.
+>   - At `inspecting` the customer has no Cancel, no Reschedule and no start code.
+>   - Staff can still cancel at `inspecting` (reason required); the customer is charged ₹0 and the reason is stored.
+>   - Together with `my-bookings.spec.ts` (free at `pending`, ₹49 at `on_the_way`), every row of the customer cancel rule is covered.
+> - **How the steps are made:** the technician app comes in Phase 3, so the test sets `on_the_way` / `arrived` / `inspecting` straight in MySQL, with Mohan on the booking.
+> - **Timeout:** each test gets 180 s. Alone each takes about 60 s, but beside another worker they went past the usual 90 s.
+> - **Milestone M1 is not complete yet:** the roadmap also needs real phone-OTP login, which is P1-T02 (MSG91). Everything else for M1 is in place.
 
 ---
 
