@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, randomTestNumber } from "./helpers";
+import { completeProfile, field, loginWithTestOtp, randomTestNumber } from "./helpers";
 
 // Needs MySQL (`pnpm db:up`). P1-T08: address list + form, default, delete; hi/en errors.
 
@@ -11,11 +11,6 @@ async function newCustomer(page: Page) {
 }
 
 const cards = (page: Page) => page.getByTestId("address-card");
-/**
- * Visible field by label. Next keeps recently visited pages mounted but hidden (back/forward
- * state), so an earlier address form can still be in the DOM.
- */
-const field = (page: Page, label: string) => page.getByLabel(label, { exact: true }).filter({ visible: true });
 const card = (page: Page, label: string) => page.getByRole("article", { name: label, exact: true });
 
 test.describe("addresses (P1-T08)", () => {

@@ -135,8 +135,10 @@
 
 ---
 
-### [ ] P1-T09 · E2E: login → role → profile → address · `S`
+### [~] P1-T09 · E2E: login → role → profile → address · `S`
 **Done when:**
-- [ ] A Playwright test covers the full first-time flow with a test number and runs in CI
+- [ ] A Playwright test covers the full first-time flow with a test number and runs in CI *(test passes locally; CI job added, waiting for its first green run)*
+
+> `tests/e2e/first-time.spec.ts`: home → Login → phone → test OTP → role → name + consent → app → Profile tab → Saved addresses → first address (default) → fresh browser login lands straight in `/app` with the address kept. CI: new `e2e` job in `.github/workflows/ci.yml` (MySQL service → migrate → build → Chromium → `pnpm test:e2e`, traces on failure).
 
 **Depends on:** P1-T08 · **Refs:** guides/06 §2

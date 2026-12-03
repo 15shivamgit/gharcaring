@@ -45,11 +45,16 @@ Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) 
 
 ## 4. CI pipeline (`.github/workflows/ci.yml`)
 
+Three jobs run in parallel:
 ```
-install (pnpm, cache) → lint → typecheck → i18n:check → unit tests
-→ build → playwright e2e → Lighthouse CI (against `pnpm start`)
-database job (parallel): mysql:8.4 service container → pnpm db:migrate → pnpm test:db
+web:      install (pnpm, cache) → lint → typecheck → i18n:check → unit tests → build
+database: mysql:8.4 service container → pnpm db:migrate → pnpm test:db
+e2e:      mysql:8.4 service container → pnpm db:migrate → build → playwright install chromium
+          → pnpm test:e2e (production `pnpm start`, Pixel 7 + desktop projects, test OTP for
+            +9199999XXXXX only) → traces uploaded as an artifact when it fails
+later:    Lighthouse CI against `pnpm start` (guides/04)
 ```
+The e2e job sets a throwaway `BETTER_AUTH_SECRET` and `NEXT_PUBLIC_SITE_URL=http://localhost:3200`; the test-only auth settings (`AUTH_TEST_OTP`, `AUTH_TEST_PHONES`, `AUTH_RATE_LIMIT=off`, `UPLOADS_DIR`) come from `playwright.config.ts` and never from server env. E2E locators: Next keeps recently visited pages mounted but hidden, so use the `field()` helper (`tests/e2e/helpers.ts`, visible elements only) for form fields.
 A PR can merge only when all steps pass.
 
 ## 5. Manual device checklist (end of every phase)

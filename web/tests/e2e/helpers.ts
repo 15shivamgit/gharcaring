@@ -24,3 +24,11 @@ export async function completeProfile(page: Page, name = "Test User") {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Continue" }).click();
 }
+
+/**
+ * Visible form field by its exact label. Next keeps recently visited pages mounted but hidden
+ * (back/forward state), so an earlier form with the same label can still be in the DOM.
+ */
+export function field(page: Page, label: string) {
+  return page.getByLabel(label, { exact: true }).filter({ visible: true });
+}

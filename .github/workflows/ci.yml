@@ -76,3 +76,58 @@ jobs:
         run: pnpm db:migrate
       - name: Database tests
         run: pnpm test:db
+
+  e2e:
+    # P1-T09 (guides/06 §2): Playwright against a production build and a freshly migrated MySQL.
+    # Test logins use the fixed test OTP for +9199999XXXXX only (playwright.config.ts webServer env).
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: gharcare
+          MYSQL_USER: gharcare
+          MYSQL_PASSWORD: gharcare
+          MYSQL_ROOT_PASSWORD: gharcare-root
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ugharcare -pgharcare"
+          --health-interval 5s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: mysql://gharcare:gharcare@127.0.0.1:3307/gharcare
+      # CI-only throwaway value; real secrets live only on the server.
+      BETTER_AUTH_SECRET: ci-e2e-only-not-a-real-secret-0123456789abcdef
+      NEXT_PUBLIC_SITE_URL: http://localhost:3200
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - name: Apply migrations
+        run: pnpm db:migrate
+      - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright
+        run: pnpm test:e2e
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: web/test-results/
+          retention-days: 7
