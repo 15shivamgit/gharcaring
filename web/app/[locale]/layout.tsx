@@ -4,6 +4,7 @@ import { locales } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import { ServiceWorkerProvider } from "@/components/shared/service-worker-provider";
+import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
         </a>
         <OfflineBanner message={t.offline.banner} />
         <ServiceWorkerProvider>{children}</ServiceWorkerProvider>
+        <PageViewTracker />
       </body>
     </html>
   );

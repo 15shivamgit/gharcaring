@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/shared/logo";
+import { track } from "@/lib/analytics/track";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -40,6 +41,18 @@ function isStandalone() {
 export function InstallPrompt({ text }: { text: InstallPromptText }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
+
+  // Installed from the browser menu or our prompt: counted once (ADR-018).
+  useEffect(() => {
+    const onInstalled = () => track("app_installed");
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, []);
+
+  const visible = Boolean(deferred) || showIosHint;
+  useEffect(() => {
+    if (visible) track("install_prompt_shown", { source: showIosHint ? "ios_hint" : "android" });
+  }, [visible, showIosHint]);
 
   useEffect(() => {
     if (isStandalone() || recentlyDismissed()) return;

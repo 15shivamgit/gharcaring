@@ -225,7 +225,7 @@ Format: `[ ]` status · ID · title · size (S ≤ ½ day, M ≤ 2 days)
 
 ---
 
-### [ ] P0-T12 · Lightweight analytics foundation · `S`
+### [x] P0-T12 · Lightweight analytics foundation · `S`
 **Goal:** measure from day 1 without a heavy script (ADR-018).
 **Steps:**
 - Page views as first-party `page_view` events (no third-party analytics script).
@@ -235,7 +235,9 @@ Format: `[ ]` status · ID · title · size (S ≤ ½ day, M ≤ 2 days)
 - First events: `install_prompt_shown`, `app_installed`.
 
 **Done when:**
-- [ ] Events appear in the table; adding `track()` costs < 1 KB of client JS; a disallowed event name or PII-like prop is rejected
+- [x] Events appear in the table; adding `track()` costs < 1 KB of client JS; a disallowed event name or PII-like prop is rejected
+
+> **Done (2026-12-03, before P2-T05 which needs it):** allow-list + prop-key allow-list + personal-data checks in `lib/analytics/events.ts` (phones/long digit runs, e-mails, query strings refused); `lib/analytics/track.ts` (481 B minified; `sendBeacon`, `fetch` keepalive fallback, `gc-anon-id` in localStorage); `/api/events` (2 KB body cap, 60/min per anon id + 300/min per IP, in-memory `lib/utils/rate-limit.ts`, user id from the session if logged in, 204/400/413/429); `lib/data/analytics.ts` (`recordEvent`, admin-only `listRecentEvents`); `PageViewTracker` in the root layout (path only, record ids → `:id`); install prompt sends `install_prompt_shown` / `app_installed`. Tests: unit (payload rules, limiter), `test:db` 070, e2e `analytics.spec.ts`. Retention (180 days) is a cron job in a later phase.
 
 **Depends on:** P0-T10 · **Refs:** ADR-018, NFR-M-04
 
