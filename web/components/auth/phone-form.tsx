@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { LOGIN_PHONE_KEY, LOGIN_SENT_AT_KEY, sendOtp } from "@/lib/auth/client-api";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils/cn";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { FormMessage } from "./form-message";
 import { authErrorMessage, type AuthStrings } from "./auth-errors";
 
@@ -20,6 +21,9 @@ function cleanPhone(raw: string): string {
 /** Step 1 (P1-T03): mobile number → Send OTP. */
 export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
   const router = useRouter();
+  // Until hydrated the submit button is disabled, which also blocks Enter (HTML implicit
+  // submission): otherwise the browser would submit natively and reload the page.
+  const hydrated = useHydrated();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +90,8 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
           <input
             ref={inputRef}
             id={inputId}
-            name="phone"
+            // No `name`: the number must never end up in a URL (history, server logs) even if the
+            // form is ever submitted natively.
             type="tel"
             inputMode="numeric"
             autoComplete="tel-national"
@@ -115,7 +120,7 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
         ) : null}
       </div>
 
-      <Button type="submit" variant="cta" size="lg" block disabled={pending} aria-busy={pending}>
+      <Button type="submit" variant="cta" size="lg" block disabled={pending || !hydrated} aria-busy={pending}>
         {pending ? t.sending : t.sendOtp}
       </Button>
       <p className="text-center text-xs text-ink-muted">{t.privacyNote}</p>

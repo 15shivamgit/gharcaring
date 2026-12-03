@@ -135,10 +135,11 @@
 
 ---
 
-### [~] P1-T09 · E2E: login → role → profile → address · `S`
+### [x] P1-T09 · E2E: login → role → profile → address · `S`
 **Done when:**
-- [ ] A Playwright test covers the full first-time flow with a test number and runs in CI *(test passes locally; CI job added, waiting for its first green run)*
+- [x] A Playwright test covers the full first-time flow with a test number and runs in CI *(first CI `e2e` run green on `c389ef3`, 3 min)*
 
 > `tests/e2e/first-time.spec.ts`: home → Login → phone → test OTP → role → name + consent → app → Profile tab → Saved addresses → first address (default) → fresh browser login lands straight in `/app` with the address kept. CI: new `e2e` job in `.github/workflows/ci.yml` (MySQL service → migrate → build → Chromium → `pnpm test:e2e`, traces on failure).
+> Bug found by the first CI run (flaky "Hindi, keyboard only" test): pressing Enter on the phone step before hydration submitted the form natively as `GET /login?phone=…`, putting the number in the URL (history, server logs). Fix: the Send OTP button is disabled until hydrated (`lib/hooks/use-hydrated.ts`; a disabled default button also blocks Enter) and the input has no `name`. Regression test runs with JavaScript disabled. Playwright 46/46.
 
 **Depends on:** P1-T08 · **Refs:** guides/06 §2

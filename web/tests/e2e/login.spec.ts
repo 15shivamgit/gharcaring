@@ -43,6 +43,8 @@ test.describe("login (P1-T03)", () => {
   test("works in Hindi, by keyboard only", async ({ page }) => {
     const phone = randomTestNumber();
     await page.goto("/hi/login");
+    // Like a real user, wait until the page is ready (the button is disabled until hydration).
+    await expect(page.getByRole("button", { name: "OTP भेजें" })).toBeEnabled();
     // The number field has focus on load; type and press Enter.
     await page.keyboard.type(phone);
     await page.keyboard.press("Enter");
@@ -65,5 +67,22 @@ test.describe("login (P1-T03)", () => {
     await page.goto("/en/login");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe("login before the page script has loaded", () => {
+  // Same as pressing Enter on a slow phone before hydration: no JavaScript yet.
+  test.use({ javaScriptEnabled: false });
+
+  test("Enter never submits the number natively (it must not land in the URL)", async ({ page }) => {
+    await page.goto("/en/login");
+    await expect(page.getByRole("button", { name: "Send OTP" })).toBeDisabled();
+    const phone = randomTestNumber();
+    await page.getByLabel("Mobile number").fill(phone);
+    await page.getByLabel("Mobile number").press("Enter");
+    await page.waitForTimeout(500); // a native submit would have navigated by now
+    expect(page.url()).not.toContain(phone);
+    await expect(page).toHaveURL(/\/en\/login$/);
+    await expect(page.getByLabel("Mobile number")).toHaveValue(phone);
   });
 });
