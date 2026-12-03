@@ -36,7 +36,7 @@
 
 ---
 
-### [ ] P2-T03 · Booking services: create, cancel, reschedule · `M`
+### [x] P2-T03 · Booking services: create, cancel, reschedule · `M`
 **Steps:**
 All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDATE`) that also writes the `booking_events` row.
 - `createBooking(session, ...)`: role check; the address belongs to the caller; date/slot rules (06-module-booking §3); ≤ 5/day; idempotency via `client_request_id`; snapshot the fee and address; generate the OTP; insert the `created` event. (The serviceability check is added in Phase 4; for now, validate the city is an active area.)
@@ -45,9 +45,12 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 - Error codes per §10 (`AppError`). A `test:db` test for each rule.
 
 **Done when:**
-- [ ] All rules in 06-module-booking §2/§3/§7 relevant to these functions have passing `test:db` tests
+- [x] All rules in 06-module-booking §2/§3/§7 relevant to these functions have passing `test:db` tests
 
 **Depends on:** P2-T02 · **Refs:** 06-module-booking
+
+> **Done (2026-12-03):** `lib/services/bookings.ts` (create / cancel / reschedule), pure rules in `lib/bookings/slots.ts` + `state.ts` (unit-tested), zod inputs in `lib/validation/booking.ts`, §10 codes in `lib/errors.ts`. `tests/db/060-booking-services.test.ts` (25 tests): snapshots, role/ownership, inactive category, inactive city, date window, same-day 2 h rule, enabled slots, 5/day (cancelled count, assisted don't, new IST day resets), idempotency incl. a parallel double tap and the 10-min window, cancel fees per status, admin reason, final states, a cancel race, reschedule rules. Spec fixes: 06 §2 slot rule now matches §3 (2 h, not "+60 min"); 06 §2 reschedule row; 06 §8 cancelled `total_due`; 06 §9 key reuse; 03 §4 lock list.
+> **Left for later:** translated `errors.*` messages arrive with the wizard UI (P2-T06/T07); `admin_audit_log` for staff cancels with P2-T09; dispatch after create in Phase 4.
 
 ---
 

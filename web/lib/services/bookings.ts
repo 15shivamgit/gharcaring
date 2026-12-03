@@ -1,0 +1,273 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import type { z } from "zod";
+import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
+import {
+  addresses,
+  bookingEvents,
+  bookingOtps,
+  bookings,
+  profiles,
+  serviceAreas,
+  serviceCategories,
+  type AddressSnapshot,
+} from "@/lib/db/schema";
+import type { ActorType, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import { AppError } from "@/lib/errors";
+import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { getSetting } from "@/lib/data/settings";
+import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
+import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
+import {
+  cancelBookingInput,
+  createBookingInput,
+  rescheduleBookingInput,
+  type CreateBookingInput,
+  type RescheduleBookingInput,
+} from "@/lib/validation/booking";
+import { nextBookingCode } from "./booking-code";
+
+/*
+ * Booking writes (06-module-booking §2, §3, §7; 03-data-model §4). Each function is one
+ * transaction: lock → check → write → `booking_events` row. Network calls (dispatch, SMS, push)
+ * happen after commit and arrive in later phases.
+ *
+ * Errors (06 §10): VALIDATION, NOT_FOUND (not yours / doesn't exist), FORBIDDEN (wrong role),
+ * SLOT_UNAVAILABLE, AREA_NOT_SERVICEABLE, DAILY_LIMIT_REACHED, DUPLICATE_REQUEST,
+ * INVALID_TRANSITION (booking already final), NOT_ALLOWED (policy says no in this status).
+ */
+
+/** NFR-S-06: bookings a customer may create themselves per India calendar day. */
+export const MAX_BOOKINGS_PER_DAY = 5;
+/** A repeated client_request_id inside this window returns the original booking (06 §9). */
+export const IDEMPOTENCY_WINDOW_MS = 10 * 60 * 1000;
+
+type Clock = { now?: Date };
+
+export type CreatedBooking = { id: string; code: string; duplicate: boolean };
+
+function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
+  return parsed.data;
+}
+
+function newOtp(): string {
+  return String(randomInt(0, 10_000)).padStart(4, "0");
+}
+
+/** Serializes one customer's booking writes, so the daily limit and idempotency hold under races. */
+async function lockCustomer(tx: Tx, userId: string) {
+  const [row] = await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("update");
+  if (!row) throw new AppError("NOT_FOUND");
+}
+
+async function lockBooking(tx: Tx, id: string) {
+  const [row] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
+  return row ?? null;
+}
+
+// ── createBooking ─────────────────────────────────────────────────────────────
+
+export async function createBooking(actor: Actor, input: CreateBookingInput, { now = new Date() }: Clock = {}): Promise<CreatedBooking> {
+  if (actor.role !== "customer") throw new AppError("FORBIDDEN");
+  const data = parse(createBookingInput, input);
+  const enabled = await getSetting("slots_enabled");
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockCustomer(tx, actor.userId);
+
+      // Same request again (double tap, retry after a timeout): hand back the first booking.
+      if (data.clientRequestId) {
+        const [existing] = await tx
+          .select({ id: bookings.id, code: bookings.code, createdAt: bookings.createdAt })
+          .from(bookings)
+          .where(and(eq(bookings.customerId, actor.userId), eq(bookings.clientRequestId, data.clientRequestId)))
+          .limit(1);
+        if (existing) {
+          if (now.getTime() - existing.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS) throw new AppError("DUPLICATE_REQUEST");
+          return { id: existing.id, code: existing.code, duplicate: true };
+        }
+      }
+
+      const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
+      if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
+
+      const [address] = await tx
+        .select()
+        .from(addresses)
+        .where(and(eq(addresses.id, data.addressId), eq(addresses.userId, actor.userId), isNull(addresses.deletedAt)))
+        .limit(1);
+      if (!address) throw new AppError("NOT_FOUND", "address");
+
+      const [category] = await tx
+        .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise })
+        .from(serviceCategories)
+        .where(and(eq(serviceCategories.id, data.categoryId), eq(serviceCategories.isActive, true)))
+        .limit(1);
+      if (!category) throw new AppError("NOT_FOUND", "category");
+
+      // Phase 4 replaces this with the map-pin check (isServiceable); for now the city must be live.
+      const [area] = await tx
+        .select({ id: serviceAreas.id })
+        .from(serviceAreas)
+        .where(and(eq(serviceAreas.city, address.city), eq(serviceAreas.isActive, true)))
+        .limit(1);
+      if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
+
+      const [today] = await tx
+        .select({ n: count() })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.customerId, actor.userId),
+            eq(bookings.createdBy, actor.userId), // assisted bookings don't count (06 §11)
+            gte(bookings.createdAt, startOfDayIST(now)),
+          ),
+        );
+      if ((today?.n ?? 0) >= MAX_BOOKINGS_PER_DAY) throw new AppError("DAILY_LIMIT_REACHED");
+
+      const snapshot: AddressSnapshot = {
+        label: address.label,
+        line1: address.line1,
+        area: address.area,
+        landmark: address.landmark,
+        city: address.city,
+        pincode: address.pincode,
+      };
+      const id = uuidv7();
+      const code = await nextBookingCode(tx, now);
+      await tx.insert(bookings).values({
+        id,
+        code,
+        customerId: actor.userId,
+        categoryId: category.id,
+        status: "pending",
+        addressSnapshot: snapshot,
+        lat: address.lat,
+        lng: address.lng,
+        scheduledDate: data.scheduledDate,
+        timeSlot: data.timeSlot,
+        issueTags: data.issueTags,
+        issueNote: data.issueNote,
+        inspectionFeePaise: category.fee,
+        totalDuePaise: category.fee,
+        clientRequestId: data.clientRequestId,
+        source: "app",
+        createdBy: actor.userId,
+        flags: [],
+        createdAt: now, // same clock as the daily-limit and idempotency checks
+      });
+      await tx.insert(bookingOtps).values({ bookingId: id, otp: newOtp() });
+      await tx.insert(bookingEvents).values({
+        bookingId: id,
+        actorType: "customer",
+        actorId: actor.userId,
+        toStatus: "pending",
+        event: "created",
+        payload: { code },
+      });
+      return { id, code, duplicate: false };
+    }),
+  );
+}
+
+// ── cancelBooking ─────────────────────────────────────────────────────────────
+
+export type CancelledBooking = { id: string; status: "cancelled"; cancellationFeePaise: number; totalDuePaise: number };
+
+export async function cancelBooking(actor: Actor, id: string, reason?: string | null): Promise<CancelledBooking> {
+  const by: ActorType | null = isAdmin(actor) ? "admin" : actor.role === "customer" ? "customer" : null;
+  if (!by) throw new AppError("FORBIDDEN");
+  const { reason: why } = parse(cancelBookingInput, { reason });
+  if (by === "admin" && !why) throw new AppError("VALIDATION", "reason required");
+  const lateFee = await getSetting("late_cancel_fee_paise");
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, id);
+      if (!booking || (by === "customer" && booking.customerId !== actor.userId)) throw new AppError("NOT_FOUND");
+      if (isFinal(booking.status)) throw new AppError("INVALID_TRANSITION");
+      if (!canCancel(booking.status, by)) throw new AppError("NOT_ALLOWED");
+
+      const fee = cancellationFeeFor(booking.status, by, lateFee);
+      // 06 §8: nothing was delivered on a cancelled booking, so only the cancellation fee is due.
+      const totalDue = fee;
+      await tx
+        .update(bookings)
+        .set({
+          status: "cancelled",
+          cancelledBy: by,
+          cancelReason: why,
+          cancellationFeePaise: fee,
+          totalDuePaise: totalDue,
+          cancelledAt: new Date(),
+        })
+        .where(eq(bookings.id, id));
+      await tx.insert(bookingEvents).values({
+        bookingId: id,
+        actorType: by,
+        actorId: actor.userId,
+        fromStatus: booking.status,
+        toStatus: "cancelled",
+        event: "cancelled",
+        payload: { reason: why, feePaise: fee },
+      });
+      // Staff cancels also go to admin_audit_log once that table exists (P2-T09).
+      return { id, status: "cancelled" as const, cancellationFeePaise: fee, totalDuePaise: totalDue };
+    }),
+  );
+}
+
+// ── rescheduleBooking ─────────────────────────────────────────────────────────
+
+export type RescheduledBooking = { id: string; scheduledDate: string; timeSlot: TimeSlot; status: BookingStatus };
+
+/**
+ * Owner moves the visit to another date/slot while nobody is on the way yet. An assigned
+ * mechanic stays assigned (they are told after commit, Phase 6, and can drop if it doesn't suit).
+ */
+export async function rescheduleBooking(
+  actor: Actor,
+  id: string,
+  input: RescheduleBookingInput,
+  { now = new Date() }: Clock = {},
+): Promise<RescheduledBooking> {
+  if (actor.role !== "customer") throw new AppError("FORBIDDEN");
+  const data = parse(rescheduleBookingInput, input);
+  const enabled = await getSetting("slots_enabled");
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, id);
+      if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
+      if (!canReschedule(booking.status)) throw new AppError("NOT_ALLOWED");
+
+      const result = { id, scheduledDate: data.scheduledDate, timeSlot: data.timeSlot, status: booking.status };
+      if (booking.scheduledDate === data.scheduledDate && booking.timeSlot === data.timeSlot) return result;
+
+      const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
+      if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
+
+      await tx
+        .update(bookings)
+        .set({ scheduledDate: data.scheduledDate, timeSlot: data.timeSlot })
+        .where(eq(bookings.id, id));
+      await tx.insert(bookingEvents).values({
+        bookingId: id,
+        actorType: "customer",
+        actorId: actor.userId,
+        event: "rescheduled",
+        payload: {
+          from: { date: booking.scheduledDate, slot: booking.timeSlot },
+          to: { date: data.scheduledDate, slot: data.timeSlot },
+        },
+      });
+      return result;
+    }),
+  );
+}

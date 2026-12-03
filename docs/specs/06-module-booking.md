@@ -36,7 +36,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 
 | From | To | Function | Who | Guards / side effects |
 |---|---|---|---|---|
-| — | pending | `createBooking` | customer | Address inside active area; date today..+14 days; slot not in the past (+60 min buffer); ≤ 5 bookings/day; fee snapshot; OTP generated; dispatch started |
+| — | pending | `createBooking` | customer | Address inside active area; date/slot per §3 (today..+14 days, same-day slot must end ≥ 2 h from now, slot enabled); ≤ 5 self-made bookings per IST day (cancelled ones count); fee snapshot; OTP generated; dispatch started |
 | pending | assigned | `respondOffer(accept)` | mechanic | Offer still `offered` and not expired; mechanic approved + online + has skill + no other active job overlapping the slot; `SELECT … FOR UPDATE` on booking |
 | pending | assigned | `adminAssign` | admin | Same skill check (admin can override with a reason) |
 | assigned | pending | `adminUnassign` / mechanic "can't make it" | admin / mechanic | Mechanic drop counts against their reliability; dispatch restarts |
@@ -49,6 +49,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | estimate_sent | inspecting | mechanic "revise estimate" | mechanic | Old estimate → `rejected` (superseded) |
 | in_repair | completed | `completeJob` | mechanic | Payment method + amount recorded (cash/UPI must equal total_due, or admin adjusts) |
 | pending / assigned | cancelled | `cancelBooking` | customer | Free |
+| pending / assigned | (same) | `rescheduleBooking` | customer | New date/slot per §3; status unchanged and an assigned mechanic stays assigned (told after commit, may drop); event `rescheduled` with from → to. Same date+slot = no-op |
 | on_the_way / arrived | cancelled | `cancelBooking` | customer | Late-cancel fee (`late_cancel_fee_paise`, default ₹49, shown before confirming) |
 | any non-final | cancelled | `cancelBooking` | admin | Reason required; audit-logged |
 
@@ -137,6 +138,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 ## 8. Pricing & money
 
 - `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`.
+- A **cancelled** booking owes only its `cancellation_fee_paise` (nothing else was delivered), so `cancelBooking` sets `total_due_paise = cancellation_fee_paise`. Any charge for work done before a staff cancel is an admin adjustment (Phase 7).
 - Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` on completion.
 - GST handling and invoice numbering: Phase 7 (business must confirm GST registration status).
 
@@ -150,7 +152,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 | Mechanic's GPS off / denied | Partner app blocks "Start journey" until location permission is on (with a how-to guide) |
 | Two mechanics accept at the same time | Row lock: the first wins, the second gets "Job already taken" |
 | Customer app offline while mechanic arrives | OTP is still visible from the cached booking detail (cached on load) |
-| Duplicate booking (double tap) | Client disables the button + server idempotency key (`client_request_id` unique per customer, 10 min) |
+| Duplicate booking (double tap) | Client disables the button + server idempotency key (`client_request_id` unique per customer). Same key within 10 min → the first booking is returned; after that → `DUPLICATE_REQUEST` (the wizard makes a new key per attempt) |
 | Wrong OTP 5 times | Locked → support flow (§5) |
 | Payment dispute | Booking flagged → complaint (Phase 8) |
 

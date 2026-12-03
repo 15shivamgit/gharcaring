@@ -14,6 +14,13 @@ export const errorCodes = [
   "FILE_TOO_LARGE",
   "FILE_TYPE_NOT_ALLOWED",
   "LIMIT_REACHED",
+  // Booking services (06-module-booking §10)
+  "AREA_NOT_SERVICEABLE",
+  "SLOT_UNAVAILABLE",
+  "DAILY_LIMIT_REACHED",
+  "INVALID_TRANSITION",
+  "NOT_ALLOWED",
+  "DUPLICATE_REQUEST",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
