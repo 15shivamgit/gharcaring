@@ -19,6 +19,7 @@ import { FormMessage } from "@/components/auth/form-message";
 import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { MechanicCard } from "@/components/booking/mechanic-card";
 import { BookingActions } from "@/components/booking/booking-actions";
+import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -40,6 +41,7 @@ const OTP_SHOWN = ["assigned", "on_the_way", "arrived"] as const;
 /**
  * Booking detail (P2-T07, FR-C-10/12/16/17): status, technician (or "finding…"), start code,
  * timeline, summary, photos, help, and Cancel / Reschedule when the rules allow them.
+ * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
@@ -66,6 +68,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
   return (
     <div className="space-y-5">
+      <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />
       <Link
         href={`/${locale}/app/bookings`}
         className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline"

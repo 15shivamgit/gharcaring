@@ -133,16 +133,29 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T08 · Live booking status updates (polling) · `S`
+### [x] P2-T08 · Live booking status updates (polling) · `S`
 **Steps:**
 - Route `GET /api/bookings/[id]/status` → `lib/data` (booking parties + admins only): returns `{status, updated_at, mechanic summary}`; tiny JSON, `Cache-Control: no-store`.
-- `useBookingStatus(id)` hook: TanStack Query `refetchInterval` ~10 s while the booking is not final and the tab is visible (pauses when hidden, refetches on focus); updates the detail page and invalidates the list on change. No WebSockets (ADR-030).
+- `useBookingStatus(id)` hook: polls ~10 s while the booking is not final and the tab is visible (pauses when hidden, refetches on focus). When `updated_at` changes it calls `router.refresh()`, so the server-rendered detail re-renders; the list is dynamic, so it is fresh on the next visit. No WebSockets (ADR-030).
+- *Spec change (2026-12-03):* a ~1 KB poller instead of TanStack Query. Here TanStack would only run one interval, its ~13 KB gz is more than the 10 KB growth ADR-026 allows without an ADR, and the page data is server-rendered anyway. TanStack Query comes in when a screen needs client caching or offline persistence (02-architecture §1).
 
 **Done when:**
-- [ ] When an admin assigns in one browser, the customer's detail page updates within ~10 s without a refresh
-- [ ] `test:db`/route test: an unrelated user gets 404; polling stops on final statuses and hidden tabs
+- [x] When an admin assigns in one browser, the customer's detail page updates within ~10 s without a refresh
+- [x] `test:db`/route test: an unrelated user gets 404; polling stops on final statuses and hidden tabs
 
 **Depends on:** P2-T07 · **Refs:** ADR-030 §6
+
+> **Done (2026-12-03):**
+> - **Route:** `GET /api/bookings/[id]/status` returns `{ status, updatedAt, mechanic: { fullName } | null }` with `Cache-Control: private, no-store`. It reads through `lib/data/bookings.ts` `getBookingStatus`: the customer, the assigned mechanic and staff get the status; everyone else gets 404, the same as a missing booking. No session gives 401.
+> - **Poller:** `lib/booking/status-poller.ts` is plain TS, unit-tested with fake timers. It polls every 10 s only while the tab is visible and the booking isn't final, checks at once when the tab is shown again, and stops for good on a final status or a 401/404.
+> - **Page wiring:** `useBookingStatus` wraps the poller, and `BookingStatusWatcher` on the detail page calls `router.refresh()` when `updatedAt` changes. That catches status changes, assignments and reschedules. After a refresh, polling restarts from the new snapshot.
+> - **Why `updatedAt`:** it is set by Drizzle's `$onUpdate` (app-level), so every write through `lib/services` moves it. Raw SQL must set it itself, as the e2e does.
+> - **Spec change:** a tiny poller instead of TanStack Query (see the step above and 02-architecture §1).
+> - **Tests:**
+>   - unit: `status-poller.test.ts`
+>   - DB: `090` getBookingStatus (unrelated customer and mechanic → NOT_FOUND, staff and assigned mechanic → OK, a reschedule moves `updatedAt`)
+>   - e2e `booking-status.spec.ts`, desktop only: an admin-style assignment shows up in place within 15 s without a reload; no polls while hidden, an immediate poll when shown, no polls after cancel; the route gives 401, 404 for another customer, and 200 with no-store.
+>   - Shared e2e helpers `bookAc` and `queryDb` are in `tests/e2e/helpers.ts`.
 
 ---
 

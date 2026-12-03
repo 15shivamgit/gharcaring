@@ -80,6 +80,7 @@ const partyColumns = {
   startedAt: bookings.startedAt,
   completedAt: bookings.completedAt,
   cancelledAt: bookings.cancelledAt,
+  updatedAt: bookings.updatedAt,
 };
 
 export type PublicBookingEvent = Pick<BookingEvent, "id" | "event" | "fromStatus" | "toStatus" | "actorType" | "createdAt"> & {
@@ -188,6 +189,41 @@ export async function getBookingForCustomer(actor: Actor, id: string) {
 }
 
 export type CustomerBookingDetail = Awaited<ReturnType<typeof getBookingForCustomer>>;
+
+// ── Status polling (P2-T08) ───────────────────────────────────────────────────
+
+export type BookingStatusSnapshot = {
+  status: BookingStatus;
+  /** Changes on every booking update (status, reschedule, assignment) — the client's "something changed" signal. */
+  updatedAt: string;
+  mechanic: { fullName: string | null } | null;
+};
+
+/**
+ * The tiny payload the booking pages poll every ~10 s. Booking parties (customer, assigned
+ * mechanic) and staff only; anyone else gets NOT_FOUND, same as the detail.
+ */
+export async function getBookingStatus(actor: Actor, id: string): Promise<BookingStatusSnapshot> {
+  const [row] = await requireDb()
+    .select({
+      status: bookings.status,
+      updatedAt: bookings.updatedAt,
+      customerId: bookings.customerId,
+      mechanicId: bookings.mechanicId,
+      mechanicName: profiles.fullName,
+    })
+    .from(bookings)
+    .leftJoin(profiles, eq(profiles.id, bookings.mechanicId))
+    .where(eq(bookings.id, id))
+    .limit(1);
+  const allowed = row && (row.customerId === actor.userId || row.mechanicId === actor.userId || isAdmin(actor));
+  if (!row || !allowed) throw new AppError("NOT_FOUND");
+  return {
+    status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
+    mechanic: row.mechanicId ? { fullName: row.mechanicName } : null,
+  };
+}
 
 // ── Mechanic ──────────────────────────────────────────────────────────────────
 

@@ -8,7 +8,7 @@
 | Styling | **Tailwind CSS v4** + **shadcn/ui** (Radix primitives, copied into the repo) | Zero-runtime CSS, consistent design tokens, accessible components |
 | Icons | **lucide-react** (tree-shaken) | Light, consistent line icons |
 | Forms & validation | **react-hook-form + zod** | Same zod schema validates on client and server |
-| Client data | **TanStack Query** (only in interactive client screens) | Caching, retries, optimistic updates, offline persistence |
+| Client data | **TanStack Query** (only in interactive client screens that need client caching / offline persistence) | Caching, retries, optimistic updates, offline persistence. Simple status polling uses a tiny poller + `router.refresh()` instead (P2-T08) |
 | i18n | **next-intl** (`hi`, `en`) | Server-side translations, no hydration cost |
 | PWA | Next.js `app/manifest.ts` + **Serwist** (`@serwist/turbopack`) service worker | Offline shell, caching, install, web push |
 | Database | **MySQL** on the same Hostinger plan, via **Drizzle ORM + `mysql2`** (server only, `web/lib/db/`) | One plan, one bill. Business rules in TypeScript service functions (`lib/services/*`), permission checks in the data-access layer (`lib/data/*`) — ADR-030 |

@@ -68,3 +68,20 @@ export async function customerWithAddress(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/en\/app\/addresses$/);
   return phone;
 }
+
+const openSlot = (page: Page) => page.locator('label:has(input[name="timeSlot"]:not([disabled]))').first();
+
+/** Books AC Repair through the wizard; returns the booking id from the detail URL. */
+export async function bookAc(page: Page): Promise<string> {
+  await page.goto("/en/app/book/ac-repair");
+  await page.getByRole("button", { name: "Not cooling", exact: true }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/address$/);
+  await expect(page.getByRole("radio", { name: /Ward 12/ })).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/slot$/);
+  await openSlot(page).click();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page).toHaveURL(/\/en\/app\/bookings\/[0-9a-f-]{36}\?booked=1$/);
+  return page.url().match(/bookings\/([0-9a-f-]{36})/)![1]!;
+}
