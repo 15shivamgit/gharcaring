@@ -70,7 +70,7 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T05 · Booking wizard — Step 1: problem (+ photos) · `M`
+### [x] P2-T05 · Booking wizard — Step 1: problem (+ photos) · `M`
 **Steps:**
 - `/app/book/[service]`: service header with fee; issue quick-pick chips from `common_issues` (multi-select); a collapsible "Usual repair prices" rate card; note (≤ 500 chars, counter); up to 3 photos (client-side compression to WebP ≤ 400 KB, preview, remove).
 - Track `booking_step_viewed` (step 1/2/3) and `booking_confirmed` events (P0-T12).
@@ -78,9 +78,11 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 - Photos are uploaded after the booking is created (P2-T06), to the private upload folder (`booking-photos/<booking id>/`), served only to booking parties + admins via an authorised route.
 
 **Done when:**
-- [ ] Works on a low-end phone; compression keeps photos ≤ 400 KB; back/forward navigation keeps state
+- [x] Works on a low-end phone; compression keeps photos ≤ 400 KB; back/forward navigation keeps state
 
 **Depends on:** P2-T04 · **Refs:** FR-C-05–07
+
+> **Done (2026-12-03):** `/app/book/[service]`: wizard header with "Step 1/3" progress bar, service + inspection fee, quick-pick chips from `common_issues` (stored as their English text = `issue_tags`), collapsible "Usual repair prices" (`<details>`, no JS), note with 0/500 counter, up to 3 photos. Photos: `preparePhoto` (longest side 1600 → 800 px, WebP/JPEG, ≤ 400 KB; compressor loaded only when a photo is picked), kept in IndexedDB (`lib/booking/photo-store.ts`) until P2-T06 uploads them. Draft (issues, note, `requestId` for createBooking idempotency) in sessionStorage per service (`lib/booking/draft.ts`); the step lives in the URL path. Needs ≥ 1 issue or a 3+ character note. `booking_step_viewed` sent per step (needed P0-T12, done first). `/app` tiles and the featured strip now open the wizard. Step 2 is a placeholder (summary + "next update") until P2-T06. e2e `booking-step1.spec.ts`: 2400×1800 noisy PNG → ≤ 400 KB, next/back/forward/refresh keep chips, note and photo, remove photo, Hindi, unknown service; the mobile run uses 4× CPU throttling.
 
 ---
 

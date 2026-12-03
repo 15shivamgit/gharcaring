@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { fmt } from "@/lib/i18n/format";
+import { getCatalogService } from "@/lib/catalog/cached";
+import { localized } from "@/lib/catalog/model";
+import { formatINR } from "@/lib/utils/money";
+import { ServiceIcon } from "@/components/shared/service-icon";
+import { RateCard } from "@/components/shared/rate-card";
+import { WizardHeader } from "@/components/booking/wizard-header";
+import { ProblemStep } from "@/components/booking/problem-step";
+import { StepViewed } from "@/components/booking/step-viewed";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]/app/book/[service]">): Promise<Metadata> {
+  const { service: slug } = await params;
+  const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
+  return service ? { title: fmt(t.book.title, { service: localized(service.name, locale) }) } : {};
+}
+
+/** Booking wizard, step 1: the problem (P2-T05, 08-screens `/app/book/[service]`). */
+export default async function BookProblemPage({ params }: PageProps<"/[locale]/app/book/[service]">) {
+  const { service: slug } = await params;
+  const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
+  if (!service) notFound();
+  const name = localized(service.name, locale);
+
+  return (
+    <div className="space-y-6">
+      <StepViewed step={1} service={service.slug} />
+      <WizardHeader title={fmt(t.book.title, { service: name })} step={1} backHref={`/${locale}/app`} t={t} />
+
+      <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <ServiceIcon icon={service.icon} className="size-12 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{name}</p>
+          <p className="text-sm text-ink-muted">
+            {t.common.inspectionFee}: <span className="font-semibold text-ink">{formatINR(service.inspectionFeePaise, locale)}</span>
+          </p>
+        </div>
+      </div>
+
+      <ProblemStep
+        service={service.slug}
+        issues={service.commonIssues.map((issue) => ({ value: issue.en, label: localized(issue, locale) }))}
+        nextHref={`/${locale}/app/book/${service.slug}/address`}
+        t={t.book}
+        rates={
+          service.rateCard.length > 0 ? (
+            <details className="group rounded-[var(--radius-lg)] border border-border bg-surface">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+                {t.book.ratesToggle}
+                <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-t border-border p-4">
+                <RateCard items={service.rateCard} t={t} locale={locale} />
+              </div>
+            </details>
+          ) : null
+        }
+      />
+    </div>
+  );
+}

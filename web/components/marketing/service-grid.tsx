@@ -10,7 +10,18 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Service tiles: icon, name, starting price, short description (FR-C-01). */
-export function ServiceGrid({ services, t, locale }: { services: PublicService[]; t: Messages; locale: Locale }) {
+export function ServiceGrid({
+  services,
+  t,
+  locale,
+  linkTo = "services",
+}: {
+  services: PublicService[];
+  t: Messages;
+  locale: Locale;
+  /** "services" = public service page; "app/book" = booking wizard (signed-in customers). */
+  linkTo?: "services" | "app/book";
+}) {
   if (services.length === 0) {
     return <EmptyState icon={Wrench} title={t.services.emptyTitle} body={t.services.emptyBody} />;
   }
@@ -19,7 +30,7 @@ export function ServiceGrid({ services, t, locale }: { services: PublicService[]
       {services.map((s) => (
         <li key={s.slug}>
           <Link
-            href={`/${locale}/services/${s.slug}`}
+            href={`/${locale}/${linkTo}/${s.slug}`}
             className="group flex h-full flex-col items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-center transition-colors hover:border-navy-700 hover:bg-navy-50"
           >
             <ServiceIcon icon={s.icon} />

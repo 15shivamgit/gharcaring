@@ -10,3 +10,13 @@ export const AVATAR_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];
 
 /** Largest original photo the picker accepts before compressing (phone cameras: 3–12 MB). */
 export const PICKER_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Booking problem photos (P2-T05, FR-C-07): up to 3 per booking, resized in the browser to a
+ * longest side of 1600 px and encoded as WebP (JPEG on Safari) ≤ 400 KB. Uploaded after the
+ * booking exists (P2-T06) to `booking-photos/<booking id>/` (03-data-model §6).
+ */
+export const MAX_BOOKING_PHOTOS = 3;
+export const BOOKING_PHOTO_MAX_BYTES = 400_000;
+export const BOOKING_PHOTO_SIDE_PX = 1600;
+export const BOOKING_PHOTO_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];

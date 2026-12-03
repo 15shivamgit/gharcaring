@@ -320,5 +320,35 @@
     "12_15": "12 – 3 PM",
     "15_18": "3 – 6 PM",
     "18_20": "6 – 8 PM"
+  },
+  "book": {
+    "title": "Book {service}",
+    "step": "Step {step}/{total}",
+    "back": "Back",
+    "problemTitle": "What's the problem?",
+    "problemHint": "Pick all that apply.",
+    "noteLabel": "Describe the problem (optional)",
+    "notePlaceholder": "For example: makes a loud noise when it starts",
+    "noteCount": "{count}/{max}",
+    "ratesToggle": "Usual repair prices",
+    "photosTitle": "Photos (optional)",
+    "photosHint": "Up to 3 photos of the appliance or the problem. They help the technician bring the right parts.",
+    "addPhoto": "Add photo",
+    "preparingPhoto": "Preparing photo…",
+    "removePhoto": "Remove photo {n}",
+    "photoAlt": "Problem photo {n}",
+    "photoErrors": {
+      "type": "Choose a photo (JPG, PNG or WebP).",
+      "tooLarge": "This photo is too large. Try another one.",
+      "failed": "Couldn't add this photo. Please try again."
+    },
+    "needProblem": "Pick a problem or write a short note.",
+    "continue": "Continue",
+    "loading": "Loading…",
+    "addressTitle": "Where should we come?",
+    "addressSoon": "Choosing the address and time opens in the next update.",
+    "summaryProblem": "Problem",
+    "summaryPhotos": "Photos: {count}",
+    "editProblem": "Edit problem"
   }
 }

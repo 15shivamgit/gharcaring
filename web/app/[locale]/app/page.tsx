@@ -55,10 +55,10 @@ async function Catalog({ t, locale }: Props) {
   const services = await getCatalog();
   return (
     <>
-      <FeaturedServices services={featuredServices(services)} t={t} locale={locale} />
+      <FeaturedServices services={featuredServices(services)} t={t} locale={locale} linkTo="app/book" />
       <section>
         <h2 className="mb-3 text-lg font-semibold">{t.home.servicesTitle}</h2>
-        <ServiceGrid services={services} t={t} locale={locale} />
+        <ServiceGrid services={services} t={t} locale={locale} linkTo="app/book" />
       </section>
     </>
   );

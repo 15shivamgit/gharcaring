@@ -8,7 +8,18 @@ import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
 
 /** Seasonal strip on the customer home (FR-C-24): services an admin marked as featured. */
-export function FeaturedServices({ services, t, locale }: { services: PublicService[]; t: Messages; locale: Locale }) {
+export function FeaturedServices({
+  services,
+  t,
+  locale,
+  linkTo = "services",
+}: {
+  services: PublicService[];
+  t: Messages;
+  locale: Locale;
+  /** "services" = public service page; "app/book" = booking wizard (signed-in customers). */
+  linkTo?: "services" | "app/book";
+}) {
   if (services.length === 0) return null;
   return (
     <section aria-labelledby="featured-title">
@@ -19,7 +30,7 @@ export function FeaturedServices({ services, t, locale }: { services: PublicServ
         {services.map((s) => (
           <li key={s.slug} className="w-64 shrink-0 snap-start">
             <Link
-              href={`/${locale}/services/${s.slug}`}
+              href={`/${locale}/${linkTo}/${s.slug}`}
               className="flex h-full items-center gap-3 rounded-[var(--radius-lg)] border border-orange-500/40 bg-orange-50 p-4 transition-colors hover:border-orange-700"
             >
               <ServiceIcon icon={s.icon} className="size-12 shrink-0" />

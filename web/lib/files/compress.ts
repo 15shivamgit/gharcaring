@@ -1,4 +1,4 @@
-import { AVATAR_MAX_BYTES, AVATAR_SIDE_PX } from "./limits";
+import { AVATAR_MAX_BYTES, AVATAR_SIDE_PX, BOOKING_PHOTO_MAX_BYTES, BOOKING_PHOTO_SIDE_PX } from "./limits";
 
 /*
  * Browser-only image preparation (03-data-model §6): centre-crop to a square, scale down,
@@ -35,6 +35,44 @@ export async function prepareAvatar(file: Blob, maxBytes = AVATAR_MAX_BYTES): Pr
         for (const quality of QUALITIES) {
           const blob = await toBlob(canvas, type, quality);
           if (!blob || blob.type !== type) break; // encoder not supported → try the next type
+          if (blob.size <= maxBytes) return blob;
+        }
+      }
+    }
+    throw new ImageTooLargeError();
+  } finally {
+    source.close();
+  }
+}
+
+const PHOTO_SIDES = [BOOKING_PHOTO_SIDE_PX, 1280, 1024, 800];
+
+/**
+ * Booking photo (P2-T05): keep the whole picture (no crop), longest side ≤ 1600 px, then step
+ * size and quality down until it fits `maxBytes` (≤ 400 KB).
+ */
+export async function preparePhoto(file: Blob, maxBytes = BOOKING_PHOTO_MAX_BYTES): Promise<Blob> {
+  const source = await decode(file);
+  try {
+    const longest = Math.max(source.width, source.height);
+    for (const target of PHOTO_SIDES) {
+      const scale = Math.min(1, target / longest);
+      const width = Math.max(1, Math.round(source.width * scale));
+      const height = Math.max(1, Math.round(source.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      ctx.imageSmoothingQuality = "high";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(source.image, 0, 0, width, height);
+
+      for (const type of TYPES) {
+        for (const quality of QUALITIES) {
+          const blob = await toBlob(canvas, type, quality);
+          if (!blob || blob.type !== type) break;
           if (blob.size <= maxBytes) return blob;
         }
       }
