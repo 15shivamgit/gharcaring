@@ -10,7 +10,8 @@ import { Card, Skeleton } from "@/components/ui/card";
 import { StatusChip, type BookingStatus } from "@/components/shared/status-chip";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PriceRow } from "@/components/shared/price-row";
-import { SERVICE_ICON_KEYS, ServiceIcon } from "@/components/shared/service-icon";
+import { ServiceIcon } from "@/components/shared/service-icon";
+import { SERVICE_ICON_KEYS } from "@/lib/catalog/icons";
 
 export const metadata: Metadata = { robots: { index: false } };
 

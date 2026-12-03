@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
@@ -46,28 +47,64 @@ async function byId(id: string): Promise<ServiceCategory> {
   return row;
 }
 
+/** One category, inactive included (admin edit form). */
+export async function getCategoryForAdmin(actor: Actor, id: string): Promise<ServiceCategory> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  return byId(id);
+}
+
+/** MySQL duplicate key on the unique slug. */
+function isDuplicateSlug(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e?.code === "ER_DUP_ENTRY" || e?.cause?.code === "ER_DUP_ENTRY";
+}
+
 export async function createCategory(actor: Actor, input: unknown): Promise<ServiceCategory> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   const parsed = categoryInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const id = uuidv7();
-  await requireDb().transaction(async (tx) => {
-    await tx.insert(serviceCategories).values({ ...parsed.data, id });
-    await writeAudit(tx, actor, { action: "category.create", targetTable: "service_categories", targetId: id, payload: { slug: parsed.data.slug } });
-  });
+  try {
+    await requireDb().transaction(async (tx) => {
+      await tx.insert(serviceCategories).values({ ...parsed.data, id });
+      await writeAudit(tx, actor, { action: "category.create", targetTable: "service_categories", targetId: id, payload: { after: parsed.data } });
+    });
+  } catch (error) {
+    if (isDuplicateSlug(error)) throw new AppError("SLUG_TAKEN");
+    throw error;
+  }
   return byId(id);
 }
 
+/**
+ * Partial update. Only fields whose value really changes are written, and the audit row keeps
+ * their old and new values (09 §9). Existing bookings are untouched: they keep the fee they
+ * were booked at (bookings.inspection_fee_paise is a snapshot).
+ */
 export async function updateCategory(actor: Actor, id: string, input: unknown): Promise<ServiceCategory> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   const parsed = categoryUpdate.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
-  await byId(id);
-  if (Object.keys(parsed.data).length > 0) {
+  try {
     await requireDb().transaction(async (tx) => {
-      await tx.update(serviceCategories).set(parsed.data).where(eq(serviceCategories.id, id));
-      await writeAudit(tx, actor, { action: "category.update", targetTable: "service_categories", targetId: id, payload: { changes: parsed.data } });
+      const [current] = await tx.select().from(serviceCategories).where(eq(serviceCategories.id, id)).for("update");
+      if (!current) throw new AppError("NOT_FOUND");
+      const before: Record<string, unknown> = {};
+      const after: Record<string, unknown> = {};
+      for (const [field, value] of Object.entries(parsed.data)) {
+        const old = current[field as keyof ServiceCategory];
+        // Deep compare: MySQL returns JSON objects with their keys re-ordered.
+        if (isDeepStrictEqual(old ?? null, value ?? null)) continue;
+        before[field] = old;
+        after[field] = value;
+      }
+      if (Object.keys(after).length === 0) return;
+      await tx.update(serviceCategories).set(after).where(eq(serviceCategories.id, id));
+      await writeAudit(tx, actor, { action: "category.update", targetTable: "service_categories", targetId: id, payload: { before, after } });
     });
+  } catch (error) {
+    if (isDuplicateSlug(error)) throw new AppError("SLUG_TAKEN");
+    throw error;
   }
   return byId(id);
 }

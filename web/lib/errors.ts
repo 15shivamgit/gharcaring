@@ -25,6 +25,8 @@ export const errorCodes = [
   "MECHANIC_NOT_APPROVED",
   "MECHANIC_BUSY",
   "MECHANIC_NO_SKILL",
+  // Catalog (P2-T11)
+  "SLUG_TAKEN",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

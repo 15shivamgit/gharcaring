@@ -1,5 +1,6 @@
 import { Wrench } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { SERVICE_ICON_KEYS, type ServiceIconKey } from "@/lib/catalog/icons";
 
 /**
  * Duotone service icons (navy line + orange accent). Emoji are avoided on
@@ -17,9 +18,7 @@ const common = {
   strokeLinejoin: "round" as const,
 };
 
-/** Built-in duotone icons, keyed by `service_categories.icon`. */
-export const SERVICE_ICON_KEYS = ["ac", "fridge", "ro", "geyser", "induction", "washingMachine"] as const;
-type IconKey = (typeof SERVICE_ICON_KEYS)[number];
+type IconKey = ServiceIconKey;
 
 const ICONS: Record<IconKey, React.ReactNode> = {
   ac: (

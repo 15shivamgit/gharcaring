@@ -7,8 +7,9 @@ import { catalogFromSeed, toPublicService, type PublicService } from "./model";
 
 /*
  * The public service catalog, cached for everyone (P2-T04). The `catalog` cache profile
- * (next.config.ts) re-reads the database at most once an hour; admin edits (P2-T11) call
- * revalidateCatalog() so changes show right away.
+ * (next.config.ts) re-reads the database at most once an hour. The admin service editor (P2-T11,
+ * a Server Action) calls updateTag(CATALOG_TAG) so the next request reads fresh data; use
+ * revalidateCatalog() from Route Handlers, where updateTag isn't allowed.
  */
 
 export const CATALOG_TAG = "catalog";

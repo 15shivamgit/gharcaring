@@ -219,6 +219,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 
 ### 6.4 Catalog & pricing — *P2-T11, P4-T05, P4-T10*
 - Services: names/descriptions en/hi, icon (media library), inspection fee, **rate card editor**, common issues, featured + label, active, sort order. Optional per-service commission override (later).
+  - **v1 (P2-T11, built):** icon from the built-in set (+ generic wrench) until the media library exists; the slug is set on create and fixed after; new services start hidden; rate card keys stay stable for existing rows. A save expires the `catalog` cache tag: the customer app shows it on the next load, and prerendered website pages within a visit or two.
 - Cities & service areas: map circle editor, active toggle, **per-city launch switch**, city-specific support number (optional).
 - Slots, fees & dispatch rules: slots enabled, booking window (days), late-cancel fee, warranty days, offer timeout, radius, max attempts, score weights.
 

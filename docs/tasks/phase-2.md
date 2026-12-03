@@ -223,14 +223,37 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T11 · Admin: manage services · `S`
+### [x] P2-T11 · Admin: manage services · `S`
 **Steps:**
 - `/admin/services`: list + edit form (names hi/en, descriptions, icon, fee in ₹ converted to paise, common issues editor, **rate card editor** (rows: name en/hi, kind, min ₹, max ₹; reorder), **featured toggle + label**, active, sort order).
 
 **Done when:**
-- [ ] Edits reflect in the customer app; existing bookings keep their fee snapshot
+- [x] Edits reflect in the customer app; existing bookings keep their fee snapshot
 
 **Depends on:** P2-T09 · **Refs:** FR-D-07
+
+> **Done (2026-12-03):**
+> - **Pages:**
+>   - `/admin/services`: every service, hidden ones included, in display order. Shows fee, issue/rate counts, Active/Hidden, the featured label and sort order.
+>   - `/admin/services/[id]` and `/admin/services/new`: one form (`components/admin/service-form.tsx`).
+>     - Names and descriptions en/hi, icon (built-in set + wrench; a media library comes later), fee in ₹.
+>     - Common issues editor and rate card editor: add, remove, move up/down. Rate card rows: name en/hi, part/labour, min ₹, max ₹.
+>     - Active, featured + en/hi label, sort order.
+>     - The slug is set once on create and shown fixed afterwards. New services start hidden.
+> - **Saving:** `saveServiceAction` (`lib/actions/admin-catalog.ts`).
+>   - zod `serviceForm` works in rupees (2 decimals max, max ≥ min, a label needed when featured). `serviceFormToCategory` turns it into paise.
+>   - Rate card keys: existing rows keep their key (estimates refer to them, ADR-020); new rows get one made from the English name, made unique.
+>   - Field errors come back as paths and are shown next to each field. A used slug gives `SLUG_TAKEN`.
+>   - After a save, `updateTag("catalog")`. Customer-app pages render per request and show the change on the next load. Prerendered website pages (service pages, home) may serve the old copy for one more visit while they rebuild.
+>   - Tried and dropped: `revalidatePath("/", "layout")` made the service page fail to re-render at runtime.
+> - **Writes (`lib/data/catalog.ts`):**
+>   - `updateCategory` locks the row and writes only the fields that really change. The audit row keeps `{ before, after }`; saving with no change writes nothing.
+>   - Fixed a bug: `categoryUpdate` (zod `.partial()`) still filled defaults, so a partial update reset `sortOrder` to 0 and `isActive`/`isFeatured` to their defaults. It is now built from the fields without defaults.
+>   - Bookings keep their fee: `bookings.inspection_fee_paise` is copied at booking time (P2-T03); covered by the test below.
+> - **Tests:**
+>   - Unit `lib/validation/catalog.test.ts`: round trip of a seeded service, rupees → paise, key rules, form rules.
+>   - DB `120-admin-catalog`: before/after audit, no-op save, `SLUG_TAKEN`/`NOT_FOUND`/`FORBIDDEN`, old booking keeps ₹199 while a new one gets ₹299, rate card keys kept.
+>   - e2e `admin-services.spec.ts`: the admin edits RO (fee +₹1, featured label, a new rate card row moved to the top; max < min is refused at the field first). A new customer's `/app` then shows the label and the fee on the first load, and the service page shows them within a reload or two. The audit row and the paise values are checked, and RO is put back after the test. Also: customers are kept out, and a used web address is refused.
 
 ---
 
