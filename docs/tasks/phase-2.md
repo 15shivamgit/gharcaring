@@ -86,7 +86,7 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T06 · Wizard — Step 2 address, Step 3 slot & confirm · `M`
+### [x] P2-T06 · Wizard — Step 2 address, Step 3 slot & confirm · `M`
 **Steps:**
 - Step 2: saved addresses as radio cards + "Add new" (reuses `AddressPicker`).
 - Step 3: date pills (next 7 days), slot cards (disabled when not allowed), summary, fee + "repair extra after your approval" note, sticky orange **Confirm booking** CTA.
@@ -94,10 +94,12 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 - Handle errors (daily limit, slot no longer valid, duplicate).
 
 **Done when:**
-- [ ] A returning customer with a saved address can book in **< 60 s**
-- [ ] Double-tapping confirm creates only one booking
+- [x] A returning customer with a saved address can book in **< 60 s**
+- [x] Double-tapping confirm creates only one booking
 
 **Depends on:** P2-T03, P2-T05, P1-T08 · **Refs:** FR-C-05, 08, 10, wireframe "Book step 3"
+
+> **Done (2026-12-03):** Step 2 `/app/book/[service]/address`: saved addresses as radio cards (default pre-selected, choice kept in the draft), "Add new address" → `/app/addresses/new?next=` and back. Step 3 `/app/book/[service]/slot`: 7 date pills (`lib/booking/days.ts` `bookableDays`, from the `slots_enabled` setting and the slot cut-off rules), slot cards (full/past ones disabled), summary with "Change" links, fee + fee note, sticky **Confirm booking**. Opening step 2/3 without the earlier step sends the customer back. `confirmBookingAction` (`lib/actions/bookings.ts`) sends the form + compressed photos in one request (server-action body limit 2 MB = 3 × 400 KB + form), calls `createBooking` (idempotent by the draft's `requestId`) and then `addProblemPhotos` (`lib/services/booking-photos.ts`: checks size + magic bytes, ≤ 3, own non-final booking, writes `booking-photos/<booking id>/`, `photos_added` event). A failed photo upload doesn't fail the booking; the detail page says so. Double tap: a ref guard + disabled button on the client, `clientRequestId` on the server. Errors shown in both languages from the new `errors.*` messages (area, slot taken → availability refreshed, daily limit, duplicate → link to My bookings, network). `/api/files/[id]` now uses `canReadFile`: booking photos for the booking's customer/mechanic + staff. The redirect goes to a **minimal** `/app/bookings/[id]` (success banner, code, status, when, address, problem, fee, photos); P2-T07 makes it the full detail page. Also fixed: `fieldset` gets `min-width: 0` in `globals.css`. Before, the scrolling date-pill row made the page 809 px wide on a 412 px phone. e2e `booking-flow.spec.ts` covers booking in < 60 s with a photo (checked in MySQL + served image), a double tap making 1 booking, and the missing-step redirect. DB test `080-booking-photos`.
 
 ---
 

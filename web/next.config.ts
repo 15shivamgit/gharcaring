@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Booking confirm sends up to 3 photos × 400 KB with the form (P2-T06).
+    serverActions: { bodySizeLimit: "2mb" },
     // Keeps failed navigations / Server Actions pending and retries when the
     // connection returns (pairs with the useOffline() hook).
     useOffline: true,

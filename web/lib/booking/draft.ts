@@ -10,6 +10,10 @@ export type BookingDraft = {
   note: string;
   /** Idempotency key for createBooking (06 §9); one per wizard run. */
   requestId: string;
+  /** Step 2 / step 3 choices. */
+  addressId?: string;
+  date?: string;
+  slot?: string;
 };
 
 const key = (service: string) => `gc-book:${service}`;
@@ -27,6 +31,9 @@ export function loadDraft(service: string): BookingDraft {
       issues: Array.isArray(value.issues) ? value.issues.filter((i): i is string => typeof i === "string").slice(0, 10) : [],
       note: typeof value.note === "string" ? value.note.slice(0, 500) : "",
       requestId: typeof value.requestId === "string" ? value.requestId : crypto.randomUUID(),
+      addressId: typeof value.addressId === "string" ? value.addressId : undefined,
+      date: typeof value.date === "string" ? value.date : undefined,
+      slot: typeof value.slot === "string" ? value.slot : undefined,
     };
   } catch {
     return emptyDraft();
@@ -39,6 +46,13 @@ export function saveDraft(service: string, draft: BookingDraft): void {
   } catch {
     // storage full / disabled: the wizard still works within the page
   }
+}
+
+/** Merge a change into the stored draft and return the result. */
+export function updateDraft(service: string, change: Partial<BookingDraft>): BookingDraft {
+  const next = { ...loadDraft(service), ...change };
+  saveDraft(service, next);
+  return next;
 }
 
 export function clearDraft(service: string): void {

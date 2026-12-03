@@ -36,8 +36,10 @@ test("valid events are stored; bad names and personal data are rejected", async 
 test("the browser sends a page_view with the path", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "run once");
   await page.goto("/en");
-  const anonId = await page.evaluate(() => localStorage.getItem("gc-anon-id"));
-  expect(anonId).toMatch(/^[0-9a-f]{32}$/);
+  // The tracker runs after hydration, which can land after `load` on a slow runner.
+  const readAnonId = () => page.evaluate(() => localStorage.getItem("gc-anon-id"));
+  await expect.poll(readAnonId).toMatch(/^[0-9a-f]{32}$/);
+  const anonId = await readAnonId();
   await page.locator("#services").getByRole("link", { name: /AC Repair/ }).click();
   await expect(page).toHaveURL(/\/en\/services\/ac-repair$/);
   await expect

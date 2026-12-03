@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { canRead, findFile, isPublicKind } from "@/lib/data/files";
+import { canReadFile, findFile, isPublicKind } from "@/lib/data/files";
 import { readStoredFile } from "@/lib/files/storage";
 import { getSession } from "@/lib/auth/session";
 
@@ -17,7 +17,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/files/[
   if (!isPublic) {
     const session = await getSession();
     // Same answer as "not found" so ids of private files can't be probed.
-    if (!canRead(session?.actor ?? null, file)) return notFound();
+    if (!(await canReadFile(session?.actor ?? null, file))) return notFound();
   }
 
   const bytes = await readStoredFile(file.path);

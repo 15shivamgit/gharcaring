@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { files, type StoredFile } from "@/lib/db/schema";
+import { bookingPhotos, bookings, files, type StoredFile } from "@/lib/db/schema";
 import type { FileKind } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
@@ -29,17 +29,30 @@ export async function findFile(id: string): Promise<StoredFile | null> {
 
 /**
  * The file if `actor` may read it. Throws NOT_FOUND for unknown ids and FORBIDDEN otherwise.
- * `booking_photo` widens to the booking's customer and mechanic when bookings exist (Phase 3).
  */
 export async function getFileForRead(actor: Actor | null, id: string): Promise<StoredFile> {
   const row = await findFile(id);
   if (!row) throw new AppError("NOT_FOUND");
-  if (canRead(actor, row)) return row;
+  if (await canReadFile(actor, row)) return row;
   throw new AppError(actor ? "FORBIDDEN" : "UNAUTHENTICATED");
 }
 
+/** Owner or staff (all private kinds). */
 export function canRead(actor: Actor | null, file: Pick<StoredFile, "kind" | "ownerId">): boolean {
   if (isPublicKind(file.kind)) return true;
   if (!actor) return false;
   return file.ownerId === actor.userId || isAdmin(actor);
+}
+
+/** canRead, plus booking photos for both booking parties (customer and assigned mechanic). */
+export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "id" | "kind" | "ownerId">): Promise<boolean> {
+  if (canRead(actor, file)) return true;
+  if (!actor || file.kind !== "booking_photo") return false;
+  const [row] = await requireDb()
+    .select({ customerId: bookings.customerId, mechanicId: bookings.mechanicId })
+    .from(bookingPhotos)
+    .innerJoin(bookings, eq(bookings.id, bookingPhotos.bookingId))
+    .where(and(eq(bookingPhotos.fileId, file.id)))
+    .limit(1);
+  return Boolean(row && (row.customerId === actor.userId || row.mechanicId === actor.userId));
 }

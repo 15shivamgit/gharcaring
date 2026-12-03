@@ -1,37 +1,56 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
+import { requireRole } from "@/lib/auth/guards";
+import { listOwnAddresses } from "@/lib/data/addresses";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
-import { ButtonLink } from "@/components/shared/button-link";
-import { EmptyState } from "@/components/shared/empty-state";
 import { WizardHeader } from "@/components/booking/wizard-header";
 import { StepViewed } from "@/components/booking/step-viewed";
 import { DraftSummary } from "@/components/booking/draft-summary";
+import { AddressStep } from "@/components/booking/address-step";
 
-/** Wizard step 2 — placeholder until P2-T06 adds address + slot selection. */
+export async function generateMetadata({ params }: PageProps<"/[locale]/app/book/[service]/address">): Promise<Metadata> {
+  const { service: slug } = await params;
+  const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
+  return service ? { title: fmt(t.book.title, { service: localized(service.name, locale) }) } : {};
+}
+
+/** Booking wizard, step 2: where (P2-T06). */
 export default async function BookAddressPage({ params }: PageProps<"/[locale]/app/book/[service]/address">) {
   const { service: slug } = await params;
   const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
   if (!service) notFound();
-  const stepOne = `/${locale}/app/book/${service.slug}`;
+  const session = await requireRole("customer", locale);
+  const addresses = await listOwnAddresses(session.actor);
+  const base = `/${locale}/app/book/${service.slug}`;
 
   return (
     <div className="space-y-6">
       <StepViewed step={2} service={service.slug} />
-      <WizardHeader title={fmt(t.book.title, { service: localized(service.name, locale) })} step={2} backHref={stepOne} t={t} />
-      <section className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <WizardHeader title={fmt(t.book.title, { service: localized(service.name, locale) })} step={2} backHref={base} t={t} />
+      <section className="flex items-start justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
         <DraftSummary
           service={service.slug}
           labels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
           t={t.book}
         />
-        <ButtonLink href={stepOne} variant="light" size="sm">
-          {t.book.editProblem}
-        </ButtonLink>
+        <Link href={base} className="text-sm font-semibold text-navy-700 hover:underline">
+          {t.book.edit}
+        </Link>
       </section>
-      <EmptyState icon={MapPin} title={t.book.addressTitle} body={t.book.addressSoon} />
+      <AddressStep
+        service={service.slug}
+        addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault }) => ({ id, label, line1, area, city, pincode, isDefault }))}
+        addNewHref={`/${locale}/app/addresses/new?next=${encodeURIComponent(`${base}/address`)}`}
+        stepOneHref={base}
+        nextHref={`${base}/slot`}
+        locale={locale}
+        t={t.book}
+        ta={t.addresses}
+      />
     </div>
   );
 }

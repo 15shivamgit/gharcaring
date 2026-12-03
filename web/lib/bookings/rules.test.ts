@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isValidDate, slotProblem, startOfDayIST } from "./slots";
+import { bookableDays } from "@/lib/booking/days";
 import { canCancel, canReschedule, canTransition, cancellationFeeFor } from "./state";
 
 const enabled = ["09_12", "12_15", "15_18"] as const;
@@ -62,5 +63,27 @@ describe("state machine (06 §2, §7)", () => {
     expect(canReschedule("pending")).toBe(true);
     expect(canReschedule("assigned")).toBe(true);
     expect(canReschedule("on_the_way")).toBe(false);
+  });
+});
+
+
+describe("bookableDays (wizard step 3)", () => {
+  it("7 days from today; past/too-soon slots unavailable; disabled slots hidden", () => {
+    const days = bookableDays(enabled, now); // 10 Dec 13:10 IST
+    expect(days.map((d) => d.date)).toEqual([
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+    ]);
+    expect(days[0]!.slots).toEqual([
+      { slot: "09_12", available: false },
+      { slot: "12_15", available: false },
+      { slot: "15_18", available: true },
+    ]);
+    expect(days[1]!.slots.every((s) => s.available)).toBe(true);
   });
 });

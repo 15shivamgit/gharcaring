@@ -12,9 +12,8 @@ export function ActiveBookingCard({ booking, t, locale }: { booking: BookingList
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   return (
     <section aria-label={t.app.activeBookingTitle}>
-      {/* The booking detail page arrives in P2-T07; until then the card opens the list. */}
       <Link
-        href={`/${locale}/app/bookings`}
+        href={`/${locale}/app/bookings/${booking.id}`}
         className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-navy-100 bg-navy-50 p-4 transition-colors hover:border-navy-700"
         data-testid="active-booking"
       >
