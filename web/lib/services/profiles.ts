@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
-import { profiles, type Profile } from "@/lib/db/schema";
+import { mechanics, profiles, type Profile } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 
@@ -12,7 +12,8 @@ const setRoleInput = z.enum(["customer", "mechanic"]);
 /**
  * setRole(actor, role) — allowed once per user.
  * Locks the profile row so two parallel requests can't both set a role.
- * The mechanic's `mechanics` row (status `draft`) is added here in P2-T02.
+ * Choosing `mechanic` also creates their `mechanics` row (status `draft`) in the same
+ * transaction, so a mechanic profile never exists without it (P2-T02).
  */
 export async function setRole(actor: Actor, role: unknown): Promise<Profile> {
   const parsed = setRoleInput.safeParse(role);
@@ -28,6 +29,9 @@ export async function setRole(actor: Actor, role: unknown): Promise<Profile> {
     if (current.role !== null) throw new AppError("ROLE_ALREADY_SET");
 
     await tx.update(profiles).set({ role: parsed.data }).where(eq(profiles.id, actor.userId));
+    if (parsed.data === "mechanic") {
+      await tx.insert(mechanics).values({ id: actor.userId, languages: [] });
+    }
     return { ...current, role: parsed.data };
   });
 }

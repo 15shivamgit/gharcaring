@@ -36,6 +36,13 @@
       "when": 1796263992895,
       "tag": "0004_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796264557796,
+      "tag": "0005_mechanics_bookings",
+      "breakpoints": true
     }
   ]
 }

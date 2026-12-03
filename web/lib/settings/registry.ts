@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { timeSlots } from "@/lib/db/schema/enums";
 
 /*
  * Settings registry (ADR-021 / 09 §7.7): every `app_settings` key, its schema and its default
@@ -6,8 +7,6 @@ import { z } from "zod";
  * default, so the app never breaks on a bad value. The admin Settings form is generated from
  * this list later (P2-T09+).
  */
-
-export const timeSlots = ["09_12", "12_15", "15_18", "18_20"] as const;
 
 export const SETTINGS = {
   offer_timeout_seconds: { schema: z.number().int().min(30).max(600), default: 90 },

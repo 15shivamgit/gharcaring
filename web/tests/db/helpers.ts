@@ -1,8 +1,20 @@
-import { eq, inArray, like } from "drizzle-orm";
+import { eq, inArray, like, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { addresses, files, profiles, user, verification } from "@/lib/db/schema";
-import type { UserRole } from "@/lib/db/schema/enums";
+import {
+  addresses,
+  bookingEvents,
+  bookingOtps,
+  bookingPhotos,
+  bookings,
+  files,
+  mechanicSkills,
+  mechanics,
+  profiles,
+  user,
+  verification,
+} from "@/lib/db/schema";
+import type { MechanicStatus, UserRole } from "@/lib/db/schema/enums";
 import type { Actor } from "@/lib/auth/actor";
 
 /** Random valid Indian mobile in E.164 (+91 9XXXXXXXXX). */
@@ -27,10 +39,38 @@ export async function createTestUser(role: UserRole | null = null): Promise<Acto
   return { userId: id, role, phone };
 }
 
-/** Removes test users: addresses/files → profiles → user (each restricts deleting the next). */
+/** A user with role mechanic + their `mechanics` row (and optional skills by category id). */
+export async function createTestMechanic(
+  status: MechanicStatus = "approved",
+  categoryIds: string[] = [],
+): Promise<Actor & { phone: string }> {
+  const u = await createTestUser("mechanic");
+  const db = requireDb();
+  await db.insert(mechanics).values({ id: u.userId, status, languages: ["hi"] });
+  for (const categoryId of categoryIds) await db.insert(mechanicSkills).values({ mechanicId: u.userId, categoryId });
+  return u;
+}
+
+/**
+ * Removes test users and everything that points at them, children first
+ * (bookings → mechanics → addresses/files → profiles → user; every FK is RESTRICT).
+ */
 export async function deleteTestUsers(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const db = requireDb();
+  const owned = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids)));
+  const bookingIds = owned.map((b) => b.id);
+  if (bookingIds.length) {
+    await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));
+    await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));
+    await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
+    await db.delete(bookings).where(inArray(bookings.id, bookingIds));
+  }
+  await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
+  await db.delete(mechanics).where(inArray(mechanics.id, ids));
   await db.update(profiles).set({ avatarFileId: null }).where(inArray(profiles.id, ids));
   await db.delete(files).where(inArray(files.ownerId, ids));
   await db.delete(addresses).where(inArray(addresses.userId, ids));

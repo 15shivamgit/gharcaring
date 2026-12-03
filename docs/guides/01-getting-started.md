@@ -21,7 +21,7 @@ cp .env.example .env.local       # DATABASE_URL is already filled for local Dock
 pnpm install
 pnpm db:up                       # starts MySQL 8.4 in Docker (service `db`, host port 3307)
 pnpm db:migrate                  # applies web/db/migrations/
-pnpm db:seed                     # services, cities, default settings (safe to re-run)
+pnpm db:seed --demo              # services, cities, settings + demo users (safe to re-run)
 pnpm dev                         # http://localhost:3000
 ```
 
@@ -48,13 +48,19 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 
 ## 4. Logging in locally (no SMS)
 
-In development, Better Auth's phone OTP plugin does not send SMS: every number accepts the fixed test OTP `123456` (set up in Phase 1). The dev seed creates these users with their roles:
+In development, Better Auth's phone OTP plugin does not send SMS: every number accepts the fixed test OTP `123456` (set up in Phase 1). `pnpm db:seed --demo` creates these users (`web/db/seed/demo.ts`; refused when `NODE_ENV=production`):
 
 | Phone | Role |
 |---|---|
 | `9999900001` | admin |
-| `9999900002` | customer |
-| `9999900003` | mechanic (approved) |
+| `9999900002` | customer (Ravi Kumar) |
+| `9999900007` | customer (Sita Devi) |
+| `9999900003` | mechanic, approved — AC, fridge |
+| `9999900004` | mechanic, approved — RO, geyser, induction, washing machine |
+| `9999900005` | mechanic, pending review |
+| `9999900006` | mechanic, draft |
+
+Playwright's random numbers (`99999XXXXX`) skip `999990000x`, so tests never log in as a demo user.
 
 Log in with `9999900002` and OTP `123456`.
 
@@ -70,7 +76,7 @@ Log in with `9999900002` and OTP `123456`.
 | `pnpm db:up` / `pnpm db:down` | Start / stop local MySQL (`docker compose up -d db` / `down`) |
 | `pnpm db:generate` | `drizzle-kit generate` — writes a migration in `db/migrations/` from changes in `lib/db/schema/` |
 | `pnpm db:migrate` | `drizzle-kit migrate` — applies pending migrations to `DATABASE_URL` |
-| `pnpm db:seed` | `db/seed.ts` — inserts missing services (with draft rate cards), service areas and default settings; never overwrites existing rows |
+| `pnpm db:seed` | `db/seed.ts` — inserts missing services (with draft rate cards), service areas and default settings; never overwrites existing rows. `--demo` adds the demo users above (not in production) |
 | `pnpm db:studio` | Drizzle Studio (browse/edit local data) |
 | `pnpm test:db` | Vitest DB integration tests (`tests/db/`) — needs `pnpm db:up` |
 
@@ -92,6 +98,6 @@ Log in with `9999900002` and OTP `123456`.
 | Port 3307 in use | Stop the other MySQL, or change the host port in `docker-compose.yml` **and** `DATABASE_URL` |
 | `ECONNREFUSED` / `ER_ACCESS_DENIED` from the app | `pnpm db:up` not run, or `DATABASE_URL` in `.env.local` doesn't match `docker-compose.yml` |
 | Schema change not in the DB | `pnpm db:generate` then `pnpm db:migrate` |
-| Want a clean local DB | `pnpm db:down`, remove the volume (`docker compose down -v` at the repo root), then `pnpm db:up && pnpm db:migrate && pnpm db:seed` |
+| Want a clean local DB | `pnpm db:down`, remove the volume (`docker compose down -v` at the repo root), then `pnpm db:up && pnpm db:migrate && pnpm db:seed --demo` |
 | PWA changes not showing | DevTools → Application → Service Workers → "Update on reload", or unregister. Remember the SW is only active in `pnpm start` |
 | Geolocation not working on phone | Needs HTTPS/localhost (see §6) and location permission |

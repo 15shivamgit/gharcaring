@@ -1,0 +1,74 @@
+import {
+  boolean,
+  datetime,
+  decimal,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  primaryKey,
+  text,
+  tinyint,
+  varchar,
+} from "drizzle-orm/mysql-core";
+import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { employmentTypes, mechanicStatuses } from "./enums";
+import { profiles } from "./profiles";
+import { serviceCategories } from "./catalog";
+
+/**
+ * Technicians (03-data-model §3 `mechanics`). `id` = their profile id. Core columns for Phase 2;
+ * documents, locations and the ledger arrive with their phases. Customers only ever see the
+ * `mechanicPublic` subset (lib/data/mechanics.ts).
+ */
+export const mechanics = mysqlTable(
+  "mechanics",
+  {
+    id: uuidColumn("id")
+      .primaryKey()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    status: mysqlEnum("status", mechanicStatuses).notNull().default("draft"),
+    employmentType: mysqlEnum("employment_type", employmentTypes).notNull().default("partner"),
+    // → stores (ADR-028); the FK is added with the stores table.
+    storeId: uuidColumn("store_id"),
+    experienceYears: tinyint("experience_years", { unsigned: true }),
+    bio: text("bio"),
+    baseCity: varchar("base_city", { length: 64 }),
+    serviceRadiusKm: tinyint("service_radius_km", { unsigned: true }).notNull().default(8),
+    // e.g. ["hi","en","mai"]; the app always writes an array.
+    languages: json("languages").$type<string[]>().notNull(),
+    upiId: varchar("upi_id", { length: 100 }),
+    bankAccountName: varchar("bank_account_name", { length: 120 }),
+    bankAccountNumberLast4: asciiChar("bank_account_number_last4", { length: 4 }),
+    bankIfsc: asciiChar("bank_ifsc", { length: 11 }),
+    isOnline: boolean("is_online").notNull().default(false),
+    ratingAvg: decimal("rating_avg", { precision: 2, scale: 1, mode: "number" }).notNull().default(0),
+    ratingCount: int("rating_count", { unsigned: true }).notNull().default(0),
+    jobsCompleted: int("jobs_completed", { unsigned: true }).notNull().default(0),
+    rejectionReason: text("rejection_reason"),
+    reviewedBy: uuidColumn("reviewed_by").references(() => profiles.id, { onDelete: "restrict" }),
+    reviewedAt: datetime("reviewed_at", { mode: "date", fsp: 3 }),
+    onboardedBy: uuidColumn("onboarded_by").references(() => profiles.id, { onDelete: "restrict" }),
+    agreementVersion: varchar("agreement_version", { length: 20 }),
+    agreementAcceptedAt: datetime("agreement_accepted_at", { mode: "date", fsp: 3 }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("mechanics_status_online_idx").on(t.status, t.isOnline)],
+);
+
+export type Mechanic = typeof mechanics.$inferSelect;
+
+export const mechanicSkills = mysqlTable(
+  "mechanic_skills",
+  {
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    categoryId: uuidColumn("category_id")
+      .notNull()
+      .references(() => serviceCategories.id, { onDelete: "restrict" }),
+  },
+  (t) => [primaryKey({ columns: [t.mechanicId, t.categoryId] }), index("mechanic_skills_category_idx").on(t.categoryId)],
+);

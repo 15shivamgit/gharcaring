@@ -20,7 +20,7 @@
 
 ---
 
-### [ ] P2-T02 · Core booking tables (+ minimal mechanics) · `M`
+### [x] P2-T02 · Core booking tables (+ minimal mechanics) · `M`
 **Steps:**
 - Migration `create_mechanics_core`: enum `mechanic_status`, tables `mechanics` (core columns) and `mechanic_skills`. Extend `setRole('mechanic')` to create the `mechanics` row. `lib/data/mechanics.ts` `getMechanicPublic()` returns only public columns.
 - Migration `create_bookings`: enums `booking_status`, `time_slot`, `actor_type`, `payment_status`; tables `bookings`, `booking_otps`, `booking_events`, `booking_photos`; booking `code` generator (`GCYYMM-#####` from a per-month counter row locked with `SELECT … FOR UPDATE`); indexes.
@@ -28,7 +28,9 @@
 - Seed 4 mechanics (2 approved, with skills).
 
 **Done when:**
-- [ ] Migrations apply; `pnpm test:db` passes
+- [x] Migrations apply; `pnpm test:db` passes
+
+> Done 2026-12-03. Migration `0005_mechanics_bookings`: `mechanics` (core columns; `store_id` FK waits for `stores`), `mechanic_skills`, `bookings` (generated stored `city` from the address snapshot, all listed indexes, unique `(customer_id, client_request_id)`), `booking_code_counters`, `booking_otps`, `booking_events` (bigint auto-increment), `booking_photos`. `setRole('mechanic')` creates the draft `mechanics` row in the same transaction. Booking codes: `lib/bookings/code.ts` (IST month, format) + `nextBookingCode(tx)` (one-statement counter with `LAST_INSERT_ID`, row locked till commit) + `withTxRetry` for deadlocks. Reads: `lib/data/bookings.ts` (customer own + start OTP while unused; assigned mechanic — never the OTP, customer name only; staff list/filter by status & city + internal events, no OTP; others get NOT_FOUND) and `lib/data/mechanics.ts` (`getMechanicPublic`, own, staff list). Demo seed `pnpm db:seed --demo`: admin, 2 customers, 4 mechanics (2 approved with skills, 1 pending, 1 draft); refused in production. Tests: unit 69, `test:db` 59 (parallel codes unique + consecutive, OTP never in mechanic/admin output), Playwright 46/46.
 
 **Depends on:** P2-T01 · **Refs:** 03-data-model §3 bookings, booking_otps, booking_events
 

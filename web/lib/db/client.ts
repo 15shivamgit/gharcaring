@@ -5,6 +5,8 @@ import * as schema from "./schema";
 import { getDatabaseUrl } from "./env";
 
 export type Db = MySql2Database<typeof schema>;
+/** The `tx` handle inside `db.transaction(async (tx) => …)`. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // One pool per server process. Kept on globalThis so dev hot-reloads don't open new pools.
 const globalForDb = globalThis as unknown as { gharcarePool?: mysql.Pool; gharcareDb?: Db };

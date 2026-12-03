@@ -1,0 +1,166 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  date,
+  datetime,
+  decimal,
+  index,
+  int,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  tinyint,
+  uniqueIndex,
+  varchar,
+  type AnyMySqlColumn,
+} from "drizzle-orm/mysql-core";
+import { asciiChar, asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { actorTypes, bookingSources, bookingStatuses, paymentStatuses, photoKinds, timeSlots } from "./enums";
+import { profiles } from "./profiles";
+import { mechanics } from "./mechanics";
+import { serviceCategories } from "./catalog";
+import { files } from "./files";
+
+/*
+ * Bookings and their child tables (03-data-model §3, 06-module-booking.md).
+ * `bookings.status` and everything else here change ONLY inside lib/services transactions.
+ */
+
+/** Copy of the address at booking time (the saved address may change or be deleted later). */
+export type AddressSnapshot = {
+  label: string;
+  line1: string;
+  area: string;
+  landmark: string | null;
+  city: string;
+  pincode: string;
+};
+
+const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
+
+export const bookings = mysqlTable(
+  "bookings",
+  {
+    id: uuidColumn("id").primaryKey(),
+    // GC + YYMM (IST) + "-" + 5-digit sequence, e.g. GC2612-00042 (lib/services/booking-code.ts)
+    code: asciiVarchar("code", { length: 16 }).notNull().unique(),
+    customerId: uuidColumn("customer_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    mechanicId: uuidColumn("mechanic_id").references(() => mechanics.id, { onDelete: "restrict" }),
+    categoryId: uuidColumn("category_id")
+      .notNull()
+      .references(() => serviceCategories.id, { onDelete: "restrict" }),
+    status: mysqlEnum("status", bookingStatuses).notNull().default("pending"),
+    addressSnapshot: json("address_snapshot").$type<AddressSnapshot>().notNull(),
+    // Staff city scope (ADR-021). Portable JSON functions only (MariaDB, 03 conventions).
+    city: varchar("city", { length: 64 }).generatedAlwaysAs(
+      sql`JSON_UNQUOTE(JSON_EXTRACT(address_snapshot, '$.city'))`,
+      { mode: "stored" },
+    ),
+    lat: decimal("lat", { precision: 9, scale: 6, mode: "number" }),
+    lng: decimal("lng", { precision: 9, scale: 6, mode: "number" }),
+    scheduledDate: date("scheduled_date", { mode: "string" }).notNull(), // IST calendar day
+    timeSlot: mysqlEnum("time_slot", timeSlots).notNull(),
+    issueTags: json("issue_tags").$type<string[]>().notNull(),
+    issueNote: varchar("issue_note", { length: 500 }),
+    inspectionFeePaise: int("inspection_fee_paise", { unsigned: true }).notNull(),
+    approvedEstimatePaise: int("approved_estimate_paise", { unsigned: true }),
+    totalDuePaise: int("total_due_paise", { unsigned: true }).notNull(),
+    paymentStatus: mysqlEnum("payment_status", paymentStatuses).notNull().default("unpaid"),
+    cancelledBy: mysqlEnum("cancelled_by", actorTypes),
+    cancelReason: text("cancel_reason"),
+    cancellationFeePaise: int("cancellation_fee_paise", { unsigned: true }).notNull().default(0),
+    assignedAt: dt("assigned_at"),
+    journeyStartedAt: dt("journey_started_at"),
+    arrivedAt: dt("arrived_at"),
+    startedAt: dt("started_at"),
+    completedAt: dt("completed_at"),
+    cancelledAt: dt("cancelled_at"),
+    dispatchAttempts: tinyint("dispatch_attempts", { unsigned: true }).notNull().default(0),
+    // Idempotency key from the client (double tap / retry → same booking).
+    clientRequestId: uuidColumn("client_request_id"),
+    source: mysqlEnum("source", bookingSources).notNull().default("app"),
+    // The customer, or the admin for assisted bookings (FR-D-13).
+    createdBy: uuidColumn("created_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    parentBookingId: uuidColumn("parent_booking_id").references((): AnyMySqlColumn => bookings.id, {
+      onDelete: "restrict",
+    }),
+    isWarrantyRevisit: boolean("is_warranty_revisit").notNull().default(false),
+    // e.g. ["location_mismatch"] for admin review; always an array.
+    flags: json("flags").$type<string[]>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("bookings_customer_created_idx").on(t.customerId, t.createdAt),
+    index("bookings_mechanic_status_idx").on(t.mechanicId, t.status),
+    index("bookings_status_date_idx").on(t.status, t.scheduledDate),
+    index("bookings_city_status_created_idx").on(t.city, t.status, t.createdAt),
+    index("bookings_lat_lng_idx").on(t.lat, t.lng),
+    uniqueIndex("bookings_customer_request_uq").on(t.customerId, t.clientRequestId),
+  ],
+);
+
+export type Booking = typeof bookings.$inferSelect;
+
+/** One row per IST month; locked FOR UPDATE to hand out the next booking number. */
+export const bookingCodeCounters = mysqlTable("booking_code_counters", {
+  yymm: asciiChar("yymm", { length: 4 }).primaryKey(),
+  lastSeq: int("last_seq", { unsigned: true }).notNull().default(0),
+});
+
+/** Start-of-job OTP. Read only by the booking's customer; mechanics verify via the service. */
+export const bookingOtps = mysqlTable("booking_otps", {
+  bookingId: uuidColumn("booking_id")
+    .primaryKey()
+    .references(() => bookings.id, { onDelete: "restrict" }),
+  otp: asciiChar("otp", { length: 4 }).notNull(),
+  attempts: tinyint("attempts", { unsigned: true }).notNull().default(0),
+  verifiedAt: dt("verified_at"),
+  createdAt: createdAt(),
+});
+
+/** Append-only audit trail; inserted inside service transactions, never updated or deleted. */
+export const bookingEvents = mysqlTable(
+  "booking_events",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    actorType: mysqlEnum("actor_type", actorTypes).notNull(),
+    actorId: uuidColumn("actor_id"),
+    fromStatus: mysqlEnum("from_status", bookingStatuses),
+    toStatus: mysqlEnum("to_status", bookingStatuses),
+    event: varchar("event", { length: 40 }).notNull(),
+    payload: json("payload").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("booking_events_booking_idx").on(t.bookingId, t.id)],
+);
+
+export type BookingEvent = typeof bookingEvents.$inferSelect;
+
+export const bookingPhotos = mysqlTable(
+  "booking_photos",
+  {
+    id: uuidColumn("id").primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    uploadedBy: uuidColumn("uploaded_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    fileId: uuidColumn("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "restrict" }),
+    kind: mysqlEnum("kind", photoKinds).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("booking_photos_booking_idx").on(t.bookingId)],
+);

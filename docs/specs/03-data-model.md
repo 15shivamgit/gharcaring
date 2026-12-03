@@ -156,7 +156,7 @@ Stored as `leads` rows with `type = 'area_interest'` (city + coarse location in 
 | id | char(36) PK → profiles.id | |
 | status | mechanic_status default 'draft' | |
 | employment_type | employment_type default 'partner' | ADR-028. In-house techs are created by admin, have no commission |
-| store_id | char(36) null → stores | Home hub for in-house technicians |
+| store_id | char(36) null → stores | Home hub for in-house technicians (FK added with the `stores` table) |
 | experience_years | tinyint unsigned | |
 | bio | text | |
 | base_city | varchar(64) | |
@@ -245,7 +245,7 @@ Upserted (`INSERT … ON DUPLICATE KEY UPDATE`) by `updateMechanicLocation` only
 Indexes: `(customer_id, created_at)`, `(mechanic_id, status)`, `(status, scheduled_date)`, `(city, status, created_at)`, `(lat, lng)`, unique `(customer_id, client_request_id)`.
 
 ### `booking_code_counters`
-`yymm char(4) PK`, `last_seq int unsigned`. `createBooking` locks the month's row `FOR UPDATE`, increments it and builds `code` (portable replacement for a sequence).
+`yymm char(4) PK`, `last_seq int unsigned`. `nextBookingCode(tx)` (`lib/services/booking-code.ts`) runs `INSERT … VALUES (yymm, LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE last_seq = LAST_INSERT_ID(last_seq + 1)` and reads `LAST_INSERT_ID()`: one statement creates or increments the month's row and keeps it locked until the booking transaction commits (portable replacement for a sequence, same on MariaDB). The caller wraps the transaction in `withTxRetry` (`lib/db/retry.ts`) for the rare deadlock when a new month's row is created by parallel bookings.
 
 ### `booking_otps`
 `booking_id char(36) PK → bookings`, `otp char(4) ascii` (4 digits), `attempts tinyint unsigned default 0`, `verified_at datetime(3)`.
@@ -275,7 +275,7 @@ At most one `offered` row per booking: **unique index on `open_booking_id`** (NU
 | payload | json | |
 | created_at | datetime(3) | |
 
-Inserted only inside service-function transactions. Nothing updates or deletes rows.
+Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `otp_failed`, `flagged`, `dispatch_exhausted`.
 
 ### `booking_photos`
 `id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
