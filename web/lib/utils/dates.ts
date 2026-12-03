@@ -40,3 +40,14 @@ export function todayIST(now: DateInput = new Date()): string {
     day: "2-digit",
   }).format(toDate(now));
 }
+
+/** A calendar date stored as YYYY-MM-DD (e.g. a booking's scheduled day): "Thu, 4 Dec". */
+export function formatDayIST(date: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    timeZone: "UTC", // the string already is the India day; don't shift it
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    numberingSystem: "latn",
+  }).format(new Date(`${date}T00:00:00Z`));
+}

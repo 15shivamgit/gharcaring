@@ -1,39 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, Check, Info } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { SERVICES, findService } from "@/lib/catalog/services";
+import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
+import { localized } from "@/lib/catalog/model";
 import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { PriceRow } from "@/components/shared/price-row";
+import { RateCard } from "@/components/shared/rate-card";
 import { Card } from "@/components/ui/card";
 
 export async function generateStaticParams() {
-  return SERVICES.map((s) => ({ slug: s.slug }));
+  return (await getCatalog()).map((s) => ({ slug: s.slug }));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps<"/[locale]/services/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[locale]/services/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const service = findService(slug);
+  const [service, locale] = await Promise.all([getCatalogService(slug), getLocale()]);
   if (!service) return {};
-  const t = await getDictionary();
-  return {
-    title: t.services[service.key].name,
-    description: t.services[service.key].description,
-  };
+  return { title: localized(service.name, locale), description: localized(service.description, locale) };
 }
 
+/** Service page (P2-T04, FR-C-23): description, common issues, inspection fee and the rate card. */
 export default async function ServicePage({ params }: PageProps<"/[locale]/services/[slug]">) {
   const { slug } = await params;
-  const service = findService(slug);
+  const [service, catalog, t, locale] = await Promise.all([getCatalogService(slug), getCatalog(), getDictionary(), getLocale()]);
   if (!service) notFound();
-
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const copy = t.services[service.key];
-  const others = SERVICES.filter((s) => s.slug !== service.slug);
+  const others = catalog.filter((s) => s.slug !== service.slug);
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-6 md:px-6 md:py-10">
@@ -46,25 +40,52 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
       </Link>
 
       <div className="mt-4 grid gap-6 md:grid-cols-[1.5fr_1fr]">
-        <section>
-          <div className="flex items-center gap-4">
-            <span className="grid size-16 place-items-center rounded-[var(--radius-lg)] bg-navy-50">
-              <ServiceIcon service={service.key} className="size-11" />
-            </span>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{copy.name}</h1>
-              <p className="text-ink-muted">{copy.short}</p>
+        <div className="space-y-8">
+          <section>
+            <div className="flex items-center gap-4">
+              <span className="grid size-16 shrink-0 place-items-center rounded-[var(--radius-lg)] bg-navy-50">
+                <ServiceIcon icon={service.icon} className="size-11" />
+              </span>
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{localized(service.name, locale)}</h1>
+                {service.featuredLabel ? (
+                  <p className="mt-1 inline-block rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink">
+                    {localized(service.featuredLabel, locale)}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
-          <p className="mt-5 text-lg">{copy.description}</p>
-          <p className="mt-4 flex gap-2 rounded-[var(--radius-md)] bg-blue-50 p-3 text-sm text-ink">
-            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
-            {t.services.pageNote}
-          </p>
-        </section>
+            <p className="mt-5 text-lg">{localized(service.description, locale)}</p>
+            <p className="mt-4 flex gap-2 rounded-[var(--radius-md)] bg-blue-50 p-3 text-sm text-ink">
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
+              {t.services.pageNote}
+            </p>
+          </section>
 
-        <Card className="h-fit space-y-4">
-          <PriceRow label={t.common.inspectionFee} amount={formatINR(service.feePaise, locale)} emphasis />
+          {service.commonIssues.length > 0 ? (
+            <section aria-labelledby="issues-title">
+              <h2 id="issues-title" className="mb-3 text-lg font-semibold">
+                {t.services.commonIssuesTitle}
+              </h2>
+              <ul className="flex flex-wrap gap-2">
+                {service.commonIssues.map((issue) => (
+                  <li
+                    key={issue.en}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm"
+                  >
+                    <Check aria-hidden="true" className="size-4 text-green-700" />
+                    {localized(issue, locale)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <RateCard items={service.rateCard} t={t} locale={locale} />
+        </div>
+
+        <Card className="h-fit space-y-4 md:sticky md:top-24">
+          <PriceRow label={t.common.inspectionFee} amount={formatINR(service.inspectionFeePaise, locale)} emphasis />
           <div className="rounded-[var(--radius-md)] bg-orange-50 p-4">
             <p className="font-semibold">{t.services.bookingSoonTitle}</p>
             <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>
@@ -72,22 +93,24 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
         </Card>
       </div>
 
-      <section className="mt-10">
-        <h2 className="mb-3 text-lg font-semibold">{t.services.otherServices}</h2>
-        <ul className="flex flex-wrap gap-2">
-          {others.map((s) => (
-            <li key={s.slug}>
-              <Link
-                href={`/${locale}/services/${s.slug}`}
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-sm font-medium hover:border-navy-700"
-              >
-                <ServiceIcon service={s.key} className="size-6" />
-                {t.services[s.key].name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {others.length > 0 ? (
+        <section className="mt-10">
+          <h2 className="mb-3 text-lg font-semibold">{t.services.otherServices}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {others.map((s) => (
+              <li key={s.slug}>
+                <Link
+                  href={`/${locale}/services/${s.slug}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-sm font-medium hover:border-navy-700"
+                >
+                  <ServiceIcon icon={s.icon} className="size-6" />
+                  {localized(s.name, locale)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

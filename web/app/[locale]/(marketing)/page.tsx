@@ -10,13 +10,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { CITIES } from "@/lib/catalog/services";
+import { CITIES } from "@/lib/catalog/cities";
 import { ButtonLink } from "@/components/shared/button-link";
 import { HeroIllustration } from "@/components/marketing/hero-illustration";
 import { ServiceGrid } from "@/components/marketing/service-grid";
+import { getCatalog } from "@/lib/catalog/cached";
 
 export default async function HomePage() {
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const [t, locale, services] = await Promise.all([getDictionary(), getLocale(), getCatalog()]);
 
   const steps: { key: keyof typeof t.home.steps; Icon: LucideIcon }[] = [
     { key: "book", Icon: CalendarCheck },
@@ -86,7 +87,7 @@ export default async function HomePage() {
         <h2 className="mt-1 mb-5 text-2xl font-bold tracking-tight md:text-3xl">
           {t.home.servicesTitle}
         </h2>
-        <ServiceGrid t={t} locale={locale} />
+        <ServiceGrid services={services} t={t} locale={locale} />
       </section>
 
       {/* How it works */}

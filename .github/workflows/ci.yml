@@ -105,6 +105,8 @@ jobs:
       # CI-only throwaway value; real secrets live only on the server.
       BETTER_AUTH_SECRET: ci-e2e-only-not-a-real-secret-0123456789abcdef
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
+      # Short catalog cache so tests/e2e/customer-home.spec.ts can see a fee change (default: 1 h).
+      CATALOG_REVALIDATE_SECONDS: "5"
     steps:
       - uses: actions/checkout@v7
 

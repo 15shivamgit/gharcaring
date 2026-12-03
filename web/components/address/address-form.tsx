@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import { saveAddressAction, type AddressFormState } from "@/lib/actions/addresses";
 import { cityChoice, labelChoice, type LabelChoice } from "@/lib/address/display";
-import { CITIES } from "@/lib/catalog/services";
+import { CITIES } from "@/lib/catalog/cities";
 import type { Address } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";

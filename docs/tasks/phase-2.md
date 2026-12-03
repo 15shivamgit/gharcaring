@@ -54,16 +54,19 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T04 · Customer home (catalog from DB) · `S`
+### [x] P2-T04 · Customer home (catalog from DB) · `S`
 **Steps:**
 - `/app`: greeting, default-address chip, **featured seasonal services strip** (`is_featured`, with label, FR-C-24), `ServiceTile` grid from `service_categories` (server component, cached 1 h), active-booking card (most recent non-final booking).
 - Service page `/services/[slug]` shows the **rate card** ("Common repairs & usual prices", FR-C-23) with the note "Final price after inspection, only with your approval".
 - Marketing home and service pages now also read the catalog (SSG with revalidate).
 
 **Done when:**
-- [ ] Changing a fee in the DB shows on `/app` (after revalidate); skeleton + empty states exist
+- [x] Changing a fee in the DB shows on `/app` (after revalidate); skeleton + empty states exist
 
 **Depends on:** P2-T01, P1-T05 · **Refs:** FR-C-01, 08-screens wireframe "Customer — Home"
+
+> **Done (2026-12-03):** catalog read once through `lib/catalog/cached.ts` (`"use cache"` + `cacheLife("catalog")` = 1 h, tag `catalog`, `revalidateCatalog()` ready for P2-T11; seed fallback when no DB is configured, so the CI build job still works). `lib/catalog/model.ts` maps rows to plain `PublicService` (unit-tested). Static `lib/catalog/services.ts` and the per-service copy in `messages/*` are gone; cities moved to `lib/catalog/cities.ts`. `/app`: greeting with first name, default-address chip (or "Add your address"), active-booking card (`getActiveBookingForCustomer`, DB-tested), "In season" featured strip, service grid; each part streams in its own Suspense with skeletons; empty state when no service is active. Service page: common issues, rate card ("Common repairs & usual prices" + "Final price after inspection, only with your approval"), featured label. Marketing home, footer and sitemap read the same catalog. `ServiceIcon` takes the DB `icon` key (wrench for unknown). e2e `customer-home.spec.ts`: rate card, 404 slug, home parts, and a fee changed in MySQL showing on `/app` (CI builds with `CATALOG_REVALIDATE_SECONDS=5`).
+> Until P2-T06/T07 exist, tiles open the service page and the booking card opens `/app/bookings`.
 
 ---
 

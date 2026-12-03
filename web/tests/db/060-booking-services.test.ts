@@ -8,7 +8,7 @@ import { BOOKING_CODE } from "@/lib/bookings/code";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { createAddress, deleteAddress, updateAddress } from "@/lib/data/addresses";
-import { getBookingForCustomer } from "@/lib/data/bookings";
+import { getActiveBookingForCustomer, getBookingForCustomer } from "@/lib/data/bookings";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
 import { setSetting } from "@/lib/data/settings";
 import {
@@ -439,5 +439,23 @@ describe("rescheduleBooking", () => {
     await rejects(rescheduleBooking(other, id, input), "NOT_FOUND");
     await rejects(rescheduleBooking(admin, id, input), "FORBIDDEN");
     await rejects(rescheduleBooking(mechanic, id, input), "FORBIDDEN");
+  });
+});
+
+describe("getActiveBookingForCustomer (home card, P2-T04)", () => {
+  it("returns the newest open booking of the caller only", async () => {
+    const c = await newCustomer();
+    expect(await getActiveBookingForCustomer(c)).toBeNull();
+    const older = await book(c);
+    const newer = await book(c, { timeSlot: "12_15" }, new Date(Date.now() + 1000));
+    expect((await getActiveBookingForCustomer(c))?.id).toBe(newer.id);
+    await forceStatus(newer.id, "completed");
+    expect((await getActiveBookingForCustomer(c))?.id).toBe(older.id);
+    await cancelBooking(c, older.id);
+    expect(await getActiveBookingForCustomer(c)).toBeNull();
+
+    const other = await newCustomer();
+    await book(c, { timeSlot: "15_18" });
+    expect(await getActiveBookingForCustomer(other)).toBeNull();
   });
 });

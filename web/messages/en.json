@@ -79,40 +79,18 @@
     "partnerCta": "Become a partner"
   },
   "services": {
-    "ac": {
-      "name": "AC Repair",
-      "short": "Service, gas refill & repair",
-      "description": "Cooling problems, water leakage, noise, gas refill and regular servicing for split and window ACs."
-    },
-    "fridge": {
-      "name": "Fridge Repair",
-      "short": "Cooling & compressor issues",
-      "description": "Not cooling, ice build-up, noise, leakage and compressor or thermostat problems for single and double door fridges."
-    },
-    "ro": {
-      "name": "RO Service",
-      "short": "Filters & water purifier",
-      "description": "Filter and membrane change, low water flow, taste issues and general servicing for RO water purifiers."
-    },
-    "geyser": {
-      "name": "Geyser Repair",
-      "short": "Heating & installation",
-      "description": "Not heating, leakage, tripping and new installation for electric geysers."
-    },
-    "induction": {
-      "name": "Induction Repair",
-      "short": "Cooktop & error codes",
-      "description": "Not heating, error codes, power and panel problems for induction cooktops."
-    },
-    "washingMachine": {
-      "name": "Washing Machine",
-      "short": "Wash, spin & drain issues",
-      "description": "Not spinning, not draining, noise, leakage and error codes for top and front load machines."
-    },
     "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",
     "bookingSoonTitle": "Online booking is launching soon",
     "bookingSoonBody": "We are getting ready in Begusarai. Booking from the app opens shortly.",
-    "otherServices": "Other services"
+    "otherServices": "Other services",
+    "commonIssuesTitle": "Common problems we fix",
+    "ratesTitle": "Common repairs & usual prices",
+    "ratesNote": "Final price after inspection, only with your approval.",
+    "ratesEmpty": "Prices for common repairs will be listed here soon.",
+    "part": "Part + fitting",
+    "labour": "Labour",
+    "emptyTitle": "Services are coming soon",
+    "emptyBody": "We are adding services in your city. Please check again shortly."
   },
   "footer": {
     "about": "GharCare connects you with verified local technicians for home appliance repair and service.",
@@ -123,11 +101,16 @@
   },
   "app": {
     "homeTitle": "Hello!",
-    "homeBody": "Booking from the app opens in the next update.",
     "bookingsTitle": "My bookings",
     "bookingsEmpty": "Your bookings will appear here.",
     "alertsTitle": "Alerts",
-    "alertsEmpty": "No notifications yet."
+    "alertsEmpty": "No notifications yet.",
+    "greeting": "Namaste, {name}!",
+    "addressLabel": "Service address",
+    "addAddress": "Add your address",
+    "featuredTitle": "In season",
+    "activeBookingTitle": "Your booking",
+    "viewBooking": "View details"
   },
   "partner": {
     "homeTitle": "Partner home",
@@ -331,5 +314,11 @@
       "addNew": "Add new address",
       "close": "Close"
     }
+  },
+  "slots": {
+    "09_12": "9 AM – 12 PM",
+    "12_15": "12 – 3 PM",
+    "15_18": "3 – 6 PM",
+    "18_20": "6 – 8 PM"
   }
 }

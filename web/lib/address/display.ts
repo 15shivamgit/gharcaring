@@ -1,4 +1,4 @@
-import { CITIES } from "@/lib/catalog/services";
+import { CITIES } from "@/lib/catalog/cities";
 import type { Locale } from "@/lib/i18n/config";
 
 /*

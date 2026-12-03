@@ -1,0 +1,9 @@
+/** Cities from the overview; Begusarai is the pilot city. (Live areas: `service_areas`, P2-T01.) */
+export const CITIES = [
+  { key: "begusarai", en: "Begusarai", hi: "बेगूसराय", pilot: true },
+  { key: "patna", en: "Patna", hi: "पटना", pilot: false },
+  { key: "samastipur", en: "Samastipur", hi: "समस्तीपुर", pilot: false },
+  { key: "khagaria", en: "Khagaria", hi: "खगड़िया", pilot: false },
+  { key: "muzaffarpur", en: "Muzaffarpur", hi: "मुज़फ़्फ़रपुर", pilot: false },
+  { key: "darbhanga", en: "Darbhanga", hi: "दरभंगा", pilot: false },
+] as const;

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { CITIES, SERVICES } from "@/lib/catalog/services";
+import { CITIES } from "@/lib/catalog/cities";
+import { getCatalog } from "@/lib/catalog/cached";
+import { localized } from "@/lib/catalog/model";
 import { Logo } from "@/components/shared/logo";
 
 async function currentYear() {
@@ -10,7 +12,7 @@ async function currentYear() {
 }
 
 export async function SiteFooter() {
-  const [t, locale, year] = await Promise.all([getDictionary(), getLocale(), currentYear()]);
+  const [t, locale, year, services] = await Promise.all([getDictionary(), getLocale(), currentYear(), getCatalog()]);
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
@@ -25,14 +27,14 @@ export async function SiteFooter() {
             {t.footer.services}
           </h2>
           <ul className="space-y-2 text-sm">
-            {SERVICES.map((s) => (
+            {services.map((s) => (
               <li key={s.slug}>
                 <Link
                   href={`/${locale}/services/${s.slug}`}
                   prefetch={false}
                   className="text-[#dbe6f2] hover:text-white hover:underline"
                 >
-                  {t.services[s.key].name}
+                  {localized(s.name, locale)}
                 </Link>
               </li>
             ))}

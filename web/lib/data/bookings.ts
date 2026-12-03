@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, notInArray, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   bookingEvents,
@@ -120,6 +120,20 @@ export async function listOwnBookings(actor: Actor, { limit = 50 }: { limit?: nu
     .orderBy(desc(bookings.createdAt))
     .limit(Math.min(Math.max(limit, 1), 200));
 }
+
+/** The customer's most recent booking that isn't completed/cancelled — the home-screen card. */
+export async function getActiveBookingForCustomer(actor: Actor) {
+  const [row] = await requireDb()
+    .select(listColumns)
+    .from(bookings)
+    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .where(and(eq(bookings.customerId, actor.userId), notInArray(bookings.status, ["completed", "cancelled"])))
+    .orderBy(desc(bookings.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>[number];
 
 export async function getBookingForCustomer(actor: Actor, id: string) {
   const [row] = await requireDb()

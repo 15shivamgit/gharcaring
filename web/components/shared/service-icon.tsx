@@ -1,4 +1,4 @@
-import type { ServiceKey } from "@/lib/catalog/services";
+import { Wrench } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -17,7 +17,11 @@ const common = {
   strokeLinejoin: "round" as const,
 };
 
-const ICONS: Record<ServiceKey, React.ReactNode> = {
+/** Built-in duotone icons, keyed by `service_categories.icon`. */
+export const SERVICE_ICON_KEYS = ["ac", "fridge", "ro", "geyser", "induction", "washingMachine"] as const;
+type IconKey = (typeof SERVICE_ICON_KEYS)[number];
+
+const ICONS: Record<IconKey, React.ReactNode> = {
   ac: (
     <>
       <rect x="6" y="10" width="36" height="14" rx="4" {...common} fill={TINT} />
@@ -65,10 +69,22 @@ const ICONS: Record<ServiceKey, React.ReactNode> = {
   ),
 };
 
-export function ServiceIcon({ service, className }: { service: ServiceKey; className?: string }) {
+function isIconKey(icon: string): icon is IconKey {
+  return (SERVICE_ICON_KEYS as readonly string[]).includes(icon);
+}
+
+/** A category's icon; unknown keys (a service added later by an admin) get a generic wrench. */
+export function ServiceIcon({ icon, className }: { icon: string; className?: string }) {
+  if (!isIconKey(icon)) {
+    return (
+      <span aria-hidden="true" className={cn("grid size-12 place-items-center text-navy-700", className)}>
+        <Wrench className="size-3/5" />
+      </span>
+    );
+  }
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={cn("size-12", className)}>
-      {ICONS[service]}
+      {ICONS[icon]}
     </svg>
   );
 }

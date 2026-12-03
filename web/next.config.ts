@@ -11,7 +11,14 @@ const securityHeaders = [
   },
 ];
 
+// Service catalog cache (lib/catalog/cached.ts): re-read from MySQL at most once an hour.
+// E2E builds shorten it (CATALOG_REVALIDATE_SECONDS) to test that a fee change shows up.
+const catalogRevalidate = Number(process.env.CATALOG_REVALIDATE_SECONDS) || 60 * 60;
+
 const nextConfig: NextConfig = {
+  cacheLife: {
+    catalog: { stale: 5 * 60, revalidate: catalogRevalidate, expire: 24 * 60 * 60 },
+  },
   // Static shell + streamed dynamic parts (see docs/specs/02-architecture.md).
   cacheComponents: true,
   partialPrefetching: true,

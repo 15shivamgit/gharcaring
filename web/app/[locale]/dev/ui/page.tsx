@@ -4,14 +4,13 @@ import { notFound } from "next/navigation";
 import { SystemCheck } from "@/components/dev/system-check";
 import { Inbox } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { SERVICES } from "@/lib/catalog/services";
 import { formatINR } from "@/lib/utils/money";
 import { Button } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/card";
 import { StatusChip, type BookingStatus } from "@/components/shared/status-chip";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PriceRow } from "@/components/shared/price-row";
-import { ServiceIcon } from "@/components/shared/service-icon";
+import { SERVICE_ICON_KEYS, ServiceIcon } from "@/components/shared/service-icon";
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -79,10 +78,10 @@ export default async function DevUiPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Service icons</h2>
         <div className="flex flex-wrap gap-4">
-          {SERVICES.map((s) => (
-            <div key={s.slug} className="flex flex-col items-center gap-1 text-xs">
-              <ServiceIcon service={s.key} />
-              {t.services[s.key].name}
+          {[...SERVICE_ICON_KEYS, "unknown"].map((key) => (
+            <div key={key} className="flex flex-col items-center gap-1 text-xs">
+              <ServiceIcon icon={key} />
+              {key}
             </div>
           ))}
         </div>
