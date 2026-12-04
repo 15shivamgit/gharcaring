@@ -341,11 +341,24 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T15 · Booking funnel events · `S`
+### [x] P2-T15 · Booking funnel events · `S`
 **Steps:**
 - Instrument `service_viewed`, `booking_step_viewed` (1–3), `booking_confirmed`, `booking_abandoned` (on leaving the wizard without confirming; best effort) with props `{service, step, city, locale, source}`.
 
 **Done when:**
-- [ ] One test booking run produces the expected event sequence in `analytics_events`
+- [x] One test booking run produces the expected event sequence in `analytics_events`
 
 **Depends on:** P0-T12, P2-T06 · **Refs:** ADR-018, FR-D-15
+
+> **Done (2026-12-04):** event table and props are in 03-data-model `analytics_events` → "Booking funnel".
+> - **Client helpers:** `lib/analytics/funnel.ts` (the events and the open-funnel state in `sessionStorage`) and `lib/analytics/source.ts` (the entry source).
+> - **Where events are sent:**
+>   - `ServiceViewed` is on the public service page.
+>   - `StepViewed` is on steps 1–2. Step 3's is inside `SlotStep`, so it knows the address city.
+>   - `booking_confirmed` is sent from `SlotStep`.
+>   - The new wizard layout `app/[locale]/app/book/[service]/layout.tsx` holds `WizardExitTracker`. It sends `booking_abandoned` when the wizard unmounts, or on `pagehide`. The unmount check waits a tick, so React's dev double effects don't count.
+> - **Tests:**
+>   - `tests/e2e/booking-funnel.spec.ts` arrives with `?utm_source=whatsapp`, signs up, opens the service page and books. It checks the stored sequence service_viewed → step 1 → 2 → 3 → booking_confirmed and the props (`source: whatsapp`, city at step 3, `user_id` on confirm). It then starts again, goes to step 2, back to 1, and leaves: that is `booking_abandoned {step: 1, outcome: "left"}`.
+>   - Unit tests: `lib/analytics/funnel.test.ts` (source rules, event order, every payload passes the allow-list) and `components/booking/step-viewed.test.tsx` (`closed` on pagehide, once; `left` on unmount; a quick remount sends nothing).
+> - **Why `closed` is not in the e2e:** headless Chromium did not deliver beacons sent from `pagehide` reliably in local runs (sometimes yes, sometimes no). That matches "best effort" in the task.
+> - **Admin funnel report:** still Phase 8 (ADR-018).

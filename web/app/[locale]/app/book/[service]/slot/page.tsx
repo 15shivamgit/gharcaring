@@ -10,7 +10,6 @@ import { localized } from "@/lib/catalog/model";
 import { labelledBookableDays } from "@/lib/booking/days";
 import { formatINR } from "@/lib/utils/money";
 import { WizardHeader } from "@/components/booking/wizard-header";
-import { StepViewed } from "@/components/booking/step-viewed";
 import { SlotStep } from "@/components/booking/slot-step";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/book/[service]/slot">): Promise<Metadata> {
@@ -32,7 +31,6 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
 
   return (
     <div className="space-y-6">
-      <StepViewed step={3} service={service.slug} />
       <WizardHeader title={fmt(t.book.title, { service: name })} step={3} backHref={`${base}/address`} t={t} />
       <SlotStep
         service={{ id: service.id, slug: service.slug, name, fee: formatINR(service.inspectionFeePaise, locale) }}

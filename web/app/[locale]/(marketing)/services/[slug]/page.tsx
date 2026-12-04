@@ -10,6 +10,7 @@ import { ServiceIcon } from "@/components/shared/service-icon";
 import { PriceRow } from "@/components/shared/price-row";
 import { RateCard } from "@/components/shared/rate-card";
 import { Card } from "@/components/ui/card";
+import { ServiceViewed } from "@/components/booking/step-viewed";
 
 export async function generateStaticParams() {
   return (await getCatalog()).map((s) => ({ slug: s.slug }));
@@ -31,6 +32,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 py-6 md:px-6 md:py-10">
+      <ServiceViewed service={service.slug} />
       <Link
         href={`/${locale}#services`}
         className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline"

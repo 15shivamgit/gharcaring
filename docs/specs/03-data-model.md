@@ -338,6 +338,21 @@ Public pages read the support contact, late-cancel fee and warranty days through
 
 Insert only via the `/api/events` route (server, validated against the allow-list, rate-limited). Admin read. Retention 180 days.
 
+**Booking funnel (P2-T15, FR-D-15)** — sent by `web/lib/analytics/funnel.ts`:
+
+| Event | Sent when | Props |
+|---|---|---|
+| `service_viewed` | Public service page `/services/[slug]` opens | `service`, `locale`, `source` |
+| `booking_step_viewed` | Each visit to wizard step 1, 2, 3 (going back counts again) | + `step`; + `city` from step 3 (the chosen address) |
+| `booking_confirmed` | The booking is created | `step: 3`, `city`, `photos` |
+| `booking_abandoned` | The wizard is left without confirming (best effort): `outcome: "left"` = navigated elsewhere in the app; `"closed"` = tab closed or reloaded (sent from `pagehide`) | the last `step` seen, `city` if known |
+
+- **`source`** is the entry channel for the browser-tab session, fixed by the first page opened (kept in `sessionStorage`, so it survives the login redirect).
+  - It is `utm_source` cleaned to a short slug if present. Otherwise it comes from the referrer site: `google`, `bing`, `whatsapp`, `facebook`, `instagram`, `youtube`, `twitter`, `other`, or `internal`.
+  - With no referrer it is `pwa` for an installed-app launch, otherwise `direct`.
+  - `page_view` carries it too.
+- `analytics_events.source` is not the same thing as `bookings.source` (app / phone / whatsapp / walk_in), which says who created the booking.
+
 ### `admin_audit_log`
 `id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `booking.create` (assisted booking, P2-T14; payload: `source`, `customerId`, `newCustomer`, `newAddress`), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
 

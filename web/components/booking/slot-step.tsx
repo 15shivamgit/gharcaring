@@ -11,13 +11,14 @@ import type { Messages } from "@/lib/i18n/messages";
 import { clearDraft, loadDraft, updateDraft, type BookingDraft } from "@/lib/booking/draft";
 import { clearPhotos, listPhotos } from "@/lib/booking/photo-store";
 import { confirmBookingAction } from "@/lib/actions/bookings";
-import { track } from "@/lib/analytics/track";
+import { trackConfirmed } from "@/lib/analytics/funnel";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import type { PickerAddress } from "@/components/address/address-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
 import { DateSlotPicker, firstOpenDate, isSlotOpen, type LabelledDay } from "./date-slot-picker";
+import { StepViewed } from "./step-viewed";
 
 type Props = {
   service: { id: string; slug: string; name: string; fee: string };
@@ -117,7 +118,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
           setProblem(result.code in te ? (result.code as keyof Messages["errors"]) : "generic");
           return;
         }
-        track("booking_confirmed", { service: service.slug, photos: result.photosSaved });
+        trackConfirmed(service.slug, address!.city, { photos: result.photosSaved });
         clearDraft(service.slug);
         await clearPhotos(service.slug).catch(() => {});
         router.replace(`${hrefs.detail}/${result.id}?booked=1${result.photosFailed ? "&photos=failed" : ""}`);
@@ -132,6 +133,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
 
   return (
     <div className="space-y-6">
+      <StepViewed step={3} service={service.slug} city={address.city} />
       <DateSlotPicker days={days} date={date} slot={slot} onDate={pickDate} onSlot={pickSlot} slotLabels={slotLabels} t={t} />
 
       <section aria-labelledby="summary-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
