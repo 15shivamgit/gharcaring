@@ -6,16 +6,38 @@
 
 ---
 
-### [ ] P3-T01 · Mechanic onboarding data & services · `M`
+### [x] P3-T01 · Mechanic onboarding data & services · `M`
 **Steps:**
 - Migration: remaining `mechanics` columns, `mechanic_documents` (+ enums). Files go to the private upload folder `mechanic-docs/<mechanic id>/` (outside `public/`); the file route allows owner write/read and admin read only.
 - Services: `submitMechanicApplication(session)` (requires profile, ≥ 1 skill, `id_front`, `id_back`, `selfie` → `pending_review`), `reviewMechanic(session, id, approve, reason)`, `setMechanicStatus(session, id, status, reason)` — admin only, audit-logged in the same transaction.
 - `test:db` for all of the above.
 
 **Done when:**
-- [ ] A mechanic can't self-approve or edit status/ratings; an admin can; tests pass
+- [x] A mechanic can't self-approve or edit status/ratings; an admin can; tests pass
 
 **Depends on:** P2-T02 · **Refs:** 03-data-model mechanics, mechanic_documents
+
+> **Done (2026-12-04):** rules in 03-data-model (`mechanics`, `mechanic_documents`, §4 service rows).
+> - **Migration `0008_mechanic_documents`:** the `mechanic_documents` table (one current document per type), the `document_type` / `document_status` enums, and `mechanics.id_kind`. Every other `mechanics` column already existed from P2-T02.
+> - **Spec additions:**
+>   - `id_kind` records which ID the photos show. PAN has no back side, so `id_back` is not required for PAN.
+>   - A rejected application can be fixed and resubmitted (for P3-T04's "Edit & resubmit").
+>   - Only the last 4 digits of a bank account are kept until Phase 7.
+> - **Mechanic services** (`lib/services/mechanics.ts`):
+>   - `updateMechanicProfile` takes a strict allow-list. Status, ratings, employment type, store, online and review fields give `VALIDATION`.
+>   - `setMechanicSkills`, `uploadMechanicDocument` (replaces the old file) and `removeMechanicDocument` (certificate only).
+>   - `submitMechanicApplication` gives `APPLICATION_INCOMPLETE` with the missing items, from `lib/mechanics/application.ts`. The wizard checklist will use the same function.
+>   - Edits are allowed only while `draft` or `rejected`.
+> - **Staff services:**
+>   - `reviewMechanic`: approve, or reject with a reason and optionally the documents to redo.
+>   - `setMechanicStatus`: suspend (reason required; goes offline) or reinstate.
+>   - Both write their audit row in the same transaction: `mechanic.approve` / `reject` / `suspend` / `reinstate`.
+> - **Reads** (`lib/data/mechanics.ts`): `getOwnApplication` (profile, skills, documents, missing items) and `listMechanicDocuments` (the mechanic themself or staff).
+> - **File route:** it already allowed only the owner and staff to read `mechanic_doc` files, answering 404 to anyone else. The new test checks this for documents.
+> - **Tests:**
+>   - `tests/db/150-mechanic-onboarding.test.ts` (11 tests): the allow-list, payout rules, base city, skills, document storage and replacement and who can read them, submit and the freeze while under review, no self-approval, reject → fix → resubmit → approve with audit, suspend/reinstate.
+>   - `lib/mechanics/application.test.ts` (6 tests).
+> - **Not in this task:** notifications after submit and review (Phase 6), and the wizard UI (P3-T02/T03).
 
 ---
 

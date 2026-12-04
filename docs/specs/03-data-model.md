@@ -27,6 +27,7 @@ mechanic_status  ENUM('draft','pending_review','approved','rejected','suspended'
 employment_type  ENUM('in_house','partner')
 document_type    ENUM('id_front','id_back','selfie','certificate')
 document_status  ENUM('pending','accepted','rejected')
+id_kind          ENUM('masked_aadhaar','voter_id','driving_licence','pan')
 booking_status   ENUM('pending','assigned','on_the_way','arrived',
                       'inspecting','estimate_sent','in_repair',
                       'completed','cancelled')
@@ -164,8 +165,9 @@ Stored as `leads` rows with `type = 'area_interest'` (city + coarse location in 
 | base_city | varchar(64) | |
 | service_radius_km | tinyint unsigned default 8 | |
 | languages | json | Array, e.g. `["hi","en","mai"]` |
+| id_kind | id_kind null | Which government ID the `id_front`/`id_back` photos show (ADR-017). PAN has nothing on the back, so `id_back` is not required for `pan` (P3-T01) |
 | upi_id | varchar(100) | Optional |
-| bank_account_name / bank_account_number_last4 / bank_ifsc | varchar | Full account number is stored encrypted in app code (AES-256-GCM, key in env) or not at all until Phase 7 |
+| bank_account_name / bank_account_number_last4 / bank_ifsc | varchar | Full account number is stored encrypted in app code (AES-256-GCM, key in env) or not at all until Phase 7. **Until Phase 7 only the last 4 digits are kept** (P3-T01): `updateMechanicProfile` takes the full number, checks its format and drops it |
 | is_online | boolean default false | |
 | rating_avg | decimal(2,1) default 0 | Updated by `submitReview` / review moderation (no trigger) |
 | rating_count | int unsigned default 0 | |
@@ -187,8 +189,11 @@ Customers only ever get the public subset `mechanicPublic` (name, photo, rating,
 | mechanic_id | char(36) → mechanics | |
 | doc_type | document_type | Masked Aadhaar / Voter ID / DL / PAN only — never a full Aadhaar number in any column (ADR-017) |
 | file_id | char(36) → files | Kind `mechanic_doc` (replaces `storage_path`) |
-| status | document_status | |
-| review_note | text | |
+| status | document_status default 'pending' | Re-uploading a document resets it to `pending` |
+| review_note | text | Why staff rejected it (shown to the mechanic) |
+| created_at / updated_at | datetime(3) | |
+
+Unique `(mechanic_id, doc_type)`: one current document per type. Uploading again replaces it (the old file row and file are deleted). Required to submit: `selfie`, `id_front`, and `id_back` unless `id_kind` = `pan`. `certificate` is optional.
 
 ### `mechanic_locations` (last known position — **not** a history table)
 | Column | Type | Notes |
@@ -354,7 +359,7 @@ Insert only via the `/api/events` route (server, validated against the allow-lis
 - `analytics_events.source` is not the same thing as `bookings.source` (app / phone / whatsapp / walk_in), which says who created the booking.
 
 ### `admin_audit_log`
-`id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `booking.create` (assisted booking, P2-T14; payload: `source`, `customerId`, `newCustomer`, `newAddress`), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
+`id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `booking.create` (assisted booking, P2-T14; payload: `source`, `customerId`, `newCustomer`, `newAddress`), `mechanic.approve` / `mechanic.reject` (payload: `reason`, `rejectDocs`) / `mechanic.suspend` / `mechanic.reinstate` (payload: `from`, `reason`) (P3-T01), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
 
 ### `complaints` (Phase 8)
 `id`, `booking_id`, `raised_by`, `category`, `description`, `status complaint_status` (`open` | `in_progress` | `resolved`), `resolution_note`, `resolved_by`, timestamps.
@@ -414,9 +419,12 @@ Common rules for every function:
 | `respondEstimate(estimateId, approve)` | customer | Owner; estimate `pending`; booking `estimate_sent` | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise`. Reject: → completed (inspection fee only). Estimate status + `responded_at`, event |
 | `completeJob(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `in_repair`; amount = `total_due_paise` | booking | in_repair → completed, `completed_at`, `payment_status`, `payments` row, `jobs_completed`+1, event |
 | `submitReview(bookingId, rating, tags, comment)` | customer | Owner; booking `completed`; no review yet | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event |
-| `submitMechanicApplication()` | mechanic | Status `draft`; required documents uploaded | mechanic | draft → pending_review; admin notification after commit |
-| `reviewMechanic(mechanicId, approve, reason)` | admin (`partner.approve`) | Status `pending_review` | mechanic | `status`, `rejection_reason`, `reviewed_by/at`, document statuses, audit; notify after commit |
-| `setMechanicStatus(mechanicId, status, reason)` | admin (`partner.suspend`) | Valid transition (suspend/reinstate) | mechanic | `status` (suspend → `is_online` = false), audit |
+| `updateMechanicProfile(input)` — `lib/services/mechanics.ts` | mechanic | Own row; status `draft`/`rejected` (the application is frozen while `pending_review`; edits after approval come with the partner profile screen). Input is a strict allow-list: `fullName`, `experienceYears`, `bio`, `baseCity` (a live service area), `serviceRadiusKm` (3–20), `languages`, `idKind`, `upiId`, bank name / account number (→ last 4 only) / IFSC. `status`, ratings, `employment_type`, `store_id` are refused (`VALIDATION`) | mechanic | `mechanics` (+ `profiles.full_name`) |
+| `setMechanicSkills(categoryIds)` | mechanic | Status `draft`/`rejected`; 1–20 active categories | mechanic | Replaces `mechanic_skills` |
+| `uploadMechanicDocument(docType, bytes)` / `removeMechanicDocument(docType)` | mechanic | Status `draft`/`rejected`. WebP/JPEG (from the bytes) ≤ 400 KB (compressed in the browser). Remove: `certificate` only | mechanic | `files` (kind `mechanic_doc`, `mechanic-docs/{id}/{file id}.webp`) + `mechanic_documents` (status `pending`); the replaced file row is deleted and its file removed after commit |
+| `submitMechanicApplication()` | mechanic | Status `draft` or `rejected` (resubmit after fixing). Complete: name, experience, base city, ≥ 1 language, ≥ 1 skill, `id_kind`, required documents present and not `rejected` — else `APPLICATION_INCOMPLETE` (missing items in the message) | mechanic | → pending_review, `rejection_reason` cleared; admin notification after commit (Phase 6) |
+| `reviewMechanic(mechanicId, {approve, reason, rejectDocs})` | admin (`partner.approve`) | Status `pending_review`. Reject needs a reason (5–500 chars) | mechanic | Approve: → approved, all documents `accepted`. Reject: → rejected, `rejection_reason`; documents named in `rejectDocs` → `rejected` with the reason as `review_note`, the rest `accepted`. `reviewed_by/at`, audit `mechanic.approve` / `mechanic.reject`; notify after commit (Phase 6) |
+| `setMechanicStatus(mechanicId, status, reason)` | admin (`partner.suspend`) | approved → `suspended` (reason required, 5–500 chars) or suspended → `approved` (reinstate, reason optional); anything else `INVALID_TRANSITION` | mechanic | `status`, `rejection_reason` kept for the record; suspend → `is_online` = false; audit `mechanic.suspend` / `mechanic.reinstate`. Assigned bookings are not touched (staff reassign them) |
 | `adminCreateBooking(input)` — `lib/services/assisted-booking.ts`; input = phone, fullName, verbalConsent, saved `addressId` or `newAddress`, categoryId, date, slot, issues, note, source (`phone`/`whatsapp`/`walk_in`), clientRequestId | admin (`booking.create_assisted`) | Same slot/address/category/area rules as `createBooking` (shared `insertBookingTx`). New number: name + verbal consent required. Technician/staff/deleted numbers → `NOT_A_CUSTOMER`. No customer 5-a-day limit; 50 per admin per IST day (`ASSISTED_LIMIT_REACHED`) | admin profile (cap), customer profile, `booking_code_counters` row | Find or create the customer's Better Auth `user` (`phone_number_verified` = true) + `profiles` row (role customer, `verbal_consent_at/by`), optional new address, then the booking with `source`/`created_by` = admin, event actor `admin` — all in one transaction (FR-D-13). Audit `booking.create` |
 | `adminUpsertMechanicProfile(mechanicId, …)` | admin (`partner.onboard_assisted`) | — | mechanic | Profile, skills, documents (FR-D-14), `onboarded_by`, audit |
 | `requestWarrantyRevisit(parentBookingId, issueNote)` | customer | Owner; within the warranty days of `completed_at`; no open re-visit | parent booking | New `pending` booking with `parent_booking_id`, `is_warranty_revisit`, fee 0, awaiting admin approval; event |

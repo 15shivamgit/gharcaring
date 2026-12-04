@@ -20,3 +20,11 @@ export const MAX_BOOKING_PHOTOS = 3;
 export const BOOKING_PHOTO_MAX_BYTES = 400_000;
 export const BOOKING_PHOTO_SIDE_PX = 1600;
 export const BOOKING_PHOTO_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];
+
+/**
+ * Technician onboarding documents (P3-T01/T03, FR-M-02): ID photos and selfie, compressed in the
+ * browser like booking photos (1600 px, WebP/JPEG ≤ 400 KB) — enough to read a name on an ID.
+ * Stored privately under `mechanic-docs/<mechanic id>/`.
+ */
+export const MECHANIC_DOC_MAX_BYTES = 400_000;
+export const MECHANIC_DOC_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];

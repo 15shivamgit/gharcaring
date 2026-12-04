@@ -10,12 +10,14 @@ import {
   primaryKey,
   text,
   tinyint,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
 import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { employmentTypes, mechanicStatuses } from "./enums";
+import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicStatuses } from "./enums";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
+import { files } from "./files";
 
 /**
  * Technicians (03-data-model §3 `mechanics`). `id` = their profile id. Core columns for Phase 2;
@@ -38,8 +40,11 @@ export const mechanics = mysqlTable(
     serviceRadiusKm: tinyint("service_radius_km", { unsigned: true }).notNull().default(8),
     // e.g. ["hi","en","mai"]; the app always writes an array.
     languages: json("languages").$type<string[]>().notNull(),
+    // Which government ID the id_front/id_back photos show (P3-T01, ADR-017).
+    idKind: mysqlEnum("id_kind", idKinds),
     upiId: varchar("upi_id", { length: 100 }),
     bankAccountName: varchar("bank_account_name", { length: 120 }),
+    // Only the last 4 digits until Phase 7 (03-data-model `mechanics`).
     bankAccountNumberLast4: asciiChar("bank_account_number_last4", { length: 4 }),
     bankIfsc: asciiChar("bank_ifsc", { length: 11 }),
     isOnline: boolean("is_online").notNull().default(false),
@@ -72,3 +77,29 @@ export const mechanicSkills = mysqlTable(
   },
   (t) => [primaryKey({ columns: [t.mechanicId, t.categoryId] }), index("mechanic_skills_category_idx").on(t.categoryId)],
 );
+
+/**
+ * Onboarding documents (P3-T01, 03-data-model `mechanic_documents`): one current file per type,
+ * stored privately under `mechanic-docs/<mechanic id>/` (kind `mechanic_doc`, owner + staff only).
+ * Masked Aadhaar / Voter ID / DL / PAN photos only — never a full Aadhaar number (ADR-017).
+ */
+export const mechanicDocuments = mysqlTable(
+  "mechanic_documents",
+  {
+    id: uuidColumn("id").primaryKey(),
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    docType: mysqlEnum("doc_type", documentTypes).notNull(),
+    fileId: uuidColumn("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "restrict" }),
+    status: mysqlEnum("status", documentStatuses).notNull().default("pending"),
+    reviewNote: text("review_note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("mechanic_documents_mechanic_type_uq").on(t.mechanicId, t.docType)],
+);
+
+export type MechanicDocument = typeof mechanicDocuments.$inferSelect;

@@ -1,0 +1,294 @@
+import "server-only";
+import { and, count, eq, inArray } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
+import { files, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
+import type { DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
+import { AppError } from "@/lib/errors";
+import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { MECHANIC_DOC_MAX_BYTES, MECHANIC_DOC_MIMES } from "@/lib/files/limits";
+import { detectImageMime, EXTENSION } from "@/lib/files/sniff";
+import { removeStoredFile, saveFile } from "@/lib/files/storage";
+import { applicationMissing, isEditable } from "@/lib/mechanics/application";
+import {
+  documentTypeInput,
+  mechanicProfileInput,
+  mechanicSkillsInput,
+  reviewMechanicInput,
+  setMechanicStatusInput,
+  type ReviewMechanicInput,
+} from "@/lib/validation/mechanic";
+import { writeAudit } from "./audit";
+
+/*
+ * Technician onboarding and partner status (P3-T01, 03-data-model §4, FR-M-01…05, FR-D-04/05).
+ *
+ * The mechanic edits their own application only while it is `draft` or `rejected`, and only
+ * through an allow-list (status, ratings, employment type, store and review fields are never
+ * theirs to set). Staff move the status: review (pending_review → approved/rejected) and
+ * suspend/reinstate — each in one transaction with its audit row.
+ */
+
+type Locked = Pick<Mechanic, "id" | "status" | "idKind">;
+
+function requireMechanic(actor: Actor) {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+}
+
+async function lockMechanic(tx: Tx, id: string): Promise<Locked | null> {
+  const [row] = await tx
+    .select({ id: mechanics.id, status: mechanics.status, idKind: mechanics.idKind })
+    .from(mechanics)
+    .where(eq(mechanics.id, id))
+    .for("update");
+  return row ?? null;
+}
+
+/** Own row, locked, still editable. */
+async function lockOwnEditable(tx: Tx, actor: Actor): Promise<Locked> {
+  const row = await lockMechanic(tx, actor.userId);
+  if (!row) throw new AppError("NOT_FOUND");
+  if (!isEditable(row.status)) throw new AppError("NOT_ALLOWED", `status ${row.status}`);
+  return row;
+}
+
+function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false; error: { message: string } } }, input: unknown): T {
+  const r = schema.safeParse(input);
+  if (!r.success) throw new AppError("VALIDATION", r.error.message);
+  return r.data;
+}
+
+// ── The mechanic's own application ───────────────────────────────────────────
+
+/** Saves the given profile fields (one wizard step at a time). */
+export async function updateMechanicProfile(actor: Actor, input: unknown): Promise<void> {
+  requireMechanic(actor);
+  const data = parse(mechanicProfileInput, input);
+
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwnEditable(tx, actor);
+      if (data.baseCity !== undefined) {
+        const [area] = await tx
+          .select({ city: serviceAreas.city })
+          .from(serviceAreas)
+          .where(and(eq(serviceAreas.city, data.baseCity), eq(serviceAreas.isActive, true)))
+          .limit(1);
+        if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
+      }
+
+      const patch: Partial<typeof mechanics.$inferInsert> = {};
+      if (data.experienceYears !== undefined) patch.experienceYears = data.experienceYears;
+      if (data.bio !== undefined) patch.bio = data.bio;
+      if (data.baseCity !== undefined) patch.baseCity = data.baseCity;
+      if (data.serviceRadiusKm !== undefined) patch.serviceRadiusKm = data.serviceRadiusKm;
+      if (data.languages !== undefined) patch.languages = data.languages;
+      if (data.idKind !== undefined) patch.idKind = data.idKind;
+      if (data.upiId !== undefined) patch.upiId = data.upiId;
+      if (data.bankAccountNumber !== undefined) {
+        // Phase 7 decides how (and whether) to keep the full number; until then only the last 4.
+        patch.bankAccountName = data.bankAccountName ?? null;
+        patch.bankAccountNumberLast4 = data.bankAccountNumber ? data.bankAccountNumber.slice(-4) : null;
+        patch.bankIfsc = data.bankIfsc ?? null;
+      }
+      if (Object.keys(patch).length) await tx.update(mechanics).set(patch).where(eq(mechanics.id, actor.userId));
+      if (data.fullName !== undefined) await tx.update(profiles).set({ fullName: data.fullName }).where(eq(profiles.id, actor.userId));
+    }),
+  );
+}
+
+/** Replaces the mechanic's skills with 1–20 active services. */
+export async function setMechanicSkills(actor: Actor, categoryIds: unknown): Promise<void> {
+  requireMechanic(actor);
+  const ids = parse(mechanicSkillsInput, categoryIds);
+
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwnEditable(tx, actor);
+      const [active] = await tx
+        .select({ n: count() })
+        .from(serviceCategories)
+        .where(and(inArray(serviceCategories.id, ids), eq(serviceCategories.isActive, true)));
+      if ((active?.n ?? 0) !== ids.length) throw new AppError("NOT_FOUND", "category");
+      await tx.delete(mechanicSkills).where(eq(mechanicSkills.mechanicId, actor.userId));
+      await tx.insert(mechanicSkills).values(ids.map((categoryId) => ({ mechanicId: actor.userId, categoryId })));
+    }),
+  );
+}
+
+/**
+ * Uploads (or replaces) one document. The file is written first so the DB never points at a
+ * missing file; the replaced file row goes in the same transaction and its bytes after commit.
+ */
+export async function uploadMechanicDocument(actor: Actor, docType: unknown, bytes: Uint8Array): Promise<{ id: string; fileId: string }> {
+  requireMechanic(actor);
+  const type = parse(documentTypeInput, docType);
+  if (bytes.byteLength === 0) throw new AppError("VALIDATION", "Empty file");
+  if (bytes.byteLength > MECHANIC_DOC_MAX_BYTES) throw new AppError("FILE_TOO_LARGE");
+  const mime = detectImageMime(bytes);
+  if (!mime || !MECHANIC_DOC_MIMES.includes(mime)) throw new AppError("FILE_TYPE_NOT_ALLOWED");
+
+  // Cheap check before touching the disk; the transaction checks again under the lock.
+  const [current] = await requireDb().select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
+  if (!current) throw new AppError("NOT_FOUND");
+  if (!isEditable(current.status)) throw new AppError("NOT_ALLOWED", `status ${current.status}`);
+
+  const fileId = uuidv7();
+  // Built only from server values (session user id + new id) — never from the upload.
+  const relative = `mechanic-docs/${actor.userId}/${fileId}.${EXTENSION[mime]}`;
+  await saveFile(relative, bytes);
+
+  try {
+    const { id, oldPath } = await withTxRetry(() =>
+      requireDb().transaction(async (tx) => {
+        await lockOwnEditable(tx, actor);
+        await tx.insert(files).values({ id: fileId, ownerId: actor.userId, kind: "mechanic_doc", path: relative, mime, sizeBytes: bytes.byteLength });
+        const [existing] = await tx
+          .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
+          .from(mechanicDocuments)
+          .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
+          .where(and(eq(mechanicDocuments.mechanicId, actor.userId), eq(mechanicDocuments.docType, type)));
+        if (!existing) {
+          const docId = uuidv7();
+          await tx.insert(mechanicDocuments).values({ id: docId, mechanicId: actor.userId, docType: type, fileId });
+          return { id: docId, oldPath: null };
+        }
+        await tx.update(mechanicDocuments).set({ fileId, status: "pending", reviewNote: null }).where(eq(mechanicDocuments.id, existing.id));
+        await tx.delete(files).where(eq(files.id, existing.fileId));
+        return { id: existing.id, oldPath: existing.path };
+      }),
+    );
+    if (oldPath) await removeStoredFile(oldPath).catch(() => {});
+    return { id, fileId };
+  } catch (error) {
+    await removeStoredFile(relative).catch(() => {});
+    throw error;
+  }
+}
+
+/** Removes the optional certificate (required documents are replaced, not removed). */
+export async function removeMechanicDocument(actor: Actor, docType: unknown): Promise<void> {
+  requireMechanic(actor);
+  const type = parse(documentTypeInput, docType);
+  if (type !== "certificate") throw new AppError("NOT_ALLOWED");
+
+  const path = await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      await lockOwnEditable(tx, actor);
+      const [doc] = await tx
+        .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
+        .from(mechanicDocuments)
+        .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
+        .where(and(eq(mechanicDocuments.mechanicId, actor.userId), eq(mechanicDocuments.docType, type)));
+      if (!doc) return null;
+      await tx.delete(mechanicDocuments).where(eq(mechanicDocuments.id, doc.id));
+      await tx.delete(files).where(eq(files.id, doc.fileId));
+      return doc.path;
+    }),
+  );
+  if (path) await removeStoredFile(path).catch(() => {});
+}
+
+/** draft / rejected → pending_review, once everything required is there. */
+export async function submitMechanicApplication(actor: Actor): Promise<void> {
+  requireMechanic(actor);
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const locked = await lockMechanic(tx, actor.userId);
+      if (!locked) throw new AppError("NOT_FOUND");
+      if (!isEditable(locked.status)) throw new AppError("INVALID_TRANSITION", `from ${locked.status}`);
+
+      const [row] = await tx
+        .select({ fullName: profiles.fullName, experienceYears: mechanics.experienceYears, baseCity: mechanics.baseCity, languages: mechanics.languages })
+        .from(mechanics)
+        .innerJoin(profiles, eq(profiles.id, mechanics.id))
+        .where(eq(mechanics.id, actor.userId));
+      const [skills] = await tx.select({ n: count() }).from(mechanicSkills).where(eq(mechanicSkills.mechanicId, actor.userId));
+      const documents = await tx
+        .select({ docType: mechanicDocuments.docType, status: mechanicDocuments.status })
+        .from(mechanicDocuments)
+        .where(eq(mechanicDocuments.mechanicId, actor.userId));
+      const missing = applicationMissing({
+        fullName: row!.fullName,
+        experienceYears: row!.experienceYears,
+        baseCity: row!.baseCity,
+        languages: row!.languages,
+        idKind: locked.idKind,
+        skillCount: skills?.n ?? 0,
+        documents,
+      });
+      if (missing.length) throw new AppError("APPLICATION_INCOMPLETE", missing.join(","));
+
+      await tx.update(mechanics).set({ status: "pending_review", rejectionReason: null }).where(eq(mechanics.id, actor.userId));
+      // Admin notification after commit arrives with notifications (Phase 6).
+    }),
+  );
+}
+
+// ── Staff ─────────────────────────────────────────────────────────────────────
+
+/** Approve, or reject with a reason (and optionally which documents must be uploaded again). */
+export async function reviewMechanic(actor: Actor, mechanicId: string, input: ReviewMechanicInput, { now = new Date() } = {}): Promise<MechanicStatus> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const data = parse(reviewMechanicInput, input);
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const locked = await lockMechanic(tx, mechanicId);
+      if (!locked) throw new AppError("NOT_FOUND");
+      if (locked.status !== "pending_review") throw new AppError("INVALID_TRANSITION", `from ${locked.status}`);
+
+      const status: MechanicStatus = data.approve ? "approved" : "rejected";
+      await tx
+        .update(mechanics)
+        .set({ status, rejectionReason: data.approve ? null : data.reason!, reviewedBy: actor.userId, reviewedAt: now })
+        .where(eq(mechanics.id, mechanicId));
+
+      const redo: DocumentType[] = data.approve ? [] : (data.rejectDocs ?? []);
+      await tx.update(mechanicDocuments).set({ status: "accepted", reviewNote: null }).where(eq(mechanicDocuments.mechanicId, mechanicId));
+      if (redo.length) {
+        await tx
+          .update(mechanicDocuments)
+          .set({ status: "rejected", reviewNote: data.reason! })
+          .where(and(eq(mechanicDocuments.mechanicId, mechanicId), inArray(mechanicDocuments.docType, redo)));
+      }
+
+      await writeAudit(tx, actor, {
+        action: data.approve ? "mechanic.approve" : "mechanic.reject",
+        targetTable: "mechanics",
+        targetId: mechanicId,
+        payload: data.approve ? { reason: data.reason ?? null } : { reason: data.reason, rejectDocs: redo },
+      });
+      // The mechanic is notified after commit once notifications exist (Phase 6).
+      return status;
+    }),
+  );
+}
+
+/** Suspend an approved partner (goes offline) or reinstate a suspended one. */
+export async function setMechanicStatus(actor: Actor, mechanicId: string, status: unknown, reason?: string | null): Promise<void> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const data = parse(setMechanicStatusInput, { status, ...(reason ? { reason } : {}) });
+
+  await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const locked = await lockMechanic(tx, mechanicId);
+      if (!locked) throw new AppError("NOT_FOUND");
+      const from = locked.status;
+      const ok = (data.status === "suspended" && from === "approved") || (data.status === "approved" && from === "suspended");
+      if (!ok) throw new AppError("INVALID_TRANSITION", `${from} → ${data.status}`);
+
+      await tx
+        .update(mechanics)
+        .set(data.status === "suspended" ? { status: "suspended", isOnline: false } : { status: "approved" })
+        .where(eq(mechanics.id, mechanicId));
+      await writeAudit(tx, actor, {
+        action: data.status === "suspended" ? "mechanic.suspend" : "mechanic.reinstate",
+        targetTable: "mechanics",
+        targetId: mechanicId,
+        payload: { from, reason: data.reason ?? null },
+      });
+    }),
+  );
+}

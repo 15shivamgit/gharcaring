@@ -32,6 +32,8 @@ export const errorCodes = [
   "CONSENT_REQUIRED",
   "NOT_A_CUSTOMER",
   "ASSISTED_LIMIT_REACHED",
+  // Mechanic onboarding (P3-T01)
+  "APPLICATION_INCOMPLETE",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

@@ -1,8 +1,9 @@
 import "server-only";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { mechanicSkills, mechanics, profiles, serviceCategories, type Mechanic } from "@/lib/db/schema";
-import type { MechanicStatus } from "@/lib/db/schema/enums";
+import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, type Mechanic } from "@/lib/db/schema";
+import type { DocumentStatus, DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
+import { applicationMissing, type MissingItem } from "@/lib/mechanics/application";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 
@@ -103,4 +104,48 @@ export async function listMechanicsForAdmin(
 ): Promise<MechanicWithSkills[]> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   return withProfile(status ? eq(mechanics.status, status) : undefined);
+}
+
+export type MechanicDocumentView = {
+  docType: DocumentType;
+  /** Read through `/api/files/{id}` (owner + staff only, `private, no-store`). */
+  fileId: string;
+  status: DocumentStatus;
+  reviewNote: string | null;
+  updatedAt: Date;
+};
+
+/** A mechanic's documents — the mechanic themself, or staff. */
+export async function listMechanicDocuments(actor: Actor, mechanicId: string): Promise<MechanicDocumentView[]> {
+  if (actor.userId !== mechanicId && !isAdmin(actor)) throw new AppError("FORBIDDEN");
+  return requireDb()
+    .select({
+      docType: mechanicDocuments.docType,
+      fileId: mechanicDocuments.fileId,
+      status: mechanicDocuments.status,
+      reviewNote: mechanicDocuments.reviewNote,
+      updatedAt: mechanicDocuments.updatedAt,
+    })
+    .from(mechanicDocuments)
+    .where(eq(mechanicDocuments.mechanicId, mechanicId))
+    .orderBy(asc(mechanicDocuments.docType));
+}
+
+export type OwnApplication = MechanicWithSkills & { documents: MechanicDocumentView[]; missing: MissingItem[] };
+
+/** The signed-in mechanic's application: profile, skills, documents and what is still missing (P3-T01). */
+export async function getOwnApplication(actor: Actor): Promise<OwnApplication> {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+  const mechanic = await getOwnMechanic(actor);
+  const documents = await listMechanicDocuments(actor, actor.userId);
+  const missing = applicationMissing({
+    fullName: mechanic.fullName,
+    experienceYears: mechanic.experienceYears,
+    baseCity: mechanic.baseCity,
+    languages: mechanic.languages,
+    idKind: mechanic.idKind,
+    skillCount: mechanic.skills.length,
+    documents,
+  });
+  return { ...mechanic, documents, missing };
 }

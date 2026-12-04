@@ -17,6 +17,17 @@ export type MechanicStatus = (typeof mechanicStatuses)[number];
 export const employmentTypes = ["in_house", "partner"] as const;
 export type EmploymentType = (typeof employmentTypes)[number];
 
+// Mechanic documents (P3-T01, ADR-017)
+export const documentTypes = ["id_front", "id_back", "selfie", "certificate"] as const;
+export type DocumentType = (typeof documentTypes)[number];
+
+export const documentStatuses = ["pending", "accepted", "rejected"] as const;
+export type DocumentStatus = (typeof documentStatuses)[number];
+
+/** Which government ID the id_front/id_back photos show. Never a full Aadhaar number. */
+export const idKinds = ["masked_aadhaar", "voter_id", "driving_licence", "pan"] as const;
+export type IdKind = (typeof idKinds)[number];
+
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [
   "pending",

@@ -656,6 +656,7 @@
     "CONSENT_REQUIRED": "Read the consent script and tick \"Consent taken verbally\".",
     "NOT_A_CUSTOMER": "This number can't get a customer booking. Use the customer's own number.",
     "ASSISTED_LIMIT_REACHED": "You have made 50 phone bookings today, the daily limit. Ask another admin.",
+    "APPLICATION_INCOMPLETE": "Some details are still missing. Complete the marked steps, then submit.",
     "LIMIT_REACHED": "This customer already has the most saved addresses. Pick one of them."
   },
   "bookings": {
