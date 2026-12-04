@@ -97,6 +97,8 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | preferred_locale | ENUM('en','hi') default 'en' | ADR-009 |
 | consent_version | varchar(20) | Privacy notice version the user accepted |
 | consent_at | datetime(3) | |
+| verbal_consent_at | datetime(3) null | Assisted booking (P2-T14, 06 §11): consent read out on the call and ticked by staff. The customer still accepts the privacy notice (`consent_at`) at their first app login |
+| verbal_consent_by | char(36) null → profiles (on delete set null) | The admin who recorded it |
 | deleted_at | datetime(3) | Soft delete → anonymisation job |
 
 ### `addresses`
@@ -337,7 +339,7 @@ Public pages read the support contact, late-cancel fee and warranty days through
 Insert only via the `/api/events` route (server, validated against the allow-list, rate-limited). Admin read. Retention 180 days.
 
 ### `admin_audit_log`
-`id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
+`id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `booking.create` (assisted booking, P2-T14; payload: `source`, `customerId`, `newCustomer`, `newAddress`), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
 
 ### `complaints` (Phase 8)
 `id`, `booking_id`, `raised_by`, `category`, `description`, `status complaint_status` (`open` | `in_progress` | `resolved`), `resolution_note`, `resolved_by`, timestamps.
@@ -400,7 +402,7 @@ Common rules for every function:
 | `submitMechanicApplication()` | mechanic | Status `draft`; required documents uploaded | mechanic | draft → pending_review; admin notification after commit |
 | `reviewMechanic(mechanicId, approve, reason)` | admin (`partner.approve`) | Status `pending_review` | mechanic | `status`, `rejection_reason`, `reviewed_by/at`, document statuses, audit; notify after commit |
 | `setMechanicStatus(mechanicId, status, reason)` | admin (`partner.suspend`) | Valid transition (suspend/reinstate) | mechanic | `status` (suspend → `is_online` = false), audit |
-| `adminCreateBooking(customerPhone, customerName, address, categoryId, date, slot, issue, source)` | admin (`booking.create_assisted`) | Same as `createBooking` | `booking_code_counters` row | Find or create the customer's Better Auth `user` (`phone_number_verified` = true) + `profiles` row, then the booking as in `createBooking` with `source`/`created_by` — all in one transaction (FR-D-13). Audit |
+| `adminCreateBooking(input)` — `lib/services/assisted-booking.ts`; input = phone, fullName, verbalConsent, saved `addressId` or `newAddress`, categoryId, date, slot, issues, note, source (`phone`/`whatsapp`/`walk_in`), clientRequestId | admin (`booking.create_assisted`) | Same slot/address/category/area rules as `createBooking` (shared `insertBookingTx`). New number: name + verbal consent required. Technician/staff/deleted numbers → `NOT_A_CUSTOMER`. No customer 5-a-day limit; 50 per admin per IST day (`ASSISTED_LIMIT_REACHED`) | admin profile (cap), customer profile, `booking_code_counters` row | Find or create the customer's Better Auth `user` (`phone_number_verified` = true) + `profiles` row (role customer, `verbal_consent_at/by`), optional new address, then the booking with `source`/`created_by` = admin, event actor `admin` — all in one transaction (FR-D-13). Audit `booking.create` |
 | `adminUpsertMechanicProfile(mechanicId, …)` | admin (`partner.onboard_assisted`) | — | mechanic | Profile, skills, documents (FR-D-14), `onboarded_by`, audit |
 | `requestWarrantyRevisit(parentBookingId, issueNote)` | customer | Owner; within the warranty days of `completed_at`; no open re-visit | parent booking | New `pending` booking with `parent_booking_id`, `is_warranty_revisit`, fee 0, awaiting admin approval; event |
 | `reviewWarrantyRevisit(bookingId, approve, reason)` | admin (`booking.assign`) | Pending re-visit | booking | Approve → dispatch (same mechanic offered first); reject → cancelled with reason. Event + audit |

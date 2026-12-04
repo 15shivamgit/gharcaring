@@ -315,7 +315,7 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 
 ---
 
-### [ ] P2-T14 · Assisted (phone / WhatsApp) booking by admin · `M`
+### [x] P2-T14 · Assisted (phone / WhatsApp) booking by admin · `M`
 **Steps:**
 - Migration: `booking_source` enum + `bookings.source`, `created_by`; service `adminCreateBooking` (audit-logged, 50/admin/day cap).
 - Server action (admin only): find a customer by phone, or create the Better Auth user (phone marked verified, no password) + profile name + verbal-consent record, in one transaction.
@@ -323,10 +323,21 @@ All in `lib/services/bookings.ts`, each in one transaction (`SELECT … FOR UPDA
 - After creating: show the booking code and a "Send SMS" status (the SMS itself comes in P6-T10).
 
 **Done when:**
-- [ ] Ops can create a booking for a new phone number in < 2 min; the customer can later log in with that phone and see it; `test:db` for the service
-- [ ] Bookings list shows a source filter/column
+- [x] Ops can create a booking for a new phone number in < 2 min; the customer can later log in with that phone and see it; `test:db` for the service
+- [x] Bookings list shows a source filter/column
 
 **Depends on:** P2-T10 · **Refs:** FR-D-13, ADR-019, 06-module-booking §11
+
+> **Done (2026-12-04):** details in 06 §11 "As built".
+> - **Migration `0007_verbal_consent`:** `profiles.verbal_consent_at` and `verbal_consent_by`. `bookings.source` and `created_by` already existed.
+> - **Service:** `adminCreateBooking` (`lib/services/assisted-booking.ts`). The app's booking insert was moved into the shared `insertBookingTx`, so both paths apply the same rules.
+> - **Actions:** `lookupCallerAction` and `createAssistedBookingAction` (`lib/actions/admin-bookings.ts`).
+> - **Page:** `/admin/bookings/new`, reached from a "New booking" button on the bookings list. The list also gained a Source filter.
+> - **New error codes:** `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`.
+> - **Tests:**
+>   - `tests/db/140-assisted-booking.test.ts` (11 tests): phone normalising; new customer, user and consent records; reuse of a saved address; an app customer's name and consent kept; the 5-a-day limit skipped; another customer's address refused; a half-made account completed; technician/staff refused; idempotency; staff only; the 50-a-day cap; the source filter.
+>   - `tests/e2e/admin-assisted-booking.spec.ts`: the admin books for a new WhatsApp caller (the test checks it takes under 2 minutes), then finds the booking with the source filter. The same number then shows as an existing customer. The customer logs in with OTP, sees the name prefilled, accepts the privacy notice, and finds the booking in My bookings.
+> - **Not in this task:** the SMS (P6-T10) and the map pin for new addresses (Phase 4).
 
 ---
 

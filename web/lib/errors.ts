@@ -27,6 +27,11 @@ export const errorCodes = [
   "MECHANIC_NO_SKILL",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
+  // Assisted booking (P2-T14)
+  "NAME_REQUIRED",
+  "CONSENT_REQUIRED",
+  "NOT_A_CUSTOMER",
+  "ASSISTED_LIMIT_REACHED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

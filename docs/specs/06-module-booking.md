@@ -158,7 +158,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -179,6 +179,16 @@ Customer calls/WhatsApps support
   - Estimate approval: the admin calls the customer and approves on their behalf (audit-logged, §6).
 - **Consent:** the admin reads a short consent script on the call ("Hum aapka naam, number aur address booking ke liye save karenge…"). The admin ticks "Consent taken verbally"; this is stored with the admin id and time.
 - Assisted bookings skip the customer's 5-per-day limit, but are capped at 50 per admin per day (abuse guard).
+- **As built (P2-T14):**
+  - Service `adminCreateBooking` (`lib/services/assisted-booking.ts`), one transaction: lock the admin's profile and count today's (IST) non-app bookings they created → find the caller's `user` by phone, or create `user` (phone verified, placeholder email, no password) + `profiles` (role customer, name, `verbal_consent_at/by`) → saved or new address (a first address becomes the default) → the same checks and insert as an app booking (`insertBookingTx` in `lib/services/bookings.ts`) → audit `booking.create`.
+  - Existing callers: a missing name, consent or role is filled in; a name already on file is kept. A technician, staff or deleted account gets `NOT_A_CUSTOMER`.
+  - The `created` event has actor `admin` and payload `{code, source}`; `bookings.created_by` is the admin.
+  - Lookup: `findCallerByPhone` (`lib/data/admin-customers.ts`) returns name, role, whether bookable, whether consent is on file, addresses, booking count and the last 5 bookings.
+  - UI: `/admin/bookings/new` (`components/admin/assisted-booking-form.tsx`). Steps that are missing are marked in red. A double click sends the same `clientRequestId`, so it returns the same booking.
+  - After creating, the page shows the booking code and an SMS status. The SMS itself is not sent yet (P6-T10); staff read the code out on the call.
+  - The map pin for a new address comes in Phase 4.
+  - The customer's first app login goes to the profile step: the name is prefilled, they accept the privacy notice (`consent_at`), and the booking is already in My bookings.
+  - The staff bookings list has a Source filter (`?source=`) next to the existing Source column.
 
 ## 12. Warranty re-visit — FR-C-25
 

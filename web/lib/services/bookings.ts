@@ -15,7 +15,7 @@ import {
   serviceCategories,
   type AddressSnapshot,
 } from "@/lib/db/schema";
-import type { ActorType, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { ActorType, BookingSource, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { getSetting } from "@/lib/data/settings";
@@ -61,7 +61,7 @@ function newOtp(): string {
 }
 
 /** Serializes one customer's booking writes, so the daily limit and idempotency hold under races. */
-async function lockCustomer(tx: Tx, userId: string) {
+export async function lockCustomer(tx: Tx, userId: string) {
   const [row] = await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("update");
   if (!row) throw new AppError("NOT_FOUND");
 }
@@ -95,86 +95,127 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
         }
       }
 
-      const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
-      if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
-
       const [address] = await tx
         .select()
         .from(addresses)
         .where(and(eq(addresses.id, data.addressId), eq(addresses.userId, actor.userId), isNull(addresses.deletedAt)))
         .limit(1);
-      if (!address) throw new AppError("NOT_FOUND", "address");
 
-      const [category] = await tx
-        .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise })
-        .from(serviceCategories)
-        .where(and(eq(serviceCategories.id, data.categoryId), eq(serviceCategories.isActive, true)))
-        .limit(1);
-      if (!category) throw new AppError("NOT_FOUND", "category");
-
-      // Phase 4 replaces this with the map-pin check (isServiceable); for now the city must be live.
-      const [area] = await tx
-        .select({ id: serviceAreas.id })
-        .from(serviceAreas)
-        .where(and(eq(serviceAreas.city, address.city), eq(serviceAreas.isActive, true)))
-        .limit(1);
-      if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
-
-      const [today] = await tx
-        .select({ n: count() })
-        .from(bookings)
-        .where(
-          and(
-            eq(bookings.customerId, actor.userId),
-            eq(bookings.createdBy, actor.userId), // assisted bookings don't count (06 §11)
-            gte(bookings.createdAt, startOfDayIST(now)),
-          ),
-        );
-      if ((today?.n ?? 0) >= MAX_BOOKINGS_PER_DAY) throw new AppError("DAILY_LIMIT_REACHED");
-
-      const snapshot: AddressSnapshot = {
-        label: address.label,
-        line1: address.line1,
-        area: address.area,
-        landmark: address.landmark,
-        city: address.city,
-        pincode: address.pincode,
-      };
-      const id = uuidv7();
-      const code = await nextBookingCode(tx, now);
-      await tx.insert(bookings).values({
-        id,
-        code,
+      return insertBookingTx(tx, {
+        data,
+        address: address ?? null,
         customerId: actor.userId,
-        categoryId: category.id,
-        status: "pending",
-        addressSnapshot: snapshot,
-        lat: address.lat,
-        lng: address.lng,
-        scheduledDate: data.scheduledDate,
-        timeSlot: data.timeSlot,
-        issueTags: data.issueTags,
-        issueNote: data.issueNote,
-        inspectionFeePaise: category.fee,
-        totalDuePaise: category.fee,
-        clientRequestId: data.clientRequestId,
-        source: "app",
         createdBy: actor.userId,
-        flags: [],
-        createdAt: now, // same clock as the daily-limit and idempotency checks
+        source: "app",
+        actor: { type: "customer", id: actor.userId },
+        now,
+        enabled,
+        beforeInsert: async () => {
+          const [today] = await tx
+            .select({ n: count() })
+            .from(bookings)
+            .where(
+              and(
+                eq(bookings.customerId, actor.userId),
+                eq(bookings.createdBy, actor.userId), // assisted bookings don't count (06 §11)
+                gte(bookings.createdAt, startOfDayIST(now)),
+              ),
+            );
+          if ((today?.n ?? 0) >= MAX_BOOKINGS_PER_DAY) throw new AppError("DAILY_LIMIT_REACHED");
+        },
       });
-      await tx.insert(bookingOtps).values({ bookingId: id, otp: newOtp() });
-      await tx.insert(bookingEvents).values({
-        bookingId: id,
-        actorType: "customer",
-        actorId: actor.userId,
-        toStatus: "pending",
-        event: "created",
-        payload: { code },
-      });
-      return { id, code, duplicate: false };
     }),
   );
+}
+
+type BookingData = Pick<
+  z.output<typeof createBookingInput>,
+  "categoryId" | "scheduledDate" | "timeSlot" | "issueTags" | "issueNote" | "clientRequestId"
+>;
+
+/**
+ * The part of booking creation shared by the app (createBooking) and staff (adminCreateBooking,
+ * lib/services/admin-bookings.ts): slot rules, active service, live city, then the booking, its
+ * start OTP and the `created` event — inside the caller's transaction, after the caller has locked
+ * the customer. `beforeInsert` runs the caller's own limit check once the common checks pass.
+ */
+export async function insertBookingTx(
+  tx: Tx,
+  args: {
+    data: BookingData;
+    address: typeof addresses.$inferSelect | null;
+    customerId: string;
+    createdBy: string;
+    source: BookingSource;
+    actor: { type: ActorType; id: string };
+    now: Date;
+    enabled: readonly TimeSlot[];
+    beforeInsert?: () => Promise<void>;
+  },
+): Promise<CreatedBooking> {
+  const { data, address, now } = args;
+  const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled: args.enabled });
+  if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
+  if (!address || address.userId !== args.customerId || address.deletedAt) throw new AppError("NOT_FOUND", "address");
+
+  const [category] = await tx
+    .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise })
+    .from(serviceCategories)
+    .where(and(eq(serviceCategories.id, data.categoryId), eq(serviceCategories.isActive, true)))
+    .limit(1);
+  if (!category) throw new AppError("NOT_FOUND", "category");
+
+  // Phase 4 replaces this with the map-pin check (isServiceable); for now the city must be live.
+  const [area] = await tx
+    .select({ id: serviceAreas.id })
+    .from(serviceAreas)
+    .where(and(eq(serviceAreas.city, address.city), eq(serviceAreas.isActive, true)))
+    .limit(1);
+  if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
+
+  await args.beforeInsert?.();
+
+  const snapshot: AddressSnapshot = {
+    label: address.label,
+    line1: address.line1,
+    area: address.area,
+    landmark: address.landmark,
+    city: address.city,
+    pincode: address.pincode,
+  };
+  const id = uuidv7();
+  const code = await nextBookingCode(tx, now);
+  await tx.insert(bookings).values({
+    id,
+    code,
+    customerId: args.customerId,
+    categoryId: category.id,
+    status: "pending",
+    addressSnapshot: snapshot,
+    lat: address.lat,
+    lng: address.lng,
+    scheduledDate: data.scheduledDate,
+    timeSlot: data.timeSlot,
+    issueTags: data.issueTags,
+    issueNote: data.issueNote,
+    inspectionFeePaise: category.fee,
+    totalDuePaise: category.fee,
+    clientRequestId: data.clientRequestId,
+    source: args.source,
+    createdBy: args.createdBy,
+    flags: [],
+    createdAt: now, // same clock as the daily-limit and idempotency checks
+  });
+  await tx.insert(bookingOtps).values({ bookingId: id, otp: newOtp() });
+  await tx.insert(bookingEvents).values({
+    bookingId: id,
+    actorType: args.actor.type,
+    actorId: args.actor.id,
+    toStatus: "pending",
+    event: "created",
+    payload: args.source === "app" ? { code } : { code, source: args.source },
+  });
+  return { id, code, duplicate: false };
 }
 
 // ── cancelBooking ─────────────────────────────────────────────────────────────

@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { maskPhone } from "@/lib/auth/phone";
 import { listBookingCitiesForAdmin, listBookingsForAdmin, type AdminBookingFilters } from "@/lib/data/bookings";
 import { listAllCategories } from "@/lib/data/catalog";
-import { bookingStatuses, type BookingStatus } from "@/lib/db/schema/enums";
+import { bookingSources, bookingStatuses, type BookingSource, type BookingStatus } from "@/lib/db/schema/enums";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { StatusChip } from "@/components/shared/status-chip";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -30,10 +30,12 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
   const session = await requireRole("admin", locale);
   const status = one(query.status);
+  const source = one(query.source);
   const filters: AdminBookingFilters = {
     status: bookingStatuses.includes(status as BookingStatus) ? (status as BookingStatus) : undefined,
     city: one(query.city) || undefined,
     categoryId: one(query.service) || undefined,
+    source: bookingSources.includes(source as BookingSource) ? (source as BookingSource) : undefined,
     dateFrom: one(query.from) || undefined,
     dateTo: one(query.to) || undefined,
     q: one(query.q) || undefined,
@@ -49,7 +51,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
 
   const pageHref = (n: number) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({ status, city: filters.city, service: filters.categoryId, from: filters.dateFrom, to: filters.dateTo, q: filters.q })) {
+    for (const [key, value] of Object.entries({ status, city: filters.city, service: filters.categoryId, source: filters.source, from: filters.dateFrom, to: filters.dateTo, q: filters.q })) {
       if (value) params.set(key, value);
     }
     if (n > 1) params.set("page", String(n));
@@ -61,7 +63,13 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <h1 className="text-2xl font-bold">{b.title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{b.title}</h1>
+        <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+          <Plus aria-hidden="true" />
+          {b.newBooking}
+        </Link>
+      </div>
 
       <form method="get" action={base} aria-label={b.filtersLabel} className="grid gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
@@ -105,6 +113,17 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
           </select>
         </label>
         <label className="space-y-1 text-sm font-medium">
+          <span>{b.source}</span>
+          <select name="source" defaultValue={filters.source ?? ""} className={inputClass}>
+            <option value="">{b.any}</option>
+            {bookingSources.map((src) => (
+              <option key={src} value={src}>
+                {b.sources[src]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm font-medium">
           <span>{b.from}</span>
           <input type="date" name="from" defaultValue={filters.dateFrom} className={inputClass} />
         </label>
@@ -112,7 +131,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
           <span>{b.to}</span>
           <input type="date" name="to" defaultValue={filters.dateTo} className={inputClass} />
         </label>
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4 lg:justify-end">
+        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3 lg:justify-end">
           <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
             {b.clear}
           </Link>

@@ -62,7 +62,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   const owned = await db
     .select({ id: bookings.id })
     .from(bookings)
-    .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids)));
+    .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids), inArray(bookings.createdBy, ids)));
   const bookingIds = owned.map((b) => b.id);
   if (bookingIds.length) {
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));

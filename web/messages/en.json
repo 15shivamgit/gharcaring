@@ -258,7 +258,9 @@
       "override": "Override: {reason}",
       "reason": "Reason: {reason}",
       "movedTo": "to {when}",
-      "assignedTo": "→ {name}"
+      "assignedTo": "→ {name}",
+      "newBooking": "New booking",
+      "source": "Source"
     },
     "svc": {
       "title": "Services",
@@ -337,6 +339,55 @@
       "maxBelowMin": "Max must be at least the min.",
       "labelNeeded": "Write a label to feature this service.",
       "empty": "No services yet."
+    },
+    "nb": {
+      "title": "New booking (phone / WhatsApp)",
+      "back": "All bookings",
+      "stepCaller": "1. Caller",
+      "phone": "Customer's mobile number",
+      "phoneHint": "10 digits, e.g. 98765 43210",
+      "find": "Find",
+      "finding": "Finding…",
+      "invalidPhone": "Enter a valid 10-digit mobile number.",
+      "newCustomer": "New customer: no account with this number yet.",
+      "existing": "Existing customer",
+      "bookingsCount": "{n} bookings so far",
+      "recent": "Recent bookings",
+      "notBookable": "This number belongs to a technician or staff account, or a closed account. Use the customer's own number.",
+      "name": "Customer's full name",
+      "consentTitle": "Read this to the customer",
+      "consentScript": "\"Hum aapka naam, number aur address sirf booking aur service ke liye save karenge. Aap baad mein app mein apni jaankari dekh ya hata sakte hain. Kya aap sahmat hain?\"",
+      "consentLabel": "Consent taken verbally",
+      "stepAddress": "2. Address",
+      "newAddress": "New address",
+      "addressLabel": "Label",
+      "line1": "House / street",
+      "landmark": "Landmark (optional)",
+      "area": "Area / locality",
+      "city": "City",
+      "pincode": "PIN code",
+      "mapLater": "The map pin comes later (Phase 4); the landmark helps the technician.",
+      "stepService": "3. Service and problem",
+      "service": "Service",
+      "pickService": "Choose a service",
+      "issues": "Problem",
+      "note": "Note for the technician (optional)",
+      "stepWhen": "4. Date and time",
+      "stepSource": "5. How did they contact us?",
+      "sources": {
+        "phone": "Phone call",
+        "whatsapp": "WhatsApp",
+        "walk_in": "Walk-in"
+      },
+      "create": "Create booking",
+      "creating": "Creating…",
+      "missing": "Fill in the marked steps first.",
+      "doneTitle": "Booking {code} created",
+      "doneNew": "A customer account was created for {phone}. They can log in with this number any time to see the booking.",
+      "doneExisting": "Added to {phone}'s bookings.",
+      "smsStatus": "SMS to customer: not sent — SMS updates are switched on later (P6-T10). Tell them the booking code on the call.",
+      "open": "Open booking",
+      "another": "New booking"
     }
   },
   "offline": {
@@ -600,7 +651,12 @@
     "VALIDATION": "Please check what you entered.",
     "generic": "Something went wrong. Please try again.",
     "network": "No internet connection. Check your network and try again.",
-    "SLUG_TAKEN": "This web address is already used by another service."
+    "SLUG_TAKEN": "This web address is already used by another service.",
+    "NAME_REQUIRED": "Enter the customer's name.",
+    "CONSENT_REQUIRED": "Read the consent script and tick \"Consent taken verbally\".",
+    "NOT_A_CUSTOMER": "This number can't get a customer booking. Use the customer's own number.",
+    "ASSISTED_LIMIT_REACHED": "You have made 50 phone bookings today, the daily limit. Ask another admin.",
+    "LIMIT_REACHED": "This customer already has the most saved addresses. Pick one of them."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

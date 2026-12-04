@@ -13,7 +13,7 @@ import {
   serviceCategories,
   type BookingEvent,
 } from "@/lib/db/schema";
-import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingSource, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
@@ -269,6 +269,8 @@ export type AdminBookingFilters = {
   status?: BookingStatus;
   city?: string;
   categoryId?: string;
+  /** app | phone | whatsapp | walk_in (P2-T14). */
+  source?: BookingSource;
   /** Scheduled date range, YYYY-MM-DD (inclusive). */
   dateFrom?: string;
   dateTo?: string;
@@ -293,7 +295,7 @@ function searchFilter(q: string): SQL | undefined {
 /** Staff bookings table (P2-T10): filters, search, newest first, page-numbered with a total. */
 export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
-  const { status, city, categoryId, dateFrom, dateTo, q } = filters;
+  const { status, city, categoryId, source, dateFrom, dateTo, q } = filters;
   const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
   const page = Math.max(Math.floor(filters.page ?? 1), 1);
 
@@ -301,6 +303,7 @@ export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFi
   if (status) where.push(eq(bookings.status, status));
   if (city) where.push(eq(bookings.city, city));
   if (categoryId && UUID.test(categoryId)) where.push(eq(bookings.categoryId, categoryId));
+  if (source) where.push(eq(bookings.source, source));
   if (dateFrom && ISO_DAY.test(dateFrom)) where.push(gte(bookings.scheduledDate, dateFrom));
   if (dateTo && ISO_DAY.test(dateTo)) where.push(lte(bookings.scheduledDate, dateTo));
   const search = q?.trim() ? searchFilter(q) : undefined;

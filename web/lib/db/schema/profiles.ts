@@ -21,6 +21,10 @@ export const profiles = mysqlTable("profiles", {
   preferredLocale: mysqlEnum("preferred_locale", appLocales).notNull().default("en"),
   consentVersion: varchar("consent_version", { length: 20 }),
   consentAt: datetime("consent_at", { mode: "date", fsp: 3 }),
+  // Assisted booking (P2-T14, 06 §11): staff read the consent script on the call and ticked it.
+  // The customer still accepts the privacy notice in the app at first login (consent_at).
+  verbalConsentAt: datetime("verbal_consent_at", { mode: "date", fsp: 3 }),
+  verbalConsentBy: uuidColumn("verbal_consent_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
   deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
