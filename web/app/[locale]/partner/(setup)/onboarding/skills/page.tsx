@@ -15,7 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Registration step 2: skills, base city, travel radius (P3-T02). */
 export default async function OnboardingSkillsPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const [application, catalog, areas] = await Promise.all([editableApplication(locale), getCatalog(), listActiveAreas()]);
+  // Session first: it makes the page dynamic, so the build never runs the DB reads below.
+  const application = await editableApplication(locale);
+  const [catalog, areas] = await Promise.all([getCatalog(), listActiveAreas()]);
   return (
     <div className="space-y-6">
       <OnboardingHeader step="skills" backHref={`/${locale}/partner/onboarding/personal`} t={t.partner.onb} />
