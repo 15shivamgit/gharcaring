@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Camera, Loader2, Minus, Plus, UserRound } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -36,6 +37,7 @@ export function PersonalStep({
 }) {
   const id = useId();
   const router = useRouter();
+  const hydrated = useHydrated();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState(initial.fullName);
   const [years, setYears] = useState<number | null>(initial.experienceYears);
@@ -107,7 +109,8 @@ export function PersonalStep({
   const shown = photo?.url ?? (initial.selfieFileId ? `/api/files/${initial.selfieFileId}` : null);
 
   return (
-    <div className="space-y-7">
+    // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
       <section aria-labelledby={`${id}-photo`} className={cn("space-y-3 rounded-[var(--radius-lg)] border-2 bg-surface p-4", bad("selfie") ? "border-red-600" : "border-border")}>
         <h2 id={`${id}-photo`} className="text-lg font-semibold">
           {t.photoTitle}
@@ -188,6 +191,6 @@ export function PersonalStep({
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

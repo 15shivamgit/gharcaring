@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Check, Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -32,6 +33,7 @@ export function SkillsStep({
 }) {
   const id = useId();
   const router = useRouter();
+  const hydrated = useHydrated();
   const [picked, setPicked] = useState<string[]>(initial.categoryIds);
   const [city, setCity] = useState(initial.baseCity ?? (cities.length === 1 ? cities[0]! : ""));
   const [radius, setRadius] = useState(initial.serviceRadiusKm);
@@ -60,7 +62,8 @@ export function SkillsStep({
   }
 
   return (
-    <div className="space-y-7">
+    // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.skillsTitle}</legend>
         <p className="text-sm text-ink-muted">{t.skillsHelp}</p>
@@ -149,6 +152,6 @@ export function SkillsStep({
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

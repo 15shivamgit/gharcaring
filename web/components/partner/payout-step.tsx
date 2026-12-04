@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Landmark, Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -36,6 +37,7 @@ export function PayoutStep({
 }) {
   const id = useId();
   const router = useRouter();
+  const hydrated = useHydrated();
   const [method, setMethod] = useState<Method>(initial.bank ? "bank" : "upi");
   const [upi, setUpi] = useState(initial.upiId ?? "");
   const [editBank, setEditBank] = useState(!initial.bank);
@@ -80,7 +82,8 @@ export function PayoutStep({
   }
 
   return (
-    <div className="space-y-7">
+    // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.payoutTitle}</legend>
         <p className="text-sm text-ink-muted">{t.payoutHelp}</p>
@@ -187,7 +190,7 @@ export function PayoutStep({
           </Link>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

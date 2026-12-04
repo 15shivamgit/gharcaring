@@ -7,7 +7,7 @@ import { fmt } from "@/lib/i18n/format";
 import { getCatalog } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { ONBOARDING_STEPS, hasPayoutDetails, type OnboardingStep } from "@/lib/mechanics/application";
-import { editableApplication } from "@/lib/mechanics/onboarding-page";
+import { editableApplication } from "@/lib/mechanics/partner-routing";
 import { OnboardingHeader } from "@/components/partner/onboarding-header";
 import { SubmitApplication } from "@/components/partner/submit-application";
 

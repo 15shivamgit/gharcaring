@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { RoleGate } from "@/components/auth/role-gate";
+import { ApprovedPartnerGate } from "@/components/partner/approved-partner-gate";
 import { GateFallback } from "@/components/auth/gate-fallback";
 import { BottomNav } from "@/components/layout/bottom-nav";
 
-/** The working partner app: Home · Jobs · Earnings · Profile. */
+/** The working partner app: Home · Jobs · Earnings · Profile (approved partners, P3-T04). */
 export default async function PartnerAppLayout({ children }: { children: React.ReactNode }) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const base = `/${locale}/partner`;
@@ -23,11 +23,9 @@ export default async function PartnerAppLayout({ children }: { children: React.R
         />
       </div>
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-24 md:max-w-3xl md:pb-10">
-        {/* Pages render only for a fully onboarded mechanic (lib/auth/guards.ts). */}
+        {/* Approved partners only; others go to the wizard or the status screen (P3-T04). Pages check again. */}
         <Suspense fallback={<GateFallback />}>
-          <RoleGate role="mechanic" locale={locale}>
-            {children}
-          </RoleGate>
+          <ApprovedPartnerGate locale={locale}>{children}</ApprovedPartnerGate>
         </Suspense>
       </main>
     </>

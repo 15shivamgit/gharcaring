@@ -26,6 +26,8 @@ export const SETTINGS = {
     schema: z.object({ en: z.string().trim().min(1).max(200), hi: z.string().trim().min(1).max(200) }).strict(),
     default: { en: "Namaste GharCare! I need help with an appliance repair.", hi: "नमस्ते GharCare! मुझे उपकरण रिपेयर के लिए मदद चाहिए।" },
   },
+  // How long the partner status screen says an application review usually takes (P3-T04).
+  partner_review_days: { schema: z.number().int().min(1).max(14), default: 2 },
   slots_enabled: {
     schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
     default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],

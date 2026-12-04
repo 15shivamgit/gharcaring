@@ -3,7 +3,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { listActiveAreas } from "@/lib/data/areas";
-import { editableApplication } from "@/lib/mechanics/onboarding-page";
+import { editableApplication } from "@/lib/mechanics/partner-routing";
 import { OnboardingHeader } from "@/components/partner/onboarding-header";
 import { SkillsStep } from "@/components/partner/skills-step";
 

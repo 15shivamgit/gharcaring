@@ -56,6 +56,17 @@ export function isEditable(status: MechanicStatus): boolean {
   return EDITABLE_STATUSES.includes(status);
 }
 
+/**
+ * Where a mechanic belongs by application status (P3-T04, 08-screens §1.4): draft → the
+ * wizard; under review, rejected or suspended → the status screen; approved → partner home.
+ */
+export function partnerPath(status: MechanicStatus, locale: string): string {
+  const base = `/${locale}/partner`;
+  if (status === "approved") return base;
+  if (status === "draft") return `${base}/onboarding`;
+  return `${base}/status`;
+}
+
 /** Required document types for an ID kind: PAN has nothing on the back. */
 export function requiredDocuments(idKind: IdKind | null): DocumentType[] {
   return idKind === "pan" ? ["id_front", "selfie"] : ["id_front", "id_back", "selfie"];

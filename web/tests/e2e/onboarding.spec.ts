@@ -55,12 +55,13 @@ test.describe("onboarding (P1-T04)", () => {
     await loginWithTestOtp(page, randomTestNumber());
     await page.getByRole("button", { name: /I'm a technician/ }).click();
     await completeProfile(page, "Mohan Mistri");
-    await expect(page).toHaveURL(/\/en\/partner$/);
+    // A new technician's application is a draft, so the partner app opens registration (P3-T04).
+    await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
 
     await page.goto("/en/app");
-    await expect(page).toHaveURL(/\/en\/partner$/);
+    await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
     await page.goto("/en/admin");
-    await expect(page).toHaveURL(/\/en\/partner$/);
+    await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
   });
 
   test("logged-out visits to onboarding steps go to login", async ({ page }) => {

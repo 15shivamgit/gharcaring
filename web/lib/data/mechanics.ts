@@ -90,6 +90,14 @@ export async function getOwnMechanic(actor: Actor): Promise<MechanicWithSkills> 
   return row;
 }
 
+/** Just the signed-in mechanic's status, for routing (P3-T04). */
+export async function getOwnMechanicStatus(actor: Actor): Promise<MechanicStatus> {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+  const [row] = await requireDb().select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
+  if (!row) throw new AppError("NOT_FOUND");
+  return row.status;
+}
+
 export async function getMechanicForAdmin(actor: Actor, id: string): Promise<MechanicWithSkills> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   const [row] = await withProfile(eq(mechanics.id, id), 1);

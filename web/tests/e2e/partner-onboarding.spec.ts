@@ -28,9 +28,9 @@ async function testPhoto(page: Page): Promise<Buffer> {
   return Buffer.from(dataUrl.split(",")[1]!, "base64");
 }
 
+/** Opening the partner app with a draft application resumes registration (P3-T04 routing). */
 async function continueRegistration(page: Page) {
   await page.goto("/en/partner");
-  await page.getByRole("link", { name: "Continue registration" }).click();
 }
 
 test("registration steps 1–2 save as you go; leaving and returning resumes at the right step", async ({ page }) => {
@@ -39,10 +39,6 @@ test("registration steps 1–2 save as you go; leaving and returning resumes at 
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "Suresh Paswan");
-  await expect(page).toHaveURL(/\/en\/partner$/);
-  await expect(page.getByTestId("registration-cta")).toBeVisible();
-
-  await continueRegistration(page);
   await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
   await expect(page.getByText("Step 1 of 4")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "App navigation" })).toHaveCount(0); // no bottom nav in the wizard
@@ -54,6 +50,7 @@ test("registration steps 1–2 save as you go; leaving and returning resumes at 
   await expect(page.getByText("Please complete: Years of experience, Your selfie")).toBeVisible();
   await expect(page).toHaveURL(/\/personal$/);
 
+  await expect(page.getByRole("button", { name: "Take selfie" })).toBeEnabled();
   await page.getByTestId("selfie-input").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: await testPhoto(page) });
   await expect(page.getByTestId("selfie-preview")).toBeVisible();
   for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "More years" }).click();
@@ -134,6 +131,7 @@ async function throughSteps1and2(page: Page, phone: string): Promise<string> {
   await completeProfile(page, "Suresh Paswan");
   await page.goto("/en/partner/onboarding");
   await expect(page).toHaveURL(/\/personal$/); // the redirect finishes before the test photo is drawn
+  await expect(page.getByRole("button", { name: "Take selfie" })).toBeEnabled(); // hydrated: a file picked earlier would be lost
   await page.getByTestId("selfie-input").setInputFiles(await photo(page, "me.png"));
   await expect(page.getByTestId("selfie-preview")).toBeVisible();
   await page.getByRole("button", { name: "More years" }).click();
@@ -253,12 +251,12 @@ test("documents, payout and submit; switching ID removes its photos; files stay 
   await expect(page.getByRole("region", { name: "Payout" })).toContainText("UPI: ramesh.k@okaxis");
   expect((await payout())[0]).toEqual({ upi_id: "ramesh.k@okaxis", bank_account_number_last4: null, bank_ifsc: null });
 
-  // Submit → under review; the wizard is closed now.
+  // Submit → under review: the status screen; the wizard is closed now.
   await page.getByRole("button", { name: "Submit application" }).click();
-  await expect(page).toHaveURL(/\/en\/partner$/);
-  await expect(page.getByTestId("application-pending")).toContainText("Application submitted");
+  await expect(page).toHaveURL(/\/en\/partner\/status$/);
+  await expect(page.getByTestId("status-pending")).toBeVisible();
   const [status] = await queryDb<{ status: string }>("SELECT status FROM mechanics WHERE id = ?", [id]);
   expect(status!.status).toBe("pending_review");
   await page.goto("/en/partner/onboarding/documents");
-  await expect(page).toHaveURL(/\/en\/partner$/);
+  await expect(page).toHaveURL(/\/en\/partner\/status$/);
 });

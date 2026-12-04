@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { submitApplicationAction } from "@/lib/actions/partner-onboarding";
@@ -24,6 +25,7 @@ export function SubmitApplication({
   te: Messages["errors"];
 }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [problem, setProblem] = useState<string | null>(null);
   const [submitting, startSubmit] = useTransition();
 
@@ -45,7 +47,7 @@ export function SubmitApplication({
       <div className="mx-auto max-w-xl space-y-2 md:max-w-2xl">
         {missingText ? <FormMessage tone="error">{missingText}</FormMessage> : null}
         {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-        <Button variant="cta" block className="h-14 text-lg" onClick={submit} disabled={submitting || Boolean(missingText)} aria-busy={submitting}>
+        <Button variant="cta" block className="h-14 text-lg" onClick={submit} disabled={!hydrated || submitting || Boolean(missingText)} aria-busy={submitting}>
           {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {submitting ? t.submitting : resubmit ? t.resubmit : t.submit}
         </Button>

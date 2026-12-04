@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { AlertTriangle, Camera, CheckCircle2, ExternalLink, IdCard, ImageUp, Loader2, Trash2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -46,6 +47,7 @@ export function DocumentsStep({
 }) {
   const id = useId();
   const router = useRouter();
+  const hydrated = useHydrated();
   const [idKind, setIdKind] = useState<IdKind | null>(initial.idKind);
   const [docs, setDocs] = useState<Partial<Record<Slot, Doc>>>(initial.docs);
   const [previews, setPreviews] = useState<Partial<Record<Slot, Blob>>>({}); // just-uploaded photos, shown without a round trip
@@ -165,7 +167,8 @@ export function DocumentsStep({
   });
 
   return (
-    <div className="space-y-7">
+    // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.idKindTitle}</legend>
         <p className="text-sm text-ink-muted">{t.idKindHelp}</p>
@@ -262,7 +265,7 @@ export function DocumentsStep({
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

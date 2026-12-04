@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
 import { ProfileSettings } from "@/components/profile/profile-settings";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Partner profile basics (P1-T06 component). Skills, area, documents and payout come in Phase 2. */
 export default async function PartnerProfilePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const session = await requireRole("mechanic", locale);
+  const session = await requireApprovedPartner(locale);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.partner.profileTitle}</h1>

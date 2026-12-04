@@ -109,15 +109,37 @@
 
 ---
 
-### [ ] P3-T04 · Application status & partner routing · `S`
+### [x] P3-T04 · Application status & partner routing · `S`
 **Steps:**
 - `/partner/status`: Pending (what happens next, typical time), Rejected (reason + "Edit & resubmit"), Suspended (contact support).
 - The partner layout guard routes the mechanic by status: draft → onboarding; pending/rejected/suspended → status; approved → partner home.
 
 **Done when:**
-- [ ] Every status lands on the right screen
+- [x] Every status lands on the right screen
 
 **Depends on:** P3-T03 · **Refs:** FR-M-04, FR-M-05
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 08-screens §1.4: the routing rule and what the status screen shows.
+>   - 03-data-model: new setting `partner_review_days` (default 2).
+> - **Routing:** `partnerPath(status)` in `lib/mechanics/application.ts` decides where each status belongs. `lib/mechanics/partner-routing.ts` (renamed from `onboarding-page.ts`) has the three guards:
+>   - `requireApprovedPartner`: home, jobs, earnings, profile. Used in the `(app)` layout gate and again in each page, because a layout doesn't re-run when moving between tabs.
+>   - `editableApplication`: the wizard.
+>   - `statusScreenApplication`: the status screen.
+> - **New technicians:** they now go straight into registration after sign-up. The P3-T02/T03 "Continue registration" and "Application submitted" cards on partner home are gone.
+> - **`/partner/status`** (`(setup)` group, no bottom nav):
+>   - **Pending:** three "what happens next" steps and the usual time from `partner_review_days`.
+>   - **Rejected:** the staff message, the documents to add again, and **Edit & resubmit**, which resumes the wizard.
+>   - **Suspended:** no new jobs; contact support.
+>   - On every state: call/WhatsApp support (when the owner has set the number) and sign out.
+>   - The page refreshes when the app comes back to the foreground, so a decision made meanwhile shows. A refreshed approved partner goes home.
+> - **Tests:**
+>   - `tests/e2e/partner-status.spec.ts`: draft, pending, rejected, suspended and approved, each opened from home, tabs, wizard and status URLs. Also covers no bottom nav, the Hindi heading, the reason and redo list, and Edit & resubmit.
+>   - The onboarding and partner-onboarding specs follow the new routing.
+>   - `application.test.ts` (9 tests).
+> - **Fix for the P3-T03 CI failure:** a photo picked before the page finished loading its JavaScript was lost, so the selfie preview never appeared. The wizard steps and the submit button are now disabled until hydrated (`useHydrated`, as on the login form), and the e2e waits for that.
+> - **Not in this task:** the admin screens that approve or reject (P3-T05), and the approval push notification (Phase 6).
 
 ---
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { editableApplication } from "@/lib/mechanics/onboarding-page";
+import { editableApplication } from "@/lib/mechanics/partner-routing";
 import { OnboardingHeader } from "@/components/partner/onboarding-header";
 import { PayoutStep } from "@/components/partner/payout-step";
 

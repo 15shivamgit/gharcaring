@@ -180,9 +180,6 @@
         "id_front": "Front photo of your ID",
         "id_back": "Back photo of your ID"
       },
-      "homeCtaTitle": "Complete your registration",
-      "homeCtaBody": "Fill in your details to start getting repair jobs. It takes about 5 minutes.",
-      "homeCtaButton": "Continue registration",
       "reviewEyebrow": "Last step",
       "reviewTitle": "Check & submit",
       "idKindTitle": "Which ID will you upload?",
@@ -259,9 +256,28 @@
       "rejectedTitle": "Our team asked for changes",
       "submit": "Submit application",
       "resubmit": "Submit again",
-      "submitting": "Submitting…",
-      "pendingTitle": "Application submitted",
-      "pendingBody": "Our team is checking your details and documents. We will call you if anything is missing, and the result will show here."
+      "submitting": "Submitting…"
+    },
+    "status": {
+      "title": "Application status",
+      "pendingTitle": "We're checking your application",
+      "pendingBody": "Thank you for registering. Our team is checking your details and documents.",
+      "nextTitle": "What happens next",
+      "next1": "We match your selfie with your ID and check your documents.",
+      "next2": "We may call you to confirm a few details.",
+      "next3": "Once you're approved, you can go online and start getting repair jobs.",
+      "usualTimeOne": "This usually takes 1 working day.",
+      "usualTimeMany": "This usually takes up to {days} working days.",
+      "rejectedTitle": "Your application needs changes",
+      "rejectedBody": "Our team found something to fix. Make the changes and submit again.",
+      "reasonLabel": "Message from our team",
+      "redoTitle": "Please add these again:",
+      "editResubmit": "Edit & resubmit",
+      "suspendedTitle": "Your partner account is paused",
+      "suspendedBody": "You can't go online or get new jobs right now. Please contact our team to know more.",
+      "helpTitle": "Questions?",
+      "helpBody": "Call or WhatsApp our team.",
+      "whatsappMessage": "Namaste GharCare! I have a question about my partner application."
     }
   },
   "admin": {

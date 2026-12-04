@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationMissing, hasPayoutDetails, isEditable, requiredDocuments, resumeStep, stepNumber, type ApplicationState } from "./application";
+import { applicationMissing, hasPayoutDetails, isEditable, partnerPath, requiredDocuments, resumeStep, stepNumber, type ApplicationState } from "./application";
 import { mechanicProfileInput, reviewMechanicInput, setMechanicStatusInput } from "@/lib/validation/mechanic";
 
 const complete: ApplicationState = {
@@ -48,6 +48,14 @@ describe("applicationMissing (P3-T01)", () => {
     expect(hasPayoutDetails({ upiId: null, bankAccountNumberLast4: null })).toBe(false);
     expect(hasPayoutDetails({ upiId: "ramesh@okaxis", bankAccountNumberLast4: null })).toBe(true);
     expect(hasPayoutDetails({ upiId: null, bankAccountNumberLast4: "1234" })).toBe(true);
+  });
+
+  it("routes each status to its screen (P3-T04)", () => {
+    expect(partnerPath("draft", "hi")).toBe("/hi/partner/onboarding");
+    expect(partnerPath("pending_review", "en")).toBe("/en/partner/status");
+    expect(partnerPath("rejected", "en")).toBe("/en/partner/status");
+    expect(partnerPath("suspended", "en")).toBe("/en/partner/status");
+    expect(partnerPath("approved", "en")).toBe("/en/partner");
   });
 
   it("editable only as draft or rejected", () => {

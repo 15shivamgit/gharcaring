@@ -44,10 +44,12 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/app/profile` | Profile | Name, phone, language toggle, notifications toggle, help, privacy, sign out, delete account |
 
 ### 1.4 Partner app (`/partner`) — bottom nav: **Home · Jobs · Earnings · Profile**
+
+Routing by application status (P3-T04): `draft` → `/partner/onboarding` · `pending_review` / `rejected` / `suspended` → `/partner/status` · `approved` → `/partner`. Home, Jobs, Earnings and Profile open only for `approved`; the wizard only for `draft` / `rejected`; the status screen only for the three middle states.
 | Route | Screen | Key elements |
 |---|---|---|
 | `/partner/onboarding` | Registration wizard | 1 Personal → 2 Skills & area → 3 Documents → 4 Payout → Submit. One page per step (`/partner/onboarding/personal`, `…/skills`, `…/documents`, `…/payout`) and a final `…/review` (check everything, edit links, submit), no bottom nav, sticky "Save & continue". Each step saves the draft; `/partner/onboarding` opens the first step with something missing (else payout if none is saved, else review). Payout is optional ("Skip for now"). Only reachable while the application is `draft` or `rejected` |
-| `/partner/status` | Application status | Pending / Rejected (reason + edit) / Suspended |
+| `/partner/status` | Application status | No bottom nav. **Pending:** what happens next, the usual time (`partner_review_days`), call/WhatsApp support. **Rejected:** the reason, the documents to take again, **Edit & resubmit** (→ wizard). **Suspended:** no new jobs, contact support. Sign out on every state. Refreshes when the app comes back to the foreground |
 | `/partner` | Home | Big **Online/Offline** switch, today's summary (jobs, earnings), next job card, incoming offer modal (push + offer poll every ~10 s while open) |
 | `/partner/offer/[id]` | Offer (full-screen modal) | Service, area, distance, slot, fee, countdown ring, **Accept** / Reject |
 | `/partner/jobs` | Jobs | Today / Upcoming / Completed |
