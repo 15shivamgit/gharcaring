@@ -33,6 +33,9 @@ test("a booking run records the funnel; leaving the wizard records abandoned", a
 
   // Arrives from a WhatsApp link: the first page fixes the session's source.
   await page.goto("/en?utm_source=whatsapp");
+  // The source is saved once the page has hydrated (first page_view); on a slow CI runner that can
+  // be after the load event, so wait for it before moving on.
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("gc-src")), { timeout: 15_000 }).toBe("whatsapp");
   await customerWithAddress(page);
   const anonId = await anonIdOf(page);
 
