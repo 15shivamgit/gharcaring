@@ -71,16 +71,41 @@
 
 ---
 
-### [ ] P3-T03 · Onboarding — documents & payout, submit · `M`
+### [x] P3-T03 · Onboarding — documents & payout, submit · `M`
 **Steps:**
 - **Step 3:** ID front/back (**masked Aadhaar** — with a "How to download masked Aadhaar" help link — or Voter ID / Driving Licence / PAN; ADR-017) + optional certificate, using the camera (`<input capture="environment">`) or the gallery, with compression and retake. Shows upload status per document. **Never ask for or store a full Aadhaar number.**
 - **Step 4:** payout (UPI ID, or bank name + account + IFSC with format validation). Store only what ADR/data model allows.
 - Review & submit → `submitMechanicApplication`.
 
 **Done when:**
-- [ ] Files land in the private upload folder under the mechanic's id; other users get 403/404 from the file route (test)
+- [x] Files land in the private upload folder under the mechanic's id; other users get 403/404 from the file route (test)
 
 **Depends on:** P3-T02 · **Refs:** FR-M-02, FR-M-03, guides/05 §4
+
+> **Done (2026-12-04):**
+> - **Spec changes:**
+>   - 03-data-model: switching to another ID kind deletes the ID photos.
+>   - 08-screens §1.4: the review screen, and that payout is optional.
+>   - guides/05 §4: certificates are photos too, with no PDF upload.
+> - **Step 3 (`documents`):**
+>   - Choose the ID kind first (masked Aadhaar / Voter ID / Driving licence / PAN), as radio cards.
+>   - Masked Aadhaar shows a warning not to upload a full Aadhaar, and the steps to download a masked one from UIDAI.
+>   - No ID number is ever asked for.
+>   - Photo slots: ID front, ID back (not for PAN) and an optional certificate. Each slot has "Take photo" (`capture="environment"`) and "Choose from gallery".
+>   - The browser compresses each photo (≤ 400 KB) and uploads it at once. Each slot shows its own status (not added / uploading / uploaded / failed / rejected with the staff note) and can be retaken. The certificate can be removed.
+> - **Switching ID kind:** after a confirm, `updateMechanicProfile` deletes the old `id_front`/`id_back` rows and files. The choice shows at once and goes back if saving fails.
+> - **Step 4 (`payout`):** a UPI ID, or a bank account (name, number typed twice, IFSC), checked in the browser and again by the service.
+>   - The two methods replace each other.
+>   - A saved bank account is shown as "Account •••• 1234", because only the last 4 digits are kept until Phase 7.
+>   - "Skip for now" goes to review, since payout is not required to submit.
+> - **Review (`/partner/onboarding/review`):**
+>   - Every section with a tick when complete and an Edit link; the rejection reason when resubmitting.
+>   - "Submit application" calls `submitMechanicApplication`, then the partner home shows "Application submitted" until P3-T04 adds the status screen.
+> - **Resume:** `resumeStep` opens the first step with something missing; with nothing missing, payout if none is saved, else review.
+> - **Tests:**
+>   - `tests/e2e/partner-onboarding.spec.ts` covers ID choice, upload status, removing the certificate, the confirm-then-remove ID switch, payout validation and switching between methods, review, submit, and the wizard closing after submit.
+>   - The same spec checks file privacy: the path is under `mechanic-docs/<id>/`; the owner gets 200; anonymous users and another signed-in user get 404.
+>   - `tests/db/150` adds the ID-switch rule (12 tests). `application.test.ts` covers resume and payout (8 tests).
 
 ---
 

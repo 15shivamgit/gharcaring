@@ -46,7 +46,7 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 ### 1.4 Partner app (`/partner`) — bottom nav: **Home · Jobs · Earnings · Profile**
 | Route | Screen | Key elements |
 |---|---|---|
-| `/partner/onboarding` | Registration wizard | 1 Personal → 2 Skills & area → 3 Documents → 4 Payout → Submit. One page per step (`/partner/onboarding/personal`, `…/skills`, `…/documents`, `…/payout`), no bottom nav, sticky "Save & continue". Each step saves the draft; `/partner/onboarding` opens the first step with something missing. Only reachable while the application is `draft` or `rejected` |
+| `/partner/onboarding` | Registration wizard | 1 Personal → 2 Skills & area → 3 Documents → 4 Payout → Submit. One page per step (`/partner/onboarding/personal`, `…/skills`, `…/documents`, `…/payout`) and a final `…/review` (check everything, edit links, submit), no bottom nav, sticky "Save & continue". Each step saves the draft; `/partner/onboarding` opens the first step with something missing (else payout if none is saved, else review). Payout is optional ("Skip for now"). Only reachable while the application is `draft` or `rejected` |
 | `/partner/status` | Application status | Pending / Rejected (reason + edit) / Suspended |
 | `/partner` | Home | Big **Online/Offline** switch, today's summary (jobs, earnings), next job card, incoming offer modal (push + offer poll every ~10 s while open) |
 | `/partner/offer/[id]` | Offer (full-screen modal) | Service, area, distance, slot, fee, countdown ring, **Accept** / Reject |

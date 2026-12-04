@@ -1,10 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { completeProfile, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
 
+const photo = async (page: Page, name: string) => ({ name, mimeType: "image/png", buffer: await testPhoto(page) });
+
 /*
  * P3-T02: a new technician fills registration steps 1 (selfie, name, experience, languages)
  * and 2 (skills, city, radius). Each step is saved, so leaving and coming back resumes at the
  * first step with something missing.
+ * P3-T03: step 3 (ID kind + photos), step 4 (payout, optional), review & submit, and the
+ * uploaded files stay private.
  */
 
 async function testPhoto(page: Page): Promise<Buffer> {
@@ -121,4 +125,140 @@ test("Hindi wizard copy", async ({ page }, testInfo) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("आपके बारे में");
   await expect(page.getByText("स्टेप 1 / 4")).toBeVisible();
   await expect(page.getByRole("button", { name: "सेव करें और आगे बढ़ें" })).toBeVisible();
+});
+
+/** Steps 1–2 the quick way, ending on the documents step. Returns the mechanic id. */
+async function throughSteps1and2(page: Page, phone: string): Promise<string> {
+  await loginWithTestOtp(page, phone);
+  await page.getByRole("button", { name: /I'm a technician/ }).click();
+  await completeProfile(page, "Suresh Paswan");
+  await page.goto("/en/partner/onboarding");
+  await expect(page).toHaveURL(/\/personal$/); // the redirect finishes before the test photo is drawn
+  await page.getByTestId("selfie-input").setInputFiles(await photo(page, "me.png"));
+  await expect(page.getByTestId("selfie-preview")).toBeVisible();
+  await page.getByRole("button", { name: "More years" }).click();
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page).toHaveURL(/\/skills$/);
+  await page.getByRole("button", { name: /AC Repair/ }).click();
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page).toHaveURL(/\/documents$/);
+  const [row] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE phone = ?", [`+91${phone}`]);
+  return row!.id;
+}
+
+const idDocs = (mechanicId: string) =>
+  queryDb<{ doc_type: string; file_id: string; path: string }>(
+    "SELECT d.doc_type, d.file_id, f.path FROM mechanic_documents d JOIN files f ON f.id = d.file_id WHERE d.mechanic_id = ? AND d.doc_type <> 'selfie' ORDER BY d.doc_type",
+    [mechanicId],
+  );
+
+test("documents, payout and submit; switching ID removes its photos; files stay private", async ({ page, browser, request }) => {
+  test.slow();
+  const phone = randomTestNumber();
+  const id = await throughSteps1and2(page, phone);
+  await expect(page.getByText("Step 3 of 4")).toBeVisible();
+
+  // An ID kind comes first; masked Aadhaar shows the warning and how to get one.
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page.getByText("Please complete: Which ID you have")).toBeVisible();
+  await page.getByRole("radio", { name: /^Masked Aadhaar/ }).check();
+  await expect(page.getByTestId("aadhaar-warning")).toContainText("Do not upload your full Aadhaar");
+  await page.getByText("How to download masked Aadhaar").click();
+  await expect(page.getByRole("link", { name: /Open the UIDAI website/ })).toHaveAttribute("href", "https://myaadhaar.uidai.gov.in/");
+  await page.getByRole("radio", { name: /^Voter ID/ }).check(); // no photos yet → no question
+  await expect(page.getByTestId("aadhaar-warning")).toHaveCount(0);
+
+  // Each photo uploads on its own with a status; camera or gallery.
+  await page.getByTestId("doc-id_front-camera").setInputFiles(await photo(page, "front.png"));
+  await expect(page.getByTestId("doc-id_front-status")).toHaveText("Uploaded");
+  await expect(page.getByTestId("doc-id_front-preview")).toBeVisible();
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page.getByText("Please complete: Back photo of your ID")).toBeVisible();
+  await page.getByTestId("doc-id_back-gallery").setInputFiles(await photo(page, "back.png"));
+  await expect(page.getByTestId("doc-id_back-status")).toHaveText("Uploaded");
+  await page.getByTestId("doc-certificate-gallery").setInputFiles(await photo(page, "iti.png"));
+  await expect(page.getByTestId("doc-certificate-status")).toHaveText("Uploaded");
+  expect((await idDocs(id)).map((d) => d.doc_type)).toEqual(["id_front", "id_back", "certificate"]);
+  await page.getByRole("button", { name: "Remove: Skill certificate (optional)" }).click();
+  await expect(page.getByTestId("doc-certificate-status")).toHaveText("Not added yet");
+
+  // Switching to PAN asks first, then removes the Voter ID photos; PAN has no back side.
+  await page.getByRole("radio", { name: /^PAN card/ }).click(); // stays unchecked until confirmed
+  const ask = page.getByRole("group", { name: /Switch to PAN card\?/ });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("radio", { name: /^Voter ID/ })).toBeChecked();
+  await page.getByRole("radio", { name: /^PAN card/ }).click(); // stays unchecked until confirmed
+  await page.getByRole("button", { name: "Yes, switch" }).click();
+  await expect(page.getByText("ID photos removed. Please add photos of your PAN card.")).toBeVisible();
+  await expect(page.getByTestId("doc-id_back")).toHaveCount(0);
+  await expect(page.getByTestId("doc-id_front-status")).toHaveText("Not added yet");
+  await expect.poll(() => idDocs(id)).toEqual([]); // the switch shows at once; the save follows
+  await page.getByTestId("doc-id_front-camera").setInputFiles(await photo(page, "pan.png"));
+  await expect(page.getByTestId("doc-id_front-status")).toHaveText("Uploaded");
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page).toHaveURL(/\/en\/partner\/onboarding\/payout$/);
+  await expect(page.getByText("Step 4 of 4")).toBeVisible();
+
+  // The PAN photo is private: under the mechanic's folder, readable by them, 404 for anyone else.
+  const [pan] = await idDocs(id);
+  expect(pan!.path.startsWith(`mechanic-docs/${id}/`)).toBe(true);
+  expect((await page.request.get(`/api/files/${pan!.file_id}`)).status()).toBe(200);
+  expect((await request.get(`/api/files/${pan!.file_id}`)).status()).toBe(404);
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  await loginWithTestOtp(other, randomTestNumber());
+  expect((await other.request.get(`/api/files/${pan!.file_id}`)).status()).toBe(404);
+  await otherContext.close();
+
+  // Nothing missing and no payout yet → continuing lands on payout.
+  await continueRegistration(page);
+  await expect(page).toHaveURL(/\/payout$/);
+
+  // Payout: formats are checked; a bank account keeps only its last 4 digits.
+  await page.getByRole("textbox", { name: "UPI ID" }).fill("ramesh");
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page.getByText("Enter a UPI ID like name@bank.")).toBeVisible();
+  await page.getByRole("radio", { name: "Bank account" }).check();
+  await page.getByLabel("Account holder name").fill("Suresh Paswan");
+  await page.getByLabel("Account number", { exact: true }).fill("1234 5678 9012");
+  await page.getByLabel("Account number again").fill("123456789013");
+  await page.getByLabel("IFSC code").fill("sbin0001234");
+  await expect(page.getByLabel("IFSC code")).toHaveValue("SBIN0001234");
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page.getByText("The two account numbers don't match.")).toBeVisible();
+  await page.getByLabel("Account number again").fill("123456789012");
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page).toHaveURL(/\/en\/partner\/onboarding\/review$/);
+  const payout = () =>
+    queryDb<{ upi_id: string | null; bank_account_number_last4: string | null; bank_ifsc: string | null }>(
+      "SELECT upi_id, bank_account_number_last4, bank_ifsc FROM mechanics WHERE id = ?",
+      [id],
+    );
+  expect((await payout())[0]).toEqual({ upi_id: null, bank_account_number_last4: "9012", bank_ifsc: "SBIN0001234" });
+
+  // Review: everything entered, with edit links. Switch the payout to UPI from there.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check & submit");
+  await expect(page.getByRole("region", { name: "Skills & area" })).toContainText("AC Repair");
+  await expect(page.getByRole("region", { name: "Documents" })).toContainText("PAN card");
+  await expect(page.getByRole("region", { name: "Payout" })).toContainText("Account •••• 9012 · SBIN0001234");
+  await continueRegistration(page);
+  await expect(page).toHaveURL(/\/review$/);
+  await page.getByRole("link", { name: "Edit Payout" }).click();
+  await expect(page.getByTestId("bank-saved")).toContainText("•••• 9012");
+  await page.getByRole("radio", { name: "UPI ID" }).check();
+  await page.getByRole("textbox", { name: "UPI ID" }).fill("ramesh.k@okaxis");
+  await page.getByRole("button", { name: "Save & continue" }).click();
+  await expect(page).toHaveURL(/\/review$/);
+  await expect(page.getByRole("region", { name: "Payout" })).toContainText("UPI: ramesh.k@okaxis");
+  expect((await payout())[0]).toEqual({ upi_id: "ramesh.k@okaxis", bank_account_number_last4: null, bank_ifsc: null });
+
+  // Submit → under review; the wizard is closed now.
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page).toHaveURL(/\/en\/partner$/);
+  await expect(page.getByTestId("application-pending")).toContainText("Application submitted");
+  const [status] = await queryDb<{ status: string }>("SELECT status FROM mechanics WHERE id = ?", [id]);
+  expect(status!.status).toBe("pending_review");
+  await page.goto("/en/partner/onboarding/documents");
+  await expect(page).toHaveURL(/\/en\/partner$/);
 });

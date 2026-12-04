@@ -2,17 +2,18 @@ import Link from "next/link";
 import { ArrowLeft, Check } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
-import { ONBOARDING_STEPS, stepNumber, type OnboardingStep } from "@/lib/mechanics/application";
+import { ONBOARDING_STEPS, stepNumber, type WizardScreen } from "@/lib/mechanics/application";
 import { cn } from "@/lib/utils/cn";
 
 /**
  * "Join GharCare Partner · Step 2 of 4" with the four named steps (08-screens §1.4):
- * done steps are ticked, the current one is highlighted.
+ * done steps are ticked, the current one is highlighted. On the final review screen all four
+ * are done.
  */
-export function OnboardingHeader({ step, backHref, t }: { step: OnboardingStep; backHref?: string; t: Messages["partner"]["onb"] }) {
-  const current = stepNumber(step);
+export function OnboardingHeader({ step, backHref, t }: { step: WizardScreen; backHref?: string; t: Messages["partner"]["onb"] }) {
   const total = ONBOARDING_STEPS.length;
-  const label = fmt(t.stepOf, { step: current, total });
+  const current = step === "review" ? total + 1 : stepNumber(step);
+  const label = step === "review" ? t.reviewEyebrow : fmt(t.stepOf, { step: current, total });
   return (
     <header className="space-y-4">
       <div className="flex items-center gap-2">
@@ -23,7 +24,7 @@ export function OnboardingHeader({ step, backHref, t }: { step: OnboardingStep; 
         ) : null}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-muted">{label}</p>
-          <h1 className="text-2xl font-bold">{t.steps[step]}</h1>
+          <h1 className="text-2xl font-bold">{step === "review" ? t.reviewTitle : t.steps[step]}</h1>
         </div>
       </div>
       <ol className="grid grid-cols-4 gap-2" aria-label={t.title}>

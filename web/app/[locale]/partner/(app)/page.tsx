@@ -1,4 +1,4 @@
-import { ClipboardCheck, Wrench } from "lucide-react";
+import { ClipboardCheck, Hourglass, Wrench } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { requireRole } from "@/lib/auth/guards";
 import { getOwnMechanic } from "@/lib/data/mechanics";
@@ -25,6 +25,15 @@ export default async function PartnerHomePage() {
           <ButtonLink href={`/${locale}/partner/onboarding`} variant="cta" className="h-12">
             {t.partner.onb.homeCtaButton}
           </ButtonLink>
+        </section>
+      ) : mechanic.status === "pending_review" ? (
+        // P3-T04 moves this to the status screen.
+        <section className="space-y-2 rounded-[var(--radius-lg)] border-2 border-green-700 bg-green-50 p-5" data-testid="application-pending">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Hourglass aria-hidden="true" className="size-6 text-green-700" />
+            {t.partner.onb.pendingTitle}
+          </h2>
+          <p>{t.partner.onb.pendingBody}</p>
         </section>
       ) : (
         <EmptyState icon={Wrench} title={t.common.comingSoon} body={t.partner.homeBody} />

@@ -1,0 +1,55 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import type { Messages } from "@/lib/i18n/messages";
+import { submitApplicationAction } from "@/lib/actions/partner-onboarding";
+import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/auth/form-message";
+
+/** The review screen's sticky "Submit application" (P3-T03): draft / rejected → pending_review. */
+export function SubmitApplication({
+  locale,
+  missingText,
+  resubmit,
+  t,
+  te,
+}: {
+  locale: string;
+  /** "Please complete: …" when something required is missing; submitting is then disabled. */
+  missingText: string | null;
+  resubmit: boolean;
+  t: Messages["partner"]["onb"];
+  te: Messages["errors"];
+}) {
+  const router = useRouter();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [submitting, startSubmit] = useTransition();
+
+  function submit() {
+    setProblem(null);
+    startSubmit(async () => {
+      try {
+        const result = await submitApplicationAction(locale);
+        if (!result.ok) return setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
+        router.push(result.next);
+      } catch {
+        setProblem(navigator.onLine ? te.generic : te.network);
+      }
+    });
+  }
+
+  return (
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0">
+      <div className="mx-auto max-w-xl space-y-2 md:max-w-2xl">
+        {missingText ? <FormMessage tone="error">{missingText}</FormMessage> : null}
+        {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+        <Button variant="cta" block className="h-14 text-lg" onClick={submit} disabled={submitting || Boolean(missingText)} aria-busy={submitting}>
+          {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+          {submitting ? t.submitting : resubmit ? t.resubmit : t.submit}
+        </Button>
+      </div>
+    </div>
+  );
+}

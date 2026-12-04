@@ -68,7 +68,7 @@ export async function getBookingForViewer(session: Session, code: string) {
 - [ ] Webhooks and cron routes verify signatures/secrets (Razorpay HMAC, `CRON_SECRET` header) and are **idempotent**
 - [ ] Rate limits (stored in MySQL): OTP send/verify limits; `createBooking` ≤ 5/day/customer; `verifyStartOtp` ≤ 5 attempts; Ola autocomplete debounced
 - [ ] Admin accounts: **TOTP MFA required** for role `admin` (Better Auth two-factor plugin, enforced in `requireRole('admin')`) — Phase 8
-- [ ] File uploads: allow only image MIME types (+ PDF for certificates), ≤ 5 MB, re-encoded client-side, random filenames
+- [ ] File uploads: allow only image MIME types, re-encoded client-side, random filenames. The server checks the type from the bytes and the per-kind size limit in `lib/files/limits.ts` (avatar 100 KB, photos and partner documents 400 KB). Certificates are photographed too; PDF upload is not supported (P3-T03)
 - [ ] Sentry `beforeSend` removes phone numbers, addresses, OTPs and coordinates
 - [ ] Dependencies: Dependabot / `pnpm audit` weekly; no abandoned packages
 

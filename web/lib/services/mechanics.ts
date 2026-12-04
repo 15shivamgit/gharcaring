@@ -61,14 +61,17 @@ function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | 
 
 // ── The mechanic's own application ───────────────────────────────────────────
 
-/** Saves the given profile fields (one wizard step at a time). */
+/**
+ * Saves the given profile fields (one wizard step at a time). Switching to a different ID kind
+ * deletes the ID photos, which show the other ID (P3-T03); their files go after commit.
+ */
 export async function updateMechanicProfile(actor: Actor, input: unknown): Promise<void> {
   requireMechanic(actor);
   const data = parse(mechanicProfileInput, input);
 
-  await withTxRetry(() =>
+  const removedPaths = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockOwnEditable(tx, actor);
+      const locked = await lockOwnEditable(tx, actor);
       if (data.baseCity !== undefined) {
         const [area] = await tx
           .select({ city: serviceAreas.city })
@@ -94,9 +97,23 @@ export async function updateMechanicProfile(actor: Actor, input: unknown): Promi
       }
       if (Object.keys(patch).length) await tx.update(mechanics).set(patch).where(eq(mechanics.id, actor.userId));
       if (data.fullName !== undefined) await tx.update(profiles).set({ fullName: data.fullName }).where(eq(profiles.id, actor.userId));
+
+      if (data.idKind === undefined || locked.idKind === null || data.idKind === locked.idKind) return [];
+      const idPhotos = await tx
+        .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
+        .from(mechanicDocuments)
+        .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
+        .where(and(eq(mechanicDocuments.mechanicId, actor.userId), inArray(mechanicDocuments.docType, ID_PHOTOS)));
+      if (idPhotos.length === 0) return [];
+      await tx.delete(mechanicDocuments).where(inArray(mechanicDocuments.id, idPhotos.map((d) => d.id)));
+      await tx.delete(files).where(inArray(files.id, idPhotos.map((d) => d.fileId)));
+      return idPhotos.map((d) => d.path);
     }),
   );
+  for (const path of removedPaths) await removeStoredFile(path).catch(() => {});
 }
+
+const ID_PHOTOS: DocumentType[] = ["id_front", "id_back"];
 
 /** Replaces the mechanic's skills with 1–20 active services. */
 export async function setMechanicSkills(actor: Actor, categoryIds: unknown): Promise<void> {

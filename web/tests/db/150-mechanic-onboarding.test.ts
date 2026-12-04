@@ -22,7 +22,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
 import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
 
-// P3-T01: technician onboarding — own application edits (allow-list), documents, submit,
+// P3-T01/T03: technician onboarding — own application edits (allow-list), documents, submit,
 // staff review and suspend/reinstate with audit.
 
 const db = requireDb();
@@ -180,6 +180,36 @@ describe("documents", () => {
     await removeMechanicDocument(m, "certificate");
     expect((await docsOf(m.userId)).map((d) => d.docType)).toEqual(["selfie"]);
     expect(existsSync(absolutePath(file!.path))).toBe(false);
+  });
+
+  it("switching to another ID kind removes the ID photos (P3-T03); the same kind or a first choice keeps them", async () => {
+    const m = await newMechanic();
+    await uploadMechanicDocument(m, "id_front", fakeWebp(300, 1)); // uploaded before any kind was chosen
+    await updateMechanicProfile(m, { idKind: "voter_id" });
+    expect((await docsOf(m.userId)).map((d) => d.docType)).toEqual(["id_front"]);
+
+    await uploadMechanicDocument(m, "id_back", fakeWebp(300, 2));
+    await uploadMechanicDocument(m, "selfie", fakeWebp(300, 3));
+    await uploadMechanicDocument(m, "certificate", fakeWebp(300, 4));
+    await updateMechanicProfile(m, { idKind: "voter_id", experienceYears: 3 }); // unchanged kind
+    expect(await docsOf(m.userId)).toHaveLength(4);
+
+    const idPaths = (
+      await db
+        .select({ docType: mechanicDocuments.docType, path: files.path })
+        .from(mechanicDocuments)
+        .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
+        .where(eq(mechanicDocuments.mechanicId, m.userId))
+    )
+      .filter((d) => d.docType === "id_front" || d.docType === "id_back")
+      .map((d) => d.path);
+    expect(idPaths).toHaveLength(2);
+    await updateMechanicProfile(m, { idKind: "pan" });
+    expect((await docsOf(m.userId)).map((d) => d.docType).sort()).toEqual(["certificate", "selfie"]);
+    const left = await db.select({ id: files.id }).from(files).where(eq(files.ownerId, m.userId));
+    expect(left).toHaveLength(2);
+    for (const path of idPaths) expect(existsSync(absolutePath(path))).toBe(false);
+    expect((await getOwnApplication(m)).missing).toContain("id_front");
   });
 });
 

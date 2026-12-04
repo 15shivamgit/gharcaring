@@ -28,10 +28,21 @@ export const ONBOARDING_STEPS = [
 ] as const satisfies readonly { key: string; items: readonly MissingItem[] }[];
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]["key"];
 
-/** Where "continue registration" lands: the first step with something missing (else documents → payout come next). */
-export function firstIncompleteStep(missing: readonly MissingItem[]): OnboardingStep {
+/** A wizard screen: one of the four steps, or the final check-and-submit screen (P3-T03). */
+export type WizardScreen = OnboardingStep | "review";
+
+/**
+ * Where "continue registration" lands: the first step with something missing; with nothing
+ * missing, payout (optional) unless payout details are saved, then review & submit.
+ */
+export function resumeStep(missing: readonly MissingItem[], hasPayout: boolean): WizardScreen {
   const step = ONBOARDING_STEPS.find((s) => s.items.some((i) => missing.includes(i)));
-  return step?.key ?? "payout";
+  return step?.key ?? (hasPayout ? "review" : "payout");
+}
+
+/** Payout (FR-M-03) is optional to submit: a UPI ID or a bank account counts. */
+export function hasPayoutDetails(m: { upiId: string | null; bankAccountNumberLast4: string | null }): boolean {
+  return Boolean(m.upiId || m.bankAccountNumberLast4);
 }
 
 export function stepNumber(step: OnboardingStep): number {

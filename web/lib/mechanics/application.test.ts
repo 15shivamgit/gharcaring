@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationMissing, firstIncompleteStep, isEditable, requiredDocuments, stepNumber, type ApplicationState } from "./application";
+import { applicationMissing, hasPayoutDetails, isEditable, requiredDocuments, resumeStep, stepNumber, type ApplicationState } from "./application";
 import { mechanicProfileInput, reviewMechanicInput, setMechanicStatusInput } from "@/lib/validation/mechanic";
 
 const complete: ApplicationState = {
@@ -33,13 +33,21 @@ describe("applicationMissing (P3-T01)", () => {
     expect(applicationMissing({ ...complete, idKind: null })).toEqual(["idKind"]);
   });
 
-  it("resumes at the first step with something missing", () => {
-    expect(firstIncompleteStep(["name", "skills"])).toBe("personal");
-    expect(firstIncompleteStep(["selfie"])).toBe("personal");
-    expect(firstIncompleteStep(["baseCity", "id_front"])).toBe("skills");
-    expect(firstIncompleteStep(["idKind"])).toBe("documents");
-    expect(firstIncompleteStep([])).toBe("payout");
+  it("resumes at the first step with something missing, then payout (unless saved), then review", () => {
+    expect(resumeStep(["name", "skills"], false)).toBe("personal");
+    expect(resumeStep(["selfie"], true)).toBe("personal");
+    expect(resumeStep(["baseCity", "id_front"], false)).toBe("skills");
+    expect(resumeStep(["idKind"], true)).toBe("documents");
+    expect(resumeStep(["id_back"], true)).toBe("documents");
+    expect(resumeStep([], false)).toBe("payout");
+    expect(resumeStep([], true)).toBe("review");
     expect(stepNumber("skills")).toBe(2);
+  });
+
+  it("payout details: a UPI ID or a bank account", () => {
+    expect(hasPayoutDetails({ upiId: null, bankAccountNumberLast4: null })).toBe(false);
+    expect(hasPayoutDetails({ upiId: "ramesh@okaxis", bankAccountNumberLast4: null })).toBe(true);
+    expect(hasPayoutDetails({ upiId: null, bankAccountNumberLast4: "1234" })).toBe(true);
   });
 
   it("editable only as draft or rejected", () => {
