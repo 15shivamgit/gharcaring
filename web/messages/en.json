@@ -122,7 +122,67 @@
     "jobsEmpty": "Your jobs will appear here.",
     "earningsTitle": "Earnings",
     "earningsEmpty": "Your earnings will appear here.",
-    "profileTitle": "Profile"
+    "profileTitle": "Profile",
+    "onb": {
+      "title": "Join GharCare Partner",
+      "stepOf": "Step {step} of {total}",
+      "steps": {
+        "personal": "About you",
+        "skills": "Skills & area",
+        "documents": "Documents",
+        "payout": "Payout"
+      },
+      "savedNote": "Your progress is saved after each step. You can come back any time.",
+      "photoTitle": "Your photo",
+      "photoHelp": "Take a clear selfie in good light, face straight. Customers see this photo, and we match it with your ID.",
+      "takePhoto": "Take selfie",
+      "retakePhoto": "Retake",
+      "preparingPhoto": "Preparing photo…",
+      "photoAlt": "Your photo",
+      "photoRejected": "Our team asked for a new photo: {note}",
+      "photoErrors": {
+        "type": "This file is not a photo. Please try again.",
+        "tooLarge": "This photo is too large. Please try another one."
+      },
+      "name": "Full name (as on your ID)",
+      "experience": "Years of repair experience",
+      "fewerYears": "Fewer years",
+      "moreYears": "More years",
+      "years": "{n} years",
+      "languages": "Languages you speak",
+      "languageNames": {
+        "hi": "Hindi",
+        "en": "English",
+        "mai": "Maithili",
+        "bho": "Bhojpuri",
+        "mag": "Magahi",
+        "ur": "Urdu"
+      },
+      "skillsTitle": "Which appliances can you repair?",
+      "skillsHelp": "Pick everything you can repair well. You get jobs only for these.",
+      "city": "Your base city",
+      "cityHelp": "Jobs come from around this city.",
+      "pickCity": "Choose a city",
+      "radius": "How far can you travel for a job?",
+      "radiusValue": "{km} km",
+      "continue": "Save & continue",
+      "saving": "Saving…",
+      "back": "Back",
+      "missingTitle": "Please complete:",
+      "missing": {
+        "name": "Your name",
+        "experience": "Years of experience",
+        "languages": "At least one language",
+        "selfie": "Your selfie",
+        "skills": "At least one appliance",
+        "baseCity": "Your city"
+      },
+      "docsSoonTitle": "Documents come next",
+      "docsSoonBody": "Your details so far are saved. The ID and payout steps open in the next update.",
+      "homeCtaTitle": "Complete your registration",
+      "homeCtaBody": "Fill in your details to start getting repair jobs. It takes about 5 minutes.",
+      "homeCtaButton": "Continue registration"
+    }
   },
   "admin": {
     "title": "Admin",

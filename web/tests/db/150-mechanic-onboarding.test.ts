@@ -186,7 +186,7 @@ describe("documents", () => {
 describe("submit", () => {
   it("lists what is missing; PAN needs no back photo; complete → pending_review, then frozen", async () => {
     const m = await newMechanic();
-    expect((await getOwnApplication(m)).missing).toEqual(["name", "experience", "baseCity", "languages", "skills", "idKind", "id_front", "id_back", "selfie"]);
+    expect((await getOwnApplication(m)).missing).toEqual(["name", "experience", "languages", "selfie", "skills", "baseCity", "idKind", "id_front", "id_back"]);
     await expect(submitMechanicApplication(m)).rejects.toSatisfy(
       (e) => e instanceof AppError && e.code === "APPLICATION_INCOMPLETE" && e.message.startsWith("name,experience"),
     );

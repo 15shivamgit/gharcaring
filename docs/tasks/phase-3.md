@@ -41,7 +41,7 @@
 
 ---
 
-### [ ] P3-T02 · Onboarding wizard — personal, skills & area · `M`
+### [x] P3-T02 · Onboarding wizard — personal, skills & area · `M`
 **Steps:**
 - `/partner/onboarding` (4-step progress):
   - **Step 1:** photo (selfie camera capture), name, experience years, languages.
@@ -50,9 +50,24 @@
 - Mobile-first, big controls, Hindi-first copy.
 
 **Done when:**
-- [ ] Leaving and returning resumes at the right step
+- [x] Leaving and returning resumes at the right step
 
 **Depends on:** P3-T01 · **Refs:** FR-M-01, 08-screens §1.4
+
+> **Done (2026-12-04):** 08-screens §1.4 now lists the step routes.
+> - **Route groups:** the partner pages moved into `app/[locale]/partner/(app)/` (bottom nav + role gate). The wizard lives in `(setup)/onboarding/` (role gate, no bottom nav). The shared `partner/layout.tsx` keeps only the top bar and metadata. URLs did not change.
+> - **Resume:** `/partner/onboarding` sends the mechanic to the first step with something missing (`firstIncompleteStep` in `lib/mechanics/application.ts`). Missing items are now listed in wizard order. Each step page sends a mechanic whose application is not `draft`/`rejected` back to `/partner` (`lib/mechanics/onboarding-page.ts`).
+> - **Step 1 (`personal`):** front-camera selfie (`capture="user"`), name, years of experience (− / + stepper, starts empty), language chips (Hindi pre-selected).
+>   - The browser compresses the selfie twice: a ≤ 400 KB copy saved as the private `selfie` document (for the ID match), and a small square copy saved as the public profile photo.
+>   - Going back shows the saved selfie through `/api/files/{id}`. If staff rejected it, the rejection note is shown.
+> - **Step 2 (`skills`):** service tiles (multi-select), base city (from active service areas; pre-selected when only one city is live), radius slider 3–20 km.
+> - **Saving:** "Save & continue" lists anything missing and saves nothing until it is complete. Server actions in `lib/actions/partner-onboarding.ts` call the P3-T01 services, so all rules stay in one place.
+> - **Partner home:** a "Complete your registration" card links to the wizard while the application is editable. P3-T04 replaces it with status routing.
+> - **Step 3 (`documents`):** a placeholder page until P3-T03, so the progress bar and resume already point to it.
+> - **Tests:**
+>   - `tests/e2e/partner-onboarding.spec.ts`: both steps on mobile and desktop, the DB rows, resume after each step, back links showing saved values, and Hindi copy.
+>   - `lib/mechanics/application.test.ts` (7 tests, including resume).
+>   - `tests/db/150` expects the new missing-item order.
 
 ---
 

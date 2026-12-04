@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationMissing, isEditable, requiredDocuments, type ApplicationState } from "./application";
+import { applicationMissing, firstIncompleteStep, isEditable, requiredDocuments, stepNumber, type ApplicationState } from "./application";
 import { mechanicProfileInput, reviewMechanicInput, setMechanicStatusInput } from "@/lib/validation/mechanic";
 
 const complete: ApplicationState = {
@@ -24,13 +24,22 @@ describe("applicationMissing (P3-T01)", () => {
   it("names every missing item in wizard order; a rejected document counts as missing", () => {
     expect(
       applicationMissing({ ...complete, fullName: " ", experienceYears: null, skillCount: 0, documents: [{ docType: "id_back", status: "rejected" }] }),
-    ).toEqual(["name", "experience", "skills", "id_front", "id_back", "selfie"]);
+    ).toEqual(["name", "experience", "selfie", "skills", "id_front", "id_back"]);
   });
 
   it("PAN needs no back photo; no ID kind yet asks for both sides", () => {
     expect(requiredDocuments("pan")).toEqual(["id_front", "selfie"]);
     expect(applicationMissing({ ...complete, idKind: "pan", documents: complete.documents.filter((d) => d.docType !== "id_back") })).toEqual([]);
     expect(applicationMissing({ ...complete, idKind: null })).toEqual(["idKind"]);
+  });
+
+  it("resumes at the first step with something missing", () => {
+    expect(firstIncompleteStep(["name", "skills"])).toBe("personal");
+    expect(firstIncompleteStep(["selfie"])).toBe("personal");
+    expect(firstIncompleteStep(["baseCity", "id_front"])).toBe("skills");
+    expect(firstIncompleteStep(["idKind"])).toBe("documents");
+    expect(firstIncompleteStep([])).toBe("payout");
+    expect(stepNumber("skills")).toBe(2);
   });
 
   it("editable only as draft or rejected", () => {
