@@ -67,7 +67,9 @@ async function bookingAt(status: BookingStatus) {
 
 const liveRow = async (id: string) => (await db.select().from(bookingLiveLocation).where(eq(bookingLiveLocation.bookingId, id)))[0];
 const lastKnown = async (id: string) => (await db.select().from(mechanicLocations).where(eq(mechanicLocations.mechanicId, id)))[0];
-const nothingShown = (status: BookingStatus) => ({ status, position: null, updatedAt: null });
+/** `serverTime`: when the server answered (P5-T06: the customer's card measures ages on its clock). */
+const SERVER_TIME = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
+const nothingShown = (status: BookingStatus) => ({ status, position: null, updatedAt: null, serverTime: SERVER_TIME });
 
 beforeAll(async () => {
   await seedCatalog(db);
@@ -96,7 +98,7 @@ describe("shareJourneyLocation / getJourneyLocation", () => {
     await startJourney(m, id, { now: T0 });
     expect(await getJourneyLocation(c, id)).toEqual(nothingShown("on_the_way")); // no point yet
     expect(await shareJourneyLocation(m, id, FIX, { now: T0 })).toEqual({ saved: true, status: "on_the_way" });
-    const seen = { status: "on_the_way", position: { lat: 25.41, lng: 86.12, heading: 90, speedKmh: 18, accuracyM: 12 }, updatedAt: T0.toISOString() };
+    const seen = { status: "on_the_way", position: { lat: 25.41, lng: 86.12, heading: 90, speedKmh: 18, accuracyM: 12 }, updatedAt: T0.toISOString(), serverTime: SERVER_TIME };
     expect(await getJourneyLocation(c, id)).toEqual(seen);
     expect(await getJourneyLocation(m, id)).toEqual(seen);
     expect(await getJourneyLocation(admin, id)).toEqual(seen);
@@ -141,7 +143,10 @@ describe("shareJourneyLocation / getJourneyLocation", () => {
         status: "on_the_way",
         position: { lat: 25.44, lng: 86.12, heading: null, speedKmh: null, accuracyM: null },
         updatedAt: at(40).toISOString(),
+        serverTime: SERVER_TIME,
       });
+      // The answer's time is the server's (a given clock in tests).
+      expect((await getJourneyLocation(c, id, { now: at(55) })).serverTime).toBe(at(55).toISOString());
       expect((await lastKnown(m.userId))!.lat).toBe(25.44); // 40 s after the last one
     } finally {
       await db.update(mechanics).set({ isOnline: false, onlineSince: null }).where(eq(mechanics.id, m.userId));

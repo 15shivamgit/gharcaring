@@ -1431,6 +1431,18 @@
     "mechanicPhoneHidden": "The technician's number is hidden once the booking is over.",
     "otpTitle": "Start code",
     "otpHelp": "Share this code with the technician when they arrive. Never share it on the phone.",
+    "live": {
+      "title": "Live tracking",
+      "eta": "~{minutes} min · {distance}",
+      "onTheWay": "Your technician is on the way",
+      "nearby": "Your technician is nearby",
+      "waiting": "Waiting for your technician's location…",
+      "lastUpdated": "Last updated {minutes} min ago",
+      "lost": "Location not available right now",
+      "call": "Call technician",
+      "arrived": "Your technician has arrived — share code {code}",
+      "arrivedNoCode": "Your technician has arrived"
+    },
     "cancelledFee": "Cancellation fee due: {fee}",
     "helpTitle": "Need help?",
     "helpBody": "Questions about this booking? Our team can help.",

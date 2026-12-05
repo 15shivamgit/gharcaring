@@ -6,6 +6,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { getBookingForCustomer } from "@/lib/data/bookings";
+import { getJourneyLocation } from "@/lib/data/tracking";
+import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
 import { buildTimeline } from "@/lib/bookings/timeline";
@@ -22,6 +24,7 @@ import { OtpDisplay } from "@/components/booking/otp-display";
 import { StartCodeMemory } from "@/components/booking/start-code-memory";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { JourneyLive } from "@/components/booking/journey-live";
 import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
@@ -47,7 +50,9 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
  * "finding…"), the start code from `assigned` until the job starts (P3-T11), the repair estimate
  * with Approve / Reject (P3-T09), what's left to pay or the payment receipt (P3-T10), timeline,
  * summary, photos, help, and Cancel / Reschedule when the rules allow them.
- * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08).
+ * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08). While the
+ * technician is on the way or has arrived, the live tracking card (P5-T06) polls the live location
+ * instead — its answer carries the status — so the page still makes one request every ~10 s.
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
@@ -57,7 +62,10 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("late_cancel_fee_paise"),
     getSetting("slots_enabled"),
   ]);
-  const help = await helpSheetProps(locale, booking.code);
+  const [help, live] = await Promise.all([
+    helpSheetProps(locale, booking.code),
+    isLiveStatus(booking.status) ? getJourneyLocation(session.actor, booking.id) : null,
+  ]);
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
   const tb = t.bookings;
@@ -75,7 +83,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
   return (
     <div className="space-y-5">
-      <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />
+      {live ? null : <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />}
       <Link
         href={`/${locale}/app/bookings`}
         className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
@@ -106,6 +114,21 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <StatusChip status={booking.status} label={t.status[booking.status]} />
         </span>
       </header>
+
+      {/* On the way / arrived: ETA, staleness, the arrival banner (07 §4); remounted per status. The map joins with the maps layer. */}
+      {live ? (
+        <JourneyLive
+          key={booking.status}
+          bookingId={booking.id}
+          initial={live}
+          home={booking.home}
+          journeyStartedAt={booking.journeyStartedAt?.toISOString() ?? null}
+          phone={booking.mechanicPhone}
+          startCode={booking.startOtp}
+          locale={locale}
+          t={tb.live}
+        />
+      ) : null}
 
       {!isFinal(booking.status) || booking.mechanic ? (
         <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />

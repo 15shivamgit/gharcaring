@@ -168,6 +168,43 @@
 
 **Depends on:** P5-T03, P5-T05 · **Refs:** FR-C-14, wireframe "Booking detail (on the way)"
 
+> **Card built without the map (2026-12-06) — the map and the "Done when" wait for the maps layer (P4-T02/T03, Ola key):**
+> - **Spec:**
+>   - 07 §2/§4: the GET answer carries `serverTime`. Ages are measured on the server's clock, so a wrong phone clock doesn't matter.
+>   - While live, the card's poll is the page's only one: the status poll is off, and a new status refreshes the page.
+>   - What shows with no point yet, with no home pin, and when the technician has arrived. Call only where the number may be shown.
+>   - Until the maps layer, every ETA is straight line × 1.4.
+>   - 08: the card on the booking detail.
+> - **Server:**
+>   - `getJourneyLocation` adds `serverTime` (given clock in tests). Its types moved to `lib/tracking/live.ts`, so the browser can use them.
+>   - `getBookingForCustomer` returns `home` (the booking's pin).
+>   - The page reads the live location while on the way or arrived, and then leaves out BookingStatusWatcher.
+> - **Rules** `lib/tracking/receiver.ts`:
+>   - `createLocationPoller`: polls at once and then every 10 s while visible; 30 s after 3 failures in a row; checks at once on return; stops on a non-live status, or on 401 / 404 (then refresh).
+>   - `addSample`: the speed samples, one per new point, the last 5 min.
+>   - `serverNow`, `minutesAgo`.
+>   - `liveView` → ended / arrived / waiting (Call after 60 s) / live / stale (> 60 s) / lost (> 5 min), with the ETA from `estimateEta`.
+>   - `fetchJourneyLocation`.
+> - **Clock** `lib/hooks/use-now.ts`: this device's time every 5 s; null in the server HTML and while hydrating, so both render the same.
+> - **Card** `components/booking/journey-live.tsx`, under the header and remounted per status:
+>   - On the way: "~12 min · 3.4 km", or "Your technician is nearby", or "Your technician is on the way" without a pin.
+>   - Staleness: "Last updated N min ago" / "Location not available right now" / "Waiting for your technician's location…", with **Call technician** (`tel:`).
+>   - Arrived: "Your technician has arrived — share code 4821".
+>   - en/hi `bookings.live` (i18n 1340).
+> - **Tests:**
+>   - Unit: `receiver.test.ts` (18) and `journey-live.test.tsx` (9). Coverage gate: the three new files join it, 11 files at 100%.
+>   - test:db 280: `serverTime`.
+>   - E2E `tests/e2e/customer-tracking.spec.ts` (phone, 2 tests):
+>     - (1) Two browsers. The technician starts ~2 km away → the customer sees "~10 min · 2.8 km" → 1 km on → "· 1.4 km" → arrived → the banner with the code, and no status poll while live → start code → the card goes and the status poll is back.
+>     - (2) No point → waiting + Call (`tel:`) → a 90 s old point → "Last updated 1 min ago" + the ETA → 6 min → not available (also in Hindi) → no pin → "Your technician is on the way".
+>   - `live-location.spec.ts` expects `serverTime`.
+> - **Checks:** lint, typecheck, unit 251 (`pnpm test:coverage`), test:db 254, i18n 1340, build without DB and build. E2E: customer-tracking 2, live-location, m2-job-loop, booking-status, customer-technician, my-bookings, partner-job, journey-tracker.
+> - **Still open:**
+>   - TrackingMap: home pin, bike marker turned by heading and gliding between points, fit bounds. Lazy-loaded above the card.
+>   - The Directions route, which brings the route ETA and the server-side call count.
+>   - The "Done when": smooth marker on a low-end phone, no memory leak after 30 min, the map chunk only on this screen.
+>   - All of these need the maps layer (P4-T02/T03) and the Ola key.
+
 ---
 
 ### [ ] P5-T07 · Admin live map · `M`
@@ -215,6 +252,7 @@
 >   - Coverage gate: `post.ts`, `replay.ts` and the simulator join it. 8 files at 100%.
 >   - Smoke e2e: `/en/dev/ui` and `/en/dev/gps-sim` are "not found" in the production build.
 > - **Checks:** lint, typecheck, unit 224 (`pnpm test:coverage`), test:db 254, i18n 1330, build without DB and build. E2E: smoke (both projects), journey-tracker, live-location.
+> - **Update (P5-T06):** `tests/e2e/customer-tracking.spec.ts` is the two-browser tracking test. It runs the technician's phone with `setGeolocation`, and the customer's card follows (distance, ETA, arrival). The marker check joins it with the map.
 > - **Still open (Done when):** the tracking e2e asserts that the customer's marker moves. The marker comes with the TrackingMap (P5-T06, needs the map layer P4-T02/T03 and the Ola key). The partner side of that test already exists: `journey-tracker.spec.ts` drives `setGeolocation` and checks the live row.
 
 ---

@@ -29,7 +29,7 @@ Each test file creates its own users/rows (or runs in a transaction that is roll
 3. **Admin assign** → customer sees the mechanic + OTP.
 4. **Full job loop** (two browser contexts: customer + mechanic): start journey → arrived → OTP → estimate → approve → complete.
 5. **Mechanic onboarding** → admin approves → mechanic can go online.
-6. **Live tracking** (Phase 5): the mechanic context with `setGeolocation` moves; the customer marker updates.
+6. **Live tracking** (Phase 5): the mechanic context with `setGeolocation` moves; the customer marker updates. Until the map exists, `tests/e2e/customer-tracking.spec.ts` checks the customer's card instead: distance and ETA follow the phone, the arrival banner shows the start code, and the card goes once the job starts. A second test covers an old point, no point, a very old one, and no pin.
 7. **Language toggle** persists across reloads.
 8. **Cancellation** rules (free before journey, fee after).
 9. **Auto-dispatch** (Phase 4, three contexts: customer + two online technicians at different distances): the booking is offered to the nearest one; Accept → the customer sees them assigned; Reject → the next nearest is asked. Until the map picker (P4-T04) the test pins the address in MySQL.

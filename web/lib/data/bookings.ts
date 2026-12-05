@@ -254,11 +254,12 @@ export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>["items
 /**
  * The customer's booking detail (P2-T07, P3-T09–T11): the booking, the technician's public card
  * and — only inside the NFR-S-05 window — their number, the start OTP (06 §5), the visible
- * estimate, the receipt, public events and photos.
+ * estimate, the receipt, public events and photos. `home`: the booking's pin, for the live
+ * tracking card (P5-T06; null for addresses saved without one).
  */
 export async function getBookingForCustomer(actor: Actor, id: string, { now = new Date() }: { now?: Date } = {}) {
   const [row] = await requireDb()
-    .select({ ...partyColumns, mechanicPhone: mechanicProfile.phone })
+    .select({ ...partyColumns, mechanicPhone: mechanicProfile.phone, lat: bookings.lat, lng: bookings.lng })
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
     .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
@@ -274,9 +275,10 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
         .limit(1)
     : [];
 
-  const { mechanicId, mechanicPhone, ...booking } = row;
+  const { mechanicId, mechanicPhone, lat, lng, ...booking } = row;
   return {
     ...booking,
+    home: lat !== null && lng !== null ? { lat, lng } : null,
     mechanic: mechanicId ? await getMechanicPublic(mechanicId) : null,
     mechanicPhone: mechanicId && mechanicPhone && phonesVisible(row.status, row.completedAt, now) ? mechanicPhone : null,
     startOtp: otpRow?.otp ?? null,

@@ -40,7 +40,7 @@ test("the assigned technician posts, the customer reads; anyone else signed in g
     let read = await customer.request.get(url);
     expect(read.status()).toBe(200);
     expect(read.headers()["cache-control"]).toContain("no-store");
-    expect(await read.json()).toEqual({ status: "pending", position: null, updatedAt: null });
+    expect(await read.json()).toEqual({ status: "pending", position: null, updatedAt: null, serverTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
     expect((await customer.request.get(missing)).status()).toBe(404);
 
     // The technician is assigned and sets off; their phone's point reaches the customer.
@@ -56,6 +56,7 @@ test("the assigned technician posts, the customer reads; anyone else signed in g
       status: "on_the_way",
       position: { lat: 25.41, lng: 86.12, heading: 90, speedKmh: 18, accuracyM: 12 },
       updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      serverTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     });
     expect((await page.request.get(url)).status()).toBe(200); // the technician too
 
@@ -69,7 +70,7 @@ test("the assigned technician posts, the customer reads; anyone else signed in g
     // The trip ends outside the services (as a bug would): the position is no longer shown,
     // and the daily purge (secret required) deletes the point.
     await queryDb("UPDATE bookings SET status = 'inspecting', started_at = UTC_TIMESTAMP(3) WHERE id = ?", [id]);
-    expect(await (await customer.request.get(url)).json()).toEqual({ status: "inspecting", position: null, updatedAt: null });
+    expect(await (await customer.request.get(url)).json()).toMatchObject({ status: "inspecting", position: null, updatedAt: null });
     expect((await request.get("/api/cron/purge-location-data")).status()).toBe(401);
     const purge = await request.get("/api/cron/purge-location-data", { headers: { "x-cron-secret": CRON_SECRET } });
     expect(purge.status()).toBe(200);

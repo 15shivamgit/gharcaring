@@ -13,7 +13,8 @@ export default defineConfig({
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next", "tests/e2e/**", "tests/db/**"],
     // `pnpm test:coverage`: code that must stay fully tested (07 §3–§5, §9: the live-location sender
-    // P5-T02, the partner app's journey card P5-T03, the ETA maths P5-T05, the GPS simulator P5-T08).
+    // P5-T02, the partner app's journey card P5-T03, the ETA maths P5-T05, the customer's live card
+    // P5-T06, the GPS simulator P5-T08).
     coverage: {
       provider: "v8",
       include: [
@@ -21,6 +22,9 @@ export default defineConfig({
         "lib/tracking/eta.ts",
         "lib/tracking/post.ts",
         "lib/tracking/replay.ts",
+        "lib/tracking/receiver.ts",
+        "lib/hooks/use-now.ts",
+        "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",
         "components/partner/journey-tracker.tsx",
         "lib/hooks/use-wake-lock.ts",
