@@ -6,17 +6,38 @@
 
 ---
 
-### [ ] P5-T01 · Live location storage & authorised endpoints · `S`
+### [x] P5-T01 · Live location storage & authorised endpoints · `S`
 **Steps:**
-- Migration `booking_live_location`: one row per active booking (`booking_id` PK, `lat`, `lng`, `heading`, `speed`, `accuracy`, `recorded_at`). Only the latest point is kept (upsert); the row is deleted when the booking leaves `on_the_way`/`arrived` (inside the transition service), so no history exists (ADR-007).
-- `POST /api/bookings/[id]/location` → service: only the assigned mechanic, only while the status is in (`on_the_way`, `arrived`); rate-limited (≥ 3 s apart).
-- `GET /api/bookings/[id]/location` → `lib/data`: the customer, assigned mechanic and admins only, same statuses; returns the latest point + `recorded_at`; `Cache-Control: no-store`.
+- Migration `booking_live_location`: one row per active booking (`booking_id` PK, `lat`, `lng`, `heading`, `speed_kmh`, `accuracy_m`, `updated_at` = server time). Only the latest point is kept (upsert); the row is deleted when the booking leaves `on_the_way`/`arrived` (inside the transition service: `verifyStartOtp`, `cancelBooking`), so no history exists (ADR-007). Daily `purge-location-data` cron as the safety net.
+- `POST /api/bookings/[id]/location` → `shareJourneyLocation`: only the assigned mechanic, only while the status is in (`on_the_way`, `arrived`); one point per 5 s per booking (03 §4, 07 §3); the fix also refreshes `mechanic_locations`.
+- `GET /api/bookings/[id]/location` → `lib/data` `getJourneyLocation`: the customer, assigned mechanic and admins only; the latest point + `updatedAt` only in those statuses, always the current status; `Cache-Control: no-store`. Anyone else → 404 (03 §5).
 - `test:db`: an unrelated user is denied; the customer can't POST; nobody can read after `inspecting`; the row is gone after the job moves on.
 
 **Done when:**
-- [ ] Tests pass; manual check: a random logged-in user gets 404 for another booking's location
+- [x] Tests pass; manual check: a random logged-in user gets 404 for another booking's location
 
 **Depends on:** P3-T07 · **Refs:** 07 §7, ADR-030 §6
+
+> **Done (2026-12-05):**
+> - **Specs:** 07 used `/api/track/{bookingId}`, but 03 and this task used `/api/bookings/{id}/location`. The second path wins, next to `/api/bookings/{id}/status`, and 07 §2, §3, §7, §8, §10 and 02 §6.3 now use it.
+>   - 07 §7 gained the status codes: 401; 404 for a booking you have no part in (the same as a missing one); 403 for a non-mechanic posting; 200 `{ saved: false, status }` once the status moves on.
+>   - The server stamps the time, so the payload has no `ts`. One point per 5 s (03 and 07 agreed; the task said 3 s).
+>   - 03: the `speed_kmh` column, services `shareJourneyLocation` and `purgeLiveLocations` (`updateMechanicLocation` no longer takes a booking), the access rule, the §5 route row, the `purge_location_data` cron row. Guide 07 cron list.
+> - **Migration** `0017_booking_live_location`: `booking_id` PK, `lat`, `lng`, `heading`, `speed_kmh`, `accuracy_m`, `updated_at` (server time). One row per trip, overwritten.
+> - **Service** `shareJourneyLocation` (lib/services/tracking.ts):
+>   - Only the assigned mechanic (a non-mechanic → `FORBIDDEN`, another mechanic → `NOT_FOUND`), only while `on_the_way` / `arrived`; otherwise `{ saved: false, status }`, so the app can stop.
+>   - Not saved: a fix worse than 100 m, or one within 5 s of the saved point. Speed comes in m/s and is kept in km/h.
+>   - It takes a shared lock on the booking, so a post can't write the point back after `verifyStartOtp` / `cancelBooking` deleted it. A saved point also refreshes `mechanic_locations` (its own 30 s and online rules).
+> - **Read** `getJourneyLocation` (lib/data/tracking.ts): the booking's customer, assigned mechanic or an admin; anyone else gets `NOT_FOUND`. Always the status; the position + `updatedAt` only while `on_the_way` / `arrived`.
+> - **Ends with the trip:** `verifyStartOtp` and `cancelBooking` (the only ways out of those two statuses) delete the row in their transaction. Safety net: `purgeLiveLocations`, run by the daily cron `/api/cron/purge-location-data` → `{ purged }`.
+> - **Route** `/api/bookings/[id]/location`: GET → `{ status, position, updatedAt }`; POST `{ lat, lng, heading, speed, accuracy }` → `{ saved, status }`. 401 / 404 / 403 / 400; 429 above 20 posts or 30 reads a minute; `private, no-store`.
+> - **Tests:**
+>   - DB `280-live-location` (6): who may send and read (customer, mechanic and admin read; others `NOT_FOUND`; customers and admins can't send); before the journey nothing is saved; the 5 s rule; poor accuracy; bad bodies; nullable fields; last-known refreshed at its own pace; shared while arrived; gone after the start code (nobody reads or writes after); gone after a customer or staff cancel; the purge.
+>   - Also in 280: a post racing the start code never leaves a point. Checked against a broken build: without the shared lock this test fails.
+>   - E2E `live-location.spec.ts` (desktop): 401 without a session; the customer sees nothing before the journey; the technician's post reaches the customer; a bad body → 400. The done-when check: a random signed-in customer gets **404** to read and 403 to post, and the booking's own customer can't post. After the trip no position is shown, and the purge cron (secret required) deletes the point.
+>   - E2E helpers: `customerWithAddress` and `approvedPartner` now take a test number no profile has yet (`unusedTestNumber`). The local DB keeps every earlier test user (1 300+), and signing in as one of them skipped the role choice, which made local runs fail now and then (CI starts empty).
+> - **Checks:** lint, typecheck, unit 161, i18n, DB 254/254, both builds. Related e2e (live location, M2 job loop, partner job and location, my bookings, auto-dispatch) all pass; two first-run failures were the test-number collision above, and both passed once it was fixed.
+> - **Owner:** `pnpm db:migrate` on staging / prod (0017). Hostinger cron `purge-location-data`, daily, with `CRON_SECRET`.
 
 ---
 

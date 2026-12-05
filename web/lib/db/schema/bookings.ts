@@ -10,6 +10,7 @@ import {
   json,
   mysqlEnum,
   mysqlTable,
+  smallint,
   text,
   tinyint,
   uniqueIndex,
@@ -247,6 +248,27 @@ export const bookingOffers = mysqlTable(
 );
 
 export type BookingOffer = typeof bookingOffers.$inferSelect;
+
+/**
+ * The mechanic's latest point while travelling to a booking (P5-T01, 07 §1, ADR-007): one row per
+ * booking in `on_the_way` / `arrived`, overwritten by each post, deleted when the booking leaves
+ * those states (`verifyStartOtp`, `cancelBooking`). No history.
+ */
+export const bookingLiveLocation = mysqlTable("booking_live_location", {
+  bookingId: uuidColumn("booking_id")
+    .primaryKey()
+    .references(() => bookings.id, { onDelete: "restrict" }),
+  lat: decimal("lat", { precision: 9, scale: 6, mode: "number" }).notNull(),
+  lng: decimal("lng", { precision: 9, scale: 6, mode: "number" }).notNull(),
+  // Degrees, 0–359.
+  heading: smallint("heading", { unsigned: true }),
+  speedKmh: smallint("speed_kmh", { unsigned: true }),
+  accuracyM: smallint("accuracy_m", { unsigned: true }),
+  // Server time of the saved point (a phone's clock can be wrong).
+  updatedAt: dt("updated_at").notNull(),
+});
+
+export type BookingLiveLocation = typeof bookingLiveLocation.$inferSelect;
 
 /** Money movements for a booking. v1: cash / UPI collected by the mechanic (`captured`). */
 export const payments = mysqlTable(

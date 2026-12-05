@@ -46,6 +46,17 @@ export async function queryDb<T>(sql: string, params: unknown[] = []): Promise<T
   }
 }
 
+/**
+ * A test number no profile has yet. A long-lived local database fills up with earlier runs' users
+ * (over a thousand), and signing in as one of them skips the role choice; CI starts empty.
+ */
+export async function unusedTestNumber(): Promise<string> {
+  for (;;) {
+    const phone = randomTestNumber();
+    if ((await queryDb("SELECT 1 FROM profiles WHERE phone = ?", [`+91${phone}`])).length === 0) return phone;
+  }
+}
+
 export async function bookingsOf(phone: string) {
   return queryDb<{ id: string; code: string; status: string; cancel_reason: string | null; cancellation_fee_paise: number }>(
     "SELECT b.id, b.code, b.status, b.cancel_reason, b.cancellation_fee_paise FROM bookings b JOIN profiles p ON p.id = b.customer_id WHERE p.phone = ? ORDER BY b.id",
@@ -55,7 +66,7 @@ export async function bookingsOf(phone: string) {
 
 /** New customer with one saved (default) address — i.e. a "returning customer". */
 export async function customerWithAddress(page: Page): Promise<string> {
-  const phone = randomTestNumber();
+  const phone = await unusedTestNumber();
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I need a service/ }).click();
   await completeProfile(page, "Ravi Kumar");
@@ -114,7 +125,7 @@ export async function pickPartnerLanguage(page: Page, locale: "en" | "hi" = "en"
 
 /** A partner approved directly in MySQL (P3-T05 has its own test); returns their user id. */
 export async function approvedPartner(page: Page, name = "Raju Sharma"): Promise<string> {
-  const phone = randomTestNumber();
+  const phone = await unusedTestNumber();
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, name);

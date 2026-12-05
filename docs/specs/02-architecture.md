@@ -42,8 +42,8 @@
   │  ┌──────────────────────────────────────────────┐    │  │  (MapLibre GL) │
   │  │ Next.js (Node.js app)                        │    │  └────────────────┘
   │  │ • Server Components · Server Actions         │    │
-  │  │ • Route handlers: /api/track/*, /api/files/*,│    │
-  │  │   /api/cron/*, /api/webhooks/razorpay        │    │
+  │  │ • Route handlers: /api/bookings/*,           │    │
+  │  │   /api/files/*, /api/cron/*, /api/webhooks/* │    │
   │  │ • Better Auth (phone OTP) ───────────────────┼────┼──► MSG91 (DLT SMS)
   │  │ • lib/data/*     permission checks           │    │
   │  │ • lib/services/* transactions, state machine ┼────┼──► Web Push (VAPID)
@@ -165,10 +165,10 @@ Details: `06-module-booking.md`.
 ### 6.3 Live tracking
 ```
 Partner app (on_the_way / arrived): watchPosition → filter → keep only the latest fix
-  → every ~10 s POST /api/track/{bookingId} {lat,lng,heading,acc,ts}
+  → every ~10 s POST /api/bookings/{id}/location {lat,lng,heading,speed,accuracy}
      → service checks: caller is the assigned mechanic, status is on_the_way/arrived
-     → upsert booking_live_location (one row per booking) · every 60 s also updates mechanic_locations
-Customer app: GET /api/track/{bookingId} every ~10 s while the tab is visible (paused when hidden)
+     → upsert booking_live_location (one row per booking) · also updates mechanic_locations (≤ every 30 s)
+Customer app: GET /api/bookings/{id}/location every ~10 s while the tab is visible (paused when hidden)
   → moves marker, recomputes ETA; the response also carries the booking status
 Access: only the booking's customer, the assigned mechanic, permitted staff (lib/data check)
 Job leaves arrived → booking_live_location row deleted
