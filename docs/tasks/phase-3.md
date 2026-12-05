@@ -315,16 +315,56 @@
 
 ---
 
-### [ ] P3-T09 · Estimate builder & customer approval · `M`
+### [x] P3-T09 · Estimate builder & customer approval · `M`
 **Steps:**
 - `/partner/jobs/[id]/estimate`: quick-pick items from the service's **rate card** (shows the usual range, ADR-020) + custom items, amount input (₹), live total, note, send.
 - An item above its rate-card max: a warning for the mechanic, "Above usual range" for the customer, and the booking flag `estimate_out_of_range` for admin.
 - Customer booking detail: estimate card (items, total, "inspection fee included") with **Approve** (green) / **Reject** (outline, optional reason). Both sides update via status polling (P2-T08, ~10 s).
+- Revise: while the customer hasn't answered, the mechanic can take the estimate back and send a new one (06 §2).
 
 **Done when:**
-- [ ] Reject → booking completes with the inspection fee only; approve → `in_repair`; totals match the server
+- [x] Reject → booking completes with the inspection fee only; approve → `in_repair`; totals match the server
 
 **Depends on:** P3-T08 · **Refs:** FR-M-12, FR-C-15, 06-module-booking §6
+
+> **Done (2026-12-05):**
+> - **Spec changes (08-screens):**
+>   - `/app/bookings/[id]`: what the estimate card shows, Approve / Reject, and that a superseded estimate is never shown.
+>   - `/partner/jobs/[id]/estimate`: the builder spelled out (quick picks, custom lines, whole rupees, limits, warning, note, prefill after Revise).
+>   - `/partner/jobs/[id]`: what `inspecting`, `estimate_sent` and `in_repair` show.
+> - **Builder (`/partner/jobs/[id]/estimate`, `components/partner/estimate-builder.tsx`):**
+>   - Only while `inspecting`; any other status goes back to the job. Another partner's job → not found.
+>   - Quick picks from the rate card (name in the partner's language, Part/Labour, usual range); a tap adds the line and puts the cursor in its price.
+>   - Custom lines: name + Part/Labour.
+>   - Whole-rupee prices; above the usual max → an amber warning.
+>   - Live repair total and total with the inspection fee; optional note; Send → back to the job.
+>   - After a revision the builder starts from the previous estimate's lines and note.
+>   - The server still recomputes the total and the "above range" marks from the rate card (P3-T07).
+> - **Partner job detail:**
+>   - `inspecting` → **Send estimate**.
+>   - `estimate_sent` → the estimate card + "waiting" + **Change estimate** (confirm sheet → takes it back → builder).
+>   - `in_repair` / `completed` → the estimate card stays as a record.
+> - **Customer booking detail:**
+>   - Estimate card: lines (rate-card names in the viewer's language), "Above usual range" tags, note, repair total + inspection fee = total to pay.
+>   - While `estimate_sent`: **Approve & start repair** (green) / **Don't repair** (outline → sheet with an optional reason and "you pay only the ₹X inspection fee").
+>   - After the answer the card shows Approved / Not approved; rejected → "only the ₹X inspection fee is due".
+>   - Both sides follow each other by the existing status polling.
+> - **Data and actions:**
+>   - `getBookingForCustomer` / `getBookingForMechanic` return the visible estimate: the newest one that wasn't superseded, lines labelled in both languages.
+>   - `getEstimateBuilder`: rate card + previous estimate, assigned mechanic only.
+>   - Actions: `submitEstimateAction`, `reviseEstimateAction` (partner), `respondEstimateAction` (customer).
+>   - The estimate limits moved to `lib/bookings/job-rules.ts`, so the builder doesn't pull zod into the browser.
+> - **Tests:**
+>   - DB `190-estimate-views`: nothing before sending; both parties see the pending estimate with labels; a superseded estimate is never shown; approved / rejected stay visible; builder data, prefill after revise, assigned mechanic only.
+>   - e2e `partner-estimate.spec.ts` (phone):
+>     - Approve path: empty and nameless lines are refused; a quick pick at ₹3,500 (above ₹3,000) warns; with a custom line the totals are ₹3,900 / ₹4,099; the customer sees the tag and ₹4,099 and approves; the partner's page reaches "In repair" by polling. DB: `in_repair`, total due ₹4,099, flag `estimate_out_of_range`.
+>     - Revise → prefilled builder → new price → the customer sees only the new estimate and rejects it with a reason → completed with ₹199 due. DB: the first estimate superseded, the second rejected with `responded_at`, the reason in the event.
+>     - Builder before `inspecting` → back to the job; Hindi; another partner → not found.
+> - **Found while testing:** a line with no name yet gave its price box and remove button the label "Item name", which read badly and clashed with the name box. They now say "new item".
+> - **Not in this task:**
+>   - Complete job / record payment (P3-T10).
+>   - The estimate on `/admin/bookings/[id]` (listed in 08-screens, not built yet; the `estimate_out_of_range` flag already shows there).
+>   - Notifications when an estimate is sent or answered (P6-T03).
 
 ---
 

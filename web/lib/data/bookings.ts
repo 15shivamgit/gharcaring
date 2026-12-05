@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { requireDb } from "@/lib/db/client";
 import {
@@ -7,13 +7,17 @@ import {
   bookingOtps,
   bookingPhotos,
   bookings,
+  estimates,
   mechanicSkills,
   mechanics,
   profiles,
   serviceCategories,
   type BookingEvent,
+  type EstimateItem,
+  type LocalizedText,
+  type RateCardItem,
 } from "@/lib/db/schema";
-import type { BookingSource, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingSource, BookingStatus, EstimateStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
@@ -122,6 +126,63 @@ async function photosFor(bookingId: string): Promise<BookingPhotoRef[]> {
     .orderBy(asc(bookingPhotos.createdAt));
 }
 
+// ── Estimates (P3-T09) ────────────────────────────────────────────────────────
+
+/** An estimate line as both parties see it; `label` = the rate-card name in both languages. */
+export type EstimateLine = EstimateItem & { label: LocalizedText | null };
+export type EstimateView = {
+  id: string;
+  status: EstimateStatus;
+  items: EstimateLine[];
+  totalPaise: number;
+  note: string | null;
+  respondedAt: Date | null;
+  createdAt: Date;
+};
+
+async function rateCardOf(categoryId: string): Promise<RateCardItem[]> {
+  const [row] = await requireDb()
+    .select({ rateCard: serviceCategories.rateCard })
+    .from(serviceCategories)
+    .where(eq(serviceCategories.id, categoryId))
+    .limit(1);
+  return row?.rateCard ?? [];
+}
+
+function withLabels(items: EstimateItem[], card: RateCardItem[]): EstimateLine[] {
+  const byKey = new Map(card.map((r) => [r.key, r]));
+  return items.map((item) => {
+    const rate = item.key ? byKey.get(item.key) : undefined;
+    return { ...item, label: rate ? { en: rate.en, hi: rate.hi } : null };
+  });
+}
+
+/**
+ * The estimate the booking parties see: the newest one that wasn't superseded by a revision
+ * (pending, approved, or rejected by the customer — `responded_at` set). uuidv7 ids sort by time.
+ */
+async function visibleEstimate(bookingId: string, categoryId: string): Promise<EstimateView | null> {
+  const [row] = await requireDb()
+    .select()
+    .from(estimates)
+    .where(and(eq(estimates.bookingId, bookingId), or(ne(estimates.status, "rejected"), isNotNull(estimates.respondedAt))))
+    .orderBy(desc(estimates.id))
+    .limit(1);
+  if (!row) return null;
+  return {
+    id: row.id,
+    status: row.status,
+    items: withLabels(row.items, await rateCardOf(categoryId)),
+    totalPaise: row.totalPaise,
+    note: row.note,
+    respondedAt: row.respondedAt,
+    createdAt: row.createdAt,
+  };
+}
+
+/** Booking statuses that can have an estimate to show. */
+const HAS_ESTIMATE: readonly BookingStatus[] = ["estimate_sent", "in_repair", "completed", "cancelled"];
+
 // ── Customer ──────────────────────────────────────────────────────────────────
 
 export const BOOKINGS_PAGE_SIZE = 20;
@@ -189,6 +250,7 @@ export async function getBookingForCustomer(actor: Actor, id: string) {
     ...booking,
     mechanic: mechanicId ? await getMechanicPublic(mechanicId) : null,
     startOtp: otpRow?.otp ?? null,
+    estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };
@@ -365,12 +427,43 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
     ...booking,
     customer: { fullName: customerName, phone: customerPhoneVisible(row.status, row.completedAt, now) ? customerPhone : null },
     startCodeTriesLeft: Math.max(0, MAX_OTP_ATTEMPTS - (otpAttempts ?? 0)),
+    estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };
 }
 
 export type MechanicBookingDetail = Awaited<ReturnType<typeof getBookingForMechanic>>;
+
+/**
+ * What the estimate builder needs (P3-T09): the job basics, the service's rate card, and — after
+ * a revision — the previous estimate's lines and note to start from. Assigned mechanic only.
+ */
+export async function getEstimateBuilder(actor: Actor, id: string) {
+  const [row] = await requireDb()
+    .select({
+      id: bookings.id,
+      code: bookings.code,
+      status: bookings.status,
+      inspectionFeePaise: bookings.inspectionFeePaise,
+      category: { id: serviceCategories.id, nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi, icon: serviceCategories.icon },
+      rateCard: serviceCategories.rateCard,
+    })
+    .from(bookings)
+    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .where(and(eq(bookings.id, id), eq(bookings.mechanicId, actor.userId)))
+    .limit(1);
+  if (!row) throw new AppError("NOT_FOUND");
+  const [previous] = await requireDb()
+    .select({ items: estimates.items, note: estimates.note })
+    .from(estimates)
+    .where(eq(estimates.bookingId, id))
+    .orderBy(desc(estimates.id))
+    .limit(1);
+  return { ...row, previous: previous ?? null };
+}
+
+export type EstimateBuilderData = Awaited<ReturnType<typeof getEstimateBuilder>>;
 
 // ── Staff ─────────────────────────────────────────────────────────────────────
 

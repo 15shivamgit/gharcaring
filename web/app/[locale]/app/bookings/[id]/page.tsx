@@ -20,6 +20,8 @@ import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { MechanicCard } from "@/components/booking/mechanic-card";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { EstimateCard } from "@/components/booking/estimate-card";
+import { EstimateResponse } from "@/components/booking/estimate-response";
 import { HelpSheet } from "@/components/support/help-sheet";
 import { helpSheetProps } from "@/lib/support/help-props";
 
@@ -41,8 +43,9 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
 const OTP_SHOWN = ["assigned", "on_the_way", "arrived"] as const;
 
 /**
- * Booking detail (P2-T07, FR-C-10/12/16/17): status, technician (or "finding…"), start code,
- * timeline, summary, photos, help, and Cancel / Reschedule when the rules allow them.
+ * Booking detail (P2-T07, FR-C-10/12/15/16/17): status, technician (or "finding…"), start code,
+ * the repair estimate with Approve / Reject (P3-T09), timeline, summary, photos, help, and
+ * Cancel / Reschedule when the rules allow them.
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
@@ -118,6 +121,20 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           </p>
           <p className="text-xs text-ink-muted">{tb.otpHelp}</p>
         </section>
+      ) : null}
+
+      {booking.estimate ? (
+        <div className="space-y-3">
+          <EstimateCard estimate={booking.estimate} inspectionFeePaise={booking.inspectionFeePaise} locale={locale} t={t.estimate} />
+          {booking.status === "estimate_sent" && booking.estimate.status === "pending" ? (
+            <EstimateResponse
+              estimateId={booking.estimate.id}
+              fee={formatINR(booking.inspectionFeePaise, locale)}
+              t={tb.estimate}
+              te={t.errors}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (

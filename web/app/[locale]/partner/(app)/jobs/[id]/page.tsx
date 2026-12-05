@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MapPin, Navigation, Phone, User } from "lucide-react";
+import { ArrowLeft, ClipboardList, MapPin, Navigation, Phone, User } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
@@ -17,12 +17,15 @@ import type { Actor } from "@/lib/auth/actor";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { buttonVariants } from "@/components/ui/button";
+import { ButtonLink } from "@/components/shared/button-link";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { StatusChip } from "@/components/shared/status-chip";
 import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { EstimateCard } from "@/components/booking/estimate-card";
 import { jobDay } from "@/components/partner/job-card";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
+import { ReviseEstimate } from "@/components/partner/revise-estimate";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -47,7 +50,7 @@ function navigateHref(job: MechanicBookingDetail): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
 }
 
-/** What the bar says when there is no step to take (the later steps' buttons come in P3-T09/T10). */
+/** What the bar says for the current status (the Complete button comes in P3-T10). */
 function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"]): string {
   switch (job.status) {
     case "inspecting":
@@ -63,8 +66,8 @@ function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["par
 }
 
 /**
- * Partner job detail (P3-T08, FR-M-09, 08-screens §1.4): who, where, what's wrong, photos and
- * progress, with ONE action at the bottom for the current step. Polls the status and refreshes
+ * Partner job detail (P3-T08/T09, FR-M-09, 08-screens §1.4): who, where, what's wrong, the
+ * estimate, photos and progress, with ONE action at the bottom for the current step. Polls the status and refreshes
  * when the customer (or staff) moves the job on.
  */
 export default async function PartnerJobPage({ params }: PageProps<"/[locale]/partner/jobs/[id]">) {
@@ -178,6 +181,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         ) : null}
       </dl>
 
+      {job.estimate ? <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} locale={locale} t={t.estimate} /> : null}
+
       {job.photos.length > 0 ? (
         <section className="space-y-2">
           <h2 className="font-semibold">{j.photos}</h2>
@@ -214,6 +219,20 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           t={j}
           te={t.errors}
         />
+      ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
+          <p className="text-center text-sm font-medium" data-testid="job-status-line">
+            {statusLine(job, locale, j)}
+          </p>
+          {job.status === "inspecting" ? (
+            <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
+              <ClipboardList aria-hidden="true" />
+              {j.sendEstimate}
+            </ButtonLink>
+          ) : (
+            <ReviseEstimate bookingId={job.id} locale={locale} t={j} te={t.errors} />
+          )}
+        </div>
       ) : (
         <p
           className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border"

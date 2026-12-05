@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
-import { markArrived, startJourney, verifyStartOtp } from "@/lib/services/jobs";
+import { markArrived, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
 
 /*
  * The job detail's step buttons (P3-T08). Every rule lives in lib/services/jobs.ts; these only
@@ -44,4 +44,14 @@ export async function markArrivedAction(bookingId: unknown, position: unknown): 
 
 export async function verifyStartOtpAction(bookingId: unknown, otp: unknown): Promise<JobActionResult> {
   return run("verifyStartOtp", (actor) => verifyStartOtp(actor, str(bookingId), otp));
+}
+
+/** The estimate builder's Send (P3-T09). The total is computed by the service, never sent. */
+export async function submitEstimateAction(bookingId: unknown, input: unknown): Promise<JobActionResult> {
+  return run("submitEstimate", (actor) => submitEstimate(actor, str(bookingId), input as never));
+}
+
+/** Takes the sent estimate back so the builder can send a new one. */
+export async function reviseEstimateAction(bookingId: unknown): Promise<JobActionResult> {
+  return run("reviseEstimate", (actor) => reviseEstimate(actor, str(bookingId)));
 }

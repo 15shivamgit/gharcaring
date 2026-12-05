@@ -15,6 +15,14 @@ export const MAX_OTP_ATTEMPTS = 5;
 /** NFR-S-05: the mechanic sees the customer's number until this long after completion. */
 export const CUSTOMER_PHONE_AFTER_DONE_MS = 24 * 60 * 60 * 1000;
 
+// Estimate limits (06 §6) — checked by lib/validation/job.ts and shown by the builder.
+export const ESTIMATE_MAX_ITEMS = 20;
+export const ESTIMATE_ITEM_NAME_MAX = 80;
+/** ₹50,000 per line (06 §2). */
+export const ESTIMATE_ITEM_MAX_PAISE = 5_000_000;
+export const ESTIMATE_NOTE_MAX = 500;
+export const REJECT_REASON_MAX = 500;
+
 const ON_JOB: readonly BookingStatus[] = ["assigned", "on_the_way", "arrived", "inspecting", "estimate_sent", "in_repair"];
 
 /** When the mechanic may tap "Start journey" for this date + slot. */

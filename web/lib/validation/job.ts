@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  ESTIMATE_ITEM_MAX_PAISE,
+  ESTIMATE_ITEM_NAME_MAX,
+  ESTIMATE_MAX_ITEMS,
+  ESTIMATE_NOTE_MAX,
+  REJECT_REASON_MAX,
+} from "@/lib/bookings/job-rules";
 
 /*
  * Job inputs from the partner app (P3-T07; 06-module-booking §2, §6). Shared by lib/services/jobs.ts
@@ -6,13 +13,6 @@ import { z } from "zod";
  */
 
 const clean = (s: string) => s.trim().replace(/\s+/g, " ");
-
-export const ESTIMATE_MAX_ITEMS = 20;
-export const ESTIMATE_ITEM_NAME_MAX = 80;
-/** ₹50,000 per line (06 §2). */
-export const ESTIMATE_ITEM_MAX_PAISE = 5_000_000;
-export const ESTIMATE_NOTE_MAX = 500;
-export const REJECT_REASON_MAX = 500;
 
 const optionalText = (max: number) =>
   z

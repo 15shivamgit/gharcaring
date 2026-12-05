@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
+import { respondEstimate } from "@/lib/services/jobs";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { MAX_BOOKING_PHOTOS } from "@/lib/files/limits";
@@ -92,4 +93,9 @@ export async function cancelBookingAction(id: unknown, reason: unknown): Promise
 /** Customer moves the visit to another date/slot (pending/assigned only). */
 export async function rescheduleBookingAction(id: unknown, scheduledDate: unknown, timeSlot: unknown): Promise<BookingActionResult> {
   return run((actor) => rescheduleBooking(actor, str(id), { scheduledDate: str(scheduledDate), timeSlot: str(timeSlot) as never }));
+}
+
+/** Customer approves or rejects the technician's estimate (P3-T09); `reason` only matters for a reject. */
+export async function respondEstimateAction(estimateId: unknown, approve: unknown, reason: unknown): Promise<BookingActionResult> {
+  return run((actor) => respondEstimate(actor, str(estimateId), approve, typeof reason === "string" ? reason : null));
 }

@@ -375,13 +375,44 @@
       "noSupport": "The support number isn't set up yet. Ask your GharCare contact for help.",
       "close": "Close",
       "hint": {
-        "inspecting": "Check the appliance and explain the problem to the customer. Sending the estimate comes next.",
+        "inspecting": "Check the appliance, explain the problem to the customer, then send the estimate.",
         "estimate_sent": "Waiting for the customer to approve the estimate.",
         "in_repair": "The customer approved the estimate. Finish the repair.",
         "paid": "Job completed. Collected {amount}.",
         "unpaid": "Job completed. Collect {amount} from the customer.",
         "cancelled": "This job was cancelled."
-      }
+      },
+      "sendEstimate": "Send estimate",
+      "revise": "Change estimate",
+      "reviseTitle": "Change the estimate?",
+      "reviseBody": "The estimate you sent will be taken back, and the customer can't approve it until you send the new one.",
+      "reviseConfirm": "Yes, change it",
+      "reviseCancel": "Keep it"
+    },
+    "estimate": {
+      "title": "Send estimate",
+      "back": "Back to job",
+      "quickTitle": "Quick add",
+      "quickHint": "Usual prices for this service. Tap to add, then type your price.",
+      "itemsTitle": "Estimate items",
+      "empty": "Add at least one part or labour item.",
+      "customName": "Item name",
+      "customAdd": "Add other item",
+      "unnamed": "new item",
+      "kindFor": "Part or labour for {name}",
+      "remove": "Remove {name}",
+      "priceFor": "Price for {name} in rupees",
+      "usualRange": "usual {range}",
+      "aboveWarning": "Higher than the usual price. The customer will see this, and support may check it.",
+      "tooMany": "An estimate can have up to {n} items.",
+      "note": "Note for the customer (optional)",
+      "noteHint": "What is wrong and what you will fix",
+      "repairTotal": "Repair total",
+      "withFee": "With {fee} inspection fee",
+      "send": "Send to customer",
+      "sending": "Sending…",
+      "nameMissing": "Give every item a name.",
+      "priceMissing": "Enter a price for every item (up to {max})."
     }
   },
   "admin": {
@@ -1122,7 +1153,18 @@
     "rescheduleSaving": "Saving…",
     "rescheduleSame": "This is the current time. Pick a different date or slot.",
     "rescheduleDone": "New time saved.",
-    "close": "Close"
+    "close": "Close",
+    "estimate": {
+      "intro": "Check the parts and charges. The repair starts only after you approve.",
+      "approve": "Approve & start repair",
+      "reject": "Don't repair",
+      "rejectTitle": "Skip the repair?",
+      "rejectBody": "The technician will not repair the appliance. You pay only the {fee} inspection fee.",
+      "reason": "Why? (optional)",
+      "reasonHint": "For example: too expensive, will repair later",
+      "rejectConfirm": "Yes, don't repair",
+      "close": "Close"
+    }
   },
   "help": {
     "button": "Help & support",
@@ -1227,5 +1269,20 @@
         }
       }
     }
+  },
+  "estimate": {
+    "title": "Repair estimate",
+    "part": "Part",
+    "labour": "Labour",
+    "aboveRange": "Above usual range",
+    "repairTotal": "Repair total",
+    "inspectionFee": "Inspection fee",
+    "totalToPay": "Total to pay",
+    "includesFee": "Includes the {fee} inspection fee.",
+    "note": "Technician's note",
+    "statusPending": "Waiting for approval",
+    "statusApproved": "Approved",
+    "statusRejected": "Not approved",
+    "rejectedDue": "Estimate not approved. Only the {fee} inspection fee is due."
   }
 }
