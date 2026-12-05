@@ -119,17 +119,48 @@
 
 ---
 
-### [ ] P4-T07 · Dispatch engine · `M`
+### [x] P4-T07 · Dispatch engine · `M`
 **Steps:**
 - Migration `booking_offers` (+ partial unique index for one active offer per booking).
-- `lib/services/dispatch.ts`: `findNearbyMechanics` (bounding-box + haversine in SQL, filters + score per 06-module-booking §4, including the in-house bonus while `dispatch_prefer_in_house` is on — ADR-028, setting added in P3-T15), `dispatchNextOffer`, `respondOffer` (`SELECT … FOR UPDATE`, expiry check).
-- `createBooking` calls dispatch after its transaction commits. Offer expiry is enforced **lazily** (every read/respond checks `expires_at`; the mechanic's offer poll and the admin views advance expired offers) plus a Hostinger cron → `/api/cron/expire-offers` at the minimum interval allowed (P0-T13). After max attempts → admin alert event.
+- `lib/services/dispatch.ts`: `findNearbyMechanics` (bounding-box + haversine in SQL, filters + score per 06-module-booking §4, including the in-house bonus while `dispatch_prefer_in_house` is on — ADR-028, setting added in P3-T15), `advanceDispatch` (one round; was `dispatchNextOffer`), `respondOffer` (`SELECT … FOR UPDATE`, expiry check), `runDispatchSweep`.
+- `createBooking` calls dispatch after its transaction commits. Offer expiry is enforced **lazily** (every read/respond checks `expires_at`; the booking status poll advances expired offers, and from P4-T08 the mechanic's offer poll) plus a Hostinger cron → `/api/cron/dispatch` at the minimum interval allowed (P0-T13). After max attempts → admin alert event (`dispatch_exhausted`). Rules in 06 §4 "Implementation rules": rounds, `dispatch_retry_at`, withdrawals on assign / cancel / reschedule, bookings without a pin stay manual.
 - `test:db`: ordering (an in-house technician beats an equal partner while the setting is on, not when it's off), exclusions (busy, offline, no skill, already offered), concurrent accept (two parallel calls), expiry.
 
 **Done when:**
-- [ ] With 3 seeded online mechanics, a new booking is offered to the nearest one; rejecting moves it to the next; accepting assigns it
+- [x] With 3 seeded online mechanics, a new booking is offered to the nearest one; rejecting moves it to the next; accepting assigns it
 
 **Depends on:** P4-T06, P3-T07 · **Refs:** 06-module-booking §4
+
+> **Done (2026-12-05):**
+> - **Specs:** 06 §4 gained "Implementation rules" (rounds, `dispatch_retry_at`, candidates, score inputs, accept re-checks, withdrawals, no pin → manual); `dispatchNextOffer` / `expireDueOffers` are now `advanceDispatch` / `advanceDispatchIfDue`. 03: `bookings.dispatch_retry_at`, `booking_offers` notes, service rows `advanceDispatch` / `respondOffer` / `runDispatchSweep`, the cron row `dispatch`, setting `dispatch_score_weights`, the staff-only events. 02 §6.2 and guides/07 (cron list).
+> - **Database:** migration `0015_booking_offers`: the `booking_offers` table (status `offered` / `accepted` / `rejected` / `expired` / `withdrawn`, `distance_m`, `expires_at`). One open offer per booking is a unique index on a generated column (`open_booking_id` = `booking_id` while `offered`), the same trick as `open_booking_id` on bookings. Plus `bookings.dispatch_retry_at`.
+> - **Score** `lib/bookings/dispatch-score.ts` (pure): distance (1 at the pin, 0 at the radius) · rating (4.0 below 5 reviews) · acceptance (0.8 below 5 answered offers in 30 days) · in-house bonus while `dispatch_prefer_in_house` is on. Weights from the new setting `dispatch_score_weights` (0.6 / 0.3 / 0.1 / 0.2). Equal scores → nearer first, then id.
+> - **Service** `lib/services/dispatch.ts`:
+>   - `findNearbyMechanics`: one SQL query: approved, online, skill, location younger than 20 min, bounding box + haversine ≤ `LEAST(dispatch_radius_km, service_radius_km)`, not busy in that date + slot, never offered this booking, no other live offer.
+>   - `advanceDispatch` (one round, booking row locked): expires an overdue offer, then makes the next offer (`offer_sent`, with score and distance in the payload) or finds nobody (`dispatch_no_candidates`, retry in 2 min). Both count as an attempt; at `max_dispatch_attempts` → `dispatch_exhausted` once, and the booking waits for staff. `advanceDispatchIfDue` does it only when an offer is overdue or a retry is due.
+>   - `respondOffer`: the offered mechanic only (others `NOT_FOUND`, non-mechanics `FORBIDDEN`). Locks booking + offer. Expired, already answered, booking no longer pending, or the mechanic is no longer approved / now busy in that slot → the offer is closed, the next round runs and commits, then `OFFER_NO_LONGER_AVAILABLE`. Accept → `assigned` (actor = the mechanic, payload `offerId`); reject → `offer_rejected` + the next round in the same transaction.
+>   - `runDispatchSweep`: overdue offers and due retries (up to 100 of each, within 60 s a run), each in its own transaction.
+> - **Wiring:**
+>   - `createBooking` and `adminCreateBooking` set `dispatch_retry_at` = now when the address has a pin and run a round after commit (a failure is logged, never fails the booking).
+>   - `adminAssign`, `cancelBooking` and rescheduling a pending booking withdraw the open offer (`offer_withdrawn`). Rescheduling and `adminUnassign` start dispatch again, skipping mechanics already offered.
+>   - The booking status poll (`GET /api/bookings/[id]/status`) advances a pending booking when due, so an open customer or staff screen moves things along.
+>   - New route `GET|POST /api/cron/dispatch` (`cronGuard`) → `{ advanced }`. New error `OFFER_NO_LONGER_AVAILABLE` and the staff event labels (en + hi).
+> - **Tests:**
+>   - Unit `dispatch-score.test.ts` (6).
+>   - DB `250-dispatch` (11):
+>     - the done-when: 3 online mechanics, nearest offered → reject → next → accept → assigned; the customer sees only `assigned`;
+>     - the in-house bonus on and off;
+>     - exclusions: offline, no skill, stale location, outside their own radius, outside 10 km, busy in the slot, another live offer, already offered;
+>     - no pin → never dispatched;
+>     - expiry via a late answer, the status poll and the sweep;
+>     - `max_dispatch_attempts` → `dispatch_exhausted` once;
+>     - two accepts at once → exactly one wins;
+>     - who may answer;
+>     - accept after staff gave them another job in the slot;
+>     - withdrawals on staff assign / cancel / reschedule, and unassign re-dispatches.
+>   - `060` / `110` now expect a dispatch event after reschedule / unassign. Full DB suite 241/241; related e2e (booking, status, admin bookings / assisted / dashboard, M2 loop, partner home / job, my bookings) 34 passed.
+> - **Owner:** run `pnpm db:migrate` (0015) on staging/prod. Add the Hostinger cron job, every minute (or the shortest allowed): `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/dispatch`.
+> - **Not visible yet:** mechanics see offers from P4-T08 (offer poll and screen), and no address has a pin until the map picker (P4-T04). Until then every booking stays manual, as today. Staff alert UI: P4-T10; push: P6-T03.
 
 ---
 
@@ -161,7 +192,8 @@
 ### [ ] P4-T10 · Admin settings & unassigned alerts · `S`
 **Steps:**
 - `/admin/settings`: edit `app_settings` (offer timeout, dispatch radius, max attempts, score weights, slots, support phone, late-cancel fee) with validation.
-- Hostinger cron → `/api/cron/unassigned-alert`; the admin dashboard highlights those bookings; manual assign still works and withdraws the active offer.
+- Hostinger cron → `/api/cron/unassigned-alert`; the admin dashboard highlights those bookings (incl. `dispatch_exhausted`); manual assign still works and withdraws the active offer (done in P4-T07).
+- Hostinger cron → `/api/cron/dispatch-future` (daily 8 AM IST, 06 §4 "Future bookings"): unassigned future bookings get another try. Decide there how attempts reset and whether mechanics offered earlier may be asked again.
 
 **Done when:**
 - [ ] Changing the timeout affects new offers; manual assign withdraws an open offer

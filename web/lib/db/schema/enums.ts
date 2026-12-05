@@ -61,6 +61,10 @@ export type PhotoKind = (typeof photoKinds)[number];
 export const estimateStatuses = ["pending", "approved", "rejected"] as const;
 export type EstimateStatus = (typeof estimateStatuses)[number];
 
+/** A dispatch offer to one mechanic (03-data-model `booking_offers`, P4-T07). */
+export const offerStatuses = ["offered", "accepted", "rejected", "expired", "withdrawn"] as const;
+export type OfferStatus = (typeof offerStatuses)[number];
+
 export const paymentMethods = ["cash", "upi_direct", "razorpay"] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
 

@@ -14,6 +14,7 @@ import { addressInput } from "@/lib/validation/address";
 import { adminCreateBookingInput, type AdminCreateBookingInput } from "@/lib/validation/booking";
 import { IDEMPOTENCY_WINDOW_MS, insertBookingTx, lockCustomer, type CreatedBooking } from "./bookings";
 import { writeAudit } from "./audit";
+import { dispatchAfterCommit } from "./dispatch";
 
 /*
  * Assisted booking (P2-T14; 06-module-booking §11, ADR-019, FR-D-13). A customer calls or
@@ -44,7 +45,7 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
   }
   const enabled = await getSetting("slots_enabled");
 
-  return withTxRetry(() =>
+  const created = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       // The cap: serialise this admin's assisted bookings, then count today's.
       await lockCustomer(tx, actor.userId);
@@ -107,6 +108,8 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
       return { ...booking, customerId, newCustomer };
     }),
   );
+  if (!created.duplicate) await dispatchAfterCommit(created.id, now); // auto-dispatch (P4-T07)
+  return created;
 }
 
 type Parsed = ReturnType<typeof adminCreateBookingInput.parse>;

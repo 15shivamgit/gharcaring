@@ -149,7 +149,7 @@ Development: fixed test OTP, no SMS sent
 ### 6.2 Booking → dispatch → job
 ```
 Customer: createBooking service (validates area, slot, fee snapshot) → bookings(status=pending)
-  → same transaction inserts booking_events; after commit → dispatchNextOffer
+  → same transaction inserts booking_events; after commit → advanceDispatch (one round, 06 §4)
 Dispatch: findNearbyMechanics (bounding box + haversine; skill, online, approved, not busy)
   → booking_offers(status=offered, expires_at=now()+90s) → push to mechanic (partner home also polls offers ~10 s)
 Mechanic accepts → respondOffer service (SELECT … FOR UPDATE, first accept wins) → bookings.status=assigned

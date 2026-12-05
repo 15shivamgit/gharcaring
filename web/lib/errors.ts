@@ -42,6 +42,8 @@ export const errorCodes = [
   "OTP_LOCKED",
   "ESTIMATE_INVALID",
   "PAYMENT_MISMATCH",
+  // Dispatch (P4-T07)
+  "OFFER_NO_LONGER_AVAILABLE",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

@@ -1,0 +1,385 @@
+import "server-only";
+import { and, between, count, eq, exists, gt, gte, inArray, isNotNull, lt, lte, ne, notExists, notInArray, sql } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { isUuid, uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
+import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, type Booking } from "@/lib/db/schema";
+import type { ActorType } from "@/lib/db/schema/enums";
+import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { rankCandidates, type ScoreWeights } from "@/lib/bookings/dispatch-score";
+import { getAllSettings } from "@/lib/data/settings";
+import { AppError } from "@/lib/errors";
+import type { Actor } from "@/lib/auth/actor";
+import { STALE_ONLINE_MS } from "./locations";
+
+/*
+ * Auto-dispatch (P4-T07, 06-module-booking §4 "Implementation rules"). A booking is offered to
+ * one mechanic at a time. Each *round* (one transaction, booking locked) first expires an overdue
+ * offer, then makes the next offer — or records that nobody was found and retries in 2 min.
+ * Every round counts as an attempt; at `max_dispatch_attempts` staff take over (`dispatch_exhausted`).
+ *
+ * Rounds run: right after a booking is created (`dispatchAfterCommit`), after a reject (same
+ * transaction), from the booking status poll (`advanceDispatchIfDue`) and from the cron sweep
+ * (`runDispatchSweep`). Bookings without a pin are never auto-dispatched.
+ */
+
+/** A round that found nobody tries again after this. */
+export const DISPATCH_RETRY_MS = 2 * 60_000;
+/** A last-known location older than this doesn't count (same as the stale-online job). */
+const FRESH_LOCATION_MS = STALE_ONLINE_MS;
+const ACCEPTANCE_WINDOW_MS = 30 * 24 * 60 * 60_000;
+const KM_PER_DEGREE = 111.045;
+const SWEEP_LIMIT = 100;
+const SWEEP_BUDGET_MS = 60_000;
+
+type DispatchConfig = { timeoutSeconds: number; radiusKm: number; maxAttempts: number; preferInHouse: boolean; weights: ScoreWeights };
+
+async function dispatchConfig(): Promise<DispatchConfig> {
+  const s = await getAllSettings();
+  return {
+    timeoutSeconds: s.offer_timeout_seconds,
+    radiusKm: s.dispatch_radius_km,
+    maxAttempts: s.max_dispatch_attempts,
+    preferInHouse: s.dispatch_prefer_in_house,
+    weights: s.dispatch_score_weights,
+  };
+}
+
+export type RoundOutcome =
+  | { outcome: "offered"; offerId: string; mechanicId: string }
+  | { outcome: "no_candidates" | "exhausted" | "waiting" | "skipped" };
+
+type By = { type: ActorType; id: string | null };
+const SYSTEM: By = { type: "system", id: null };
+
+async function event(tx: Tx, bookingId: string, name: string, payload: Record<string, unknown>, by: By = SYSTEM, status?: { from: Booking["status"]; to: Booking["status"] }) {
+  await tx.insert(bookingEvents).values({
+    bookingId,
+    actorType: by.type,
+    actorId: by.id,
+    fromStatus: status?.from ?? null,
+    toStatus: status?.to ?? null,
+    event: name,
+    payload,
+  });
+}
+
+async function lockBooking(tx: Tx, id: string): Promise<Booking | null> {
+  const [row] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
+  return row ?? null;
+}
+
+/** An unfinished booking already assigned to them in the same date + slot. */
+const busyIn = (booking: Pick<Booking, "id" | "scheduledDate" | "timeSlot">) =>
+  and(
+    eq(bookings.scheduledDate, booking.scheduledDate),
+    eq(bookings.timeSlot, booking.timeSlot),
+    notInArray(bookings.status, [...FINAL_STATUSES]),
+    ne(bookings.id, booking.id),
+  );
+
+/**
+ * Who may get this booking's next offer, best first (06 §4): approved, online, skilled, fresh
+ * location inside `LEAST(dispatch radius, own service radius)`, free in the slot, never offered
+ * this booking, and no other open offer on their screen.
+ */
+export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date) {
+  if (booking.lat === null || booking.lng === null) return [];
+  const { lat, lng } = booking;
+  const db = requireDb();
+  const dLat = cfg.radiusKm / KM_PER_DEGREE;
+  const dLng = cfg.radiusKm / (KM_PER_DEGREE * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  const distanceKm = sql<number>`(12742 * ASIN(SQRT(POW(SIN(RADIANS(${mechanicLocations.lat} - ${lat}) / 2), 2) + COS(RADIANS(${lat})) * COS(RADIANS(${mechanicLocations.lat})) * POW(SIN(RADIANS(${mechanicLocations.lng} - ${lng}) / 2), 2))))`;
+  const since = new Date(now.getTime() - ACCEPTANCE_WINDOW_MS);
+  const answered = (statuses: ("accepted" | "rejected" | "expired")[]) =>
+    sql<number>`(${db
+      .select({ n: count() })
+      .from(bookingOffers)
+      .where(and(eq(bookingOffers.mechanicId, mechanics.id), inArray(bookingOffers.status, statuses), gte(bookingOffers.offeredAt, since)))})`.mapWith(Number);
+
+  const rows = await tx
+    .select({
+      mechanicId: mechanics.id,
+      ratingAvg: mechanics.ratingAvg,
+      ratingCount: mechanics.ratingCount,
+      employmentType: mechanics.employmentType,
+      distanceKm: distanceKm.mapWith(Number),
+      offers30d: answered(["accepted", "rejected", "expired"]),
+      accepted30d: answered(["accepted"]),
+    })
+    .from(mechanics)
+    .innerJoin(mechanicLocations, eq(mechanicLocations.mechanicId, mechanics.id))
+    .where(
+      and(
+        eq(mechanics.status, "approved"),
+        eq(mechanics.isOnline, true),
+        gte(mechanicLocations.updatedAt, new Date(now.getTime() - FRESH_LOCATION_MS)),
+        between(mechanicLocations.lat, lat - dLat, lat + dLat),
+        between(mechanicLocations.lng, lng - dLng, lng + dLng),
+        sql`${distanceKm} <= LEAST(${cfg.radiusKm}, ${mechanics.serviceRadiusKm})`,
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(mechanicSkills)
+            .where(and(eq(mechanicSkills.mechanicId, mechanics.id), eq(mechanicSkills.categoryId, booking.categoryId))),
+        ),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(bookingOffers)
+            .where(and(eq(bookingOffers.mechanicId, mechanics.id), eq(bookingOffers.bookingId, booking.id))),
+        ),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(bookingOffers)
+            .where(and(eq(bookingOffers.mechanicId, mechanics.id), eq(bookingOffers.status, "offered"), gt(bookingOffers.expiresAt, now))),
+        ),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(bookings)
+            .where(and(eq(bookings.mechanicId, mechanics.id), busyIn(booking))),
+        ),
+      ),
+    );
+
+  return rankCandidates(
+    rows.map((r) => ({ ...r, inHouse: r.employmentType === "in_house" })),
+    { radiusKm: cfg.radiusKm, weights: cfg.weights, preferInHouse: cfg.preferInHouse },
+  );
+}
+
+/** The booking's open offer, locked (an overdue one too). */
+async function lockOpenOffer(tx: Tx, bookingId: string) {
+  const [offer] = await tx.select().from(bookingOffers).where(eq(bookingOffers.openBookingId, bookingId)).for("update");
+  return offer ?? null;
+}
+
+/**
+ * Withdraws the booking's open offer, if any, inside the caller's transaction (booking already
+ * locked): staff assignment, cancellation, rescheduling, or the mechanic no longer free.
+ */
+export async function withdrawOpenOffer(tx: Tx, bookingId: string, reason: string, by: By = SYSTEM, now = new Date()): Promise<boolean> {
+  const offer = await lockOpenOffer(tx, bookingId);
+  if (!offer) return false;
+  await tx.update(bookingOffers).set({ status: "withdrawn", respondedAt: now }).where(eq(bookingOffers.id, offer.id));
+  await event(tx, bookingId, "offer_withdrawn", { offerId: offer.id, mechanicId: offer.mechanicId, reason }, by);
+  return true;
+}
+
+/**
+ * One round on a locked, pending booking with no open offer. `ended`: an offer just ended
+ * (rejected, expired, withdrawn) — only then is reaching the limit announced again.
+ */
+async function round(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date, ended: boolean): Promise<RoundOutcome> {
+  if (booking.status !== "pending" || booking.lat === null || booking.lng === null) return { outcome: "skipped" };
+  if (booking.dispatchAttempts >= cfg.maxAttempts) {
+    if (ended) {
+      await tx.update(bookings).set({ dispatchRetryAt: null }).where(eq(bookings.id, booking.id));
+      await event(tx, booking.id, "dispatch_exhausted", { attempts: booking.dispatchAttempts });
+    }
+    return { outcome: "exhausted" };
+  }
+
+  const attempt = booking.dispatchAttempts + 1;
+  const [best] = await findNearbyMechanics(tx, booking, cfg, now);
+  if (!best) {
+    const last = attempt >= cfg.maxAttempts;
+    await tx
+      .update(bookings)
+      .set({ dispatchAttempts: attempt, dispatchRetryAt: last ? null : new Date(now.getTime() + DISPATCH_RETRY_MS) })
+      .where(eq(bookings.id, booking.id));
+    await event(tx, booking.id, "dispatch_no_candidates", { attempt });
+    if (last) await event(tx, booking.id, "dispatch_exhausted", { attempts: attempt });
+    return { outcome: last ? "exhausted" : "no_candidates" };
+  }
+
+  const offerId = uuidv7();
+  const distanceM = Math.round(best.distanceKm * 1000);
+  await tx.insert(bookingOffers).values({
+    id: offerId,
+    bookingId: booking.id,
+    mechanicId: best.mechanicId,
+    status: "offered",
+    distanceM,
+    offeredAt: now,
+    expiresAt: new Date(now.getTime() + cfg.timeoutSeconds * 1000),
+  });
+  await tx.update(bookings).set({ dispatchAttempts: attempt, dispatchRetryAt: null }).where(eq(bookings.id, booking.id));
+  await event(tx, booking.id, "offer_sent", { offerId, mechanicId: best.mechanicId, distanceM, score: Math.round(best.score * 1000) / 1000, attempt });
+  // The mechanic's push comes with P6-T03; the partner app polls for offers (P4-T08).
+  return { outcome: "offered", offerId, mechanicId: best.mechanicId };
+}
+
+/** Expires the booking's open offer if its time is up (inside the caller's transaction). */
+async function expireIfDue(tx: Tx, bookingId: string, now: Date): Promise<boolean> {
+  const offer = await lockOpenOffer(tx, bookingId);
+  if (!offer || offer.expiresAt > now) return false;
+  await tx.update(bookingOffers).set({ status: "expired" }).where(eq(bookingOffers.id, offer.id));
+  await event(tx, bookingId, "offer_expired", { offerId: offer.id, mechanicId: offer.mechanicId });
+  return true;
+}
+
+async function advance(bookingId: string, cfg: DispatchConfig, now: Date): Promise<RoundOutcome> {
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, bookingId);
+      if (!booking) return { outcome: "skipped" as const };
+      const expired = await expireIfDue(tx, bookingId, now);
+      if (booking.status !== "pending") {
+        await withdrawOpenOffer(tx, bookingId, "not_pending", SYSTEM, now); // defensive: should not happen
+        return { outcome: "skipped" as const };
+      }
+      if (await lockOpenOffer(tx, bookingId)) return { outcome: "waiting" as const };
+      if (!expired && booking.dispatchRetryAt && booking.dispatchRetryAt > now) return { outcome: "waiting" as const };
+      if (!expired && !booking.dispatchRetryAt) return { outcome: "waiting" as const }; // nothing scheduled
+      return round(tx, booking, cfg, now, expired);
+    }),
+  );
+}
+
+/** One dispatch round for this booking, if one is due (system caller). */
+export async function advanceDispatch(bookingId: string, { now = new Date() }: { now?: Date } = {}): Promise<RoundOutcome> {
+  return advance(bookingId, await dispatchConfig(), now);
+}
+
+/**
+ * For polls: a cheap read first; a round only when the open offer is overdue or a retry is due.
+ */
+export async function advanceDispatchIfDue(bookingId: string, { now = new Date() }: { now?: Date } = {}): Promise<RoundOutcome | null> {
+  const [row] = await requireDb()
+    .select({
+      status: bookings.status,
+      lat: bookings.lat,
+      retryAt: bookings.dispatchRetryAt,
+      offerId: bookingOffers.id,
+      expiresAt: bookingOffers.expiresAt,
+    })
+    .from(bookings)
+    .leftJoin(bookingOffers, eq(bookingOffers.openBookingId, bookings.id))
+    .where(eq(bookings.id, bookingId))
+    .limit(1);
+  if (!row || row.status !== "pending") return null;
+  const due = row.offerId ? row.expiresAt! <= now : row.lat !== null && row.retryAt !== null && row.retryAt <= now;
+  return due ? advanceDispatch(bookingId, { now }) : null;
+}
+
+/** After a booking commit (create, unassign, reschedule): dispatch, but never fail the caller. */
+export async function dispatchAfterCommit(bookingId: string, now = new Date()): Promise<void> {
+  try {
+    await advanceDispatchIfDue(bookingId, { now });
+  } catch (error) {
+    console.error("[dispatch] round after commit failed", bookingId, error instanceof Error ? error.message : error);
+  }
+}
+
+export type OfferResponse = { bookingId: string; status: "assigned" | "rejected" };
+
+/**
+ * The mechanic's answer (06 §4). First valid accept wins; an expired, withdrawn or answered
+ * offer, or a booking no longer pending → `OFFER_NO_LONGER_AVAILABLE` (after the next round,
+ * which still commits). Reject → the next round in the same transaction.
+ */
+export async function respondOffer(actor: Actor, offerId: unknown, accept: unknown, { now = new Date() }: { now?: Date } = {}): Promise<OfferResponse> {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+  if (typeof offerId !== "string" || !isUuid(offerId)) throw new AppError("NOT_FOUND");
+  if (typeof accept !== "boolean") throw new AppError("VALIDATION", "accept must be a boolean");
+  const cfg = await dispatchConfig();
+  const me: By = { type: "mechanic", id: actor.userId };
+
+  const result = await withTxRetry(() =>
+    requireDb().transaction(async (tx): Promise<OfferResponse | { gone: true }> => {
+      const [mine] = await tx
+        .select({ bookingId: bookingOffers.bookingId })
+        .from(bookingOffers)
+        .where(and(eq(bookingOffers.id, offerId), eq(bookingOffers.mechanicId, actor.userId)))
+        .limit(1);
+      if (!mine) throw new AppError("NOT_FOUND");
+      const booking = (await lockBooking(tx, mine.bookingId))!;
+      const [offer] = await tx.select().from(bookingOffers).where(eq(bookingOffers.id, offerId)).for("update");
+      if (!offer || offer.status !== "offered") return { gone: true };
+
+      if (offer.expiresAt <= now) {
+        await expireIfDue(tx, booking.id, now);
+        await round(tx, booking, cfg, now, true);
+        return { gone: true };
+      }
+      if (booking.status !== "pending") {
+        await withdrawOpenOffer(tx, booking.id, "not_pending", SYSTEM, now);
+        return { gone: true };
+      }
+
+      if (!accept) {
+        await tx.update(bookingOffers).set({ status: "rejected", respondedAt: now }).where(eq(bookingOffers.id, offerId));
+        await event(tx, booking.id, "offer_rejected", { offerId, mechanicId: actor.userId }, me);
+        await round(tx, booking, cfg, now, true);
+        return { bookingId: booking.id, status: "rejected" };
+      }
+
+      // Still approved and still free in that slot? (Staff may have assigned them meanwhile.)
+      const [mechanic] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).for("update");
+      const [clash] = await tx
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(and(eq(bookings.mechanicId, actor.userId), busyIn(booking)))
+        .limit(1);
+      if (mechanic?.status !== "approved" || clash) {
+        await withdrawOpenOffer(tx, booking.id, "not_free", SYSTEM, now);
+        await round(tx, booking, cfg, now, true);
+        return { gone: true };
+      }
+
+      await tx.update(bookingOffers).set({ status: "accepted", respondedAt: now }).where(eq(bookingOffers.id, offerId));
+      await tx
+        .update(bookings)
+        .set({ status: "assigned", mechanicId: actor.userId, assignedAt: now, dispatchRetryAt: null })
+        .where(eq(bookings.id, booking.id));
+      await event(tx, booking.id, "assigned", { mechanicId: actor.userId, offerId }, me, { from: "pending", to: "assigned" });
+      return { bookingId: booking.id, status: "assigned" };
+    }),
+  );
+  if ("gone" in result) throw new AppError("OFFER_NO_LONGER_AVAILABLE");
+  return result;
+}
+
+/**
+ * Cron `/api/cron/dispatch` (every minute): bookings with an overdue offer, and pending bookings
+ * whose retry is due. One transaction per booking; up to 100 of each kind, and stops after 60 s.
+ */
+export async function runDispatchSweep({ now = new Date() }: { now?: Date } = {}): Promise<{ advanced: number }> {
+  const db = requireDb();
+  const cfg = await dispatchConfig();
+  const overdue = await db
+    .selectDistinct({ id: bookingOffers.bookingId })
+    .from(bookingOffers)
+    .where(and(eq(bookingOffers.status, "offered"), lte(bookingOffers.expiresAt, now)))
+    .limit(SWEEP_LIMIT);
+  const due = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.status, "pending"),
+        isNotNull(bookings.lat),
+        lt(bookings.dispatchAttempts, cfg.maxAttempts),
+        lte(bookings.dispatchRetryAt, now),
+        notExists(db.select({ one: sql`1` }).from(bookingOffers).where(eq(bookingOffers.openBookingId, bookings.id))),
+      ),
+    )
+    .orderBy(bookings.dispatchRetryAt)
+    .limit(SWEEP_LIMIT);
+
+  const started = Date.now();
+  let advanced = 0;
+  for (const id of new Set([...overdue, ...due].map((r) => r.id))) {
+    if (Date.now() - started > SWEEP_BUDGET_MS) break;
+    try {
+      const result = await advance(id, cfg, now);
+      if (result.outcome !== "waiting" && result.outcome !== "skipped") advanced++;
+    } catch (error) {
+      console.error("[dispatch] sweep round failed", id, error instanceof Error ? error.message : error);
+    }
+  }
+  return { advanced };
+}

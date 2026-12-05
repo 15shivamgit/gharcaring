@@ -494,6 +494,12 @@
         "assigned": "Technician assigned",
         "reassigned": "Technician changed",
         "unassigned": "Technician removed",
+        "offer_sent": "Offered to a technician",
+        "offer_rejected": "Offer declined",
+        "offer_expired": "Offer timed out",
+        "offer_withdrawn": "Offer withdrawn",
+        "dispatch_no_candidates": "No technician nearby — trying again",
+        "dispatch_exhausted": "Auto-assign gave up — assign manually",
         "note": "Note",
         "status": "Status: {status}",
         "other": "Updated"
@@ -1259,7 +1265,8 @@
     "ESTIMATE_INVALID": "Check the estimate: add at least one item, and keep each price between ₹0 and ₹50,000.",
     "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support.",
     "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number.",
-    "ALREADY_TECHNICIAN": "This number already has a technician account. Find them in the partners list."
+    "ALREADY_TECHNICIAN": "This number already has a technician account. Find them in the partners list.",
+    "OFFER_NO_LONGER_AVAILABLE": "This job is no longer available — it went to someone else or the time ran out."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

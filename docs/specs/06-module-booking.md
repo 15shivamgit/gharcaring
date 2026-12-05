@@ -69,7 +69,7 @@ Every transition inserts into `booking_events` and sets the matching timestamp c
 **Goal:** offer each booking to the best nearby mechanic, one at a time, quickly.
 
 ```
-dispatchNextOffer(booking):            -- one transaction, booking row locked
+dispatch round (advanceDispatch):      -- one transaction, booking row locked
   if booking.status != 'pending' → stop
   if booking.dispatch_attempts >= max_dispatch_attempts (5) → notify admins "manual assign needed" → stop
   candidates = findNearbyMechanics(booking.lat, booking.lng, booking.category_id, dispatch_radius_km)
@@ -91,7 +91,7 @@ dispatchNextOffer(booking):            -- one transaction, booking row locked
 
 **Offer expiry (no second-level cron on shared hosting):**
 - An offer is expired as soon as `expires_at` has passed — every read and `respondOffer` checks it.
-- The next offer is created right away when the mechanic rejects, and otherwise by the first of: the customer's or admin's status poll (calls `expireDueOffers(booking)`), the partner app's offer poll, or the cron sweep `/api/cron/dispatch` (every minute, or the shortest interval Hostinger allows — P0-T13).
+- The next offer is created right away when the mechanic rejects, and otherwise by the first of: the customer's or admin's status poll (calls `advanceDispatchIfDue(booking)`), the partner app's offer poll, or the cron sweep `/api/cron/dispatch` (every minute, or the shortest interval Hostinger allows — P0-T13).
 - Worst case without any open screen: the next offer goes out up to one cron interval late.
 
 **Score** (simple and explainable; weights live in `app_settings`):
@@ -104,6 +104,16 @@ score = 0.6 * (1 - distance_km / radius_km)
 The in-house bonus uses salaried capacity first; partners fill the gaps. Until dispatch exists, the admin assign picker lists in-house technicians first among the free, skilled ones while the setting is on (P3-T15).
 
 **Accept race:** `respondOffer` locks the booking row (`SELECT … FOR UPDATE`). If the booking is no longer `pending` or the offer has expired, it returns `OFFER_NO_LONGER_AVAILABLE`.
+
+**Implementation rules (P4-T07, `lib/services/dispatch.ts`):**
+- **Rounds.** `advanceDispatch(bookingId)` runs one *round* in one transaction (booking locked): it first expires an open offer whose `expires_at` has passed (event `offer_expired`), then, if the booking is still `pending` and has no open offer, either makes the next offer (event `offer_sent`) or finds nobody (event `dispatch_no_candidates`, next try in **2 min**). Both count as one attempt (`dispatch_attempts` + 1). When `dispatch_attempts` reaches `max_dispatch_attempts` and no offer is open, event `dispatch_exhausted` (staff only): the booking waits for manual assignment (alert: P4-T10, push: P6-T03). So a booking reaches staff after at most ~5 offers × 90 s, or ~10 min when nobody is online.
+- **When rounds run.** `bookings.dispatch_retry_at` says when the next round may start (null = not scheduled). `createBooking` / `adminCreateBooking` set it to now and run a round right after commit (a failure there is logged, never fails the booking). A reject runs the next round in the same transaction. Overdue offers and due retries are picked up by the booking status poll (customer or staff, P2-T08) and by the cron sweep `/api/cron/dispatch` (every minute or the shortest interval allowed, 03 §7).
+- **No pin, no auto-dispatch.** A booking without `lat`/`lng` (addresses saved before P4-T04) is never offered; staff assign it as in Phase 2.
+- **Candidates** (all in SQL, `findNearbyMechanics`): approved, online, has the skill, last location younger than 20 min, inside the bounding box of `dispatch_radius_km` and within `LEAST(dispatch_radius_km, service_radius_km)` by haversine; not busy in that date + slot (an unfinished booking assigned to them); never offered this booking before (any outcome); no other open offer of their own (one offer on a mechanic's screen at a time).
+- **Score inputs.** Weights from the `dispatch_score_weights` setting (default `distance 0.6 · rating 0.3 · acceptance 0.1 · inHouse 0.2`). Rating: `rating_avg`, or 4.0 below 5 reviews. Acceptance rate: accepted ÷ (accepted + rejected + expired) of their offers in the last 30 days; fewer than 5 such offers → 0.8. Ties: nearer first. The score and distance go into the `offer_sent` payload, so staff can see why someone was chosen.
+- **Accept** also checks that the mechanic is still approved and still free in that slot (staff may have assigned them elsewhere meanwhile); if not, the offer is withdrawn, the next round runs, and the answer is `OFFER_NO_LONGER_AVAILABLE`. Accept → booking `assigned` (event `assigned`, actor = the mechanic, payload `offerId`). Reject → event `offer_rejected`.
+- **Withdrawn offers.** Staff assignment (`adminAssign`), cancellation (`cancelBooking`) and rescheduling a pending booking withdraw the open offer in their own transaction (event `offer_withdrawn`). Rescheduling a pending booking and `adminUnassign` set `dispatch_retry_at` = now, so dispatch starts again (with the mechanics not offered yet).
+- **Offer row:** `booking_offers` (03 §3); `distance_m` at offer time. The mechanic's push comes with P6-T03; the partner app polls for offers from P4-T08.
 
 **Future bookings:** a booking for a later day is dispatched when it is created (so the customer gets confirmation early). If nobody accepts, it goes to an admin queue. A daily cron job (`/api/cron/dispatch-future`) re-attempts unassigned future bookings at 8 AM IST.
 

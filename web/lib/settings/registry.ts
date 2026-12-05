@@ -15,6 +15,13 @@ export const SETTINGS = {
   max_dispatch_attempts: { schema: z.number().int().min(1).max(20), default: 5 },
   // Salaried in-house technicians first (ADR-028): first in the assign picker now, a score bonus in dispatch (P4-T07).
   dispatch_prefer_in_house: { schema: z.boolean(), default: true },
+  // Dispatch score (06 §4, P4-T07): distance, rating, 30-day acceptance, and the in-house bonus.
+  dispatch_score_weights: {
+    schema: z
+      .object({ distance: z.number().min(0).max(1), rating: z.number().min(0).max(1), acceptance: z.number().min(0).max(1), inHouse: z.number().min(0).max(1) })
+      .strict(),
+    default: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 },
+  },
   commission_percent: { schema: z.number().min(0).max(100), default: 20 },
   // PARKING-LOT Q5: ₹49
   late_cancel_fee_paise: { schema: z.number().int().min(0).max(100_000), default: 4900 },

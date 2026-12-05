@@ -10,6 +10,7 @@ import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
+import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
 
 /*
  * Staff booking actions (P2-T10; 06-module-booking §2, 03-data-model §4). Each is one
@@ -21,7 +22,7 @@ import { writeAudit } from "./audit";
  *   adminUnassign   assigned → pending (the booking goes back to "finding a technician").
  *   addBookingNote  internal `note` event (customers never see it).
  *
- * Open dispatch offers are withdrawn here once offers exist (Phase 4).
+ * Assigning withdraws an open dispatch offer; unassigning starts dispatch again (P4-T07, 06 §4).
  */
 
 const ASSIGNABLE: readonly BookingStatus[] = ["pending", "assigned"];
@@ -84,7 +85,8 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
       }
 
       const reassign = booking.status === "assigned";
-      await tx.update(bookings).set({ status: "assigned", mechanicId, assignedAt: new Date() }).where(eq(bookings.id, bookingId));
+      await withdrawOpenOffer(tx, bookingId, "assigned", { type: "admin", id: actor.userId });
+      await tx.update(bookings).set({ status: "assigned", mechanicId, assignedAt: new Date(), dispatchRetryAt: null }).where(eq(bookings.id, bookingId));
       const payload = { mechanicId, previousMechanicId: booking.mechanicId, overrideReason };
       await tx.insert(bookingEvents).values({
         bookingId,
@@ -105,13 +107,17 @@ export async function adminUnassign(actor: Actor, bookingId: string, reason?: st
   requireStaff(actor);
   const { reason: why } = parse(adminUnassignInput, { reason });
 
-  return withTxRetry(() =>
+  const result = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockBooking(tx, bookingId);
       if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (booking.status !== "assigned") throw new AppError("NOT_ALLOWED");
 
-      await tx.update(bookings).set({ status: "pending", mechanicId: null, assignedAt: null }).where(eq(bookings.id, bookingId));
+      // Back to "finding a technician": auto-dispatch tries again, skipping those already offered.
+      await tx
+        .update(bookings)
+        .set({ status: "pending", mechanicId: null, assignedAt: null, dispatchRetryAt: booking.lat !== null ? new Date() : null })
+        .where(eq(bookings.id, bookingId));
       const payload = { previousMechanicId: booking.mechanicId, reason: why };
       await tx.insert(bookingEvents).values({
         bookingId,
@@ -126,6 +132,8 @@ export async function adminUnassign(actor: Actor, bookingId: string, reason?: st
       return { id: bookingId, status: "pending" as const };
     }),
   );
+  await dispatchAfterCommit(bookingId);
+  return result;
 }
 
 export async function addBookingNote(actor: Actor, bookingId: string, text: unknown): Promise<void> {

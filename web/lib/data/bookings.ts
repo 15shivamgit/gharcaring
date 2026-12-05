@@ -46,6 +46,8 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "offer_sent",
   "offer_rejected",
   "offer_expired",
+  "offer_withdrawn",
+  "dispatch_no_candidates",
   "otp_failed",
   "flagged",
   "dispatch_exhausted",

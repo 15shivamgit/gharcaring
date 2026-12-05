@@ -106,6 +106,13 @@
       "when": 1796466571852,
       "tag": "0014_mechanic_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "5",
+      "when": 1796472947470,
+      "tag": "0015_booking_offers",
+      "breakpoints": true
     }
   ]
 }

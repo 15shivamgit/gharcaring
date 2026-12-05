@@ -170,7 +170,10 @@ describe("adminUnassign", () => {
     await adminAssign(admin, b.id, { mechanicId: acMechanic.userId });
     await adminUnassign(admin, b.id, "Technician fell ill");
     expect(await row(b.id)).toMatchObject({ status: "pending", mechanicId: null, assignedAt: null });
-    expect((await eventsOf(b.id)).at(-1)).toMatchObject({
+    // Back to the search: auto-dispatch runs a round right after (P4-T07), logged after it.
+    const log = await eventsOf(b.id);
+    expect(log.at(-1)?.event).toMatch(/^(offer_sent|dispatch_no_candidates)$/);
+    expect(log.findLast((e) => e.event === "unassigned")).toMatchObject({
       event: "unassigned",
       fromStatus: "assigned",
       toStatus: "pending",

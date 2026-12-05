@@ -389,7 +389,10 @@ describe("rescheduleBooking", () => {
       status: "pending",
     });
     expect(await row(id)).toMatchObject({ scheduledDate: newDate, timeSlot: "15_18" });
-    expect((await events(id)).at(-1)).toMatchObject({
+    // Still pending: dispatch starts again for the new slot (P4-T07) — its round is logged after.
+    const log = await events(id);
+    expect(log.at(-1)?.event).toMatch(/^(offer_sent|dispatch_no_candidates)$/);
+    expect(log.findLast((e) => e.event === "rescheduled")).toMatchObject({
       event: "rescheduled",
       actorType: "customer",
       payload: { from: { date: tomorrow(), slot: "09_12" }, to: { date: newDate, slot: "15_18" } },

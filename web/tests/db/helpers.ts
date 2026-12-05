@@ -12,6 +12,7 @@ import {
   files,
   mechanicDocuments,
   mechanicLocations,
+  bookingOffers,
   mechanicSkills,
   mechanics,
   payments,
@@ -68,6 +69,9 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .from(bookings)
     .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids), inArray(bookings.createdBy, ids)));
   const bookingIds = owned.map((b) => b.id);
+  await db
+    .delete(bookingOffers)
+    .where(bookingIds.length ? or(inArray(bookingOffers.bookingId, bookingIds), inArray(bookingOffers.mechanicId, ids)) : inArray(bookingOffers.mechanicId, ids));
   if (bookingIds.length) {
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));
     await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));

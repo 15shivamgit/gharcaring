@@ -257,7 +257,8 @@ Upserted (`INSERT … ON DUPLICATE KEY UPDATE`) by `updateMechanicLocation` only
 | cancel_reason | text | |
 | cancellation_fee_paise | int unsigned default 0 | |
 | assigned_at, journey_started_at, arrived_at, started_at, completed_at, cancelled_at | datetime(3) | Set by service functions |
-| dispatch_attempts | tinyint unsigned default 0 | |
+| dispatch_attempts | tinyint unsigned default 0 | Dispatch rounds so far: each offer made, and each round that found nobody (06 §4) |
+| dispatch_retry_at | datetime(3) null | When the next dispatch round may run; null = none scheduled (P4-T07). Set to now on create, on `adminUnassign` and on rescheduling a pending booking; now + 2 min after a round that found nobody; null once an offer is open or dispatch gives up |
 | client_request_id | char(36) null | Idempotency key sent by the client; unique (customer_id, client_request_id) |
 | source | booking_source default 'app' | How the booking came in (FR-D-13) |
 | created_by | char(36) | The customer, or the admin for assisted bookings |
@@ -284,7 +285,7 @@ Indexes: `(customer_id, created_at)`, `(mechanic_id, status)`, `(status, schedul
 | offered_at / expires_at / responded_at | datetime(3) | |
 | open_booking_id | char(36) generated stored | `IF(status = 'offered', booking_id, NULL)` |
 
-At most one `offered` row per booking: **unique index on `open_booking_id`** (NULLs don't collide — portable stand-in for a partial unique index), plus the booking row lock in the services. Indexes: `(mechanic_id, status)`, `(status, expires_at)` for the expiry job.
+At most one `offered` row per booking: **unique index on `open_booking_id`** (NULLs don't collide — portable stand-in for a partial unique index), plus the booking row lock in the services. Indexes: `(mechanic_id, status)`, `(status, expires_at)` for the expiry job, `(booking_id)`. An `offered` row past `expires_at` is treated as expired by every read and is set to `expired` by the next round (P4-T07). `responded_at` is set on accept, reject and withdraw.
 
 ### `booking_events` (append-only audit trail)
 | Column | Type | Notes |
@@ -298,7 +299,7 @@ At most one `offered` row per booking: **unique index on `open_booking_id`** (NU
 | payload | json | |
 | created_at | datetime(3) | |
 
-Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `otp_failed`, `flagged`, `dispatch_exhausted`.
+Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `offer_withdrawn`, `dispatch_no_candidates`, `otp_failed`, `flagged`, `dispatch_exhausted`.
 
 ### `booking_photos`
 `id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
@@ -349,7 +350,7 @@ Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `c
 
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `dispatch_score_weights: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 }` (06 §4 score; P4-T07), `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
 Public pages read the support contact, late-cancel fee and warranty days through `lib/settings/cached.ts` (cache tag `settings`, ≤ 1 h). Whoever changes them in the app expires that tag. Until the admin Settings page (AC-T07), `pnpm db:seed --set key=value` writes a value.
 
 ### `analytics_events` (ADR-018)
@@ -423,12 +424,13 @@ Common rules for every function:
 |---|---|---|---|---|
 | `setRole(role)` | new user | `profiles.role` is null; role ∈ customer/mechanic (admin is never self-assignable) | profile | `profiles.role`; `mechanics` row (`draft`) for mechanics |
 | `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle (haversine ≤ `radius_km`) | — (read) | — |
-| `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable, category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot), `booking_otps`, event `created`; then `dispatchNextOffer` |
+| `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable, category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch` |
 | `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking | `bookings` (cancelled, fee, `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location`, event (+ audit) |
 | `rescheduleBooking(bookingId, date, slot)` | customer | Owner; status before `on_the_way`; slot valid | booking | `bookings` date/slot, event |
 | `findNearbyMechanics(lat, lng, categoryId, radiusM)` | system (internal) | Approved, online, has skill, fresh location, within own `service_radius_km`. Bounding box on `mechanic_locations (lat, lng)`, then haversine ≤ radius, ordered by distance then rating | — (read) | — |
-| `dispatchNextOffer(bookingId)` | system / cron | Status `pending`, no open offer, `dispatch_attempts` < max | booking | `booking_offers` (`offered`, `expires_at`), `dispatch_attempts`+1, event `offer_sent` — or admin alert when nobody is left |
-| `respondOffer(offerId, accept)` | mechanic | Own offer, still `offered`, `expires_at` > now, booking still `pending` (first valid accept wins) | booking → offer | Accept: offer `accepted`, booking `assigned` + `mechanic_id` + `assigned_at`. Reject: offer `rejected`, then `dispatchNextOffer`. Event |
+| `advanceDispatch(bookingId)` — `lib/services/dispatch.ts` (P4-T07; the old name `dispatchNextOffer` is one round of it) | system: after `createBooking` / `adminCreateBooking` commit, status poll, cron sweep | Expires an overdue open offer first. Then, if `pending`, no open offer, a pin, and `dispatch_attempts` < max: one round (06 §4 rules) | booking | Offer expired (event `offer_expired`); then `booking_offers` (`offered`, `distance_m`, `expires_at` = now + `offer_timeout_seconds`) + event `offer_sent` (payload `offerId`, `mechanicId`, `distanceM`, `score`), or event `dispatch_no_candidates` + `dispatch_retry_at` = now + 2 min; `dispatch_attempts` + 1. Max reached with no open offer → event `dispatch_exhausted` |
+| `respondOffer(offerId, accept)` — same file | mechanic | Own offer (else `NOT_FOUND`), still `offered`, `expires_at` > now, booking still `pending` (first valid accept wins; else `OFFER_NO_LONGER_AVAILABLE`, after expiring an overdue offer and running the next round). Accept: still approved and free in that slot, else the offer is withdrawn, next round, `OFFER_NO_LONGER_AVAILABLE` | booking → offer → mechanic | Accept: offer `accepted` + `responded_at`, booking `assigned` + `mechanic_id` + `assigned_at`, event `assigned` (actor mechanic). Reject: offer `rejected`, event `offer_rejected`, then the next round in the same transaction |
+| `runDispatchSweep()` — same file | system (cron `/api/cron/dispatch`) | Bookings with an overdue open offer, and `pending` bookings with a pin, no open offer, `dispatch_attempts` < max and `dispatch_retry_at` ≤ now; up to 100 of each kind per run, within 60 s | per booking (`advanceDispatch`) | As `advanceDispatch`; answers `{ advanced }` |
 | `adminAssign(bookingId, mechanicId, overrideReason?)` / `adminUnassign(bookingId, reason?)` | admin (`booking.assign`) | Staff in city; mechanic approved. Skill and "free in that slot" are checked too; an override reason lets staff skip those two (06 §2). Assign/reassign while `pending`/`assigned`; unassign only from `assigned` (the state machine has no way back from `on_the_way`) | booking → mechanic | `bookings` (`mechanic_id`, `assigned_at`, status), open offer → `withdrawn` (Phase 4), event `assigned`/`reassigned`/`unassigned` + audit |
 | `addBookingNote(bookingId, text)` | admin | Staff; 1–1000 chars | booking | Internal event `note` (`payload.text`) + audit |
 | `setOnline(isOnline)` — `lib/services/mechanics.ts` | mechanic | Going online: status `approved` (else `MECHANIC_NOT_APPROVED`). Going offline: always allowed (P3-T06) | mechanic | `mechanics.is_online`; `online_since` = now when going online (also when already online), null when going offline (P4-T06) |
@@ -499,14 +501,14 @@ Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>
 
 | Job | Route | Every | Does |
 |---|---|---|---|
-| `expire_offers` | `/api/cron/expire-offers` | 1 min* | Offers past `expires_at` → expired → `dispatchNextOffer` |
+| `dispatch` | `/api/cron/dispatch` | 1 min* | `runDispatchSweep` (P4-T07): offers past `expires_at` → expired → next round; due retries of bookings nobody was found for |
 | `stale_online_mechanics` | `/api/cron/stale-online-mechanics` | 5 min | `setStaleMechanicsOffline`: set `is_online = false` if no location update (and no going online) in 20 min; delete last-known rows of mechanics offline for 24 h. Answers `{ setOffline, cleared }` (P4-T06) |
 | `booking_reminders` | `/api/cron/booking-reminders` | 15 min | Slot-start reminders to customer and mechanic |
 | `unassigned_alert` | `/api/cron/unassigned-alert` | 5 min | Pending bookings older than 10 min → admin alert |
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | Delete location-related payloads older than the retention period (see security guide); delete any `booking_live_location` row whose booking is no longer `on_the_way`/`arrived` |
 | `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | Profiles with `deleted_at` older than 30 days → anonymise |
 
-\*Cron can't do the old 15 s schedule, and the minimum interval is unconfirmed (P0-T13). Two safety nets cover the gap. `respondOffer` rejects an offer whose `expires_at` has passed. The booking status poll (§5) also calls `expireOffers(bookingId)` for its own booking when an offer is overdue. So dispatch moves on within ~10 s while someone is watching.
+\*Cron can't do the old 15 s schedule, and the minimum interval is unconfirmed (P0-T13). Two safety nets cover the gap. `respondOffer` rejects an offer whose `expires_at` has passed. The booking status poll (§5) also calls `advanceDispatchIfDue(bookingId)` for its own booking when an offer is overdue or a retry is due. So dispatch moves on within ~10 s while someone is watching.
 
 ## 8. Admin console & CMS tables
 

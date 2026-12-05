@@ -22,6 +22,7 @@ import {
   bookingSources,
   bookingStatuses,
   estimateStatuses,
+  offerStatuses,
   paymentMethods,
   paymentPayees,
   paymentStatuses,
@@ -91,6 +92,8 @@ export const bookings = mysqlTable(
     completedAt: dt("completed_at"),
     cancelledAt: dt("cancelled_at"),
     dispatchAttempts: tinyint("dispatch_attempts", { unsigned: true }).notNull().default(0),
+    // When the next dispatch round may run; null = none scheduled (06 §4, P4-T07).
+    dispatchRetryAt: dt("dispatch_retry_at"),
     // Idempotency key from the client (double tap / retry → same booking).
     clientRequestId: uuidColumn("client_request_id"),
     source: mysqlEnum("source", bookingSources).notNull().default("app"),
@@ -210,6 +213,38 @@ export const estimates = mysqlTable(
 );
 
 export type Estimate = typeof estimates.$inferSelect;
+
+/**
+ * Dispatch offers (P4-T07, 06-module-booking §4): a booking offered to one mechanic at a time.
+ * At most one `offered` row per booking: unique `open_booking_id`. An `offered` row past
+ * `expires_at` counts as expired everywhere and is set to `expired` by the next round.
+ */
+export const bookingOffers = mysqlTable(
+  "booking_offers",
+  {
+    id: uuidColumn("id").primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    status: mysqlEnum("status", offerStatuses).notNull().default("offered"),
+    distanceM: int("distance_m", { unsigned: true }).notNull(),
+    offeredAt: dt("offered_at").notNull(),
+    expiresAt: dt("expires_at").notNull(),
+    respondedAt: dt("responded_at"),
+    openBookingId: uuidColumn("open_booking_id").generatedAlwaysAs(sql`IF(status = 'offered', booking_id, NULL)`, { mode: "stored" }),
+  },
+  (t) => [
+    uniqueIndex("booking_offers_open_booking_uq").on(t.openBookingId),
+    index("booking_offers_mechanic_status_idx").on(t.mechanicId, t.status),
+    index("booking_offers_status_expires_idx").on(t.status, t.expiresAt),
+    index("booking_offers_booking_idx").on(t.bookingId),
+  ],
+);
+
+export type BookingOffer = typeof bookingOffers.$inferSelect;
 
 /** Money movements for a booking. v1: cash / UPI collected by the mechanic (`captured`). */
 export const payments = mysqlTable(

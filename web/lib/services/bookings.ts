@@ -30,6 +30,7 @@ import {
   type RescheduleBookingInput,
 } from "@/lib/validation/booking";
 import { nextBookingCode } from "./booking-code";
+import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
 
 /*
  * Booking writes (06-module-booking §2, §3, §7; 03-data-model §4). Each function is one
@@ -78,7 +79,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
   const data = parse(createBookingInput, input);
   const enabled = await getSetting("slots_enabled");
 
-  return withTxRetry(() =>
+  const created = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       await lockCustomer(tx, actor.userId);
 
@@ -126,6 +127,8 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
       });
     }),
   );
+  if (!created.duplicate) await dispatchAfterCommit(created.id, now); // auto-dispatch (P4-T07)
+  return created;
 }
 
 type BookingData = Pick<
@@ -194,6 +197,8 @@ export async function insertBookingTx(
     addressSnapshot: snapshot,
     lat: address.lat,
     lng: address.lng,
+    // Auto-dispatch starts right after commit; a booking without a pin stays manual (06 §4).
+    dispatchRetryAt: address.lat !== null && address.lng !== null ? now : null,
     scheduledDate: data.scheduledDate,
     timeSlot: data.timeSlot,
     issueTags: data.issueTags,
@@ -237,6 +242,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
       if (!canCancel(booking.status, by)) throw new AppError("NOT_ALLOWED");
 
       const fee = cancellationFeeFor(booking.status, by, lateFee);
+      await withdrawOpenOffer(tx, id, "cancelled", { type: by, id: actor.userId });
       // 06 §8: nothing was delivered on a cancelled booking, so only the cancellation fee is due.
       const totalDue = fee;
       await tx
@@ -290,7 +296,7 @@ export async function rescheduleBooking(
   const data = parse(rescheduleBookingInput, input);
   const enabled = await getSetting("slots_enabled");
 
-  return withTxRetry(() =>
+  const rescheduled = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockBooking(tx, id);
       if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
@@ -302,9 +308,12 @@ export async function rescheduleBooking(
       const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
       if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
 
+      // Still looking for a technician: the open offer was for the old slot — start again (06 §4).
+      const pending = booking.status === "pending";
+      if (pending) await withdrawOpenOffer(tx, id, "rescheduled", { type: "customer", id: actor.userId });
       await tx
         .update(bookings)
-        .set({ scheduledDate: data.scheduledDate, timeSlot: data.timeSlot })
+        .set({ scheduledDate: data.scheduledDate, timeSlot: data.timeSlot, ...(pending && booking.lat !== null ? { dispatchRetryAt: now } : {}) })
         .where(eq(bookings.id, id));
       await tx.insert(bookingEvents).values({
         bookingId: id,
@@ -319,4 +328,6 @@ export async function rescheduleBooking(
       return result;
     }),
   );
+  if (rescheduled.status === "pending") await dispatchAfterCommit(id, now);
+  return rescheduled;
 }
