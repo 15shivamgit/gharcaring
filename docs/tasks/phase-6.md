@@ -48,6 +48,7 @@
   | completed | "Job done — rate your technician" | "Payment recorded" | — |
   | cancelled | "Booking cancelled" | "Job cancelled" | — |
   | unassigned_alert / otp_locked | — | — | push to admins |
+  | set offline by the `stale-online-mechanics` job (P4-T06) | — | "You were set offline — open the app to go online again" | — |
 
 - Also insert a `notifications` row per recipient. Delete subscriptions that return 404/410.
 

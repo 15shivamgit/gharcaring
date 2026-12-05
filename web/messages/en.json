@@ -144,6 +144,10 @@
       "noNextJobHint": "Keep the switch on to get new job requests.",
       "allJobs": "See all jobs"
     },
+    "location": {
+      "denied": "Location is off. Job requests need your location — turn it on, or you'll be set offline after 20 minutes.",
+      "unsupported": "This browser can't share your location, so you'll be set offline after 20 minutes. Open GharCare Partner in Chrome."
+    },
     "jobsTitle": "My jobs",
     "jobs": {
       "tabsLabel": "Job lists",

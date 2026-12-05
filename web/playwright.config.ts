@@ -36,6 +36,8 @@ export default defineConfig({
       BETTER_AUTH_URL: `http://localhost:${PORT}`,
       // Production builds require an explicit upload folder (lib/files/storage.ts).
       UPLOADS_DIR: "../.uploads/e2e",
+      // Cron routes (tests/e2e/partner-location.spec.ts). A test value; production sets its own in hPanel.
+      CRON_SECRET: "e2e-cron-secret-for-tests-only-000000",
     },
   },
 });

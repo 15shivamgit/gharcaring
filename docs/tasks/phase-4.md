@@ -76,16 +76,40 @@
 
 ---
 
-### [ ] P4-T06 · Mechanic last-known location · `S`
+### [x] P4-T06 · Mechanic last-known location · `S`
 **Steps:**
-- Migration `mechanic_locations` (`lat`/`lng` `DECIMAL(9,6)`, index on `(lat, lng)`); route `POST /api/partner/location` → service `updateMechanicLocation` (ignores calls < 30 s apart; approved + online only).
-- Partner app: while **online and the app is open**, send a position every 60 s (low accuracy is fine). Stop when offline.
-- Hostinger cron → `/api/cron/stale-online-mechanics` (`CRON_SECRET` header; no update for 20 min → offline + push "You were set offline").
+- Migration `mechanic_locations` (`lat`/`lng` `DECIMAL(9,6)`, index on `(lat, lng)`) + `mechanics.online_since` (set by `setOnline`, so a mechanic who just went online isn't stale before the first fix); route `POST /api/partner/location` → service `updateMechanicLocation` (ignores calls < 30 s apart and fixes worse than 1 km; approved + online only, else answers `online: false`).
+- Partner app: while **online and the app is open** (and visible), send a position every 60 s (low accuracy is fine) from the partner layout, so every partner screen sends. Stop when offline; when the server answers `online: false`, flip the switch to Offline. Location blocked → a note under the top bar.
+- Hostinger cron → `/api/cron/stale-online-mechanics` (`CRON_SECRET` header, `lib/cron/auth.ts`; no update for 20 min → offline; also deletes last-known rows of mechanics offline for 24 h). The push "You were set offline" is added to P6-T03 (no push yet).
+- Tests: unit (fix rules, cron secret), `test:db` (throttle, approved + online, validation, stale job incl. a fix arriving in time and the 24 h delete), e2e (online → row in MySQL; server says offline → switch flips; cron needs the secret and sets a quiet partner offline; blocked location note).
 
 **Done when:**
-- [ ] The admin can see the last-known positions in the DB; the stale job works
+- [x] The admin can see the last-known positions in the DB; the stale job works
 
 **Depends on:** P3-T06 · **Refs:** 07-module-live-tracking §1, 03-data-model §7
+
+> **Done (2026-12-05):**
+> - **Specs:** 03 (`mechanics.online_since`, `mechanic_locations` write rules, `setOnline` / `updateMechanicLocation` / new `setStaleMechanicsOffline` rows, the cron secret rule in §7 and the job's answer), 07 §3 (the last-known sender: `POST /api/partner/location`, low accuracy, ≤ 1 km, `online: false`), §7 (route checks, the 24 h delete), the stale-mechanics paragraph and code locations, 08 (partner home: the sender and the location note), guides/05 §6 and guides/07 (cron list), P6-T03 (push "You were set offline").
+> - **Database:** migration `0014_mechanic_locations`: the `mechanic_locations` table (one row per mechanic, index `(lat, lng)` for P4-T07) and `mechanics.online_since`. Mechanics online at deploy time get `online_since` = now, so the job gives them 20 minutes.
+> - **Service** `lib/services/locations.ts`:
+>   - `updateMechanicLocation`: mechanics only (`FORBIDDEN`); India box, heading 0–359, accuracy ≥ 0 (`VALIDATION`, `lib/validation/location.ts`). It locks the mechanic row like `setOnline`, so a fix can't land after going offline. Not approved or offline → `{ saved: false, online: false }`; a row younger than 30 s or accuracy > 1 km → `{ saved: false, online: true }`; else upsert. No audit.
+>   - `setStaleMechanicsOffline`: online mechanics with neither a fix nor going online in 20 min → offline (batches of 200; the update repeats the condition, so a fix that arrives meanwhile wins; safe to run twice). It also deletes last-known rows older than 24 h of mechanics who are offline (the retention in guides/05 §6), since no purge job exists yet.
+>   - `setOnline` sets `online_since` (null when going offline); suspending clears it too.
+> - **Routes:**
+>   - `POST /api/partner/location`: 401 without a session, 403 if not a mechanic, 400 for a bad or oversized body, 429 above 10 a minute; answers `{ saved, online }`, `private, no-store`.
+>   - `GET|POST /api/cron/stale-online-mechanics` → `{ setOffline, cleared }`. `lib/cron/auth.ts` is the shared check for every future cron route: constant-time `x-cron-secret` compare; a wrong or missing header → 401; `CRON_SECRET` unset or shorter than 32 characters → 503 (no job runs). `.env.example` says so.
+> - **Partner app:**
+>   - `components/partner/location-beacon.tsx` sits in the partner layout (streamed via `partner-location.tsx`, approved partners only), so every partner screen sends. While online and visible it takes one low-accuracy fix a minute (`lib/tracking/last-known.ts`: 5 decimals, whole-degree heading, > 1 km dropped) and posts it. Hidden → paused, offline → stopped, a failed send is dropped.
+>   - The Online switch and the sender talk through a window event (`lib/partner/online-event.ts`): the sender starts when the switch saves Online. When the server answers `online: false` (the stale job ran, or staff suspended them), the switch flips to Offline.
+>   - Location blocked, or a browser without it → an amber note under the top bar: job requests need location, and they will be set offline after 20 minutes (en + hi).
+> - **Admin:** the positions are in MySQL (`mechanic_locations`). The live map that shows them comes with P5 (`/admin/live-map`).
+> - **Tests:**
+>   - DB `240-mechanic-locations` (8 tests): `online_since` on online / offline / suspend; save and overwrite with the 30 s gap; > 1 km not saved; offline and unapproved told to stop; non-mechanics and bad input refused; the stale job (closed app, blocked location, a legacy online row, a sending one, just online, 19 min on the edge; safe to run twice); a fix in time keeps them online and an offline mechanic can't post their way back; the 24 h delete never touches an online mechanic. `230` now expects `isOnline` from `getOwnMechanicStatus`.
+>   - Unit `lib/tracking/last-known.test.ts` and `lib/cron/auth.test.ts`.
+>   - E2E `partner-location.spec.ts` (mobile): going online → the row in MySQL; set offline behind its back → the next fix flips the switch (Playwright clock); the cron route refuses without or with a wrong secret, then sets a 25-minutes-quiet partner offline; blocked location → the note, gone when offline; the location route needs a session. `playwright.config.ts` gives the test server a test-only `CRON_SECRET`.
+>   - `partner-job.spec.ts` "another partner's job is not found" got `test.slow()`: three logins took 29.7 s against the 30 s limit locally, and it timed out at the same line twice.
+> - **Owner:** run `pnpm db:migrate` (0014) on staging/prod. Add the Hostinger cron job (P0-T13), every 5 min: `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/stale-online-mechanics`, with a 32+ character `CRON_SECRET` in hPanel.
+> - **Later:** the push "You were set offline" (P6-T03); dispatch reads these rows (P4-T07); piggy-backing on the journey track request and the live map (Phase 5).
 
 ---
 

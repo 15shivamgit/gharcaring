@@ -52,11 +52,13 @@ Mechanic: markArrived → keeps sending (every 30 s) until OTP verified → veri
 | Send even if not moving | every 30 s (heartbeat), also while `arrived` | Customer knows the app is alive |
 | Payload | `{ lat, lng, heading, speed, accuracy, ts }` (numbers rounded to 5 decimals ≈ 1 m) | ~100 bytes |
 | Server-side rate limit | `/api/track` ignores sends < 5 s apart per booking | Protects the shared-plan request budget |
-| Last-known update | every 60 s, piggy-backed on a track request — or, while online without a journey, on the partner home's offer poll (server ignores updates < 30 s apart) | Dispatch & admin map |
+| Last-known update | every 60 s while online and the app is open and visible: `POST /api/partner/location` `{ lat, lng, heading, accuracy }` from any partner screen (P4-T06), low accuracy (Wi-Fi/cell, `enableHighAccuracy: false`, `maximumAge` 60 s), fixes worse than 1 km dropped; during a journey piggy-backed on the track request instead (Phase 5). Server ignores updates < 30 s apart and answers `{ saved, online }` — `online: false` stops the sender and flips the switch to Offline | Dispatch & admin map |
 | Failed send | Drop it and send the next latest fix (no queue) | No backlog on poor networks |
 | Stop when | status leaves `on_the_way` / `arrived`, or the mechanic goes offline | Privacy + battery |
 
-Code location: `web/lib/tracking/sender.ts` (pure throttling logic, unit-tested) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/track/[bookingId]/route.ts` (calls `lib/services/tracking.ts`).
+Code location: `web/lib/tracking/sender.ts` (pure throttling logic, unit-tested) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/track/[bookingId]/route.ts` (calls `lib/services/tracking.ts`). Last known (P4-T06): `web/lib/tracking/last-known.ts` (pure rules, unit-tested) + `web/components/partner/location-beacon.tsx` (in the partner app layout) + `web/app/api/partner/location/route.ts` (calls `lib/services/locations.ts`).
+
+**Stale online mechanics (P4-T06):** an online mechanic whose last location (and going online) is older than 20 min is set offline by the `stale-online-mechanics` cron (every 5 min, 03-data-model §7) — the app was closed, in the background, or location is off. If location is off, the partner app says so under the top bar while they are online. A push "You were set offline" follows with P6-T03.
 
 ## 4. Receiver rules (customer app)
 
@@ -109,7 +111,8 @@ Database: one `booking_live_location` row per active journey (deleted at the end
 - The check runs on **every** request, so access ends the moment the status changes to `inspecting` — there is no long-lived channel to revoke.
 - The `booking_live_location` row is deleted in the same transaction as `verifyStartOtp` or `cancelBooking`; a cron purge deletes any row whose booking is no longer `on_the_way`/`arrived` (safety net).
 - No location history is stored. `booking_events` stores only `distance_from_pin_m` at `markArrived` and `verifyStartOtp` (for dispute handling).
-- `mechanic_locations` is overwritten in place, and admins can read it only for operations. When a mechanic goes offline, their row is kept for 24 h, then cleared by the purge job.
+- `mechanic_locations` is overwritten in place, and admins can read it only for operations. When a mechanic goes offline, their row is kept for 24 h, then deleted by the `stale-online-mechanics` job (P4-T06).
+- `POST /api/partner/location`: session required (401); a signed-in user without a mechanics row → 403; bad body → 400; more than 10 posts a minute per user → 429. Answers `private, no-store`.
 - The privacy notice states plainly: "We use your location only while you are travelling to a booking and while you are online for job matching."
 
 ## 8. Admin live map (Phase 5)

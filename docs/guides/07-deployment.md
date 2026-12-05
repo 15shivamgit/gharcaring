@@ -30,7 +30,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 
 ### Cron jobs (hPanel → Advanced → Cron Jobs)
 - Each job calls `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`.
-- Jobs: `expire-offers`, `unassigned-alert`, `purge` (retention, daily), `db-backup` (weekly), others as tasks add them.
+- Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `expire-offers`, `unassigned-alert`, `purge` (retention, daily), `db-backup` (weekly), others as tasks add them. The full list with intervals is in 03-data-model §7.
 - Each run must finish well within **120 s**; jobs work in small batches. Minimum interval is **(P0-T13)**.
 
 ### DNS & domain

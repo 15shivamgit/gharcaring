@@ -183,6 +183,7 @@ Stored as `leads` rows with `type = 'area_interest'` (city + coarse location in 
 | upi_id | varchar(100) | Optional |
 | bank_account_name / bank_account_number_last4 / bank_ifsc | varchar | Full account number is stored encrypted in app code (AES-256-GCM, key in env) or not at all until Phase 7. **Until Phase 7 only the last 4 digits are kept** (P3-T01): `updateMechanicProfile` takes the full number, checks its format and drops it |
 | is_online | boolean default false | |
+| online_since | datetime(3) null | When they last went online (P4-T06); null while offline. The stale job (§7) counts 20 min from the later of this and their last location, so a mechanic who just went online isn't set offline before their first fix arrives |
 | rating_avg | decimal(2,1) default 0 | Updated by `submitReview` / review moderation (no trigger) |
 | rating_count | int unsigned default 0 | |
 | jobs_completed | int unsigned default 0 | |
@@ -219,7 +220,7 @@ Unique `(mechanic_id, doc_type)`: one current document per type. Uploading again
 | accuracy_m | smallint unsigned null | |
 | updated_at | datetime(3) | |
 
-Written by `updateMechanicLocation` (at most once per 30 s per mechanic). Read by dispatch and the admin live map.
+Written by `updateMechanicLocation` (P4-T06): at most once per 30 s per mechanic (a post while the row is younger than 30 s is ignored), only while the mechanic is approved and online. Fixes worse than 1 km accuracy are not saved — dispatch distances are in km, so the partner app's low-accuracy (Wi-Fi/cell) fixes are fine. Read by dispatch and the admin live map. The stale job (§7) sets online mechanics without an update for 20 min offline, and deletes the row once they have been offline for 24 h (guides/05 §6).
 
 ### `booking_live_location` (ADR-030 §6 — latest point only)
 | Column | Type | Notes |
@@ -430,8 +431,9 @@ Common rules for every function:
 | `respondOffer(offerId, accept)` | mechanic | Own offer, still `offered`, `expires_at` > now, booking still `pending` (first valid accept wins) | booking → offer | Accept: offer `accepted`, booking `assigned` + `mechanic_id` + `assigned_at`. Reject: offer `rejected`, then `dispatchNextOffer`. Event |
 | `adminAssign(bookingId, mechanicId, overrideReason?)` / `adminUnassign(bookingId, reason?)` | admin (`booking.assign`) | Staff in city; mechanic approved. Skill and "free in that slot" are checked too; an override reason lets staff skip those two (06 §2). Assign/reassign while `pending`/`assigned`; unassign only from `assigned` (the state machine has no way back from `on_the_way`) | booking → mechanic | `bookings` (`mechanic_id`, `assigned_at`, status), open offer → `withdrawn` (Phase 4), event `assigned`/`reassigned`/`unassigned` + audit |
 | `addBookingNote(bookingId, text)` | admin | Staff; 1–1000 chars | booking | Internal event `note` (`payload.text`) + audit |
-| `setOnline(isOnline)` — `lib/services/mechanics.ts` | mechanic | Going online: status `approved` (else `MECHANIC_NOT_APPROVED`). Going offline: always allowed (P3-T06) | mechanic | `mechanics.is_online` |
-| `updateMechanicLocation(lat, lng, heading, accuracy, bookingId?)` | mechanic | Approved + online; plausible coordinates; ≥ 5 s since last post. With `bookingId`: assigned to them and status `on_the_way`/`arrived` | — (upserts) | `mechanic_locations` (at most every 30 s); `booking_live_location` upsert when `bookingId` is given |
+| `setOnline(isOnline)` — `lib/services/mechanics.ts` | mechanic | Going online: status `approved` (else `MECHANIC_NOT_APPROVED`). Going offline: always allowed (P3-T06) | mechanic | `mechanics.is_online`; `online_since` = now when going online (also when already online), null when going offline (P4-T06) |
+| `updateMechanicLocation(lat, lng, heading, accuracy, bookingId?)` — `lib/services/locations.ts` | mechanic | Coordinates inside India's box (lat 6–37.5, lng 68–97.5), heading 0–359, accuracy ≥ 0 (else `VALIDATION`). Not approved or offline → nothing saved, answer `{ saved: false, online: false }` (the app stops sending). Row younger than 30 s or accuracy > 1000 m → `{ saved: false, online: true }`. With `bookingId` (Phase 5): assigned to them and status `on_the_way`/`arrived`; ≥ 5 s since the last post | mechanic (shared with `setOnline`, so a fix can't land after going offline) | Upsert `mechanic_locations` (at most every 30 s); `booking_live_location` upsert when `bookingId` is given. No audit (not a staff action) |
+| `setStaleMechanicsOffline(now)` — `lib/services/locations.ts` | system (cron) | Online mechanics whose `online_since` and last location are both older than 20 min (or missing); batches of 200. The update re-checks the same condition, so a fix that arrives meanwhile wins | — (conditional update) | `is_online` = false, `online_since` = null; deletes `mechanic_locations` rows of offline mechanics older than 24 h. Push "You were set offline" comes with P6-T03 |
 | `startJourney(bookingId)` — `lib/services/jobs.ts` (P3-T07; errors as in 06 §2) | mechanic | Assigned to them; mechanic `approved`; status `assigned`; now ≥ slot start − 2 h (`NOT_ALLOWED`) | booking | assigned → on_the_way, `journey_started_at`, event `journey_started` |
 | `markArrived(bookingId, position?)` | mechanic | Assigned to them; status `on_the_way`; `position` = `{lat, lng}` from the phone, optional | booking | on_the_way → arrived, `arrived_at`, event `arrived` with `distanceM` (null without a position); > 300 m → `location_mismatch` flag + `flagged` event |
 | `verifyStartOtp(bookingId, otp)` | mechanic | Assigned to them; status `arrived`; 4 digits (`VALIDATION`); `attempts` < 5 (`OTP_LOCKED`); constant-time compare | booking → OTP | Wrong: `attempts`+1, event `otp_failed`, committed, then `OTP_INVALID` (`OTP_LOCKED` on the 5th). Right: `verified_at`, arrived → inspecting, `started_at`, delete `booking_live_location` (from Phase 4, when that table exists), event `otp_verified` |
@@ -493,12 +495,12 @@ Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upl
 
 ## 7. Scheduled jobs (Hostinger cron → `/api/cron/<job>`)
 
-Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`. Each route checks the secret and works in small batches so it finishes well within the 120 s request limit. Jobs must be safe to run twice (row locks / conditional updates).
+Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`. Each route checks the secret (`lib/cron/auth.ts`, constant-time compare: wrong or missing header → 401; `CRON_SECRET` unset or shorter than 32 characters → 503, so a misconfigured server never runs jobs) and works in small batches so it finishes well within the 120 s request limit. Jobs must be safe to run twice (row locks / conditional updates).
 
 | Job | Route | Every | Does |
 |---|---|---|---|
 | `expire_offers` | `/api/cron/expire-offers` | 1 min* | Offers past `expires_at` → expired → `dispatchNextOffer` |
-| `stale_online_mechanics` | `/api/cron/stale-online-mechanics` | 5 min | Set `is_online = false` if no location update in 20 min |
+| `stale_online_mechanics` | `/api/cron/stale-online-mechanics` | 5 min | `setStaleMechanicsOffline`: set `is_online = false` if no location update (and no going online) in 20 min; delete last-known rows of mechanics offline for 24 h. Answers `{ setOffline, cleared }` (P4-T06) |
 | `booking_reminders` | `/api/cron/booking-reminders` | 15 min | Slot-start reminders to customer and mechanic |
 | `unassigned_alert` | `/api/cron/unassigned-alert` | 5 min | Pending bookings older than 10 min → admin alert |
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | Delete location-related payloads older than the retention period (see security guide); delete any `booking_live_location` row whose booking is no longer `on_the_way`/`arrived` |

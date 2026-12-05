@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { weekdays } from "@/lib/db/schema/enums";
+import { INDIA_BOUNDS } from "@/lib/geo/india";
 import { indianMobile } from "./booking";
 
 /*
@@ -53,8 +54,8 @@ export const storeInput = z
       .transform((s) => (s?.trim() ? s : null))
       .pipe(indianMobile.nullable()),
     openingHours: openingHoursInput,
-    lat: coordinate(6, 37.5),
-    lng: coordinate(68, 97.5),
+    lat: coordinate(INDIA_BOUNDS.lat.min, INDIA_BOUNDS.lat.max),
+    lng: coordinate(INDIA_BOUNDS.lng.min, INDIA_BOUNDS.lng.max),
     isActive: z.boolean(),
   })
   .strict()

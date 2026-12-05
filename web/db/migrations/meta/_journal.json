@@ -99,6 +99,13 @@
       "when": 1796462913645,
       "tag": "0013_stores",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1796466571852,
+      "tag": "0014_mechanic_locations",
+      "breakpoints": true
     }
   ]
 }

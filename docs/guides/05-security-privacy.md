@@ -95,7 +95,7 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 | Data | Retention | Then |
 |---|---|---|
 | Live GPS points | Latest point only (`booking_live_location`), overwritten every ~10 s | Deleted when the job ends |
-| `mechanic_locations` (last known) | While online + 24 h | Cleared |
+| `mechanic_locations` (last known) | While online + 24 h | Deleted by the `stale-online-mechanics` job (P4-T06) |
 | Distance-from-pin values in `booking_events` | 1 year | Payload field nulled |
 | Booking photos | 90 days after completion | Deleted from storage |
 | Mechanic ID documents | While account active + 90 days after closure (or as required by law) | Deleted |

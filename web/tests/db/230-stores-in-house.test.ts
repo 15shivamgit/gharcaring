@@ -248,7 +248,7 @@ describe("an in-house technician at work", () => {
 
   it("goes online like a partner; the app knows they are in-house", async () => {
     expect(await setOnline(tech, true)).toBe(true);
-    expect(await getOwnMechanicStatus(tech)).toEqual({ status: "approved", employmentType: "in_house" });
+    expect(await getOwnMechanicStatus(tech)).toEqual({ status: "approved", employmentType: "in_house", isOnline: true });
   });
 
   it("collects cash or UPI to GharCare, never UPI to their own account", async () => {

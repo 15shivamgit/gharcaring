@@ -130,6 +130,7 @@ test("Start journey waits for its time and for location; a locked code and an ol
 });
 
 test("another partner's job is not found", async ({ page, browser }) => {
+  test.slow(); // three logins (customer, partner, other partner): ~30 s on a busy machine
   const { id } = await assignedJob(page, browser);
   await page.context().clearCookies();
   await approvedPartner(page, "Other Partner");

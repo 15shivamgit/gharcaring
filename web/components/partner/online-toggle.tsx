@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { Messages } from "@/lib/i18n/messages";
 import { setOnlineAction } from "@/lib/actions/partner-app";
+import { announceOnline, onOnlineChange } from "@/lib/partner/online-event";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
@@ -10,7 +11,8 @@ import { cn } from "@/lib/utils/cn";
 /**
  * The big Online/Offline switch on partner home (P3-T06, FR-M-06). Optimistic: it flips at once
  * and flips back if saving fails (guides/04 §21). Taps while a save is in flight are ignored,
- * so answers can't arrive out of order.
+ * so answers can't arrive out of order. A saved change is announced to the location sender
+ * (P4-T06), which in turn flips the switch off when the server says they went offline.
  */
 export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages["partner"]["home"]; te: Messages["errors"] }) {
   const hydrated = useHydrated();
@@ -19,6 +21,8 @@ export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const busy = useRef(false);
+
+  useEffect(() => onOnlineChange((online) => !busy.current && setIsOnline(online)), []);
 
   function toggle() {
     if (busy.current) return;
@@ -29,7 +33,10 @@ export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages
     startSaving(async () => {
       try {
         const result = await setOnlineAction(next);
-        if (result.ok) return setIsOnline(result.isOnline);
+        if (result.ok) {
+          setIsOnline(result.isOnline);
+          return announceOnline(result.isOnline);
+        }
         setIsOnline(!next);
         setProblem(result.code === "MECHANIC_NOT_APPROVED" ? t.notApproved : result.code in te ? te[result.code as keyof typeof te] : te.generic);
       } catch {

@@ -8,6 +8,7 @@ import {
   mysqlEnum,
   mysqlTable,
   primaryKey,
+  smallint,
   text,
   tinyint,
   uniqueIndex,
@@ -49,6 +50,8 @@ export const mechanics = mysqlTable(
     bankAccountNumberLast4: asciiChar("bank_account_number_last4", { length: 4 }),
     bankIfsc: asciiChar("bank_ifsc", { length: 11 }),
     isOnline: boolean("is_online").notNull().default(false),
+    // When they last went online; null while offline. The stale job counts from here too (P4-T06).
+    onlineSince: datetime("online_since", { mode: "date", fsp: 3 }),
     ratingAvg: decimal("rating_avg", { precision: 2, scale: 1, mode: "number" }).notNull().default(0),
     ratingCount: int("rating_count", { unsigned: true }).notNull().default(0),
     jobsCompleted: int("jobs_completed", { unsigned: true }).notNull().default(0),
@@ -106,3 +109,28 @@ export const mechanicDocuments = mysqlTable(
 );
 
 export type MechanicDocument = typeof mechanicDocuments.$inferSelect;
+
+/**
+ * Last-known position (03-data-model `mechanic_locations`, P4-T06): one row per mechanic,
+ * overwritten — not a history. Written by `updateMechanicLocation` at most every 30 s while they
+ * are online; the stale job deletes it 24 h after they go offline. `updated_at` is set by the
+ * service (the time of the fix it saved), not by the database.
+ */
+export const mechanicLocations = mysqlTable(
+  "mechanic_locations",
+  {
+    mechanicId: uuidColumn("mechanic_id")
+      .primaryKey()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    lat: decimal("lat", { precision: 9, scale: 6, mode: "number" }).notNull(),
+    lng: decimal("lng", { precision: 9, scale: 6, mode: "number" }).notNull(),
+    // Degrees, 0–359.
+    heading: smallint("heading", { unsigned: true }),
+    accuracyM: smallint("accuracy_m", { unsigned: true }),
+    updatedAt: datetime("updated_at", { mode: "date", fsp: 3 }).notNull(),
+  },
+  // The dispatch bounding box (P4-T07).
+  (t) => [index("mechanic_locations_lat_lng_idx").on(t.lat, t.lng)],
+);
+
+export type MechanicLocation = typeof mechanicLocations.$inferSelect;

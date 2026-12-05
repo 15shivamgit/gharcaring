@@ -296,7 +296,11 @@ export async function setOnline(actor: Actor, isOnline: unknown): Promise<boolea
       const locked = await lockMechanic(tx, actor.userId);
       if (!locked) throw new AppError("NOT_FOUND");
       if (isOnline && locked.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED", `status ${locked.status}`);
-      await tx.update(mechanics).set({ isOnline }).where(eq(mechanics.id, actor.userId));
+      // online_since: the stale job's grace period before the first location arrives (P4-T06).
+      await tx
+        .update(mechanics)
+        .set({ isOnline, onlineSince: isOnline ? new Date() : null })
+        .where(eq(mechanics.id, actor.userId));
       return isOnline;
     }),
   );
@@ -357,7 +361,7 @@ export async function setMechanicStatus(actor: Actor, mechanicId: string, status
 
       await tx
         .update(mechanics)
-        .set(data.status === "suspended" ? { status: "suspended", isOnline: false } : { status: "approved" })
+        .set(data.status === "suspended" ? { status: "suspended", isOnline: false, onlineSince: null } : { status: "approved" })
         .where(eq(mechanics.id, mechanicId));
       await writeAudit(tx, actor, {
         action: data.status === "suspended" ? "mechanic.suspend" : "mechanic.reinstate",

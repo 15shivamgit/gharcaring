@@ -91,10 +91,10 @@ export async function getOwnMechanic(actor: Actor): Promise<MechanicWithSkills> 
 }
 
 /** Just the signed-in mechanic's status and employment type, for routing (P3-T04, P3-T15). */
-export async function getOwnMechanicStatus(actor: Actor): Promise<{ status: MechanicStatus; employmentType: EmploymentType }> {
+export async function getOwnMechanicStatus(actor: Actor): Promise<{ status: MechanicStatus; employmentType: EmploymentType; isOnline: boolean }> {
   if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
   const [row] = await requireDb()
-    .select({ status: mechanics.status, employmentType: mechanics.employmentType })
+    .select({ status: mechanics.status, employmentType: mechanics.employmentType, isOnline: mechanics.isOnline })
     .from(mechanics)
     .where(eq(mechanics.id, actor.userId))
     .limit(1);

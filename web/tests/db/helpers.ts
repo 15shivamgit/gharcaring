@@ -11,6 +11,7 @@ import {
   estimates,
   files,
   mechanicDocuments,
+  mechanicLocations,
   mechanicSkills,
   mechanics,
   payments,
@@ -77,6 +78,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   }
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
   await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
+  await db.delete(mechanicLocations).where(inArray(mechanicLocations.mechanicId, ids));
   await db.delete(mechanicDocuments).where(inArray(mechanicDocuments.mechanicId, ids));
   await db.delete(mechanics).where(inArray(mechanics.id, ids));
   await db.update(profiles).set({ avatarFileId: null }).where(inArray(profiles.id, ids));

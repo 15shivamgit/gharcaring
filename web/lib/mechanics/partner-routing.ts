@@ -31,7 +31,7 @@ async function requireMechanic(locale: string): Promise<AppSession> {
   return session;
 }
 
-/** Status and employment type, read once per request (the session's actor is the same object). */
+/** Status, employment type and online state, read once per request (the session's actor is the same object). */
 const mechanicState = cache((actor: Actor) => getOwnMechanicStatus(actor));
 
 /** The bottom nav: an in-house technician has no Earnings tab. False for anyone else. */
@@ -41,6 +41,16 @@ export async function isInHouseTechnician(): Promise<boolean> {
   return mechanicState(session.actor).then(
     (s) => s.employmentType === "in_house",
     () => false,
+  );
+}
+
+/** The location sender (P4-T06): whether an approved partner is online now; null for anyone else. */
+export async function approvedPartnerOnline(): Promise<boolean | null> {
+  const session = await getSession();
+  if (session?.actor.role !== "mechanic") return null;
+  return mechanicState(session.actor).then(
+    (s) => (s.status === "approved" ? s.isOnline : null),
+    () => null,
   );
 }
 
