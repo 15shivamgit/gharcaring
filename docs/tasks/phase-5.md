@@ -100,16 +100,39 @@
 
 ---
 
-### [ ] P5-T05 · ETA calculation (pure) · `S`
+### [x] P5-T05 · ETA calculation (pure) · `S`
 **Steps:**
 - `lib/tracking/eta.ts`: nearest point on the polyline, remaining distance, speed estimate (clamped 10–30 km/h, default 18), off-route detection (> 500 m), straight-line fallback (× 1.4).
 - Directions re-request policy (max 6 per booking).
 - Unit tests.
 
 **Done when:**
-- [ ] Tests cover on-route, off-route, no-route and stationary cases
+- [x] Tests cover on-route, off-route, no-route and stationary cases
 
 **Depends on:** — · **Refs:** 07 §4
+
+> **Done (2026-12-05):**
+> - **Spec** 07 §4 made exact:
+>   - remaining distance = the gap to the route + the rest of it;
+>   - "observed average speed" = path length ÷ time over the last 5 min of live points, with at least 1 min of them (else 18 km/h), then clamped 10–30 km/h, so standing still counts as 10 km/h;
+>   - Directions never twice within 1 min, the 6-call count kept per booking on the server (P5-T06);
+>   - the straight-line fallback (× 1.4) also covers "no route yet" and "off the route while waiting", and uses the same speed rather than a fixed 18;
+>   - minutes are rounded up, at least 1.
+> - **Maths** `lib/tracking/eta.ts` (pure, no Ola key needed):
+>   - `nearestOnRoute`: gap to and distance along the route, segments projected flat around the point.
+>   - `routeLengthM`, `observedSpeedKmh`, `etaSpeedKmh`.
+>   - `estimateEta` → `{ distanceM, minutes, basis: route | straight, offRoute, nearby (≤ 100 m) }`.
+>   - `directionsDue`: first call; then off the route after 1 min, or every 5 min; at most 6.
+>   - The route is a list of `{ lat, lng }`; decoding Ola's polyline belongs to the maps layer (P4-T02).
+> - **Tests** `lib/tracking/eta.test.ts` (13), on made-up routes around Begusarai (straight and L-shaped). They cover each case in Done when:
+>   - on the route;
+>   - near it (gap added);
+>   - off it (> 500 m → straight × 1.4, `offRoute`);
+>   - no route (null, empty, one point);
+>   - standing still with GPS jitter (→ 10 km/h; the ETA grows but stays finite).
+>   - Also covered: speed window and too little data, nearby, and the re-request rule.
+> - **Coverage:** `eta.ts` joins the 100% list in `vitest.config.mts`. Measured: statements 134/134, branches 102/102 for sender + ETA.
+> - **Checks:** lint, typecheck, unit 193 via `pnpm test:coverage`. No page uses it yet (P5-T06), so the builds and e2e are unaffected.
 
 ---
 

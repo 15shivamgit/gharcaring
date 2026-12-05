@@ -70,14 +70,16 @@ Code location: `web/lib/tracking/sender.ts` (the rules above as pure functions, 
   - No update for > 5 min → "Location not available right now".
 - **ETA:**
   1. At journey start, call **Directions once** (Ola) to get the route polyline + duration. Cache it for the booking.
-  2. Then ETA = remaining route distance (along the polyline from the nearest point) ÷ observed average speed (clamped 10–30 km/h; default 18 km/h for town two-wheeler traffic).
-  3. Re-request Directions only if the mechanic is > 500 m off the route, or every 5 min, **max 6 calls per booking**.
-  4. If Directions fails: straight-line distance × 1.4 ÷ 18 km/h.
-  5. Display: "~12 min · 3.4 km". Never show seconds or false precision.
+  2. Then ETA = remaining distance ÷ speed. Remaining distance = the gap to the nearest point of the polyline + the route from there to its end.
+     - Speed = the observed average over the last 5 min of points (path length ÷ time), clamped to 10–30 km/h. Below 1 min of points it is 18 km/h (town two-wheeler traffic).
+     - Standing still therefore counts as 10 km/h, so the ETA never runs away.
+  3. Re-request Directions only if the mechanic is > 500 m off the route, or every 5 min, **max 6 calls per booking**, never two within 1 min. The count is per booking and kept by the server (P5-T06).
+  4. No route (Directions failed or not fetched yet), or more than 500 m off it while waiting for a new one: straight-line distance × 1.4 ÷ the same speed.
+  5. Display: "~12 min · 3.4 km". Minutes are rounded up and at least 1; never seconds or false precision.
 - **Fit bounds** to show both the home and the mechanic, with padding. Re-fit only if the mechanic leaves the view (don't fight the user's zoom).
 - **Arrival hint:** when the mechanic is within 100 m of the home pin, show "Technician is nearby". The status change itself comes from the mechanic tapping **Arrived**.
 
-Code: `web/lib/tracking/eta.ts`, `web/components/map/TrackingMap.tsx` (dynamic import, `ssr: false`).
+Code: `web/lib/tracking/eta.ts` (pure: nearest point on the route, remaining distance, speed, ETA, the nearby hint, the Directions re-request rule; 100% covered, `pnpm test:coverage`), `web/components/map/TrackingMap.tsx` (dynamic import, `ssr: false`). The route is a list of `{ lat, lng }` points; decoding the provider's polyline is the maps layer's job (P4-T02).
 
 ## 5. PWA limitations & how we handle them (important)
 
