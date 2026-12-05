@@ -47,7 +47,8 @@
 ### [ ] P7-T04 · Mechanic ledger & commission · `M`
 **Steps:**
 - Migration `mechanic_ledger`; on `completed` (inside the `completeJob` transaction): `job_earning` (+ total) and `commission` (− commission %) entries. For online payments the company holds the money (the mechanic is owed the earning); for cash the mechanic holds the money (they owe the commission). Model both with signed entries and a clear balance query (`lib/data/ledger.ts`).
-- `test:db` for the cash vs online scenarios.
+- In-house technicians (`employment_type = 'in_house'`, ADR-028) get no ledger entries: they are salaried and never hold their own UPI money (P3-T15). Their cash is handed in at the store (cash handover report later).
+- `test:db` for the cash vs online scenarios, and an in-house job that writes no ledger entry.
 
 **Done when:**
 - [ ] Balances are correct for mixed cash/online test data

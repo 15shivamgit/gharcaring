@@ -16,7 +16,16 @@
     "whatsappUs": "WhatsApp us",
     "loading": "Loading…",
     "somethingWentWrong": "Something went wrong",
-    "somethingWentWrongBody": "Please try again. If it keeps happening, contact support."
+    "somethingWentWrongBody": "Please try again. If it keeps happening, contact support.",
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    }
   },
   "language": {
     "label": "Language",
@@ -449,6 +458,7 @@
     "partners": "Partners",
     "customers": "Customers",
     "services": "Services",
+    "stores": "Stores",
     "website": "Website",
     "settings": "Settings",
     "menu": "Menu",
@@ -582,7 +592,8 @@
       "movedTo": "to {when}",
       "assignedTo": "→ {name}",
       "newBooking": "New booking",
-      "source": "Source"
+      "source": "Source",
+      "inHouse": "In-house"
     },
     "svc": {
       "title": "Services",
@@ -818,6 +829,7 @@
         "onboard": "Registration started for them",
         "assisted_edit": "Application filled in for them",
         "assisted_submit": "Application submitted for them",
+        "create_in_house": "Added as an in-house technician",
         "other": "Changed ({action})"
       },
       "auditBy": "by {name}",
@@ -853,7 +865,17 @@
       "reasonNeeded": "Write a reason of at least 5 characters.",
       "noteTooShort": "Write at least 5 characters, or leave the note empty.",
       "close": "Close",
-      "onboardedBy": "Onboarded by"
+      "onboardedBy": "Onboarded by",
+      "inHouse": "In-house",
+      "inHouseAt": "In-house · {store}",
+      "typeLabel": "Type",
+      "types": {
+        "all": "All",
+        "partner": "Partners",
+        "in_house": "In-house"
+      },
+      "store": "Store",
+      "addInHouse": "Add in-house technician"
     },
     "ob": {
       "title": "Onboard partner",
@@ -878,6 +900,76 @@
       "toActions": "Approve or reject",
       "existingTitle": "This number already has an application",
       "existingBody": "It was submitted earlier, so its page opens instead of the registration steps."
+    },
+    "st": {
+      "title": "Stores",
+      "intro": "GharCare's own stores: the home base of in-house technicians and a walk-in point. Active stores are listed on the Contact page.",
+      "add": "Add store",
+      "empty": "No stores yet. Add the first one.",
+      "colStore": "Store",
+      "colPhone": "Phone",
+      "colHours": "Hours",
+      "colTechs": "In-house technicians",
+      "colStatus": "Status",
+      "active": "Active",
+      "inactive": "Inactive",
+      "edit": "Edit",
+      "back": "All stores",
+      "newTitle": "Add store",
+      "editTitle": "Edit {name}",
+      "saved": "Saved. The Contact page shows the change on its next load.",
+      "name": "Store name",
+      "namePlaceholder": "GharCare Store, Begusarai",
+      "city": "City",
+      "cityPick": "Choose a city",
+      "noCities": "Add a service area first: a store must be in a city we serve.",
+      "address": "Address",
+      "addressHint": "One line, as a customer would find it.",
+      "phone": "Phone (optional)",
+      "phoneHint": "A mobile number customers can call, e.g. 98765 43210",
+      "hoursTitle": "Opening hours",
+      "opens": "Opens",
+      "closes": "Closes",
+      "closedDays": "Closed on",
+      "locationTitle": "Location (optional)",
+      "locationHint": "Latitude and longitude from Google Maps (long-press the spot to copy them). A map pin comes later.",
+      "lat": "Latitude",
+      "lng": "Longitude",
+      "activeLabel": "Active: shown on the website and open for new in-house technicians",
+      "save": "Save changes",
+      "create": "Add store",
+      "saving": "Saving…",
+      "checkFields": "Check the highlighted fields.",
+      "fieldErrors": {
+        "phone": "Enter a valid 10-digit mobile number, or leave it empty.",
+        "close": "The closing time must be after the opening time.",
+        "location": "Enter both latitude and longitude (inside India), or neither.",
+        "closed": "The store must be open at least one day a week."
+      },
+      "technicians": "In-house technicians",
+      "noTechnicians": "No in-house technicians at this store yet.",
+      "hours": "{open}–{close}",
+      "closedOn": "Closed {days}",
+      "openAllWeek": "Open every day"
+    },
+    "ih": {
+      "title": "Add in-house technician",
+      "intro": "For GharCare's salaried technicians. They are approved at once and use the partner app without earnings. No documents or payout details are needed.",
+      "back": "All partners",
+      "phone": "Technician's mobile number",
+      "name": "Full name",
+      "store": "Store",
+      "storePick": "Choose a store",
+      "noStore": "Add a store first: every in-house technician belongs to one.",
+      "addStore": "Add store",
+      "skills": "Skills",
+      "skillsHint": "Pick every service they can do.",
+      "consentScript": "\"Hum aapka naam, number aur photo sirf aapko kaam bhejne aur grahak ko aapki pehchaan dikhane ke liye save karenge. Aap baad mein app mein apni jaankari dekh sakte hain. Kya aap sahmat hain?\"",
+      "missing": "Enter the number and the name, choose the store and at least one skill, and read the notice to them.",
+      "add": "Add technician",
+      "adding": "Adding…",
+      "addedTitle": "In-house technician added",
+      "addedBody": "{name} is approved and works from {store}."
     }
   },
   "offline": {
@@ -1011,7 +1103,13 @@
   "contact": {
     "title": "Help & support",
     "body": "Have a question about a booking or your account? Our team is here to help.",
-    "placeholder": "Support phone and WhatsApp numbers, hours and the grievance officer's details will be listed here before launch."
+    "placeholder": "Support phone and WhatsApp numbers, hours and the grievance officer's details will be listed here before launch.",
+    "storesTitle": "Our stores",
+    "hours": "{open} – {close}",
+    "closedOn": "Closed on {days}",
+    "openAllWeek": "Open every day",
+    "directions": "Directions",
+    "call": "Call"
   },
   "addresses": {
     "title": "My addresses",
@@ -1156,7 +1254,8 @@
     "OTP_LOCKED": "Too many wrong codes. Call support to start this job.",
     "ESTIMATE_INVALID": "Check the estimate: add at least one item, and keep each price between ₹0 and ₹50,000.",
     "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support.",
-    "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number."
+    "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number.",
+    "ALREADY_TECHNICIAN": "This number already has a technician account. Find them in the partners list."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

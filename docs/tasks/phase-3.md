@@ -604,14 +604,39 @@
 
 ---
 
-### [ ] P3-T15 · Stores & in-house technicians · `M`
+### [x] P3-T15 · Stores & in-house technicians · `M`
 **Steps:**
-- Migration: `stores` table (+ `lib/data/stores.ts`: public read of active stores, admin write); `mechanics.employment_type` + `store_id`.
-- Admin: `/admin/stores` (CRUD, map pin from Phase 4) and "Add in-house technician" (phone, name, skills, store; approved immediately, no self-registration, no payout fields).
-- Partner app: in-house technicians use the same app; earnings and ledger screens are hidden for them.
-- Dispatch hook for later (P4-T07): `dispatch.prefer_in_house` setting + score bonus.
+- Migration `0013_stores`: `stores` table + the `mechanics.store_id` foreign key (`employment_type` and `store_id` exist since P2-T01). `lib/data/stores.ts`: public read of active stores (cached, tag `stores`), staff list / create / update with audit (03 §4).
+- Admin: `/admin/stores` (list, add, edit; lat/lng typed in, the map pin comes with Phase 4) and "Add in-house technician" at `/admin/partners/in-house/new` (phone, name, store, skills, verbal privacy consent; approved immediately, no documents, no payout fields) through `createInHouseTechnician` (`lib/services/in-house.ts`). Partners list: type filter + "In-house" chip; partner page: the store instead of payout.
+- Partner app: in-house technicians use the same app; the Earnings tab and screen are hidden for them (the ledger arrives in P7-T04, which skips them), and the collect sheet has no "UPI to my account" (the service refuses it too).
+- Contact page: "Our stores" from the active stores.
+- Dispatch hook for later (P4-T07): setting `dispatch_prefer_in_house` (default on) — the assign picker lists in-house technicians first now; the score bonus is written into 06 §4 for P4-T07.
+- Tests: `test:db` for stores (rules, audit, public read) and in-house creation (new / no-role / customer / existing technician / inactive store) and the UPI rule; e2e: admin adds a store and an in-house technician, who logs in with OTP, goes online and completes a job.
 
 **Done when:**
-- [ ] Admin creates the store and an in-house technician, who logs in with OTP, goes online and completes a job; no commission entry is created for them
+- [x] Admin creates the store and an in-house technician, who logs in with OTP, goes online and completes a job; no commission entry is created for them
 
 **Depends on:** P3-T07, P3-T14 · **Refs:** ADR-028
+
+> **Done (2026-12-05):**
+> - **Specs:** 03 (`stores` columns and `opening_hours` shape, the `store_id` FK, `createStore` / `updateStore`, `createInHouseTechnician`, the in-house UPI rule on `completeJob` / `recordPayment`, audit actions `store.create` / `store.update` / `mechanic.create_in_house`, setting `dispatch_prefer_in_house`), 06 §4 (in-house score bonus) and §8 (no ledger for in-house), 08 (Contact stores, partner nav, the new admin routes), 09 (IA "Stores", §6.3, §6.4), P4-T07 (the bonus and its test), P7-T04 (no ledger entries for in-house).
+> - **Stores:**
+>   - Migration `0013_stores`: the `stores` table and the `mechanics.store_id` → `stores` foreign key.
+>   - `lib/data/stores.ts`: public `listActiveStores`; staff `listStoresForAdmin` (with technician counts), `getStoreForAdmin` (with its technicians), `listStoreCities`, `createStore` / `updateStore`. The city must be a service-area city; an update writes and audits only the changed fields. No delete: deactivate.
+>   - Validation `lib/validation/stores.ts`: name, address, Indian mobile or empty, `HH:MM` hours with open < close, closed days in weekday order (open at least one day), lat/lng both or neither and inside India.
+>   - Admin `/admin/stores` (list: hours, phone, technicians, Active/Inactive), `/admin/stores/new` and `/admin/stores/[id]` (form + the store's in-house technicians + "Add in-house technician"). "Stores" is in the admin sidebar.
+>   - Contact page: "Our stores" — address, hours ("Closed on Sun"), Call and Directions (Google Maps) links. Cached under the `stores` tag (`lib/stores/cached.ts`); the form's action expires it. No database (CI build) → the section is left out.
+> - **In-house technicians:**
+>   - `lib/services/in-house.ts` `createInHouseTechnician`, one transaction: finds or creates the account (phone verified) → profile (role mechanic, verbal consent by this admin) → mechanic (`in_house`, `approved`, store, the store's city, `onboarded_by` / `reviewed_by` = the admin) → skills → audit. A new number or an account with no role; customer / staff / deleted numbers → `NOT_A_MECHANIC`; anyone with a technician record → new error `ALREADY_TECHNICIAN`; an inactive store or unknown skill → `VALIDATION`. The phone lookup is shared with assisted onboarding (`lockAccountByPhone`).
+>   - `/admin/partners/in-house/new` (works on a phone): number, full name, store (preselected from the store page), skill chips, and a privacy notice to read out (no ID documents mentioned). Then their partner page with "In-house technician added" and what to tell them.
+>   - Partners list: a Type filter All / Partners / In-house (`?type=`, kept with tabs and search; counts follow it), an "In-house" chip, and an "Add in-house technician" button. Partner page: "In-house · <store>" next to the status, the store instead of payout, no empty documents section.
+> - **Partner app:**
+>   - The bottom nav moved into `components/partner/partner-nav.tsx` (streamed behind an empty bar): in-house technicians get Home · Jobs · Profile. `/partner/earnings` sends them home. `requireApprovedPartner` now also returns `inHouse`.
+>   - The collect sheet has no "UPI to you" for them, and `completeJob` / `recordPayment` refuse `upi_direct` to the technician for in-house (`VALIDATION`). Cash and UPI to GharCare work as before.
+> - **Dispatch hook:** setting `dispatch_prefer_in_house` (default true). The admin assign picker shows an "In-house" chip and, while the setting is on, lists in-house technicians before partners within the same group (skilled and free, same city). The score bonus (+0.2) is written into 06 §4 for P4-T07.
+> - **"No commission entry":** there is no ledger yet (P7-T04), so a job writes only the `payments` row. P7-T04 now says in-house technicians get no ledger entries and has a test for it.
+> - **Tests:**
+>   - DB `230-stores-in-house` (11 tests): store input tidying, rules and audit; staff only; updates that change nothing write nothing; deactivated stores leave the public list; in-house creation (new number, consent required, no-role account, refused numbers, existing technicians, inactive store, unknown skills, non-staff) with the staff views; going online; the UPI rule on both payment services; the picker order with the setting on and off.
+>   - Unit `lib/stores/hours.test.ts` (wall-clock times, closed days, Directions link).
+>   - e2e `admin-in-house.spec.ts`: the demo admin adds a store from the sidebar (the Contact page lists it with hours, Call and Directions), adds an in-house technician from the store page, finds them with the In-house filter, and assigns a customer's AC booking from the picker (In-house chip, no override). The technician logs in with OTP, accepts the privacy notice, picks English, goes online, has no Earnings tab (and the URL sends them home), and completes the job in cash — no "UPI to you". The booking was moved to "In repair" in MySQL; M2 covers the middle steps.
+> - **Not in this task:** moving a technician to another store or turning a partner into an in-house one (with skills & area editing, AC-T06), the store map pin (Phase 4), the dispatch bonus itself (P4-T07), a cash handover report for in-house cash (later).

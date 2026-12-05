@@ -1,19 +1,70 @@
 import type { Metadata } from "next";
-import { getDictionary } from "@/lib/i18n/dictionaries";
+import { MapPin, Navigation, Phone } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { getPublicStores } from "@/lib/stores/cached";
+import { directionsHref, hoursLines } from "@/lib/stores/hours";
+import { formatPhoneDisplay, telHref } from "@/lib/support/links";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
   return { title: t.contact.title };
 }
 
-/** Placeholder: the contact form, call/WhatsApp buttons and grievance officer arrive with the website pages (08-screens §1). */
+/**
+ * Contact. The contact form, call/WhatsApp buttons and grievance officer arrive with the website
+ * pages (08-screens §1); "Our stores" lists the active stores (P3-T15, cached under `stores`).
+ */
 export default async function ContactPage() {
-  const t = await getDictionary();
+  const [t, locale, stores] = await Promise.all([getDictionary(), getLocale(), getPublicStores()]);
+  const c = t.contact;
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-10 md:px-6">
-      <h1 className="text-3xl font-bold text-ink">{t.contact.title}</h1>
-      <p className="text-lg text-ink">{t.contact.body}</p>
-      <p className="text-ink-muted">{t.contact.placeholder}</p>
+    <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-10 md:px-6">
+      <div className="space-y-4">
+        <h1 className="text-3xl font-bold text-ink">{c.title}</h1>
+        <p className="text-lg text-ink">{c.body}</p>
+        <p className="text-ink-muted">{c.placeholder}</p>
+      </div>
+
+      {stores.length ? (
+        <section aria-labelledby="stores-title" className="space-y-3">
+          <h2 id="stores-title" className="text-2xl font-bold text-ink">
+            {c.storesTitle}
+          </h2>
+          <ul className="space-y-3" data-testid="contact-stores">
+            {stores.map((s) => {
+              const [time, days] = hoursLines(s.openingHours, locale, c, t.common.weekdays);
+              return (
+                <li key={s.id} className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+                  <h3 className="text-lg font-semibold">{s.name}</h3>
+                  <p className="flex gap-2 text-ink">
+                    <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+                    <span>
+                      {s.address}, {s.city}
+                    </span>
+                  </p>
+                  <p className="text-sm text-ink-muted">
+                    {time} · {days}
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+                    {s.phone ? (
+                      <a href={telHref(s.phone)} className="inline-flex min-h-11 items-center gap-2 font-semibold text-navy-700 hover:underline">
+                        <Phone aria-hidden="true" className="size-4" />
+                        {c.call} {formatPhoneDisplay(s.phone)}
+                      </a>
+                    ) : null}
+                    {s.location ? (
+                      <a href={directionsHref(s.location)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-navy-700 hover:underline">
+                        <Navigation aria-hidden="true" className="size-4" />
+                        {c.directions}
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

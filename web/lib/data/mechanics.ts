@@ -1,8 +1,8 @@
 import "server-only";
 import { and, asc, count, desc, eq, inArray, like, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, type Mechanic } from "@/lib/db/schema";
-import type { DocumentStatus, DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
+import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, stores, type Mechanic } from "@/lib/db/schema";
+import type { DocumentStatus, DocumentType, EmploymentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { applicationMissing, type MissingItem } from "@/lib/mechanics/application";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
@@ -90,12 +90,16 @@ export async function getOwnMechanic(actor: Actor): Promise<MechanicWithSkills> 
   return row;
 }
 
-/** Just the signed-in mechanic's status, for routing (P3-T04). */
-export async function getOwnMechanicStatus(actor: Actor): Promise<MechanicStatus> {
+/** Just the signed-in mechanic's status and employment type, for routing (P3-T04, P3-T15). */
+export async function getOwnMechanicStatus(actor: Actor): Promise<{ status: MechanicStatus; employmentType: EmploymentType }> {
   if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
-  const [row] = await requireDb().select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
+  const [row] = await requireDb()
+    .select({ status: mechanics.status, employmentType: mechanics.employmentType })
+    .from(mechanics)
+    .where(eq(mechanics.id, actor.userId))
+    .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
-  return row.status;
+  return row;
 }
 
 export async function getMechanicForAdmin(actor: Actor, id: string): Promise<MechanicWithSkills> {
@@ -189,7 +193,8 @@ function partnerSearch(q: string): SQL | undefined {
   return name ? like(profiles.fullName, `%${escapeLike(name)}%`) : undefined;
 }
 
-export type AdminPartnerFilters = { status: AdminPartnerTab; q?: string; page?: number; pageSize?: number };
+/** `type`: partners or in-house technicians only (P3-T15); both when absent. */
+export type AdminPartnerFilters = { status: AdminPartnerTab; type?: EmploymentType; q?: string; page?: number; pageSize?: number };
 
 /**
  * Staff partners table: one status per tab, with the count of every tab. Applications are a
@@ -201,7 +206,8 @@ export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFi
   const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PARTNER_PAGE_SIZE, 1), 100);
   const page = Math.max(Math.floor(filters.page ?? 1), 1);
   const search = filters.q?.trim() ? partnerSearch(filters.q) : undefined;
-  const condition = search ? and(eq(mechanics.status, status), search) : eq(mechanics.status, status);
+  const ofType = filters.type ? eq(mechanics.employmentType, filters.type) : undefined;
+  const condition = and(eq(mechanics.status, status), ofType, search);
   const order = status === "pending_review" ? [asc(mechanics.submittedAt), asc(mechanics.id)] : [desc(mechanics.updatedAt), desc(mechanics.id)];
 
   const db = requireDb();
@@ -218,6 +224,7 @@ export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFi
         ratingCount: mechanics.ratingCount,
         jobsCompleted: mechanics.jobsCompleted,
         isOnline: mechanics.isOnline,
+        employmentType: mechanics.employmentType,
         submittedAt: mechanics.submittedAt,
         reviewedAt: mechanics.reviewedAt,
         updatedAt: mechanics.updatedAt,
@@ -229,7 +236,7 @@ export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFi
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.select({ n: count() }).from(mechanics).innerJoin(profiles, eq(profiles.id, mechanics.id)).where(condition),
-    db.select({ status: mechanics.status, n: count() }).from(mechanics).groupBy(mechanics.status),
+    db.select({ status: mechanics.status, n: count() }).from(mechanics).where(ofType).groupBy(mechanics.status),
   ]);
   const skills = await skillsFor(rows.map((r) => r.id));
   const counts = Object.fromEntries(ADMIN_PARTNER_TABS.map((s) => [s, 0])) as Record<AdminPartnerTab, number>;
@@ -245,7 +252,13 @@ export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFi
 
 export type AdminPartnerRow = Awaited<ReturnType<typeof listPartnersForAdmin>>["items"][number];
 
-export type AdminPartnerDetail = MechanicWithSkills & { documents: MechanicDocumentView[]; reviewerName: string | null; onboardedByName: string | null };
+export type AdminPartnerDetail = MechanicWithSkills & {
+  documents: MechanicDocumentView[];
+  reviewerName: string | null;
+  onboardedByName: string | null;
+  /** In-house technicians' home store (P3-T15). */
+  store: { id: string; name: string } | null;
+};
 
 /** One partner for the staff detail page: profile, skills, documents and who reviewed them. */
 export async function getPartnerForAdmin(actor: Actor, id: string): Promise<AdminPartnerDetail> {
@@ -257,10 +270,16 @@ export async function getPartnerForAdmin(actor: Actor, id: string): Promise<Admi
     const [row] = await requireDb().select({ fullName: profiles.fullName, phone: profiles.phone }).from(profiles).where(eq(profiles.id, staffId)).limit(1);
     return row ? (row.fullName ?? row.phone) : null;
   };
-  const [documents, reviewerName, onboardedByName] = await Promise.all([
+  const storeOf = async (storeId: string | null) => {
+    if (!storeId) return null;
+    const [row] = await requireDb().select({ id: stores.id, name: stores.name }).from(stores).where(eq(stores.id, storeId)).limit(1);
+    return row ?? null;
+  };
+  const [documents, reviewerName, onboardedByName, store] = await Promise.all([
     listMechanicDocuments(actor, id),
     staffName(mechanic.reviewedBy),
     staffName(mechanic.onboardedBy),
+    storeOf(mechanic.storeId),
   ]);
-  return { ...mechanic, documents, reviewerName, onboardedByName };
+  return { ...mechanic, documents, reviewerName, onboardedByName, store };
 }

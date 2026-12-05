@@ -25,7 +25,8 @@ const PAY: Record<Choice, { method: "cash" | "upi_direct"; paidTo: PaymentPayee 
 /**
  * "Complete job" / "Record payment" and the collect sheet (P3-T10, FR-M-13, 06 §2): the amount to
  * collect, how the customer paid — cash, UPI to GharCare's UPI ID (only when the company has one)
- * or UPI to the partner — and "Received ₹X". The server checks the amount equals what is due.
+ * or UPI to the partner (not for in-house technicians, P3-T15) — and "Received ₹X". The server
+ * checks the amount equals what is due.
  */
 export function CollectPayment({
   bookingId,
@@ -34,6 +35,7 @@ export function CollectPayment({
   amount,
   companyUpi,
   ownUpi,
+  inHouse = false,
   t,
   te,
 }: {
@@ -47,6 +49,8 @@ export function CollectPayment({
   companyUpi: string | null;
   /** The partner's own UPI ID from their profile, if any. */
   ownUpi: string | null;
+  /** A salaried in-house technician (P3-T15): no "UPI to my account" — cash or UPI to GharCare only. */
+  inHouse?: boolean;
   t: Messages["partner"]["collect"];
   te: Messages["errors"];
 }) {
@@ -61,7 +65,7 @@ export function CollectPayment({
   const options: { value: Choice; label: string; detail: string | null; icon: typeof Banknote }[] = [
     { value: "cash", label: t.cash, detail: null, icon: Banknote },
     ...(companyUpi ? [{ value: "upi_company" as const, label: t.upiCompany, detail: fmt(t.upiTo, { upi: companyUpi }), icon: Smartphone }] : []),
-    { value: "upi_own", label: t.upiOwn, detail: ownUpi ? fmt(t.upiTo, { upi: ownUpi }) : t.upiOwnNoId, icon: Wallet },
+    ...(inHouse ? [] : [{ value: "upi_own" as const, label: t.upiOwn, detail: ownUpi ? fmt(t.upiTo, { upi: ownUpi }) : t.upiOwnNoId, icon: Wallet }]),
   ];
   const check = {
     cash: t.checkCash,

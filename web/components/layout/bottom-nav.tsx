@@ -47,6 +47,15 @@ export function BottomNav(props: NavProps) {
   );
 }
 
+/** The empty bar shown while the items are worked out on the server (the partner app, P3-T15). */
+export function BottomNavPlaceholder({ label }: { label: string }) {
+  return (
+    <nav aria-label={label} aria-busy="true" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:static md:border-t-0 md:bg-transparent">
+      <ul className="mx-auto h-16 max-w-xl md:h-9" />
+    </nav>
+  );
+}
+
 function NavWithPath(props: NavProps) {
   return <Nav {...props} pathname={usePathname() ?? ""} />;
 }

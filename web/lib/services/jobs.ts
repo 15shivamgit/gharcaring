@@ -312,9 +312,16 @@ async function parseCollected(method: unknown, amountPaise: unknown, paidTo: unk
   return pay;
 }
 
-/** The money the mechanic took: must be exactly what is due (06 §2). */
+/**
+ * The money the mechanic took: must be exactly what is due (06 §2). In-house technicians are
+ * salaried (ADR-028, P3-T15): they collect cash or UPI to GharCare, never UPI to themselves.
+ */
 async function insertPayment(tx: Tx, booking: Booking, actor: Actor, pay: Collected, now: Date): Promise<string> {
   if (pay.amountPaise !== booking.totalDuePaise) throw new AppError("PAYMENT_MISMATCH", `due ${booking.totalDuePaise}, got ${pay.amountPaise}`);
+  if (pay.method === "upi_direct" && pay.paidTo === "mechanic") {
+    const [me] = await tx.select({ employmentType: mechanics.employmentType }).from(mechanics).where(eq(mechanics.id, actor.userId));
+    if (me?.employmentType === "in_house") throw new AppError("VALIDATION", "in-house: no UPI to own account");
+  }
   const id = uuidv7();
   await tx.insert(payments).values({
     id,

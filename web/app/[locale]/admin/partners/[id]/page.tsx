@@ -32,7 +32,8 @@ type AuditPayload = { reason?: string | null; rejectDocs?: string[] };
  * Staff partner detail (P3-T05, FR-D-04, 08-screens §1.5): profile, skills, documents with a
  * viewer, the actions for the current status, latest jobs, rating and the audit history.
  * After assisted onboarding (P3-T14, `?onboarded=1`) it says what to tell the mechanic; a number
- * that already had an application lands here with `?existing=1`.
+ * that already had an application lands here with `?existing=1`. A new in-house technician
+ * (P3-T15, `?added=1`) gets the same note; in-house pages show the store instead of payout.
  */
 export default async function AdminPartnerPage({ params, searchParams }: PageProps<"/[locale]/admin/partners/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
@@ -81,18 +82,27 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     return lines;
   };
 
+  const inHouse = partner.employmentType === "in_house";
   const profileRows: [string, string][] = [
     [p.experience, partner.experienceYears !== null ? fmt(p.experienceYears, { n: partner.experienceYears }) : "—"],
     [p.city, partner.baseCity ?? "—"],
     [p.radius, fmt(p.radiusKm, { n: partner.serviceRadiusKm })],
     [p.languages, partner.languages.map((l) => t.partner.onb.languageNames[l as keyof typeof t.partner.onb.languageNames] ?? l).join(", ") || "—"],
-    [p.payout, payout.join(" · ") || p.payoutNone],
+    // Salaried in-house technicians have a store instead of payout details (P3-T15).
+    inHouse ? [p.store, partner.store?.name ?? "—"] : [p.payout, payout.join(" · ") || p.payoutNone],
   ];
   if (partner.bio) profileRows.push([p.bio, partner.bio]);
   if (partner.reviewedAt) profileRows.push([p.reviewed, fmt(p.reviewedBy, { name: partner.reviewerName ?? "—", date: formatDateTimeIST(partner.reviewedAt, locale) })]);
   if (partner.onboardedByName) profileRows.push([p.onboardedBy, partner.onboardedByName]);
   const ob = t.admin.ob;
-  const notice = query.onboarded === "1" && partner.status === "pending_review" ? "onboarded" : query.existing === "1" ? "existing" : null;
+  const notice =
+    query.onboarded === "1" && partner.status === "pending_review"
+      ? "onboarded"
+      : query.existing === "1"
+        ? "existing"
+        : query.added === "1" && inHouse
+          ? "added"
+          : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -118,6 +128,11 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             <span data-testid="partner-status">
               <PartnerStatusChip status={partner.status} label={p.statuses[partner.status]} />
             </span>
+            {inHouse ? (
+              <span className="rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700" data-testid="partner-in-house">
+                {partner.store ? fmt(p.inHouseAt, { store: partner.store.name }) : p.inHouse}
+              </span>
+            ) : null}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
             <a href={telHref(partner.phone)} className="inline-flex items-center gap-1 font-semibold text-navy-700 tabular-nums hover:underline">
@@ -145,6 +160,15 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             {ob.toActions}
           </a>
         </div>
+      ) : notice === "added" ? (
+        <div className="space-y-2 rounded-[var(--radius-lg)] border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="added-notice">
+          <p className="flex items-center gap-2 font-bold text-green-700">
+            <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
+            {t.admin.ih.addedTitle}
+          </p>
+          <p className="text-sm">{fmt(t.admin.ih.addedBody, { name, store: partner.store?.name ?? "—" })}</p>
+          <p className="text-sm font-semibold">{fmt(ob.tellThem, { name, phone: partner.phone })}</p>
+        </div>
       ) : notice === "existing" ? (
         <div className="flex gap-2 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" role="status" data-testid="existing-notice">
           <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
@@ -164,17 +188,19 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          <section aria-labelledby="partner-docs" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="partner-docs" className="font-semibold">
-                {p.documentsTitle}
-              </h2>
-              <span className="text-sm text-ink-muted" data-testid="partner-id-kind">
-                {partner.idKind ? fmt(p.idKind, { kind: t.partner.onb.idKinds[partner.idKind] }) : p.idKindNone}
-              </span>
-            </div>
-            <PartnerDocuments items={docItems} t={p} />
-          </section>
+          {inHouse && partner.documents.length === 0 ? null : (
+            <section aria-labelledby="partner-docs" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="partner-docs" className="font-semibold">
+                  {p.documentsTitle}
+                </h2>
+                <span className="text-sm text-ink-muted" data-testid="partner-id-kind">
+                  {partner.idKind ? fmt(p.idKind, { kind: t.partner.onb.idKinds[partner.idKind] }) : p.idKindNone}
+                </span>
+              </div>
+              <PartnerDocuments items={docItems} t={p} />
+            </section>
+          )}
 
           <section aria-labelledby="partner-profile" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
             <h2 id="partner-profile" className="font-semibold">

@@ -72,7 +72,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
    👥 Customers
    📥 Leads & enquiries   (contact form · callback requests · partner enquiries · "notify me" areas · AMC/bulk)  [badge]
    📰 Subscribers         (WhatsApp/SMS/email marketing opt-ins)
-   🧰 Partners            (applications [badge] · approved · suspended · ➕ Onboard partner)
+   🧰 Partners            (applications [badge] · approved · suspended · partners / in-house filter · ➕ Onboard partner · ➕ Add in-house technician)
    ⭐ Quality             (partner performance · reviews moderation)
    🆘 Complaints                                                               [badge]
 ── MONEY
@@ -82,6 +82,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 ── CATALOG
    🛠️ Services & rate cards
    📍 Cities, service areas & pincodes
+   🏬 Stores              (service hubs: address, hours, in-house technicians)
    🕒 Slots, fees & dispatch rules   (settings subset)
 ── WEBSITE (CMS)
    🏡 Home page           (sections + hero slides)
@@ -205,6 +206,7 @@ Existing phase tasks are referenced; new work is in the AC track.
   - The list has tabs Applications / Approved / Rejected / Suspended, with counts. Search by name or mobile.
   - The detail is one page, with no tabs yet: profile and skills, documents with a zoom/rotate viewer, approve / reject / suspend / reinstate, the latest 10 jobs, the rating, and the audit history.
   - Editing skills and area, earnings, performance and notes come with their own tasks.
+- **In-house technicians (P3-T15, ADR-028):** staff add a salaried technician with their number, name, store and skills at `/admin/partners/in-house/new`. They are approved at once; no documents or payout details. The list has a Partners / In-house filter and an "In-house" chip; the detail page shows the store instead of payout. Moving a technician to another store, or turning a partner into an in-house technician, comes with skills & area editing.
 - **Onboard partner (P3-T14, built):** `/admin/partners/new` on a phone. Staff enter the number, name and verbal privacy consent; the wizard's own steps follow, saved for the mechanic; submitting opens the partner page to approve at once. The detail page shows "Onboarded by <admin>". The partner agreement read-out comes with P8-L3, the welcome SMS with P6-T10.
 - **Performance metrics** (last 30 days, with city averages for comparison):
 
@@ -226,6 +228,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 - Services: names/descriptions en/hi, icon (media library), inspection fee, **rate card editor**, common issues, featured + label, active, sort order. Optional per-service commission override (later).
   - **v1 (P2-T11, built):** icon from the built-in set (+ generic wrench) until the media library exists; the slug is set on create and fixed after; new services start hidden; rate card keys stay stable for existing rows. A save expires the `catalog` cache tag: the customer app shows it on the next load, and prerendered website pages within a visit or two.
 - Cities & service areas: map circle editor, active toggle, **per-city launch switch**, city-specific support number (optional).
+- **Stores (P3-T15, ADR-028):** `/admin/stores` list and form — name, city, address, phone, opening hours, closed days, location (typed in until the Phase 4 map pin), active. No delete; deactivating hides the store on the Contact page. A save expires the `stores` cache tag.
 - Slots, fees & dispatch rules: slots enabled, booking window (days), late-cancel fee, warranty days, offer timeout, radius, max attempts, score weights.
 
 ### 6.5 Money — *P7-T06, P7-T08, AC-T15*

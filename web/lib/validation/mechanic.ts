@@ -126,3 +126,18 @@ export const startAssistedOnboardingInput = z
   })
   .strict();
 export type StartAssistedOnboardingInput = z.input<typeof startAssistedOnboardingInput>;
+
+/**
+ * Staff adding an in-house technician (P3-T15, ADR-028): salaried, approved at once, no
+ * documents or payout details. Verbal consent is checked by the service (new accounts only).
+ */
+export const inHouseTechnicianInput = z
+  .object({
+    phone: indianMobile,
+    fullName: text(2, 120),
+    verbalConsent: z.boolean().default(false),
+    storeId: z.uuid(),
+    categoryIds: mechanicSkillsInput,
+  })
+  .strict();
+export type InHouseTechnicianInput = z.input<typeof inHouseTechnicianInput>;

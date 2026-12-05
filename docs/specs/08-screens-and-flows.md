@@ -16,7 +16,7 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/become-a-partner` | Partner landing | Benefits, earnings example, "Register" CTA → login as mechanic |
 | `/offline` | Offline fallback | Illustration, "Internet nahi hai", retry |
 | `/track` | Track booking (no login) | Booking code + phone → status, slot, technician first name, ETA band (FR-C-27) |
-| `/contact` | Contact | Contact form (→ leads), call/WhatsApp buttons, support hours, address, grievance officer, map link |
+| `/contact` | Contact | Contact form (→ leads), call/WhatsApp buttons, support hours, grievance officer. **Our stores** (P3-T15): each active store's name, address, opening hours, phone and a "Directions" link (Google Maps, when the store has a location); the section is left out while there is no active store |
 | *(global)* | Site chrome | Announcement bar, header menu, footer menus + business/grievance block, **floating WhatsApp button**, consent banner (only if tracking tags are set), popups — all admin-controlled (`09 §7.6`) |
 | *(widget)* | "Do we serve my area?" | Pincode input on home and service pages (FR-A-12) |
 
@@ -45,6 +45,8 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 
 ### 1.4 Partner app (`/partner`) — bottom nav: **Home · Jobs · Earnings · Profile**
 
+In-house technicians (ADR-028, P3-T15) use the same app without the money screens: their nav is **Home · Jobs · Profile**, `/partner/earnings` sends them to Home, and the collect sheet has no "UPI to my account" (they collect cash or UPI to GharCare).
+
 Routing by application status (P3-T04): `draft` → `/partner/onboarding` · `pending_review` / `rejected` / `suspended` → `/partner/status` · `approved` → `/partner`. Home, Jobs, Earnings and Profile open only for `approved`; the wizard only for `draft` / `rejected`; the status screen only for the three middle states. Before any of these, a mechanic who hasn't picked a language yet (`profiles.locale_chosen_at` empty) goes to `/partner/language` (P3-T12).
 
 The installed "GharCare Partner" app opens `/partner`, which goes to the saved language (ADR-011). Both partner layouts show the partner install prompt ("Install GharCare Partner", partner icon). The language picker doesn't.
@@ -58,7 +60,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 | `/partner/jobs` | Jobs | Tabs with counts (P3-T06): **Today** — jobs scheduled today (any status, cancelled ones marked) plus unfinished jobs from earlier days; **Upcoming** — unfinished jobs after today, by date and slot; **Completed** — newest first (latest 50). Each card: service, day + slot, area, status, and the amount once completed. The card opens the job detail once it exists (P3-T08) |
 | `/partner/jobs/[id]` | Job detail | (P3-T08) Header: service, day + slot, booking ID, status. Customer name + **Call** — the number is shown only from `assigned` until 24 h after `completed` (NFR-S-05). Address + landmark + **Navigate** (Google Maps directions to the pin; the in-app map comes with tracking, Phase 5). Problem tags + note, photos, inspection fee / total due, job progress timeline. A sticky bottom bar holds the **one action the status allows**: `assigned` → **Start journey** (from 2 h before the slot — before that it's disabled with the opening time; checks location permission first, denied → how-to sheet); `on_the_way` → **I've arrived** (reads the GPS; > 300 m from the pin → a confirm sheet first); `arrived` → **Enter start code** (sheet: 4 boxes, tries left; locked → Call support); `inspecting` → **Send estimate** (opens the builder); `estimate_sent` → the sent estimate card + "waiting for the customer" + **Revise estimate** (confirm sheet: takes the estimate back, then opens the builder); `in_repair` → the approved estimate card + **Complete job**; `completed` and unpaid (the customer rejected the estimate) → **Record payment**. Both open the **collect sheet** (P3-T10): the amount to collect (big), then how the customer paid — **Cash**, **UPI to GharCare** (only when `company_upi_id` is set; shows that UPI ID and the amount, for the customer to pay into, e.g. from the company's printed QR card) or **UPI to you** (shows the partner's own UPI ID from their profile, if any) — and **Received ₹X** to confirm. Other states show a status line and no button. Polls the status (~10 s) and refreshes when it changes. Job cards in the lists open this screen |
 | `/partner/jobs/[id]/estimate` | Estimate builder | (P3-T09) Only while `inspecting` (otherwise back to the job). **Quick picks** from the service's rate card: name, Part/Labour, usual range; a tap adds the line with an empty price. **Custom item**: name + Part/Labour. Prices in whole rupees, ₹0–50,000 a line, 1–20 lines. A price above the usual max shows an amber warning (the customer sees "Above usual range"; support may check it). Live repair total and the total with the inspection fee. Optional note to the customer (≤ 500). **Send** → back to the job. After **Revise**, the builder opens with the previous estimate's lines filled in |
-| `/partner/earnings` | Earnings (Phase 7) | Today / week / month, list, pending payout |
+| `/partner/earnings` | Earnings (Phase 7) | Today / week / month, list, pending payout. Partners only |
 | `/partner/profile` | Profile | Photo, skills, area, documents, payout, language, ratings & reviews, help |
 
 ### 1.5 Admin (`/admin`) — sidebar on desktop, drawer on mobile
@@ -68,6 +70,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 Also added on 2026-12-02:
 - `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
 - `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14, P3-T14)
+- `/admin/partners/in-house/new` and `/admin/stores` — in-house technicians and stores (ADR-028, P3-T15)
 - `/admin/dispatch` — dispatch queue
 - `/admin/customers` — customers (CRM-lite)
 - `/admin/website/*` — CMS
@@ -84,10 +87,13 @@ Customer- and partner-side additions:
 | `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity |
 | `/admin/bookings` | Table with filters, search, status chips, quick assign |
 | `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
-| `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed |
+| `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed. A type filter All / Partners / In-house (`?type=partner|in_house`, kept across tabs and search) and an "In-house" chip on in-house rows; header buttons "Onboard partner" and "Add in-house technician" (P3-T15) |
 | `/admin/partners/new` | Assisted onboarding on a phone (P3-T14): mobile number, name, "I explained the privacy notice and they agreed" → Start. A number with a submitted or approved application opens that partner's page instead |
 | `/admin/partners/new/[id]/…` | The partner wizard's four steps and review (the same components), saved for the mechanic, under a banner "Registering <name> · <mobile> for them". The photo step uses the back camera. Submit → the partner page with "Application submitted": approve now, and what to tell the mechanic (log in with this number in the partner app) |
-| `/admin/partners/[id]` | Profile (experience, city, radius, languages, bio, payout on file), skills, documents with status (viewer: zoom, rotate, next/previous, served by `/api/files/{id}`, `private, no-store`), actions by status — approve / reject (reason 5–500 chars + which documents to take again) / suspend (reason) / reinstate — latest 10 jobs, rating & jobs done (reviews list in Phase 6), and the audit history of this partner (P3-T05) |
+| `/admin/partners/in-house/new` | Add in-house technician (P3-T15, ADR-028): mobile number, full name, store (active stores), skills (chips), "I explained the privacy notice and they agreed". **Add technician** → their partner page, approved, with what to tell them (log in to the GharCare Partner app with this number). No documents, no payout details. With no active store yet, the page links to "Add store" instead |
+| `/admin/stores` | Stores (P3-T15): name, city, phone, opening hours, in-house technicians, Active/Inactive; "Add store" |
+| `/admin/stores/new`, `/admin/stores/[id]` | Store form: name, city (service-area cities), address, phone, opens / closes, closed days, location (latitude/longitude typed in until the Phase 4 map pin), active. The edit page lists the store's in-house technicians |
+| `/admin/partners/[id]` | In-house technicians show "In-house · <store>" and no payout row (P3-T15). Profile (experience, city, radius, languages, bio, payout on file), skills, documents with status (viewer: zoom, rotate, next/previous, served by `/api/files/{id}`, `private, no-store`), actions by status — approve / reject (reason 5–500 chars + which documents to take again) / suspend (reason) / reinstate — latest 10 jobs, rating & jobs done (reviews list in Phase 6), and the audit history of this partner (P3-T05) |
 | `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s |
 | `/admin/services` | CRUD service categories |
 | `/admin/areas` | Service areas (map circle editor, Phase 4) |

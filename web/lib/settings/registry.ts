@@ -13,6 +13,8 @@ export const SETTINGS = {
   offer_timeout_seconds: { schema: z.number().int().min(30).max(600), default: 90 },
   dispatch_radius_km: { schema: z.number().min(1).max(50), default: 10 },
   max_dispatch_attempts: { schema: z.number().int().min(1).max(20), default: 5 },
+  // Salaried in-house technicians first (ADR-028): first in the assign picker now, a score bonus in dispatch (P4-T07).
+  dispatch_prefer_in_house: { schema: z.boolean(), default: true },
   commission_percent: { schema: z.number().min(0).max(100), default: 20 },
   // PARKING-LOT Q5: ₹49
   late_cancel_fee_paise: { schema: z.number().int().min(0).max(100_000), default: 4900 },

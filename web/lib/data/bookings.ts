@@ -26,6 +26,7 @@ import { startOfDayIST } from "@/lib/bookings/slots";
 import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import { getMechanicPublic } from "./mechanics";
+import { getSetting } from "./settings";
 
 /*
  * Booking reads (03-data-model §3a). Writes never happen here — only lib/services.
@@ -583,7 +584,8 @@ export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]>
 
 /**
  * Approved mechanics for the assign picker, flagged with what the service will check: has the
- * booking's skill, and is free in its date/slot. Skilled + free first, then same city, then name.
+ * booking's skill, and is free in its date/slot. Skilled + free first, then same city, then
+ * in-house technicians while `dispatch_prefer_in_house` is on (ADR-028, P3-T15), then name.
  */
 export async function listAssignableMechanics(actor: Actor, bookingId: string) {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
@@ -595,9 +597,16 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
     .limit(1);
   if (!booking) throw new AppError("NOT_FOUND");
 
-  const [rows, skilled, busy] = await Promise.all([
+  const [rows, skilled, busy, preferInHouse] = await Promise.all([
     db
-      .select({ id: mechanics.id, fullName: profiles.fullName, phone: profiles.phone, baseCity: mechanics.baseCity, ratingAvg: mechanics.ratingAvg })
+      .select({
+        id: mechanics.id,
+        fullName: profiles.fullName,
+        phone: profiles.phone,
+        baseCity: mechanics.baseCity,
+        ratingAvg: mechanics.ratingAvg,
+        employmentType: mechanics.employmentType,
+      })
       .from(mechanics)
       .innerJoin(profiles, eq(profiles.id, mechanics.id))
       .where(eq(mechanics.status, "approved")),
@@ -613,11 +622,19 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
           ne(bookings.id, bookingId),
         ),
       ),
+    getSetting("dispatch_prefer_in_house"),
   ]);
   const skilledIds = new Set(skilled.map((r) => r.id));
   const busyIds = new Set(busy.map((r) => r.id).filter(Boolean));
-  const list = rows.map((m) => ({ ...m, hasSkill: skilledIds.has(m.id), busy: busyIds.has(m.id), sameCity: m.baseCity === booking.city }));
-  const score = (m: (typeof list)[number]) => (m.hasSkill && !m.busy ? 0 : m.hasSkill ? 1 : 2) * 2 + (m.sameCity ? 0 : 1);
+  const list = rows.map(({ employmentType, ...m }) => ({
+    ...m,
+    inHouse: employmentType === "in_house",
+    hasSkill: skilledIds.has(m.id),
+    busy: busyIds.has(m.id),
+    sameCity: m.baseCity === booking.city,
+  }));
+  const score = (m: (typeof list)[number]) =>
+    (m.hasSkill && !m.busy ? 0 : m.hasSkill ? 1 : 2) * 4 + (m.sameCity ? 0 : 2) + (preferInHouse && !m.inHouse ? 1 : 0);
   return list.sort((a, b) => score(a) - score(b) || (a.fullName ?? "").localeCompare(b.fullName ?? ""));
 }
 

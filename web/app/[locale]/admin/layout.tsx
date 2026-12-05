@@ -9,6 +9,7 @@ import {
   Users,
   Wrench,
   Package,
+  Store,
   type LucideIcon,
 } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
@@ -35,6 +36,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, ready: true },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, ready: false },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, ready: true },
+    { href: `${base}/stores`, label: t.admin.stores, Icon: Store, ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, ready: false },
     { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, ready: false },
   ];

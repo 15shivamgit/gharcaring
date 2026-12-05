@@ -71,3 +71,7 @@ export type PaymentTxnStatus = (typeof paymentTxnStatuses)[number];
 /** `payments.paid_to`: whose account got the money (P3-T10; the Phase 7 ledger reads it). */
 export const paymentPayees = ["mechanic", "company"] as const;
 export type PaymentPayee = (typeof paymentPayees)[number];
+
+// Store opening hours (P3-T15): the days a store is shut.
+export const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof weekdays)[number];

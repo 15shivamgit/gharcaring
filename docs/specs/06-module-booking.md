@@ -99,7 +99,9 @@ dispatchNextOffer(booking):            -- one transaction, booking row locked
 score = 0.6 * (1 - distance_km / radius_km)
       + 0.3 * (rating_avg / 5)            -- new mechanics count as 4.0 until they have 5 reviews
       + 0.1 * acceptance_rate_30d
+      + 0.2 if the mechanic is in-house and `dispatch_prefer_in_house` is on   -- ADR-028
 ```
+The in-house bonus uses salaried capacity first; partners fill the gaps. Until dispatch exists, the admin assign picker lists in-house technicians first among the free, skilled ones while the setting is on (P3-T15).
 
 **Accept race:** `respondOffer` locks the booking row (`SELECT … FOR UPDATE`). If the booking is no longer `pending` or the offer has expired, it returns `OFFER_NO_LONGER_AVAILABLE`.
 
@@ -144,7 +146,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 - `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`.
 - A **cancelled** booking owes only its `cancellation_fee_paise` (nothing else was delivered), so `cancelBooking` sets `total_due_paise = cancellation_fee_paise`. Any charge for work done before a staff cancel is an admin adjustment (Phase 7).
-- Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` on completion.
+- Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` on completion — for partners only. In-house technicians are salaried (ADR-028): no ledger entries; they collect cash or UPI to GharCare, never UPI to themselves (P3-T15).
 - GST handling and invoice numbering: Phase 7 (business must confirm GST registration status).
 
 ## 9. Edge cases checklist

@@ -92,9 +92,9 @@
 ### [ ] P4-T07 · Dispatch engine · `M`
 **Steps:**
 - Migration `booking_offers` (+ partial unique index for one active offer per booking).
-- `lib/services/dispatch.ts`: `findNearbyMechanics` (bounding-box + haversine in SQL, filters + score per 06-module-booking §4), `dispatchNextOffer`, `respondOffer` (`SELECT … FOR UPDATE`, expiry check).
+- `lib/services/dispatch.ts`: `findNearbyMechanics` (bounding-box + haversine in SQL, filters + score per 06-module-booking §4, including the in-house bonus while `dispatch_prefer_in_house` is on — ADR-028, setting added in P3-T15), `dispatchNextOffer`, `respondOffer` (`SELECT … FOR UPDATE`, expiry check).
 - `createBooking` calls dispatch after its transaction commits. Offer expiry is enforced **lazily** (every read/respond checks `expires_at`; the mechanic's offer poll and the admin views advance expired offers) plus a Hostinger cron → `/api/cron/expire-offers` at the minimum interval allowed (P0-T13). After max attempts → admin alert event.
-- `test:db`: ordering, exclusions (busy, offline, no skill, already offered), concurrent accept (two parallel calls), expiry.
+- `test:db`: ordering (an in-house technician beats an equal partner while the setting is on, not when it's off), exclusions (busy, offline, no skill, already offered), concurrent accept (two parallel calls), expiry.
 
 **Done when:**
 - [ ] With 3 seeded online mechanics, a new booking is offered to the nearest one; rejecting moves it to the next; accepting assigns it

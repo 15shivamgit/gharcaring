@@ -240,6 +240,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
             amount={formatINR(job.totalDuePaise, locale)}
             companyUpi={companyUpi || null}
             ownUpi={ownUpi}
+            inHouse={session.inHouse}
             t={t.partner.collect}
             te={t.errors}
           />

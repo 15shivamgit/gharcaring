@@ -92,6 +92,13 @@
       "when": 1796456021816,
       "tag": "0012_profiles_locale_chosen_at",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1796462913645,
+      "tag": "0013_stores",
+      "breakpoints": true
     }
   ]
 }

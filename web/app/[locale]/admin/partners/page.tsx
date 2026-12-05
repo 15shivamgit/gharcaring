@@ -6,6 +6,7 @@ import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { maskPhone } from "@/lib/auth/phone";
 import { ADMIN_PARTNER_TABS, listPartnersForAdmin, type AdminPartnerRow, type AdminPartnerTab } from "@/lib/data/mechanics";
+import { employmentTypes, type EmploymentType } from "@/lib/db/schema/enums";
 import { formatDateIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
@@ -30,7 +31,8 @@ const TAB_PARAM: Record<AdminPartnerTab, string> = {
 
 /**
  * Staff partners table (P3-T05, FR-D-05, 08-screens §1.5): a tab per status with counts, search
- * by name or mobile, 25 rows a page. Applications are a queue, oldest first.
+ * by name or mobile, 25 rows a page. Applications are a queue, oldest first. A type filter
+ * shows partners or in-house technicians only (P3-T15, `?type=`).
  */
 export default async function AdminPartnersPage({ searchParams }: PageProps<"/[locale]/admin/partners">) {
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
@@ -38,15 +40,17 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
   const tabParam = one(query.tab);
   const status = ADMIN_PARTNER_TABS.find((s) => TAB_PARAM[s] === tabParam) ?? "pending_review";
   const q = one(query.q)?.trim() || undefined;
-  const { items, total, page, pageSize, counts } = await listPartnersForAdmin(session.actor, { status, q, page: Number(one(query.page)) || 1 });
+  const type = employmentTypes.find((e) => e === one(query.type));
+  const { items, total, page, pageSize, counts } = await listPartnersForAdmin(session.actor, { status, type, q, page: Number(one(query.page)) || 1 });
   const p = t.admin.pt;
   const b = t.admin.bk;
   const base = `/${locale}/admin/partners`;
   const now = new Date().getTime(); // same as the dashboard: a fresh server render per request
 
-  const href = ({ tab = status, search = q, n = 1 }: { tab?: AdminPartnerTab; search?: string; n?: number }) => {
+  const href = ({ tab = status, search = q, kind = type, n = 1 }: { tab?: AdminPartnerTab; search?: string; kind?: EmploymentType | null; n?: number }) => {
     const params = new URLSearchParams();
     if (tab !== "pending_review") params.set("tab", TAB_PARAM[tab]);
+    if (kind) params.set("type", kind);
     if (search) params.set("q", search);
     if (n > 1) params.set("page", String(n));
     const qs = params.toString();
@@ -87,10 +91,16 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
     <div className="mx-auto max-w-7xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{p.title}</h1>
-        <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
-          <Plus aria-hidden="true" />
-          {t.admin.ob.title}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${base}/in-house/new`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            <Plus aria-hidden="true" />
+            {p.addInHouse}
+          </Link>
+          <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+            <Plus aria-hidden="true" />
+            {t.admin.ob.title}
+          </Link>
+        </div>
       </div>
 
       <nav aria-label={p.tabsLabel} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
@@ -121,8 +131,29 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
         })}
       </nav>
 
+      <nav aria-label={p.typeLabel} className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium text-ink-muted">{p.typeLabel}:</span>
+        {([null, "partner", "in_house"] as const).map((kind) => {
+          const active = (type ?? null) === kind;
+          return (
+            <Link
+              key={kind ?? "all"}
+              href={href({ kind, n: 1 })}
+              aria-current={active ? "true" : undefined}
+              className={cn(
+                "inline-flex min-h-9 items-center rounded-full border px-3 font-semibold",
+                active ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:bg-navy-50",
+              )}
+            >
+              {p.types[kind ?? "all"]}
+            </Link>
+          );
+        })}
+      </nav>
+
       <form method="get" action={base} role="search" className="flex flex-wrap items-end gap-2">
         {status !== "pending_review" ? <input type="hidden" name="tab" value={TAB_PARAM[status]} /> : null}
+        {type ? <input type="hidden" name="type" value={type} /> : null}
         <label className="min-w-0 flex-1 space-y-1 text-sm font-medium sm:max-w-md">
           <span>{p.search}</span>
           <span className="relative block">
@@ -163,6 +194,11 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
                       {r.fullName ?? "—"}
                     </Link>
                     <span className="text-xs text-ink-muted tabular-nums">{maskPhone(r.phone)}</span>
+                    {r.employmentType === "in_house" ? (
+                      <span className="ml-2 rounded-full bg-navy-50 px-2 py-0.5 text-xs font-semibold text-navy-700" data-testid="in-house-chip">
+                        {p.inHouse}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     <span className="block">{r.baseCity ?? "—"}</span>

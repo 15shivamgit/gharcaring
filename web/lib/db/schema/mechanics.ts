@@ -18,6 +18,7 @@ import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicStat
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
 import { files } from "./files";
+import { stores } from "./stores";
 
 /**
  * Technicians (03-data-model §3 `mechanics`). `id` = their profile id. Core columns for Phase 2;
@@ -32,8 +33,8 @@ export const mechanics = mysqlTable(
       .references(() => profiles.id, { onDelete: "restrict" }),
     status: mysqlEnum("status", mechanicStatuses).notNull().default("draft"),
     employmentType: mysqlEnum("employment_type", employmentTypes).notNull().default("partner"),
-    // → stores (ADR-028); the FK is added with the stores table.
-    storeId: uuidColumn("store_id"),
+    // Home hub of an in-house technician; null for partners (ADR-028, P3-T15).
+    storeId: uuidColumn("store_id").references(() => stores.id, { onDelete: "restrict" }),
     experienceYears: tinyint("experience_years", { unsigned: true }),
     bio: text("bio"),
     baseCity: varchar("base_city", { length: 64 }),

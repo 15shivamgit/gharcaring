@@ -1,7 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/guards";
-import type { AppSession } from "@/lib/auth/session";
+import { getSession, type AppSession } from "@/lib/auth/session";
+import type { Actor } from "@/lib/auth/actor";
 import { getOwnApplication, getOwnMechanicStatus, type OwnApplication } from "@/lib/data/mechanics";
 import type { MechanicStatus } from "@/lib/db/schema/enums";
 import { isEditable, partnerPath } from "./application";
@@ -29,12 +31,28 @@ async function requireMechanic(locale: string): Promise<AppSession> {
   return session;
 }
 
-/** Partner home, jobs, earnings, profile: approved partners only. */
-export async function requireApprovedPartner(locale: string): Promise<AppSession> {
+/** Status and employment type, read once per request (the session's actor is the same object). */
+const mechanicState = cache((actor: Actor) => getOwnMechanicStatus(actor));
+
+/** The bottom nav: an in-house technician has no Earnings tab. False for anyone else. */
+export async function isInHouseTechnician(): Promise<boolean> {
+  const session = await getSession();
+  if (session?.actor.role !== "mechanic") return false;
+  return mechanicState(session.actor).then(
+    (s) => s.employmentType === "in_house",
+    () => false,
+  );
+}
+
+/**
+ * Partner home, jobs, earnings, profile: approved partners only. `inHouse`: a salaried in-house
+ * technician (ADR-028, P3-T15) — same app, without the money screens.
+ */
+export async function requireApprovedPartner(locale: string): Promise<AppSession & { inHouse: boolean }> {
   const session = await requireMechanic(locale);
-  const status = await getOwnMechanicStatus(session.actor);
+  const { status, employmentType } = await mechanicState(session.actor);
   if (status !== "approved") redirect(partnerPath(status, locale));
-  return session;
+  return { ...session, inHouse: employmentType === "in_house" };
 }
 
 /** The registration wizard (P3-T02/T03): draft or rejected applications only. */

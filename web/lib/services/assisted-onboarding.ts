@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { requireDb } from "@/lib/db/client";
+import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { mechanics, profiles, user } from "@/lib/db/schema";
@@ -28,6 +28,25 @@ export type AssistedOnboarding = {
   newAccount: boolean;
 };
 
+/** The Better Auth user with this phone and their profile (if any), locked for the transaction. */
+export async function lockAccountByPhone(tx: Tx, phone: string) {
+  const [found] = await tx
+    .select({
+      id: user.id,
+      profileId: profiles.id,
+      role: profiles.role,
+      fullName: profiles.fullName,
+      consentAt: profiles.consentAt,
+      verbalConsentAt: profiles.verbalConsentAt,
+      deletedAt: profiles.deletedAt,
+    })
+    .from(user)
+    .leftJoin(profiles, eq(profiles.id, user.id))
+    .where(eq(user.phoneNumber, phone))
+    .for("update");
+  return found;
+}
+
 export async function startAssistedOnboarding(actor: Actor, input: StartAssistedOnboardingInput, { now = new Date() } = {}): Promise<AssistedOnboarding> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN"); // until staff roles: `partner.onboard_assisted`
   const parsed = startAssistedOnboardingInput.safeParse(input);
@@ -45,20 +64,7 @@ export async function startAssistedOnboarding(actor: Actor, input: StartAssisted
 
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const [found] = await tx
-        .select({
-          id: user.id,
-          profileId: profiles.id,
-          role: profiles.role,
-          fullName: profiles.fullName,
-          consentAt: profiles.consentAt,
-          verbalConsentAt: profiles.verbalConsentAt,
-          deletedAt: profiles.deletedAt,
-        })
-        .from(user)
-        .leftJoin(profiles, eq(profiles.id, user.id))
-        .where(eq(user.phoneNumber, data.phone))
-        .for("update");
+      const found = await lockAccountByPhone(tx, data.phone);
 
       let id: string;
       let newAccount = false;

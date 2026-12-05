@@ -41,6 +41,17 @@ export function formatTimeIST(value: DateInput, locale: Locale = "en"): string {
   }).format(toDate(value));
 }
 
+/** A wall-clock "HH:MM" (IST, e.g. store hours) → "7:00 pm". Formatted in UTC so nothing shifts. */
+export function formatClock(hhmm: string, locale: Locale = "en"): string {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    timeZone: "UTC",
+    hour: "numeric",
+    minute: "2-digit",
+    numberingSystem: "latn",
+  }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
+}
+
 /** Calendar date (YYYY-MM-DD) in India time — used for "today" checks and slot rules. */
 export function todayIST(now: DateInput = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
