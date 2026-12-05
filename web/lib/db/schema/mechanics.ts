@@ -52,6 +52,8 @@ export const mechanics = mysqlTable(
     ratingCount: int("rating_count", { unsigned: true }).notNull().default(0),
     jobsCompleted: int("jobs_completed", { unsigned: true }).notNull().default(0),
     rejectionReason: text("rejection_reason"),
+    // When the application last went to pending_review: the applications queue is oldest first (P3-T05).
+    submittedAt: datetime("submitted_at", { mode: "date", fsp: 3 }),
     reviewedBy: uuidColumn("reviewed_by").references(() => profiles.id, { onDelete: "restrict" }),
     reviewedAt: datetime("reviewed_at", { mode: "date", fsp: 3 }),
     onboardedBy: uuidColumn("onboarded_by").references(() => profiles.id, { onDelete: "restrict" }),

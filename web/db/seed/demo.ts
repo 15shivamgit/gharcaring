@@ -96,6 +96,7 @@ export async function seedDemoUsers(db: SeedDb): Promise<number> {
           languages: ["hi"],
           reviewedBy: approved ? adminId : null,
           reviewedAt: approved ? now : null,
+          submittedAt: demo.mechanic.status === "draft" ? null : now,
         });
         for (const slug of demo.mechanic.skills) {
           await tx.insert(mechanicSkills).values({ mechanicId: id, categoryId: categoryId.get(slug)! });

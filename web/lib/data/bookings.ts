@@ -276,6 +276,8 @@ export type AdminBookingFilters = {
   dateTo?: string;
   /** Booking code (whole or part, e.g. "00042") or the customer's 10-digit mobile. */
   q?: string;
+  /** One technician's jobs (partner detail, P3-T05). */
+  mechanicId?: string;
   page?: number;
   pageSize?: number;
 };
@@ -295,7 +297,7 @@ function searchFilter(q: string): SQL | undefined {
 /** Staff bookings table (P2-T10): filters, search, newest first, page-numbered with a total. */
 export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
-  const { status, city, categoryId, source, dateFrom, dateTo, q } = filters;
+  const { status, city, categoryId, source, dateFrom, dateTo, q, mechanicId } = filters;
   const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
   const page = Math.max(Math.floor(filters.page ?? 1), 1);
 
@@ -304,6 +306,7 @@ export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFi
   if (city) where.push(eq(bookings.city, city));
   if (categoryId && UUID.test(categoryId)) where.push(eq(bookings.categoryId, categoryId));
   if (source) where.push(eq(bookings.source, source));
+  if (mechanicId && UUID.test(mechanicId)) where.push(eq(bookings.mechanicId, mechanicId));
   if (dateFrom && ISO_DAY.test(dateFrom)) where.push(gte(bookings.scheduledDate, dateFrom));
   if (dateTo && ISO_DAY.test(dateTo)) where.push(lte(bookings.scheduledDate, dateTo));
   const search = q?.trim() ? searchFilter(q) : undefined;

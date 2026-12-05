@@ -143,15 +143,48 @@
 
 ---
 
-### [ ] P3-T05 · Admin: partner applications & partner list · `M`
+### [x] P3-T05 · Admin: partner applications & partner list · `M`
 **Steps:**
 - `/admin/partners` tabs: Applications (pending_review) / Approved / Rejected / Suspended.
 - `/admin/partners/[id]`: profile, skills, area, a document viewer (authorised file route, admin only, `no-store`, zoom), approve / reject (reason required) / suspend / reinstate, job history, ratings.
 
 **Done when:**
-- [ ] Approving moves the mechanic to approved and the partner app unlocks; every action is in the audit log
+- [x] Approving moves the mechanic to approved and the partner app unlocks; every action is in the audit log
 
 **Depends on:** P3-T01, P2-T09 · **Refs:** FR-D-04, FR-D-05
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 03-data-model: new column `mechanics.submitted_at` (migration `0009_mechanic_submitted_at`, which backfills applications already waiting). `submitMechanicApplication` sets it.
+>   - 08-screens §1.5: what the list and the detail page show.
+> - **`/admin/partners`:**
+>   - Tabs with counts: Applications, Approved, Rejected, Suspended. Draft registrations are not listed.
+>   - Applications are a queue, oldest submission first, each with how long it has waited.
+>   - Search by name, or by the last 4+ digits of the mobile; it stays on the current tab. 25 rows a page.
+>   - Partners is now live in the admin menu, and the dashboard's "Needs attention" shows "N partner applications waiting → Review".
+> - **`/admin/partners/[id]`:**
+>   - Profile, skills, payout on file, and who reviewed it and when.
+>   - Documents with their status, plus a full-screen viewer: zoom, rotate, previous/next to compare the ID with the selfie, and open in a new tab. Images come from `/api/files/{id}` (`private, no-store`).
+>   - Actions for the current status:
+>     - Approve.
+>     - Reject: a reason of 5–500 characters, and ticks for the documents to take again.
+>     - Suspend: a reason.
+>     - Reinstate: an optional note.
+>   - The latest 10 jobs, the rating and jobs done, and the partner's audit history.
+>   - The services from P3-T01 do the work, each in one transaction with its audit row.
+> - **Data:**
+>   - `listPartnersForAdmin` and `getPartnerForAdmin` in `lib/data/mechanics.ts`.
+>   - `listAuditForTarget` in `lib/data/audit.ts`.
+>   - A `mechanicId` filter on `listBookingsForAdmin`.
+> - **Tests:**
+>   - `tests/db/160-admin-partners.test.ts`: tabs, counts, queue order, name and phone search (LIKE characters literal), paging, `submitted_at`, detail, the audit trail, staff-only access.
+>   - `tests/e2e/admin-partners.spec.ts`: dashboard → queue → detail → viewer; reject (reason required, one document to redo), and the technician sees it; approve, and the partner app opens; suspend and the technician is locked out; reinstate. All four actions are checked in `admin_audit_log`. Also the phone layout, the empty state and Hindi.
+> - **Not in this task:**
+>   - Staff roles and city scoping (`partner.approve` etc.): every admin is a super admin for now.
+>   - Masked phone numbers on the detail page and the "reveal" audit.
+>   - Customer reviews (Phase 6).
+>   - Editing a partner's skills and area (P3-T14 / AC-T06).
+>   - Notifying the technician (Phase 6).
 
 ---
 

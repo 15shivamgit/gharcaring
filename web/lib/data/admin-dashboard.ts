@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, lt } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookingEvents, bookings, profiles, serviceCategories } from "@/lib/db/schema";
+import { bookingEvents, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
@@ -13,7 +13,7 @@ import { todayIST } from "@/lib/utils/dates";
  *   KPIs        — bookings scheduled for today (IST): total, pending, in progress, completed,
  *                 cancelled. Revenue arrives with payments (Phase 7).
  *   Attention   — pending bookings (any date) created more than 10 minutes ago: the total, and
- *                 the 20 oldest.
+ *                 the 20 oldest; and partner applications waiting for review (P3-T05).
  *   Activity    — the latest booking events across all bookings (internal ones included).
  */
 
@@ -31,7 +31,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
   const staleBefore = new Date(now.getTime() - STALE_PENDING_MINUTES * 60_000);
 
   const stale = and(eq(bookings.status, "pending"), lt(bookings.createdAt, staleBefore));
-  const [byStatus, [staleCount], stalePending, recentEvents] = await Promise.all([
+  const [byStatus, [staleCount], stalePending, recentEvents, [applications]] = await Promise.all([
     db
       .select({ status: bookings.status, n: count() })
       .from(bookings)
@@ -69,6 +69,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
       .innerJoin(bookings, eq(bookings.id, bookingEvents.bookingId))
       .orderBy(desc(bookingEvents.id))
       .limit(LIST_LIMIT),
+    db.select({ n: count() }).from(mechanics).where(eq(mechanics.status, "pending_review")),
   ]);
 
   const n = (statuses: readonly BookingStatus[]) =>
@@ -81,7 +82,14 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
     cancelled: n(["cancelled"]),
   };
 
-  return { today, kpis, stalePending, stalePendingCount: Number(staleCount?.n ?? 0), recentEvents };
+  return {
+    today,
+    kpis,
+    stalePending,
+    stalePendingCount: Number(staleCount?.n ?? 0),
+    recentEvents,
+    partnerApplications: Number(applications?.n ?? 0),
+  };
 }
 
 export type AdminDashboard = Awaited<ReturnType<typeof getAdminDashboard>>;

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { AlertTriangle, CheckCircle2, Clock, IndianRupee, Activity, ListChecks, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, ListChecks, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
+import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,16 +37,8 @@ export default async function AdminDashboardPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("admin", locale);
   const now = new Date();
-  const { today, kpis, stalePending, stalePendingCount, recentEvents } = await getAdminDashboard(session.actor, { now });
+  const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications } = await getAdminDashboard(session.actor, { now });
   const d = t.admin.dash;
-
-  /** 45 min · 3 h · 2 d */
-  const waitedFor = (ms: number) => {
-    const minutes = Math.floor(ms / 60_000);
-    if (minutes < 60) return fmt(d.durMinutes, { n: minutes });
-    if (minutes < 24 * 60) return fmt(d.durHours, { n: Math.floor(minutes / 60) });
-    return fmt(d.durDays, { n: Math.floor(minutes / (24 * 60)) });
-  };
 
   const eventLabel = (e: (typeof recentEvents)[number]) => {
     if (e.event in d.events && e.event !== "status" && e.event !== "other") return d.events[e.event as keyof typeof d.events];
@@ -85,8 +79,24 @@ export default async function AdminDashboardPage() {
             </h2>
             <p className="text-xs text-ink-muted">{fmt(d.attentionHint, { minutes: STALE_PENDING_MINUTES })}</p>
           </div>
+          {partnerApplications > 0 ? (
+            <Link
+              href={`/${locale}/admin/partners`}
+              className="flex items-center gap-3 rounded-[var(--radius-md)] bg-amber-100 p-3 text-sm font-semibold text-amber-800 hover:brightness-95"
+              data-testid="attention-applications"
+            >
+              <UserPlus aria-hidden="true" className="size-5 shrink-0" />
+              <span className="flex-1">{partnerApplications === 1 ? d.applicationsOne : fmt(d.applicationsMany, { n: partnerApplications })}</span>
+              <span className="inline-flex items-center gap-0.5">
+                {d.applicationsReview}
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </span>
+            </Link>
+          ) : null}
           {stalePending.length === 0 ? (
-            <p className="text-sm text-ink-muted">{fmt(d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}</p>
+            <p className="text-sm text-ink-muted">
+              {fmt(partnerApplications > 0 ? d.attentionNoStale : d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}
+            </p>
           ) : (
             <ul className="divide-y divide-border" data-testid="stale-pending">
               {stalePending.map((b) => (
@@ -101,7 +111,7 @@ export default async function AdminDashboardPage() {
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                    {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime()) })}
+                    {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime(), d) })}
                   </span>
                 </li>
               ))}

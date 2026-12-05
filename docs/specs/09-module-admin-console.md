@@ -201,6 +201,10 @@ Existing phase tasks are referenced; new work is in the AC track.
 ### 6.3 Partners & quality — *P3-T05, P3-T14, AC-T06*
 - Applications queue, approved list, suspended list, **Onboard partner** (assisted, mobile-friendly).
 - Partner profile tabs: overview, documents (served through the authorised file route, ADR-030), skills & area (editable), jobs, earnings & ledger, reviews, complaints, **performance**, notes, audit.
+- **v1 (P3-T05, built):**
+  - The list has tabs Applications / Approved / Rejected / Suspended, with counts. Search by name or mobile.
+  - The detail is one page, with no tabs yet: profile and skills, documents with a zoom/rotate viewer, approve / reject / suspend / reinstate, the latest 10 jobs, the rating, and the audit history.
+  - Editing skills and area, earnings, performance and notes come with their own tasks.
 - **Performance metrics** (last 30 days, with city averages for comparison):
 
   | Metric | Definition |

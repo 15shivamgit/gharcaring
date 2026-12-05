@@ -32,7 +32,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
   const items: { href: string; label: string; Icon: LucideIcon; ready: boolean }[] = [
     { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, ready: true },
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, ready: true },
-    { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, ready: false },
+    { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, ready: true },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, ready: false },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, ready: false },

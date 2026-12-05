@@ -81,8 +81,8 @@ Customer- and partner-side additions:
 | `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity |
 | `/admin/bookings` | Table with filters, search, status chips, quick assign |
 | `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
-| `/admin/partners` | Tabs: Applications / Approved / Suspended. Table |
-| `/admin/partners/[id]` | Profile, documents viewer, approve/reject/suspend, jobs, ratings |
+| `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed |
+| `/admin/partners/[id]` | Profile (experience, city, radius, languages, bio, payout on file), skills, documents with status (viewer: zoom, rotate, next/previous, served by `/api/files/{id}`, `private, no-store`), actions by status — approve / reject (reason 5–500 chars + which documents to take again) / suspend (reason) / reinstate — latest 10 jobs, rating & jobs done (reviews list in Phase 6), and the audit history of this partner (P3-T05) |
 | `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s |
 | `/admin/services` | CRUD service categories |
 | `/admin/areas` | Service areas (map circle editor, Phase 4) |

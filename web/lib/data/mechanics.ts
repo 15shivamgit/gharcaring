@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, type Mechanic } from "@/lib/db/schema";
 import type { DocumentStatus, DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
@@ -69,18 +69,18 @@ export async function getMechanicPublic(mechanicId: string): Promise<MechanicPub
   return { ...row, skills: (await skillsFor([row.id])).get(row.id) ?? [] };
 }
 
-export type MechanicWithSkills = Mechanic & { fullName: string | null; phone: string; skills: MechanicSkill[] };
+export type MechanicWithSkills = Mechanic & { fullName: string | null; phone: string; avatarFileId: string | null; skills: MechanicSkill[] };
 
 async function withProfile(where: ReturnType<typeof eq> | undefined, limit?: number) {
   const query = requireDb()
-    .select({ mechanic: mechanics, fullName: profiles.fullName, phone: profiles.phone })
+    .select({ mechanic: mechanics, fullName: profiles.fullName, phone: profiles.phone, avatarFileId: profiles.avatarFileId })
     .from(mechanics)
     .innerJoin(profiles, eq(profiles.id, mechanics.id))
     .where(where)
     .orderBy(desc(mechanics.createdAt));
   const rows = limit ? await query.limit(limit) : await query;
   const skills = await skillsFor(rows.map((r) => r.mechanic.id));
-  return rows.map((r) => ({ ...r.mechanic, fullName: r.fullName, phone: r.phone, skills: skills.get(r.mechanic.id) ?? [] }));
+  return rows.map((r) => ({ ...r.mechanic, fullName: r.fullName, phone: r.phone, avatarFileId: r.avatarFileId, skills: skills.get(r.mechanic.id) ?? [] }));
 }
 
 /** The signed-in mechanic's own record. */
@@ -156,4 +156,97 @@ export async function getOwnApplication(actor: Actor): Promise<OwnApplication> {
     documents,
   });
   return { ...mechanic, documents, missing };
+}
+
+// ── Staff: partners table and partner detail (P3-T05, FR-D-04/05, 08-screens §1.5) ──────────
+
+/** The tabs of /admin/partners. Draft registrations are not listed. */
+export const ADMIN_PARTNER_TABS = ["pending_review", "approved", "rejected", "suspended"] as const satisfies readonly MechanicStatus[];
+export type AdminPartnerTab = (typeof ADMIN_PARTNER_TABS)[number];
+
+export const ADMIN_PARTNER_PAGE_SIZE = 25;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `%`, `_` and `\` match literally in LIKE (MySQL's default escape character is `\`). */
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** 4–10 digits (optionally +91) → mobile ending in them; anything else → name contains it. */
+function partnerSearch(q: string): SQL | undefined {
+  const digits = q.replace(/[\s-]/g, "").replace(/^\+?91(?=\d{10}$)/, "");
+  if (/^\d{4,10}$/.test(digits)) return like(profiles.phone, `%${digits}`);
+  const name = q.trim().replace(/\s+/g, " ");
+  return name ? like(profiles.fullName, `%${escapeLike(name)}%`) : undefined;
+}
+
+export type AdminPartnerFilters = { status: AdminPartnerTab; q?: string; page?: number; pageSize?: number };
+
+/**
+ * Staff partners table: one status per tab, with the count of every tab. Applications are a
+ * queue — oldest submission first; the other tabs show the most recently changed first.
+ */
+export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFilters) {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  const { status } = filters;
+  const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PARTNER_PAGE_SIZE, 1), 100);
+  const page = Math.max(Math.floor(filters.page ?? 1), 1);
+  const search = filters.q?.trim() ? partnerSearch(filters.q) : undefined;
+  const condition = search ? and(eq(mechanics.status, status), search) : eq(mechanics.status, status);
+  const order = status === "pending_review" ? [asc(mechanics.submittedAt), asc(mechanics.id)] : [desc(mechanics.updatedAt), desc(mechanics.id)];
+
+  const db = requireDb();
+  const [rows, [totalRow], byStatus] = await Promise.all([
+    db
+      .select({
+        id: mechanics.id,
+        fullName: profiles.fullName,
+        phone: profiles.phone,
+        avatarFileId: profiles.avatarFileId,
+        baseCity: mechanics.baseCity,
+        experienceYears: mechanics.experienceYears,
+        ratingAvg: mechanics.ratingAvg,
+        ratingCount: mechanics.ratingCount,
+        jobsCompleted: mechanics.jobsCompleted,
+        isOnline: mechanics.isOnline,
+        submittedAt: mechanics.submittedAt,
+        reviewedAt: mechanics.reviewedAt,
+        updatedAt: mechanics.updatedAt,
+      })
+      .from(mechanics)
+      .innerJoin(profiles, eq(profiles.id, mechanics.id))
+      .where(condition)
+      .orderBy(...order)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ n: count() }).from(mechanics).innerJoin(profiles, eq(profiles.id, mechanics.id)).where(condition),
+    db.select({ status: mechanics.status, n: count() }).from(mechanics).groupBy(mechanics.status),
+  ]);
+  const skills = await skillsFor(rows.map((r) => r.id));
+  const counts = Object.fromEntries(ADMIN_PARTNER_TABS.map((s) => [s, 0])) as Record<AdminPartnerTab, number>;
+  for (const r of byStatus) if ((ADMIN_PARTNER_TABS as readonly string[]).includes(r.status)) counts[r.status as AdminPartnerTab] = Number(r.n);
+  return {
+    items: rows.map((r) => ({ ...r, skills: skills.get(r.id) ?? [] })),
+    total: Number(totalRow?.n ?? 0),
+    page,
+    pageSize,
+    counts,
+  };
+}
+
+export type AdminPartnerRow = Awaited<ReturnType<typeof listPartnersForAdmin>>["items"][number];
+
+export type AdminPartnerDetail = MechanicWithSkills & { documents: MechanicDocumentView[]; reviewerName: string | null };
+
+/** One partner for the staff detail page: profile, skills, documents and who reviewed them. */
+export async function getPartnerForAdmin(actor: Actor, id: string): Promise<AdminPartnerDetail> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!UUID.test(id)) throw new AppError("NOT_FOUND");
+  const mechanic = await getMechanicForAdmin(actor, id);
+  const [documents, reviewer] = await Promise.all([
+    listMechanicDocuments(actor, id),
+    mechanic.reviewedBy
+      ? requireDb().select({ fullName: profiles.fullName, phone: profiles.phone }).from(profiles).where(eq(profiles.id, mechanic.reviewedBy)).limit(1)
+      : Promise.resolve([]),
+  ]);
+  return { ...mechanic, documents, reviewerName: reviewer[0] ? (reviewer[0].fullName ?? reviewer[0].phone) : null };
 }

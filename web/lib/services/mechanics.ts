@@ -237,7 +237,10 @@ export async function submitMechanicApplication(actor: Actor): Promise<void> {
       });
       if (missing.length) throw new AppError("APPLICATION_INCOMPLETE", missing.join(","));
 
-      await tx.update(mechanics).set({ status: "pending_review", rejectionReason: null }).where(eq(mechanics.id, actor.userId));
+      await tx
+        .update(mechanics)
+        .set({ status: "pending_review", submittedAt: new Date(), rejectionReason: null })
+        .where(eq(mechanics.id, actor.userId));
       // Admin notification after commit arrives with notifications (Phase 6).
     }),
   );
