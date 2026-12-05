@@ -108,6 +108,15 @@ describe("profiles access rules (03-data-model §3a)", () => {
     expect(p.preferredLocale).toBe("hi");
     expect(p.consentVersion).toBe("2026-12");
     expect(p.consentAt).toBeInstanceOf(Date);
+    expect(p.localeChosenAt).toBeNull(); // onboarding in a language isn't choosing one (P3-T12)
+  });
+
+  it("an explicit language choice stamps locale_chosen_at (FR-M-17, P3-T12)", async () => {
+    const p = await updateOwnProfile(alice, { preferredLocale: "en", localeChosen: true });
+    expect(p.preferredLocale).toBe("en");
+    expect(p.localeChosenAt).toBeInstanceOf(Date);
+    await expectCode(updateOwnProfile(alice, { localeChosen: false }), "VALIDATION");
+    await expectCode(updateOwnProfile(alice, { localeChosenAt: null }), "VALIDATION"); // not settable directly
   });
 
   it("cannot change role or phone through a profile update", async () => {

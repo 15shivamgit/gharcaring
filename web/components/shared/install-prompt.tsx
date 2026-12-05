@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LogoMark } from "@/components/shared/logo";
+import { LogoMark, PartnerLogoMark } from "@/components/shared/logo";
 import { track } from "@/lib/analytics/track";
 
 type BeforeInstallPromptEvent = Event & {
@@ -37,8 +37,11 @@ function isStandalone() {
 /**
  * Android/desktop Chrome: uses `beforeinstallprompt`.
  * iOS Safari: shows the "Share → Add to Home Screen" hint (no install API there).
+ * `partner` = the "GharCare Partner" install (P3-T12): partner mark; the partner layouts link
+ * the partner manifest, so the browser offers that app.
  */
-export function InstallPrompt({ text }: { text: InstallPromptText }) {
+export function InstallPrompt({ text, partner = false }: { text: InstallPromptText; partner?: boolean }) {
+  const Mark = partner ? PartnerLogoMark : LogoMark;
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
 
@@ -93,9 +96,10 @@ export function InstallPrompt({ text }: { text: InstallPromptText }) {
     <div
       role="dialog"
       aria-labelledby="install-title"
+      data-testid="install-prompt"
       className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-sheet)] md:bottom-5"
     >
-      <LogoMark className="size-11 shrink-0" />
+      <Mark className="size-11 shrink-0" />
       <div className="min-w-0 flex-1">
         <p id="install-title" className="font-semibold">
           {text.title}

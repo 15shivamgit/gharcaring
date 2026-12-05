@@ -130,7 +130,7 @@ Uploaded files live outside the repo and the app directory (e.g. `~/gharcare-fil
 | Marketing site | `/[locale]`, `/[locale]/services/[slug]`, `/[locale]/[city]/[service]` | Everyone | Static (SSG), SEO, JSON-LD `LocalBusiness`/`Service` |
 | Login | `/[locale]/login` | Everyone | Phone → OTP → role select (first time) |
 | Customer app | `/[locale]/app/*` | role = customer | Bottom nav: Home · Bookings · Notifications · Profile |
-| Partner app | `/[locale]/partner/*` | role = mechanic | Separate manifest "GharCare Partner" (scope `/partner`) so mechanics get their own icon |
+| Partner app | `/[locale]/partner/*` | role = mechanic | Separate manifest "GharCare Partner" (`id` / `start_url` `/partner`, ADR-011) so mechanics get their own icon. First launch asks for the language (FR-M-17) |
 | Admin | `/[locale]/admin/*` | role = admin | Desktop-first, responsive. `noindex` |
 
 Role guard: `proxy.ts` does a cheap cookie check only (no DB call). A server-side `requireRole()` helper in each group layout reads the Better Auth session from MySQL and redirects users with the wrong role. `lib/data/*` checks again on every query.

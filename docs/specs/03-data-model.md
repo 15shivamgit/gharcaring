@@ -97,6 +97,7 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | phone | varchar(16) unique | E.164, copied from `user.phone_number` (`+91XXXXXXXXXX`) |
 | avatar_file_id | char(36) null → files (on delete set null) | Kind `avatar`, served by `/api/files/{id}` (replaces `avatar_url` + public bucket). Changed only by `setAvatar` |
 | preferred_locale | ENUM('en','hi') default 'en' | ADR-009 |
+| locale_chosen_at | datetime(3) null | When the user last picked a language themselves: the partner first-launch picker (FR-M-17), the profile language buttons, or the header toggle in a signed-in app. Onboarding in a language doesn't count. The partner app shows the picker while it is null (P3-T12) |
 | consent_version | varchar(20) | Privacy notice version the user accepted |
 | consent_at | datetime(3) | |
 | verbal_consent_at | datetime(3) null | Assisted booking (P2-T14, 06 §11): consent read out on the call and ticked by staff. The customer still accepts the privacy notice (`consent_at`) at their first app login |

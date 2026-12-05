@@ -459,17 +459,52 @@
 
 ---
 
-### [ ] P3-T12 · Partner PWA polish · `S`
+### [~] P3-T12 · Partner PWA polish · `S`
 **Steps:**
 - The "GharCare Partner" manifest is active on `/partner`; a partner install prompt; a partner-specific icon variant.
 - **First-launch language picker** (FR-M-17): full-screen "भाषा चुनें / Choose language" with two big buttons, saved to the profile + cookie, changeable later in Profile.
 - Large-text mode check; Hindi copy review with a real mechanic if possible.
 
 **Done when:**
-- [ ] A mechanic can install "GharCare Partner" separately from the customer app
-- [ ] The first launch asks for a language once; the partner app then opens in that language
+- [ ] A mechanic can install "GharCare Partner" separately from the customer app — everything checkable without a phone passes (own manifest `id`, icons, Chromium reads it without errors, the partner prompt); **pending:** the install on a real Android phone over HTTPS, together with P0-T07 (needs the P0-T10 staging URL)
+- [x] The first launch asks for a language once; the partner app then opens in that language
 
 **Depends on:** P3-T06 · **Refs:** ADR-011
+
+> **Status (2026-12-05):** built; only the real-phone install is left (above).
+> - **Spec changes:**
+>   - ADR-011 amended: `id` and `start_url` = `/partner` for both languages, `scope` = `/`. A per-language scope (`/en/partner`) made switching to Hindi leave the installed app, and the app kept opening the language it was installed in. Also the partner icon set.
+>   - 03: `profiles.locale_chosen_at`. 02 (routes) and 08 (§1.4: the picker screen, routing, install prompt).
+> - **Migration `0012_profiles_locale_chosen_at`:** null = the partner app shows the picker.
+> - **Language picker (`/partner/language`):**
+>   - Full screen: partner logo, "भाषा चुनें / Choose language" in both languages, two big buttons **हिंदी** / **English** (each with its name in the other script), "you can change this later in Profile".
+>   - A plain form post (`choosePartnerLanguageAction`): saves `preferred_locale` + `locale_chosen_at` and the cookie, then opens `/{language}/partner`.
+>   - Every partner screen's guard (`lib/mechanics/partner-routing.ts`) sends a mechanic there until they choose. Afterwards the picker sends you to the partner home (asked once).
+>   - Choosing a language in Profile or with the header toggle also counts as a choice. Onboarding in a language doesn't.
+> - **The installed app opens in the chosen language:** its start URL `/partner` goes through `proxy.ts`, which uses the saved language.
+> - **Partner install:**
+>   - Partner manifest: `id` `/partner` (the customer app is `/`), localized name and description, partner icons.
+>   - Icons drawn at build time (`lib/brand/partner-icon.tsx`): `/icons/partner-192.png`, `-512`, `-maskable-512`, `-apple-180`. Navy-900 tile, the house, an orange badge with a navy wrench.
+>   - The partner layouts link the apple icon. The top bar and the install prompt show the partner mark (`PartnerLogoMark`).
+>   - The install prompt says "Install GharCare Partner" / "GharCare पार्टनर इंस्टॉल करें". It is in both partner layouts (wizard and app), not on the picker.
+>   - The top bar moved from `partner/layout.tsx` into `(app)` and `(setup)`, so the picker has no chrome.
+> - **Large text (Android font scale up to 200%):**
+>   - Checked partner home, My jobs, job detail and profile at 130 / 150 / 200 % root text size.
+>   - Fixed what broke at 200 %:
+>     - The top-bar title now truncates, so the language toggle stays on screen. This also fixes the customer app.
+>     - On the job card and the job detail header, the status chip wraps below the name.
+>     - The customer row's **Call** button wraps below the name.
+> - **Tests:**
+>   - DB `010`: onboarding in a language leaves `locale_chosen_at` empty; an explicit choice stamps it; it can't be set directly.
+>   - e2e `partner-app.spec.ts` (phone):
+>     - Picker: full screen, no navigation; partner screens redirect to it. हिंदी → `/hi/partner/onboarding/personal`, DB + cookie. Asked once; `/partner` opens Hindi. After approval, Profile → English, and `/partner` opens English.
+>     - Manifest (`id`, `start_url`, `scope`, names, icons) in both languages, the four icons as PNG, Chromium's manifest check with no errors, the apple icon link, the Hindi install prompt.
+>     - No sideways scrolling at 130 % and 200 % on five partner screens.
+>   - The signup e2e specs pick a language first (`pickPartnerLanguage` helper).
+> - **Not done here:**
+>   - Hindi copy review with a real mechanic (owner, on a field visit).
+>   - The real-phone install test (P0-T07 / P0-T10).
+> - **Known:** opening an `/en/…` partner link switches the saved language to English: the top-bar toggle keeps the cookie in step with the language shown (P1-T06). Links we send (SMS, push, Phase 6) should use the partner's `preferred_locale`.
 
 ---
 

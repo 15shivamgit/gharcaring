@@ -54,9 +54,24 @@ export async function setLanguageAction(formData: FormData): Promise<void> {
   if (!isLocale(raw)) redirect(path);
 
   const session = await getSession();
-  if (session) await updateOwnProfile(session.actor, { preferredLocale: raw });
+  if (session) await updateOwnProfile(session.actor, { preferredLocale: raw, localeChosen: true });
   await rememberLocale(raw);
   redirect(withLocale(path, raw));
+}
+
+/**
+ * The partner app's first-launch language picker (FR-M-17, P3-T12): `preferredLocale=en|hi` from
+ * one of two submit buttons. Saves it on the profile (asked once) and in the cookie, then opens
+ * the partner home in that language. Plain form post, works without JavaScript.
+ */
+export async function choosePartnerLanguageAction(formData: FormData): Promise<void> {
+  const raw = String(formData.get("preferredLocale") ?? "");
+  const session = await getSession();
+  if (!session) redirect(`/${isLocale(raw) ? raw : "en"}/login`);
+  if (!isLocale(raw)) redirect("/en/partner/language");
+  await updateOwnProfile(session.actor, { preferredLocale: raw, localeChosen: true });
+  await rememberLocale(raw);
+  redirect(`/${raw}/partner`);
 }
 
 /**
@@ -67,7 +82,7 @@ export async function savePreferredLocaleAction(locale: unknown): Promise<void> 
   if (typeof locale !== "string" || !isLocale(locale)) return;
   const session = await getSession();
   if (!session || session.profile.preferredLocale === locale) return;
-  await updateOwnProfile(session.actor, { preferredLocale: locale });
+  await updateOwnProfile(session.actor, { preferredLocale: locale, localeChosen: true });
 }
 
 export type AvatarResult = { ok: true } | { ok: false; error: "tooLarge" | "type" | "generic" };

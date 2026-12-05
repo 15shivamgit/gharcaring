@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, pickPartnerLanguage, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P3-T04: every application status lands on its own screen — draft → wizard; under review,
@@ -21,6 +21,7 @@ test("each status lands on the right screen", async ({ page }) => {
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "Ramesh Kumar");
+  await pickPartnerLanguage(page);
   await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/); // a new technician starts registering at once
   const [row] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE phone = ?", [`+91${phone}`]);
   const id = row!.id;

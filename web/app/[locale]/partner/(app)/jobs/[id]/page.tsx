@@ -102,9 +102,10 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         {j.back}
       </Link>
 
-      <header className="flex items-start gap-3">
+      <header className="flex flex-wrap items-start gap-3">
         <ServiceIcon icon={job.category.icon} className="size-12 shrink-0" />
-        <div className="min-w-0 flex-1">
+        {/* min-w-40: with large text the status chip wraps below instead of squeezing the title (P3-T12). */}
+        <div className="min-w-40 flex-1">
           <h1 className="text-xl font-bold">{name}</h1>
           <p className="font-medium" data-testid="job-when">
             {jobDay(job.scheduledDate, today, locale, t.partner.jobs)} · {t.slots[job.timeSlot]}
@@ -118,11 +119,11 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </span>
       </header>
 
-      <section aria-label={j.customer} className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
           <User className="size-5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-32 flex-1">
           <p className="text-xs text-ink-muted">{j.customer}</p>
           <p className="truncate font-semibold" data-testid="job-customer">
             {customerName}

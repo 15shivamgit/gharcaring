@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, pickPartnerLanguage, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P3-T05: staff review a partner application — documents in the viewer, reject with a reason
@@ -61,6 +61,7 @@ test("staff reject, approve, suspend and reinstate a partner; the partner app fo
   await loginWithTestOtp(tech, phone);
   await tech.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(tech, "Bhola Prasad");
+  await pickPartnerLanguage(tech);
   await expect(tech).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
   const [row] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE phone = ?", [`+91${phone}`]);
   const id = row!.id;

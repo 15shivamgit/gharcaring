@@ -19,6 +19,9 @@ export const profiles = mysqlTable("profiles", {
     onDelete: "set null",
   }),
   preferredLocale: mysqlEnum("preferred_locale", appLocales).notNull().default("en"),
+  // When they last picked a language themselves (picker, profile buttons, header toggle) — not
+  // just onboarding in one. The partner app asks on first launch while it is null (FR-M-17, P3-T12).
+  localeChosenAt: datetime("locale_chosen_at", { mode: "date", fsp: 3 }),
   consentVersion: varchar("consent_version", { length: 20 }),
   consentAt: datetime("consent_at", { mode: "date", fsp: 3 }),
   // Assisted booking (P2-T14, 06 §11): staff read the consent script on the call and ticked it.

@@ -431,6 +431,15 @@
       "confirm": "{amount} मिल गए",
       "saving": "सेव हो रहा है…",
       "close": "बंद करें"
+    },
+    "language": {
+      "pageTitle": "भाषा चुनें · Choose language",
+      "titleHi": "भाषा चुनें",
+      "titleEn": "Choose language",
+      "laterHi": "बाद में प्रोफ़ाइल में बदल सकते हैं",
+      "laterEn": "You can change this later in Profile",
+      "hintHi": "Hindi",
+      "hintEn": "अंग्रेज़ी"
     }
   },
   "admin": {
@@ -855,7 +864,9 @@
     "body": "जल्दी बुकिंग के लिए ऐप को होम स्क्रीन पर जोड़ें।",
     "button": "इंस्टॉल करें",
     "dismiss": "अभी नहीं",
-    "iosHint": "Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।"
+    "iosHint": "Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।",
+    "partnerTitle": "GharCare पार्टनर इंस्टॉल करें",
+    "partnerBody": "पार्टनर ऐप को होम स्क्रीन पर जोड़ें, ताकि एक टैप में अपने काम खुलें।"
   },
   "status": {
     "pending": "बाकी",

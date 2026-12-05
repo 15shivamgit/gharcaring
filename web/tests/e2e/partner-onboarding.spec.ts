@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, pickPartnerLanguage, queryDb, randomTestNumber } from "./helpers";
 
 const photo = async (page: Page, name: string) => ({ name, mimeType: "image/png", buffer: await testPhoto(page) });
 
@@ -39,6 +39,7 @@ test("registration steps 1–2 save as you go; leaving and returning resumes at 
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "Suresh Paswan");
+  await pickPartnerLanguage(page);
   await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
   await expect(page.getByText("Step 1 of 4")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "App navigation" })).toHaveCount(0); // no bottom nav in the wizard
@@ -117,6 +118,7 @@ test("Hindi wizard copy", async ({ page }, testInfo) => {
   await loginWithTestOtp(page, randomTestNumber());
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "रमेश कुमार");
+  await pickPartnerLanguage(page, "hi");
   await page.goto("/hi/partner/onboarding");
   await expect(page).toHaveURL(/\/hi\/partner\/onboarding\/personal$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("आपके बारे में");
@@ -129,6 +131,7 @@ async function throughSteps1and2(page: Page, phone: string): Promise<string> {
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "Suresh Paswan");
+  await pickPartnerLanguage(page);
   await page.goto("/en/partner/onboarding");
   await expect(page).toHaveURL(/\/personal$/); // the redirect finishes before the test photo is drawn
   await expect(page.getByRole("button", { name: "Take selfie" })).toBeEnabled(); // hydrated: a file picked earlier would be lost

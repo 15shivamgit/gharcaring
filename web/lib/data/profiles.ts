@@ -51,6 +51,8 @@ export const updateOwnProfileInput = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
     preferredLocale: z.enum(appLocales).optional(),
+    /** The user picked the language themselves (not just onboarded in it): stamps `locale_chosen_at`. */
+    localeChosen: z.literal(true).optional(),
     consentVersion: z.string().trim().min(1).max(20).optional(),
   })
   .strict();
@@ -58,11 +60,12 @@ export const updateOwnProfileInput = z
 export async function updateOwnProfile(actor: Actor, input: unknown): Promise<Profile> {
   const parsed = updateOwnProfileInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
-  const { fullName, preferredLocale, consentVersion } = parsed.data;
+  const { fullName, preferredLocale, localeChosen, consentVersion } = parsed.data;
 
   const changes: Partial<typeof profiles.$inferInsert> = {};
   if (fullName !== undefined) changes.fullName = fullName;
   if (preferredLocale !== undefined) changes.preferredLocale = preferredLocale;
+  if (localeChosen) changes.localeChosenAt = new Date();
   if (consentVersion !== undefined) {
     changes.consentVersion = consentVersion;
     changes.consentAt = new Date();

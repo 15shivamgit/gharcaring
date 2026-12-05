@@ -99,6 +99,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
 - **Status:** Accepted · 2026-12-02
 - **Decision:** The partner area `/partner` has its own web manifest (name "GharCare Partner", its own icon, `scope` and `start_url` = `/{locale}/partner`), linked from the partner layout. Customers install "GharCare".
 - **Consequences:** Mechanics get a dedicated app icon. Both share one service worker at the root scope.
+- **Amended 2026-12-05 (P3-T12):** `id` = `/partner` and `start_url` = `/partner` for both languages. `proxy.ts` sends `/partner` to the saved language (`NEXT_LOCALE` cookie), so the installed app opens in the language the mechanic chose, even after they change it. `scope` = `/`. A per-language scope (`/en/partner`) made switching to Hindi leave the app (the browser bar appeared) and kept opening the language it was installed in. The manifest URL stays per language (localized name and description). Own icon set: navy-900 tile, house mark with an orange wrench badge (`/icons/partner-*.png`).
 
 ## ADR-012 — Money in integer paise; times in UTC shown as IST
 - **Status:** Accepted · 2026-12-02

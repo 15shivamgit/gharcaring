@@ -106,12 +106,19 @@ export async function seedBooking(browser: Browser, { cancelled = false } = {}):
   }
 }
 
+/** A new technician's first partner screen is the language picker (FR-M-17, P3-T12): pick one. */
+export async function pickPartnerLanguage(page: Page, locale: "en" | "hi" = "en") {
+  await expect(page).toHaveURL(/\/partner\/language$/);
+  await page.getByTestId(`language-${locale}`).click();
+}
+
 /** A partner approved directly in MySQL (P3-T05 has its own test); returns their user id. */
 export async function approvedPartner(page: Page, name = "Raju Sharma"): Promise<string> {
   const phone = randomTestNumber();
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, name);
+  await pickPartnerLanguage(page);
   await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
   const [row] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE phone = ?", [`+91${phone}`]);
   await queryDb(

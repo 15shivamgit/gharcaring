@@ -3,6 +3,9 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { ApprovedPartnerGate } from "@/components/partner/approved-partner-gate";
 import { GateFallback } from "@/components/auth/gate-fallback";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { AppTopBar } from "@/components/layout/app-top-bar";
+import { InstallPrompt } from "@/components/shared/install-prompt";
+import { partnerInstallText } from "@/lib/mechanics/install";
 
 /** The working partner app: Home · Jobs · Earnings · Profile (approved partners, P3-T04). */
 export default async function PartnerAppLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +14,7 @@ export default async function PartnerAppLayout({ children }: { children: React.R
 
   return (
     <>
+      <AppTopBar homeHref={base} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} partner />
       <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
         <BottomNav
           label={t.nav.appNav}
@@ -28,6 +32,7 @@ export default async function PartnerAppLayout({ children }: { children: React.R
           <ApprovedPartnerGate locale={locale}>{children}</ApprovedPartnerGate>
         </Suspense>
       </main>
+      <InstallPrompt text={partnerInstallText(t)} partner />
     </>
   );
 }

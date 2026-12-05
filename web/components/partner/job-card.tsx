@@ -32,8 +32,8 @@ export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: str
     >
       <ServiceIcon icon={job.category.icon} className="size-11 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="truncate font-semibold">{name}</h3>
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+          <h3 className="min-w-0 truncate font-semibold">{name}</h3>
           <StatusChip status={job.status} label={t.status[job.status]} />
         </div>
         <p className="text-sm font-medium">

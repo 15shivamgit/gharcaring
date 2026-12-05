@@ -431,6 +431,15 @@
       "confirm": "Received {amount}",
       "saving": "Saving…",
       "close": "Close"
+    },
+    "language": {
+      "pageTitle": "भाषा चुनें · Choose language",
+      "titleHi": "भाषा चुनें",
+      "titleEn": "Choose language",
+      "laterHi": "बाद में प्रोफ़ाइल में बदल सकते हैं",
+      "laterEn": "You can change this later in Profile",
+      "hintHi": "Hindi",
+      "hintEn": "अंग्रेज़ी"
     }
   },
   "admin": {
@@ -855,7 +864,9 @@
     "body": "Add the app to your home screen for faster booking.",
     "button": "Install",
     "dismiss": "Not now",
-    "iosHint": "Tap the Share button, then “Add to Home Screen”."
+    "iosHint": "Tap the Share button, then “Add to Home Screen”.",
+    "partnerTitle": "Install GharCare Partner",
+    "partnerBody": "Add the partner app to your home screen to open your jobs in one tap."
   },
   "status": {
     "pending": "Pending",

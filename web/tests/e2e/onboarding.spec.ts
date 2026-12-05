@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, pickPartnerLanguage, randomTestNumber } from "./helpers";
 
 // Needs MySQL (`pnpm db:up`). P1-T04: role → name + consent → home; surfaces are gated.
 
@@ -55,6 +55,7 @@ test.describe("onboarding (P1-T04)", () => {
     await loginWithTestOtp(page, randomTestNumber());
     await page.getByRole("button", { name: /I'm a technician/ }).click();
     await completeProfile(page, "Mohan Mistri");
+    await pickPartnerLanguage(page);
     // A new technician's application is a draft, so the partner app opens registration (P3-T04).
     await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
 

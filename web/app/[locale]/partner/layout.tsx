@@ -1,27 +1,22 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { AppTopBar } from "@/components/layout/app-top-bar";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return {
     title: { default: t.common.partnerAppName, template: `%s | ${t.common.partnerAppName}` },
-    // Separate install for mechanics: "GharCare Partner" (ADR-011).
+    // Separate install for mechanics: "GharCare Partner", its own icons (ADR-011, P3-T12).
     manifest: `/${locale}/partner/manifest.webmanifest`,
+    icons: { apple: "/icons/partner-apple-180.png" },
     appleWebApp: { capable: true, title: t.common.partnerAppName },
   };
 }
 
 /**
- * Partner app shell: top bar only. `(app)` adds the bottom nav for the working app; `(setup)`
- * (registration wizard, application status) has none — those screens lead somewhere else.
+ * Partner app: metadata only. The top bar and install prompt come from `(app)` (the working app,
+ * with the bottom nav) and `(setup)` (registration wizard, application status), so the
+ * first-launch language picker (`/partner/language`, P3-T12) can be full screen.
  */
-export default async function PartnerLayout({ children }: LayoutProps<"/[locale]/partner">) {
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  return (
-    <>
-      <AppTopBar homeHref={`/${locale}/partner`} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} />
-      {children}
-    </>
-  );
+export default function PartnerLayout({ children }: LayoutProps<"/[locale]/partner">) {
+  return <>{children}</>;
 }

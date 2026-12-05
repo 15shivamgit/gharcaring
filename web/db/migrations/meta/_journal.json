@@ -85,6 +85,13 @@
       "when": 1796441958182,
       "tag": "0011_payments_paid_to",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1796456021816,
+      "tag": "0012_profiles_locale_chosen_at",
+      "breakpoints": true
     }
   ]
 }

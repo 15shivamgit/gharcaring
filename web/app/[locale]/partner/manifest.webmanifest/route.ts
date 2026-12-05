@@ -6,28 +6,33 @@ export async function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-/** Manifest for the separate "GharCare Partner" install (ADR-011). */
+/**
+ * Manifest for the separate "GharCare Partner" install (ADR-011, amended in P3-T12). One app for
+ * both languages: same `id`, and `start_url` `/partner` goes to the saved language (proxy.ts), so
+ * the app opens in the language the mechanic chose. Scope `/`: a per-language scope sent the
+ * language switch outside the app. Only the name and description follow the URL's language.
+ */
 export async function GET(_req: Request, { params }: RouteContext<"/[locale]/partner/manifest.webmanifest">) {
   const { locale } = await params;
   const lang = isLocale(locale) ? locale : "en";
   const t = await loadMessages(lang);
 
   const manifest: MetadataRoute.Manifest = {
-    id: `/${lang}/partner`,
+    id: "/partner",
     name: t.common.partnerAppName,
     short_name: "GC Partner",
     description: t.home.partnerBody,
-    start_url: `/${lang}/partner`,
-    scope: `/${lang}/partner`,
+    start_url: "/partner",
+    scope: "/",
     display: "standalone",
     orientation: "portrait",
     background_color: "#f5f7fa",
     theme_color: "#0b2b50",
     lang,
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/partner-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/partner-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/partner-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 
