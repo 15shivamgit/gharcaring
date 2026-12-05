@@ -148,6 +148,20 @@
       "denied": "Location is off. Job requests need your location — turn it on, or you'll be set offline after 20 minutes.",
       "unsupported": "This browser can't share your location, so you'll be set offline after 20 minutes. Open GharCare Partner in Chrome."
     },
+    "offer": {
+      "title": "New job request",
+      "secondsUnit": "sec",
+      "secondsLeft": "{seconds} seconds left",
+      "distanceM": "{value} m away",
+      "distanceKm": "{value} km away",
+      "fee": "Inspection {amount} + repair",
+      "accept": "Accept",
+      "reject": "Reject",
+      "accepting": "Accepting…",
+      "expired": "Time is up. The job will go to another technician.",
+      "gone": "This job is no longer available.",
+      "ok": "OK"
+    },
     "jobsTitle": "My jobs",
     "jobs": {
       "tabsLabel": "Job lists",

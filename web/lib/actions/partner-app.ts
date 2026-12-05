@@ -1,11 +1,14 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { isAppError, type ErrorCode } from "@/lib/errors";
+import { respondOffer } from "@/lib/services/dispatch";
 import { setOnline } from "@/lib/services/mechanics";
 
 /*
- * The working partner app (P3-T06). Rules live in lib/services/mechanics.ts.
+ * The working partner app (P3-T06, P4-T08). Rules live in lib/services/mechanics.ts and
+ * lib/services/dispatch.ts.
  */
 
 export type OnlineResult = { ok: true; isOnline: boolean } | { ok: false; code: ErrorCode | "generic" };
@@ -19,6 +22,23 @@ export async function setOnlineAction(isOnline: unknown): Promise<OnlineResult> 
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code };
     console.error("[partner-app] setOnline failed", error instanceof Error ? error.message : error);
+    return { ok: false, code: "generic" };
+  }
+}
+
+export type OfferAnswer = { ok: true; bookingId: string; status: "assigned" | "rejected" } | { ok: false; code: ErrorCode | "generic" };
+
+/** Accept / Reject on the offer screen (P4-T08). Accepting refreshes the partner screens (a new job). */
+export async function respondOfferAction(offerId: unknown, accept: unknown): Promise<OfferAnswer> {
+  const session = await getSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    const result = await respondOffer(session.actor, offerId, accept);
+    if (result.status === "assigned") refresh();
+    return { ok: true, ...result };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, code: error.code };
+    console.error("[partner-app] respondOffer failed", error instanceof Error ? error.message : error);
     return { ok: false, code: "generic" };
   }
 }

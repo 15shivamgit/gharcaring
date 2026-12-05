@@ -91,7 +91,7 @@ dispatch round (advanceDispatch):      -- one transaction, booking row locked
 
 **Offer expiry (no second-level cron on shared hosting):**
 - An offer is expired as soon as `expires_at` has passed — every read and `respondOffer` checks it.
-- The next offer is created right away when the mechanic rejects, and otherwise by the first of: the customer's or admin's status poll (calls `advanceDispatchIfDue(booking)`), the partner app's offer poll, or the cron sweep `/api/cron/dispatch` (every minute, or the shortest interval Hostinger allows — P0-T13).
+- The next offer is created right away when the mechanic rejects, and otherwise by the first of: the customer's or admin's status poll (calls `advanceDispatchIfDue(booking)`), the partner app's offer poll (expires that mechanic's own overdue offer, P4-T08), or the cron sweep `/api/cron/dispatch` (every minute, or the shortest interval Hostinger allows — P0-T13).
 - Worst case without any open screen: the next offer goes out up to one cron interval late.
 
 **Score** (simple and explainable; weights live in `app_settings`):

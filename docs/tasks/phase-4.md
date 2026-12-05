@@ -164,16 +164,39 @@
 
 ---
 
-### [ ] P4-T08 · Partner offer screen · `M`
+### [x] P4-T08 · Partner offer screen · `M`
 **Steps:**
-- `GET /api/partner/offers` polled every ~10 s while online and the app is visible (paused when hidden); returns the active offer for this mechanic only. No WebSockets (ADR-030).
-- Full-screen offer modal: service, area name (not the exact address), distance, slot, fee, `CountdownRing`, Accept / Reject. Sound + vibration (`navigator.vibrate`), respecting the device's silent mode where possible.
-- Handle `OFFER_NO_LONGER_AVAILABLE` gracefully.
+- `GET /api/partner/offers` polled every ~10 s while online and the app is visible (paused when hidden); returns the active offer for this mechanic only (`getOpenOfferForMechanic`, 03 §3a), after expiring their own overdue offer (`advanceOwnOverdueOffers`) so the next mechanic is asked. No WebSockets (ADR-030).
+- Full-screen offer modal in the partner app layout (08 "Partner — Offer"): service, area name (not the exact address), distance, slot, fee, `CountdownRing`, Accept / Reject (server action → `respondOffer`; accept opens the job). Sound + vibration (`navigator.vibrate`), respecting the device's silent mode where possible.
+- Handle `OFFER_NO_LONGER_AVAILABLE` gracefully, and an offer taken away while it is on screen.
+- Tests: unit (distance and countdown helpers), `test:db` (own live offer only, no customer details, overdue → next mechanic), e2e (offer appears, countdown runs out, accept → job detail, reject, taken away).
 
 **Done when:**
-- [ ] An offer appears within ~10 s on the mechanic's phone (app open); the countdown expires correctly
+- [x] An offer appears within ~10 s on the mechanic's phone (app open); the countdown expires correctly
 
 **Depends on:** P4-T07 · **Refs:** FR-M-07, wireframe "Partner — Offer"
+
+> **Done (2026-12-05):**
+> - **Specs:** 08 "Partner — Offer" gained the behaviour (when it polls, what it shows and hides, sound and vibration, the answers, accessibility); the partner home row points to it. 03 §3a (what a mechanic may read of an offer), §4 (`advanceOwnOverdueOffers`), §5 (the offer poll route), §7 footnote; 06 §4 (the offer poll moves dispatch on).
+> - **Read** `lib/data/offers.ts` `getOpenOfferForMechanic`: the mechanic's own live offer for a still-pending booking. It returns service, area + city from the address snapshot, distance, date + slot, inspection fee, `remainingMs` / `totalMs` (from the server's clock, so a wrong phone clock doesn't matter) and today's India date. Never the customer's name, phone, street or PIN.
+> - **Service** `advanceOwnOverdueOffers` (dispatch.ts): the mechanic's own offers that ran out are expired and their bookings go to the next round. The poll runs it first, so the next mechanic is asked within one poll.
+> - **Route** `GET /api/partner/offers` → `{ offer }`: 401 without a session, 403 if not a mechanic, 429 above 20 a minute; `private, no-store`. Accept / Reject: server action `respondOfferAction` → `respondOffer` (accept refreshes the partner screens).
+> - **Partner app:**
+>   - `components/partner/offer-alert.tsx` sits in the partner app layout (streamed via `partner-offers.tsx`, approved partners only). While online and visible it polls every 10 s, and at once on coming back into view or going online. A new offer opens a full-screen native dialog (`role="alertdialog"`, Escape doesn't dismiss) with service, "Vishnupur, Begusarai · 50 m away", day + slot, "Inspection ₹199 + repair" and the new `CountdownRing` (`components/shared/countdown-ring.tsx`; red in the last 10 s).
+>   - Accept → the job detail. Reject → closes at once. Time up → "Time is up" and closes after 3 s. Taken away or `OFFER_NO_LONGER_AVAILABLE` → "This job is no longer available" + OK (closes after 5 s). An offer already answered or closed never comes back from a late poll. Screen readers hear the time left every 15 s and in the last 10 s.
+>   - Sound: a two-tone Web Audio chime (no file), unlocked by the first tap (going online), plus `navigator.vibrate` on Android. On iPhone the silent switch mutes it; the web can't read silent mode elsewhere.
+>   - Helpers `lib/partner/offer.ts` (distance "850 m" / "2.1 km", seconds left, when to announce) and `lib/partner/job-day.ts` (`jobDay` moved out of the job card so the client can use it). Messages `partner.offer` (en + hi).
+> - **Tests:**
+>   - Unit `lib/partner/offer.test.ts` (4).
+>   - DB `260-partner-offers` (2): the offer view's exact fields and no customer details; others see nothing, customers are refused, a cancelled booking's offer disappears. An overdue offer is hidden at once, and the mechanic's own poll moves it to the next mechanic; safe to repeat.
+>   - E2E `partner-offer.spec.ts` (mobile):
+>     - the offer appears within ~10 s with the right details and no name / street, the countdown runs, and Accept opens the job (assigned in MySQL);
+>     - Reject closes it; withdrawn on screen → "no longer available" → OK;
+>     - the countdown runs out (Playwright clock) → "Time is up", then it closes;
+>     - the route needs a technician's session.
+>   - E2E pins the booking in MySQL and runs the dispatch cron, since there is no map picker before P4-T04.
+> - **Checks:** DB suite 243/243; unit 156; related e2e (offer, partner home / job / location, M2 loop) 14 passed; both builds.
+> - **Later:** the push for each offer (P6-T03). The full multi-mechanic e2e (reject → next mechanic, the customer sees the assignment) is P4-T11.
 
 ---
 

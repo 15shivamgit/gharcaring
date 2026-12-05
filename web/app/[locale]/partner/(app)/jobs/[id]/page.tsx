@@ -25,7 +25,7 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { EstimateCard } from "@/components/booking/estimate-card";
-import { jobDay } from "@/components/partner/job-card";
+import { jobDay } from "@/lib/partner/job-day";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
 import { CollectPayment } from "@/components/partner/collect-payment";

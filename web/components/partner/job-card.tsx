@@ -4,18 +4,10 @@ import type { PartnerJob } from "@/lib/data/bookings";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
-import { addDays } from "@/lib/bookings/slots";
-import { formatDayIST } from "@/lib/utils/dates";
+import { jobDay } from "@/lib/partner/job-day";
 import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { StatusChip } from "@/components/shared/status-chip";
-
-/** "Today" / "Tomorrow" / "Sat, 6 Dec" for a scheduled day. */
-export function jobDay(date: string, today: string, locale: Locale, t: Messages["partner"]["jobs"]): string {
-  if (date === today) return t.today;
-  if (date === addDays(today, 1)) return t.tomorrow;
-  return formatDayIST(date, locale);
-}
 
 /**
  * One job in the partner app (P3-T06): service, day + slot, area, status, and the amount once

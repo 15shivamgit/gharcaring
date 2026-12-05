@@ -19,8 +19,8 @@ import { STALE_ONLINE_MS } from "./locations";
  * Every round counts as an attempt; at `max_dispatch_attempts` staff take over (`dispatch_exhausted`).
  *
  * Rounds run: right after a booking is created (`dispatchAfterCommit`), after a reject (same
- * transaction), from the booking status poll (`advanceDispatchIfDue`) and from the cron sweep
- * (`runDispatchSweep`). Bookings without a pin are never auto-dispatched.
+ * transaction), from the booking status poll (`advanceDispatchIfDue`), the partner offer poll
+ * (`advanceOwnOverdueOffers`, P4-T08) and from the cron sweep (`runDispatchSweep`). Bookings without a pin are never auto-dispatched.
  */
 
 /** A round that found nobody tries again after this. */
@@ -382,4 +382,25 @@ export async function runDispatchSweep({ now = new Date() }: { now?: Date } = {}
     }
   }
   return { advanced };
+}
+
+/**
+ * The partner app's offer poll (P4-T08): this mechanic's own offers that have run out are expired
+ * and their bookings move on to the next mechanic, so nobody waits for the cron. Mechanics only.
+ */
+export async function advanceOwnOverdueOffers(actor: Actor, { now = new Date() }: { now?: Date } = {}): Promise<number> {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+  const overdue = await requireDb()
+    .select({ bookingId: bookingOffers.bookingId })
+    .from(bookingOffers)
+    .where(and(eq(bookingOffers.mechanicId, actor.userId), eq(bookingOffers.status, "offered"), lte(bookingOffers.expiresAt, now)))
+    .limit(5);
+  if (!overdue.length) return 0;
+  const cfg = await dispatchConfig();
+  let advanced = 0;
+  for (const { bookingId } of overdue) {
+    const result = await advance(bookingId, cfg, now);
+    if (result.outcome !== "waiting" && result.outcome !== "skipped") advanced++;
+  }
+  return advanced;
 }
