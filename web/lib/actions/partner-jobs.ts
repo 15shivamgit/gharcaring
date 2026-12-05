@@ -1,0 +1,47 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { getSession } from "@/lib/auth/session";
+import type { Actor } from "@/lib/auth/actor";
+import { isAppError, type ErrorCode } from "@/lib/errors";
+import { markArrived, startJourney, verifyStartOtp } from "@/lib/services/jobs";
+
+/*
+ * The job detail's step buttons (P3-T08). Every rule lives in lib/services/jobs.ts; these only
+ * attach the session, map errors to codes and refresh the page after a change.
+ */
+
+export type JobActionResult = { ok: true } | { ok: false; code: ErrorCode | "generic" };
+
+async function run(name: string, work: (actor: Actor) => Promise<unknown>): Promise<JobActionResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    await work(session.actor);
+  } catch (error) {
+    if (isAppError(error)) {
+      // A wrong start code is saved (tries left changed), so the page needs fresh data too.
+      if (error.code === "OTP_INVALID" || error.code === "OTP_LOCKED") refresh();
+      return { ok: false, code: error.code };
+    }
+    console.error(`[partner-jobs] ${name} failed`, error instanceof Error ? error.message : error);
+    return { ok: false, code: "generic" };
+  }
+  refresh();
+  return { ok: true };
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+export async function startJourneyAction(bookingId: unknown): Promise<JobActionResult> {
+  return run("startJourney", (actor) => startJourney(actor, str(bookingId)));
+}
+
+/** `position` is the phone's GPS fix, or null when it couldn't be read. */
+export async function markArrivedAction(bookingId: unknown, position: unknown): Promise<JobActionResult> {
+  return run("markArrived", (actor) => markArrived(actor, str(bookingId), position));
+}
+
+export async function verifyStartOtpAction(bookingId: unknown, otp: unknown): Promise<JobActionResult> {
+  return run("verifyStartOtp", (actor) => verifyStartOtp(actor, str(bookingId), otp));
+}

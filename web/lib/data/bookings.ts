@@ -18,6 +18,7 @@ import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
+import { customerPhoneVisible, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import { getMechanicPublic } from "./mechanics";
 
@@ -337,20 +338,33 @@ export async function getPartnerHome(actor: Actor, { now = new Date() }: { now?:
   };
 }
 
-/** The assigned mechanic's view: address + job details + the customer's name. Never the OTP. */
-export async function getBookingForMechanic(actor: Actor, id: string) {
+/**
+ * The assigned mechanic's view (P3-T08): address + pin, job details, the customer's name and —
+ * only inside the NFR-S-05 window — their number, and how many start-code tries are left.
+ * Never the OTP itself.
+ */
+export async function getBookingForMechanic(actor: Actor, id: string, { now = new Date() }: { now?: Date } = {}) {
   const [row] = await requireDb()
-    .select({ ...partyColumns, lat: bookings.lat, lng: bookings.lng, customerName: profiles.fullName })
+    .select({
+      ...partyColumns,
+      lat: bookings.lat,
+      lng: bookings.lng,
+      customerName: profiles.fullName,
+      customerPhone: profiles.phone,
+      otpAttempts: bookingOtps.attempts,
+    })
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
     .innerJoin(profiles, eq(profiles.id, bookings.customerId))
+    .leftJoin(bookingOtps, eq(bookingOtps.bookingId, bookings.id))
     .where(and(eq(bookings.id, id), eq(bookings.mechanicId, actor.userId)))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
-  const { mechanicId: _assigned, customerName, ...booking } = row;
+  const { mechanicId: _assigned, customerName, customerPhone, otpAttempts, ...booking } = row;
   return {
     ...booking,
-    customer: { fullName: customerName },
+    customer: { fullName: customerName, phone: customerPhoneVisible(row.status, row.completedAt, now) ? customerPhone : null },
+    startCodeTriesLeft: Math.max(0, MAX_OTP_ATTEMPTS - (otpAttempts ?? 0)),
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };

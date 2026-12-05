@@ -271,17 +271,47 @@
 
 ---
 
-### [ ] P3-T08 · Partner job detail with one primary action · `M`
+### [x] P3-T08 · Partner job detail with one primary action · `M`
 **Steps:**
 - `/partner/jobs/[id]`: customer name + call button (phone visible only within the NFR-S-05 window), address, issue, photos, timeline.
-- A sticky bottom action that changes per status: **Start journey → I've arrived → Enter OTP → Send estimate → Complete job**.
+- A sticky bottom action that changes per status: **Start journey → I've arrived → Enter OTP → Send estimate → Complete job**. This task builds the bar and its first three steps; **Send estimate** (P3-T09) and **Complete job** (P3-T10) add their buttons to it together with their screens.
 - OTP entry sheet (4 boxes, attempts left, "Call support" after the lock).
 - Location permission is **checked** before Start journey (the actual tracking comes in Phase 5).
 
 **Done when:**
-- [ ] A mechanic can walk through every step on a phone; invalid actions are never shown
+- [x] A mechanic can walk through every step on a phone, up to the start code (the estimate and complete steps arrive with P3-T09/T10); invalid actions are never shown
 
 **Depends on:** P3-T07, P3-T06 · **Refs:** FR-M-09, wireframe "Partner — Job detail"
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 08-screens §1.4: the job detail is spelled out — what it shows, the one action per status, the location check, the arrival warning, the start-code sheet.
+>   - This task: which steps it owns (the estimate and complete buttons come with P3-T09/T10).
+> - **`/partner/jobs/[id]`:**
+>   - Header: service, day + slot, booking ID, status.
+>   - Customer name + **Call**. The number is shown only from `assigned` until 24 h after `completed`, and never for a cancelled job (NFR-S-05).
+>   - Address, landmark, **Navigate** (Google Maps directions to the pin).
+>   - Problem, photos, inspection fee / total due, and a job-progress timeline in the partner's words.
+>   - Polls the status and refreshes when it changes. Job cards in the lists now open this page.
+> - **Bottom bar (`components/partner/job-action-bar.tsx`):** only the step the status allows.
+>   - **Start journey:** before the slot's start window it's disabled with the opening time, and switches on by itself when the window opens. It reads the GPS first: permission denied → a "Turn on location" how-to sheet with Try again.
+>   - **I've arrived:** takes a fresh GPS reading. More than 300 m from the pin → a "You seem far" sheet first.
+>   - **Enter start code:** a sheet with 4 boxes (typing or pasting moves along) and the tries left. Once locked: Call support.
+>   - Other states show a one-line status, no button.
+> - **Data:** `getBookingForMechanic` now returns the customer's number (inside the window only) and `startCodeTriesLeft` — never the code.
+> - **Shared rules:** `lib/bookings/job-rules.ts` holds the start window, the 300 m radius, the 5 tries and the phone window, used by both the services and the screen. Actions are in `lib/actions/partner-jobs.ts`.
+> - **Tests:**
+>   - Unit `job-rules.test.ts`: start window, phone window, distance text.
+>   - DB `050`: phone window and tries left.
+>   - e2e `partner-job.spec.ts` (phone):
+>     - List → detail; Start journey; the far warning, then "Not yet"; arriving at the pin; a wrong code (4 tries left); the right code → inspecting.
+>     - Too early → disabled; blocked location → how-to → Try again; a locked code → support only; a job over 24 h ago → no number; Hindi.
+>     - Another partner's job → not found.
+> - **Found while testing:** the arrival GPS reading accepted a 30-second-old cached position, so it could reuse the position from the start of the trip. It now always asks for a fresh one.
+> - **Not in this task:**
+>   - Send estimate / revise (P3-T09) and Complete / record payment (P3-T10).
+>   - The in-app map and live tracking (Phase 5).
+>   - Admin force-start after a lock.
 
 ---
 

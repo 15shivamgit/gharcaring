@@ -10,7 +10,7 @@ import type { BookingStatus, PaymentMethod } from "@/lib/db/schema/enums";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { canTransition } from "@/lib/bookings/state";
-import { slotStart } from "@/lib/bookings/slots";
+import { ARRIVAL_RADIUS_M, journeyOpensAt, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { distanceKm } from "@/lib/utils/geo";
 import {
   collectedPaymentInput,
@@ -40,13 +40,6 @@ import {
  * ESTIMATE_INVALID, PAYMENT_MISMATCH, VALIDATION where noted. Notifications come after commit
  * (Phase 6).
  */
-
-/** "Start journey" opens this long before the slot starts (06 §2). */
-export const JOURNEY_LEAD_MS = 2 * 60 * 60 * 1000;
-/** Farther than this from the pin when arriving → `location_mismatch` (06 §2, §5). */
-export const ARRIVAL_RADIUS_M = 300;
-/** Wrong start codes allowed before the OTP locks (06 §5). */
-export const MAX_OTP_ATTEMPTS = 5;
 
 type Clock = { now?: Date };
 type BookingPatch = Partial<typeof bookings.$inferInsert>;
@@ -133,8 +126,7 @@ export async function startJourney(actor: Actor, bookingId: string, { now = new 
       const booking = await lockJob(tx, actor, bookingId, "assigned");
       const [me] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
       if (me?.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
-      const opensAt = slotStart(booking.scheduledDate, booking.timeSlot).getTime() - JOURNEY_LEAD_MS;
-      if (now.getTime() < opensAt) throw new AppError("NOT_ALLOWED", "too early to start the journey");
+      if (now < journeyOpensAt(booking.scheduledDate, booking.timeSlot)) throw new AppError("NOT_ALLOWED", "too early to start the journey");
 
       await move(tx, booking, "on_the_way", actor, "journey_started", { journeyStartedAt: now });
       return { id: bookingId, status: "on_the_way" as const };

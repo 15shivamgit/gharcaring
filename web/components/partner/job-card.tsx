@@ -1,4 +1,5 @@
-import { MapPin } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, MapPin } from "lucide-react";
 import type { PartnerJob } from "@/lib/data/bookings";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -18,13 +19,17 @@ export function jobDay(date: string, today: string, locale: Locale, t: Messages[
 
 /**
  * One job in the partner app (P3-T06): service, day + slot, area, status, and the amount once
- * completed. Opens the job detail once that screen exists (P3-T08).
+ * completed. The whole card opens the job detail (P3-T08).
  */
 export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: string; locale: Locale; t: Messages }) {
   const name = locale === "hi" ? job.category.nameHi : job.category.nameEn;
   const j = t.partner.jobs;
   return (
-    <article data-testid="job-card" className="flex items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+    <Link
+      href={`/${locale}/partner/jobs/${job.id}`}
+      data-testid="job-card"
+      className="flex items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors hover:border-navy-100 hover:bg-navy-50"
+    >
       <ServiceIcon icon={job.category.icon} className="size-11 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-start justify-between gap-2">
@@ -45,6 +50,7 @@ export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: str
           ) : null}
         </p>
       </div>
-    </article>
+      <ChevronRight aria-hidden="true" className="mt-3 size-5 shrink-0 text-ink-subtle" />
+    </Link>
   );
 }

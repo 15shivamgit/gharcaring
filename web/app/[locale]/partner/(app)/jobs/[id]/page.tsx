@@ -1,0 +1,227 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, MapPin, Navigation, Phone, User } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { fmt } from "@/lib/i18n/format";
+import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
+import { getBookingForMechanic, type MechanicBookingDetail } from "@/lib/data/bookings";
+import { getPublicSettings } from "@/lib/settings/cached";
+import { journeyOpensAt } from "@/lib/bookings/job-rules";
+import { buildTimeline } from "@/lib/bookings/timeline";
+import { isAppError } from "@/lib/errors";
+import { formatDayIST, formatTimeIST, todayIST } from "@/lib/utils/dates";
+import { formatINR } from "@/lib/utils/money";
+import { formatPhoneDisplay, telHref } from "@/lib/support/links";
+import type { Actor } from "@/lib/auth/actor";
+import type { Locale } from "@/lib/i18n/config";
+import type { Messages } from "@/lib/i18n/messages";
+import { buttonVariants } from "@/components/ui/button";
+import { ServiceIcon } from "@/components/shared/service-icon";
+import { StatusChip } from "@/components/shared/status-chip";
+import { BookingTimeline } from "@/components/booking/booking-timeline";
+import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { jobDay } from "@/components/partner/job-card";
+import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDictionary();
+  return { title: t.partner.job.title };
+}
+
+async function load(actor: Actor, id: string) {
+  try {
+    return await getBookingForMechanic(actor, id);
+  } catch (error) {
+    if (isAppError(error) && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+}
+
+const ACTION_STATUSES: readonly string[] = ["assigned", "on_the_way", "arrived"] satisfies JobActionStatus[];
+
+/** Directions in Google Maps: to the pin, or to the written address when there is no pin. */
+function navigateHref(job: MechanicBookingDetail): string {
+  const a = job.addressSnapshot;
+  const to = job.lat != null && job.lng != null ? `${job.lat},${job.lng}` : [a.line1, a.area, a.city, a.pincode].join(", ");
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
+}
+
+/** What the bar says when there is no step to take (the later steps' buttons come in P3-T09/T10). */
+function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"]): string {
+  switch (job.status) {
+    case "inspecting":
+    case "estimate_sent":
+    case "in_repair":
+    case "cancelled":
+      return j.hint[job.status];
+    case "completed":
+      return fmt(job.paymentStatus === "paid" ? j.hint.paid : j.hint.unpaid, { amount: formatINR(job.totalDuePaise, locale) });
+    default:
+      return "";
+  }
+}
+
+/**
+ * Partner job detail (P3-T08, FR-M-09, 08-screens §1.4): who, where, what's wrong, photos and
+ * progress, with ONE action at the bottom for the current step. Polls the status and refreshes
+ * when the customer (or staff) moves the job on.
+ */
+export default async function PartnerJobPage({ params }: PageProps<"/[locale]/partner/jobs/[id]">) {
+  const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
+  const session = await requireApprovedPartner(locale); // session before any DB read (cacheComponents)
+  const [job, { support }] = await Promise.all([load(session.actor, id), getPublicSettings()]);
+  const j = t.partner.job;
+  const name = locale === "hi" ? job.category.nameHi : job.category.nameEn;
+  const a = job.addressSnapshot;
+  const today = todayIST();
+  const opensAt = journeyOpensAt(job.scheduledDate, job.timeSlot);
+  const startsLabel =
+    job.scheduledDate === today
+      ? fmt(j.startsAt, { time: formatTimeIST(opensAt, locale) })
+      : fmt(j.startsOn, { day: formatDayIST(job.scheduledDate, locale), time: formatTimeIST(opensAt, locale) });
+  const customerName = job.customer.fullName || j.customer;
+  const showTotal = job.totalDuePaise !== job.inspectionFeePaise || job.status === "completed";
+
+  return (
+    <div className="space-y-5">
+      <BookingStatusWatcher id={job.id} status={job.status} updatedAt={job.updatedAt.toISOString()} />
+      <Link href={`/${locale}/partner/jobs`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        {j.back}
+      </Link>
+
+      <header className="flex items-start gap-3">
+        <ServiceIcon icon={job.category.icon} className="size-12 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold">{name}</h1>
+          <p className="font-medium" data-testid="job-when">
+            {jobDay(job.scheduledDate, today, locale, t.partner.jobs)} · {t.slots[job.timeSlot]}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {j.code}: <span className="font-semibold text-ink tabular-nums">{job.code}</span>
+          </p>
+        </div>
+        <span data-testid="job-status">
+          <StatusChip status={job.status} label={t.status[job.status]} />
+        </span>
+      </header>
+
+      <section aria-label={j.customer} className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
+          <User className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-ink-muted">{j.customer}</p>
+          <p className="truncate font-semibold" data-testid="job-customer">
+            {customerName}
+          </p>
+          {!job.customer.phone ? <p className="text-xs text-ink-muted">{j.phoneHidden}</p> : null}
+        </div>
+        {job.customer.phone ? (
+          <a
+            href={telHref(job.customer.phone)}
+            aria-label={fmt(j.callLabel, { name: customerName })}
+            title={formatPhoneDisplay(job.customer.phone)}
+            className={buttonVariants({ variant: "success", size: "sm" })}
+            data-testid="call-customer"
+          >
+            <Phone aria-hidden="true" />
+            {j.call}
+          </a>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="job-address" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <div className="flex gap-2">
+          <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+          <div className="min-w-0 text-sm">
+            <h2 id="job-address" className="text-xs font-normal text-ink-muted">
+              {j.address}
+            </h2>
+            <p className="font-medium" data-testid="job-address-text">
+              {a.line1}, {a.area}, {a.city} {a.pincode}
+            </p>
+            {a.landmark ? <p className="text-ink-muted">{fmt(j.landmark, { landmark: a.landmark })}</p> : null}
+          </div>
+        </div>
+        <a
+          href={navigateHref(job)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonVariants({ variant: "outline", size: "sm", block: true })}
+          data-testid="navigate"
+        >
+          <Navigation aria-hidden="true" />
+          {j.navigate}
+        </a>
+      </section>
+
+      <dl className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
+        <div>
+          <dt className="text-ink-muted">{j.problem}</dt>
+          <dd className="font-medium" data-testid="job-problem">
+            {[...job.issueTags, job.issueNote].filter(Boolean).join(" · ") || j.noProblem}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between border-t border-border pt-3">
+          <dt>{j.fee}</dt>
+          <dd className="font-semibold tabular-nums">{formatINR(job.inspectionFeePaise, locale)}</dd>
+        </div>
+        {showTotal ? (
+          <div className="flex items-baseline justify-between">
+            <dt className="font-semibold">{j.totalDue}</dt>
+            <dd className="text-base font-bold tabular-nums" data-testid="job-total">
+              {formatINR(job.totalDuePaise, locale)}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {job.photos.length > 0 ? (
+        <section className="space-y-2">
+          <h2 className="font-semibold">{j.photos}</h2>
+          <ul className="grid grid-cols-3 gap-3">
+            {job.photos.map((p, i) => (
+              <li key={p.id} className="aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+                {/* Private, session-checked file route: not optimisable by next/image. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/files/${p.fileId}`} alt={fmt(j.photoAlt, { n: i + 1 })} loading="lazy" className="size-full object-cover" data-testid="job-photo" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <BookingTimeline
+        items={buildTimeline(job, job.events)}
+        locale={locale}
+        t={{ ...t.bookings, timelineTitle: j.timelineTitle, timeline: j.timeline }}
+        slotLabels={t.slots}
+      />
+
+      {ACTION_STATUSES.includes(job.status) ? (
+        <JobActionBar
+          bookingId={job.id}
+          status={job.status as JobActionStatus}
+          opensAt={opensAt.toISOString()}
+          startOpen={new Date() >= opensAt}
+          startsLabel={startsLabel}
+          pin={job.lat != null && job.lng != null ? { lat: job.lat, lng: job.lng } : null}
+          triesLeft={job.startCodeTriesLeft}
+          support={support.phone ? { href: telHref(support.phone), label: formatPhoneDisplay(support.phone) } : null}
+          locale={locale}
+          t={j}
+          te={t.errors}
+        />
+      ) : (
+        <p
+          className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border"
+          data-testid="job-status-line"
+        >
+          {statusLine(job, locale, j)}
+        </p>
+      )}
+    </div>
+  );
+}

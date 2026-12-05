@@ -105,3 +105,18 @@ export async function seedBooking(browser: Browser, { cancelled = false } = {}):
     await context.close();
   }
 }
+
+/** A partner approved directly in MySQL (P3-T05 has its own test); returns their user id. */
+export async function approvedPartner(page: Page, name = "Raju Sharma"): Promise<string> {
+  const phone = randomTestNumber();
+  await loginWithTestOtp(page, phone);
+  await page.getByRole("button", { name: /I'm a technician/ }).click();
+  await completeProfile(page, name);
+  await expect(page).toHaveURL(/\/en\/partner\/onboarding\/personal$/);
+  const [row] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE phone = ?", [`+91${phone}`]);
+  await queryDb(
+    "UPDATE mechanics SET status = 'approved', submitted_at = NOW(3), reviewed_at = NOW(3), base_city = 'Begusarai' WHERE id = ?",
+    [row!.id],
+  );
+  return row!.id;
+}

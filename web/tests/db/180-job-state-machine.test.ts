@@ -5,13 +5,13 @@ import { uuidv7 } from "@/lib/db/ids";
 import { bookingEvents, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type RateCardItem } from "@/lib/db/schema";
 import { bookingStatuses, type BookingStatus } from "@/lib/db/schema/enums";
 import { TRANSITIONS } from "@/lib/bookings/state";
+import { JOURNEY_LEAD_MS } from "@/lib/bookings/job-rules";
 import { addDays, slotStart } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
 import { getBookingForCustomer } from "@/lib/data/bookings";
 import {
   completeJob,
-  JOURNEY_LEAD_MS,
   markArrived,
   recordPayment,
   respondEstimate,

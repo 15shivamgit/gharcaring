@@ -29,7 +29,7 @@ import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
 
 const db = requireDb();
 const created: string[] = [];
-let alice: Actor; // customer with the booking
+let alice: Actor & { phone: string }; // customer with the booking
 let bob: Actor; // another customer
 let fixer: Actor; // assigned mechanic
 let other: Actor; // unassigned mechanic
@@ -154,6 +154,23 @@ describe("mechanic", () => {
     expect(json).not.toContain(OTP);
     expect(json).not.toMatch(/"(otp|startOtp)"/);
     expect((await listAssignedBookings(fixer)).map((x) => x.id)).toContain(bookingId);
+  });
+
+  it("shows the customer's number only from assigned until 24 h after completion (NFR-S-05)", async () => {
+    const id = await insertBooking(alice, fixer.userId, "assigned");
+    expect((await getBookingForMechanic(fixer, id)).customer.phone).toBe(alice.phone);
+    expect((await getBookingForMechanic(fixer, id)).startCodeTriesLeft).toBe(5);
+    await db.update(bookingOtps).set({ attempts: 3 }).where(eq(bookingOtps.bookingId, id));
+    expect((await getBookingForMechanic(fixer, id)).startCodeTriesLeft).toBe(2);
+
+    const doneAt = new Date("2026-12-10T10:00:00Z");
+    await db.update(bookings).set({ status: "completed", completedAt: doneAt }).where(eq(bookings.id, id));
+    const at = (h: number) => ({ now: new Date(doneAt.getTime() + h * 3600_000) });
+    expect((await getBookingForMechanic(fixer, id, at(23.9))).customer.phone).toBe(alice.phone);
+    expect((await getBookingForMechanic(fixer, id, at(24))).customer.phone).toBeNull();
+
+    await db.update(bookings).set({ status: "cancelled", completedAt: null }).where(eq(bookings.id, id));
+    expect((await getBookingForMechanic(fixer, id)).customer.phone).toBeNull();
   });
 
   it("other mechanics and customers can't use the mechanic view", async () => {
