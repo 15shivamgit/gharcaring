@@ -129,6 +129,7 @@
   - Never send both SMS and push for the same event (cost).
   - Admin can resend from the booking detail.
 - Log every SMS in `booking_events` (`sms_sent`, template key, no message body).
+- Partner welcome SMS after assisted onboarding (P3-T14): "Welcome to GharCare Partner — log in with this number: <link>" (its own DLT template), sent when staff submit the application.
 
 **Done when:**
 - [ ] A phone-booked test customer receives the right SMS at each step on staging; costs are visible per month in the admin report

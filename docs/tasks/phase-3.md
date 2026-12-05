@@ -537,16 +537,70 @@
 
 ---
 
-### [ ] P3-T14 · Assisted mechanic onboarding (field staff) · `M`
+### [x] P3-T14 · Assisted mechanic onboarding (field staff) · `M`
 **Steps:**
-- `/admin/partners/new` (mobile-friendly; field staff use it on their phone during a visit): phone → create the Better Auth user (server action, phone marked verified) + `setRole(mechanic)` on their behalf → the same onboarding steps as the partner wizard (reuse the components), with camera capture of documents → partner agreement read out and accepted ("accepted in person, by <admin>") → submit → optionally approve immediately (requires the `partner_approve` permission).
-- Service `adminUpsertMechanicProfile`; sets `onboarded_by`; audit-logged.
-- The mechanic gets an SMS: "Welcome to GharCare Partner — log in with this number: <link>".
+- `/admin/partners/new` (mobile-friendly; field staff use it on their phone during a visit): mobile number, name, and "I explained the privacy notice and they agreed" → service `startAssistedOnboarding` creates the Better Auth user (phone marked verified) + profile (role mechanic, verbal consent by this admin) + the draft application with `onboarded_by`.
+- Then the same four steps as the partner wizard (the same components), saved on the mechanic's behalf. Camera capture of the documents; the photo step uses the back camera.
+- Submit → the partner's admin page, where staff can approve straight away (permission `partner.approve`; until staff roles exist (ADR-021) every admin has it).
+- The wizard services take `{ onBehalfOf }` for staff; every on-behalf change is audit-logged.
+- At their first login the mechanic accepts the privacy notice themselves and picks their language.
+- **Moved:**
+  - The partner agreement ("accepted in person, by <admin>") goes to P8-L3, together with the in-app acceptance; there is no agreement text yet.
+  - The welcome SMS ("log in with this number") goes to P6-T10 with the other SMS. Until then the screen after submitting tells staff what to say.
 
 **Done when:**
-- [ ] A field agent can fully onboard a mechanic in < 10 min on a phone; the mechanic then logs in with OTP and goes online
+- [x] A field agent can fully onboard a mechanic in < 10 min on a phone; the mechanic then logs in with OTP and goes online
 
 **Depends on:** P3-T05 · **Refs:** FR-D-14, ADR-019
+
+> **Done (2026-12-05):**
+> - **Specs:** 03 (`startAssistedOnboarding`, the wizard services' `{ onBehalfOf }`, the new audit actions, `verbal_consent_at` also for technicians), 08 (the two admin routes), 09 §6.3, P8-L3 (agreement read-out), P6-T10 (welcome SMS).
+> - **Start (`/admin/partners/new`):**
+>   - On a phone: the technician's number, name, the privacy notice to read out (Hinglish / Hindi) and "The technician agreed".
+>   - Service `lib/services/assisted-onboarding.ts`, one transaction:
+>     - finds the account by phone, or creates the Better Auth user (phone verified) + profile (role mechanic, `verbal_consent_at/by`);
+>     - then the draft application with `onboarded_by`, and audit `mechanic.onboard`.
+>   - Existing numbers:
+>     - An account without a role becomes a technician.
+>     - A self-started draft is continued; their name and their own consent stay.
+>     - A submitted, approved or suspended one opens that partner's page ("already has an application").
+>     - Customer, staff or deleted accounts → `NOT_A_MECHANIC`.
+>   - The "Onboard partner" button is on `/admin/partners`.
+> - **The wizard for them (`/admin/partners/new/[id]/…`):**
+>   - The partner wizard's own screens. The page bodies moved to `components/partner/onboarding-screens.tsx`, used by both apps.
+>   - The step components take a `WizardTarget` (where the steps live, where Submit leads, whose application) instead of the locale.
+>   - A banner says "Registering <name> · <mobile> for them". The photo step opens the back camera (`capture="environment"`). Opening `…/new/[id]` resumes at the first incomplete step.
+>   - Once submitted, the wizard is closed (it opens the partner page).
+> - **Services:**
+>   - `updateMechanicProfile`, `setMechanicSkills`, `uploadMechanicDocument`, `removeMechanicDocument`, `submitMechanicApplication` and `setAvatar` take `{ onBehalfOf }`. Only staff may pass it; the same draft/rejected rules apply.
+>   - Files are owned by the technician, under their folder, so they can see them later.
+>   - Every change for them writes `mechanic.assisted_edit` (step and field names or document type — never the values) or `mechanic.assisted_submit`.
+>   - New `lib/data/mechanics.ts` `getApplicationForAdmin`; the guard is `lib/mechanics/assisted-routing.ts`.
+> - **After submit:** the partner page shows "Application submitted", what to tell the technician (open GharCare Partner, log in with this number; language and privacy notice at the first login), and a jump to Approve / Reject. The profile shows "Onboarded by", and the audit history has the new rows.
+> - **Permissions:** until staff roles (ADR-021), every admin can onboard and approve. `partner.onboard_assisted` / `partner.approve` (and `field_can_approve`) come with them.
+> - **Tests:**
+>   - DB `220-assisted-onboarding` (9 tests):
+>     - a new number (account, profile, draft, `onboarded_by`, audit);
+>     - name and consent required, and nothing created without them;
+>     - customer, staff or deleted numbers refused;
+>     - an account without a role, and a self-started draft;
+>     - submitted, approved and suspended applications not reopened;
+>     - staff only;
+>     - the full wizard for them: files owned by the technician, the audit sequence with no values, then approve;
+>     - frozen after submit; forbidden for a technician or customer; unknown ids;
+>     - their own later OTP login into the same account.
+>   - e2e `admin-onboard-partner.spec.ts` (phone):
+>     - The demo admin registers a technician through every step: back-camera photo, skills, Voter ID front and back, UPI, review, submit.
+>     - They approve in the same visit (well under 10 min). The DB has `onboarded_by`, the verbal consent, and an audit trail from `mechanic.onboard` to `mechanic.approve`. "Onboarded by" shows on the page.
+>     - The same number again opens the partner page, and the wizard URL redirects.
+>     - The technician then logs in with OTP, accepts the privacy notice (name prefilled), picks English and goes online.
+>     - A customer's number is refused.
+>   - The partner wizard's own e2e (`partner-onboarding`) still passes on the shared screens.
+> - **Not in this task:**
+>   - The partner agreement read-out (P8-L3).
+>   - The welcome SMS (P6-T10).
+>   - Editing an approved partner's skills and area (AC-T06).
+>   - A real field visit with real SMS OTP (needs P1-T02 and staging).
 
 ---
 

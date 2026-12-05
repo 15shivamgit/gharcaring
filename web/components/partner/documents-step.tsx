@@ -11,6 +11,7 @@ import { ImageTooLargeError, preparePhoto } from "@/lib/files/compress";
 import { MECHANIC_DOC_MAX_BYTES, PICKER_MAX_BYTES } from "@/lib/files/limits";
 import { requiredDocuments } from "@/lib/mechanics/application";
 import { removeCertificateAction, saveIdKindAction, uploadDocumentAction } from "@/lib/actions/partner-onboarding";
+import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
@@ -35,12 +36,12 @@ function without<T>(record: Partial<Record<Slot, T>>, slots: Slot[]): Partial<Re
  * photos of the old one (after a confirm), as the service does.
  */
 export function DocumentsStep({
-  locale,
+  target,
   initial,
   t,
   te,
 }: {
-  locale: string;
+  target: WizardTarget;
   initial: { idKind: IdKind | null; docs: Partial<Record<Slot, Doc>> };
   t: Messages["partner"]["onb"];
   te: Messages["errors"];
@@ -103,7 +104,7 @@ export function DocumentsStep({
     };
     startKind(async () => {
       try {
-        const result = await saveIdKindAction(kind);
+        const result = await saveIdKindAction(kind, target.mechanicId);
         if (!result.ok) undo(errorText(result.code));
       } catch {
         undo(navigator.onLine ? te.generic : te.network);
@@ -125,6 +126,7 @@ export function DocumentsStep({
     }
     const form = new FormData();
     form.set("docType", slot);
+    if (target.mechanicId) form.set("mechanicId", target.mechanicId);
     form.set("file", blob, `${slot}.${blob.type === "image/webp" ? "webp" : "jpg"}`);
     try {
       const result = await uploadDocumentAction(form);
@@ -140,7 +142,7 @@ export function DocumentsStep({
   async function removeCertificate() {
     setSlots((s) => ({ ...s, certificate: { state: "uploading" } }));
     try {
-      const result = await removeCertificateAction();
+      const result = await removeCertificateAction(target.mechanicId);
       if (!result.ok) return setSlots((s) => ({ ...s, certificate: { state: "failed", message: errorText(result.code) } }));
       setDocs((d) => without(d, ["certificate"]));
       setPreviews((p) => without(p, ["certificate"]));
@@ -153,7 +155,7 @@ export function DocumentsStep({
   function next() {
     setTried(true);
     if (missing.length || uploading) return;
-    startNav(() => router.push(`/${locale}/partner/onboarding/payout`));
+    startNav(() => router.push(`${target.base}/payout`));
   }
 
   const slotProps = (slot: Slot) => ({

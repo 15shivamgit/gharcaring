@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Phone, Star } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Info, Phone, Star } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
@@ -31,9 +31,11 @@ type AuditPayload = { reason?: string | null; rejectDocs?: string[] };
 /**
  * Staff partner detail (P3-T05, FR-D-04, 08-screens §1.5): profile, skills, documents with a
  * viewer, the actions for the current status, latest jobs, rating and the audit history.
+ * After assisted onboarding (P3-T14, `?onboarded=1`) it says what to tell the mechanic; a number
+ * that already had an application lands here with `?existing=1`.
  */
-export default async function AdminPartnerPage({ params }: PageProps<"/[locale]/admin/partners/[id]">) {
-  const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
+export default async function AdminPartnerPage({ params, searchParams }: PageProps<"/[locale]/admin/partners/[id]">) {
+  const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
   const session = await requireRole("admin", locale); // session first: keeps the build away from the DB
   let partner;
   try {
@@ -88,6 +90,9 @@ export default async function AdminPartnerPage({ params }: PageProps<"/[locale]/
   ];
   if (partner.bio) profileRows.push([p.bio, partner.bio]);
   if (partner.reviewedAt) profileRows.push([p.reviewed, fmt(p.reviewedBy, { name: partner.reviewerName ?? "—", date: formatDateTimeIST(partner.reviewedAt, locale) })]);
+  if (partner.onboardedByName) profileRows.push([p.onboardedBy, partner.onboardedByName]);
+  const ob = t.admin.ob;
+  const notice = query.onboarded === "1" && partner.status === "pending_review" ? "onboarded" : query.existing === "1" ? "existing" : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -127,6 +132,28 @@ export default async function AdminPartnerPage({ params }: PageProps<"/[locale]/
           </p>
         </div>
       </header>
+
+      {notice === "onboarded" ? (
+        <div className="space-y-2 rounded-[var(--radius-lg)] border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="onboarded-notice">
+          <p className="flex items-center gap-2 font-bold text-green-700">
+            <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
+            {ob.submittedTitle}
+          </p>
+          <p className="text-sm">{ob.submittedBody}</p>
+          <p className="text-sm font-semibold">{fmt(ob.tellThem, { name, phone: partner.phone })}</p>
+          <a href="#partner-actions" className="inline-flex min-h-11 items-center font-semibold text-navy-700 underline underline-offset-4">
+            {ob.toActions}
+          </a>
+        </div>
+      ) : notice === "existing" ? (
+        <div className="flex gap-2 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" role="status" data-testid="existing-notice">
+          <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          <p>
+            <strong className="block">{ob.existingTitle}</strong>
+            {ob.existingBody}
+          </p>
+        </div>
+      ) : null}
 
       {partner.status === "rejected" && partner.rejectionReason ? (
         <div className="rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" data-testid="partner-rejection">
@@ -211,7 +238,9 @@ export default async function AdminPartnerPage({ params }: PageProps<"/[locale]/
         </div>
 
         <div className="space-y-5">
-          <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} t={p} te={t.errors} />
+          <div id="partner-actions" className="scroll-mt-20">
+            <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} t={p} te={t.errors} />
+          </div>
 
           <section aria-labelledby="partner-ratings" className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
             <h2 id="partner-ratings" className="font-semibold">

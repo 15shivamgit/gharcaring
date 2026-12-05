@@ -10,6 +10,7 @@ import { ImageTooLargeError, prepareAvatar, preparePhoto } from "@/lib/files/com
 import { MECHANIC_DOC_MAX_BYTES, PICKER_MAX_BYTES } from "@/lib/files/limits";
 import { MECHANIC_LANGUAGES } from "@/lib/validation/mechanic";
 import { savePersonalStepAction } from "@/lib/actions/partner-onboarding";
+import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
@@ -22,15 +23,16 @@ const input = "h-14 w-full rounded-[12px] border-2 border-border bg-surface px-4
 /**
  * Registration step 1 (P3-T02, FR-M-01): selfie (front camera), name, years of experience,
  * languages. The selfie is compressed twice in the browser — a ≤ 400 KB photo for the ID check
- * and a small square profile photo — and both go up with "Save & continue".
+ * and a small square profile photo — and both go up with "Save & continue". Staff registering a
+ * mechanic (P3-T14) take the photo with the back camera.
  */
 export function PersonalStep({
-  locale,
+  target,
   initial,
   t,
   te,
 }: {
-  locale: string;
+  target: WizardTarget;
   initial: { fullName: string; experienceYears: number | null; languages: string[]; selfieFileId: string | null; selfieNote: string | null };
   t: Messages["partner"]["onb"];
   te: Messages["errors"];
@@ -86,7 +88,7 @@ export function PersonalStep({
     setProblem(null);
     if (missing.length) return;
     const form = new FormData();
-    form.set("locale", locale);
+    if (target.mechanicId) form.set("mechanicId", target.mechanicId);
     form.set("fullName", fullName);
     form.set("experienceYears", String(years));
     for (const l of languages) form.append("languages", l);
@@ -99,7 +101,7 @@ export function PersonalStep({
       try {
         const result = await savePersonalStepAction(form);
         if (!result.ok) return setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
-        router.push(result.next);
+        router.push(`${target.base}/skills`);
       } catch {
         setProblem(navigator.onLine ? te.generic : te.network);
       }
@@ -125,7 +127,7 @@ export function PersonalStep({
             )}
           </div>
           <div className="space-y-2">
-            <input ref={fileRef} type="file" accept="image/*" capture="user" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} data-testid="selfie-input" />
+            <input ref={fileRef} type="file" accept="image/*" capture={target.mechanicId ? "environment" : "user"} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} data-testid="selfie-input" />
             <Button variant={shown ? "light" : "primary"} onClick={() => fileRef.current?.click()} disabled={photoState === "preparing"} aria-busy={photoState === "preparing"} className="h-12">
               {photoState === "preparing" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Camera aria-hidden="true" />}
               {photoState === "preparing" ? t.preparingPhoto : shown ? t.retakePhoto : t.takePhoto}

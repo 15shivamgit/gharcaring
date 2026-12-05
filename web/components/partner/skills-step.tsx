@@ -8,6 +8,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { SERVICE_RADIUS_KM } from "@/lib/validation/mechanic";
 import { saveSkillsStepAction } from "@/lib/actions/partner-onboarding";
+import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
@@ -17,14 +18,14 @@ type Missing = keyof Messages["partner"]["onb"]["missing"];
 
 /** Registration step 2 (P3-T02, FR-M-01): skills as service tiles, base city, travel radius. */
 export function SkillsStep({
-  locale,
+  target,
   services,
   cities,
   initial,
   t,
   te,
 }: {
-  locale: string;
+  target: WizardTarget;
   services: { id: string; icon: string; name: string }[];
   cities: string[];
   initial: { categoryIds: string[]; baseCity: string | null; serviceRadiusKm: number };
@@ -52,9 +53,9 @@ export function SkillsStep({
     if (missing.length) return;
     startSave(async () => {
       try {
-        const result = await saveSkillsStepAction({ locale, categoryIds: picked, baseCity: city, serviceRadiusKm: radius });
+        const result = await saveSkillsStepAction({ categoryIds: picked, baseCity: city, serviceRadiusKm: radius, mechanicId: target.mechanicId });
         if (!result.ok) return setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
-        router.push(result.next);
+        router.push(`${target.base}/documents`);
       } catch {
         setProblem(navigator.onLine ? te.generic : te.network);
       }

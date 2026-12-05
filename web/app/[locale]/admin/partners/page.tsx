@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
@@ -9,7 +9,7 @@ import { ADMIN_PARTNER_TABS, listPartnersForAdmin, type AdminPartnerRow, type Ad
 import { formatDateIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -85,7 +85,13 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <h1 className="text-2xl font-bold">{p.title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{p.title}</h1>
+        <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+          <Plus aria-hidden="true" />
+          {t.admin.ob.title}
+        </Link>
+      </div>
 
       <nav aria-label={p.tabsLabel} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
         {ADMIN_PARTNER_TABS.map((tab) => {

@@ -17,6 +17,7 @@
 
 ### [ ] P8-L3 · Partner agreement + grievance officer details · `S` (+ lawyer review)
 - Mechanic responsibilities, conduct, commission, payouts, document verification, suspension rules, data use. Accepted in-app during onboarding (stored with version + timestamp).
+- Assisted onboarding (P3-T14): staff read it out and tick "accepted in person, by <admin>" on the review step (stored with version, timestamp and the admin).
 
 ---
 

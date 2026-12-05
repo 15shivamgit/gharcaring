@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { documentTypes, idKinds } from "@/lib/db/schema/enums";
+import { indianMobile } from "./booking";
 
 /*
  * Mechanic onboarding input (P3-T01, 03-data-model `mechanics`, FR-M-01…03). Shared by the
@@ -109,3 +110,19 @@ export const setMechanicStatusInput = z
   .object({ status: z.enum(["suspended", "approved"]), reason: reason.optional() })
   .strict()
   .refine((v) => v.status !== "suspended" || v.reason !== undefined, { message: "reasonRequired", path: ["reason"] });
+
+/** Assisted onboarding by staff (P3-T14, FR-D-14): who is being registered. */
+export const startAssistedOnboardingInput = z
+  .object({
+    phone: indianMobile,
+    /** Needed when the number is new or the profile has no name yet. */
+    fullName: z
+      .string()
+      .nullish()
+      .transform((s) => (s?.trim() ? s.trim().replace(/\s+/g, " ") : null))
+      .pipe(z.string().min(2, "tooShort").max(120, "tooLong").nullable()),
+    /** Staff explained the privacy notice and the mechanic agreed (needed for a new account). */
+    verbalConsent: z.boolean().default(false),
+  })
+  .strict();
+export type StartAssistedOnboardingInput = z.input<typeof startAssistedOnboardingInput>;

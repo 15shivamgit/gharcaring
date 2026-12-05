@@ -32,8 +32,9 @@ export const errorCodes = [
   "CONSENT_REQUIRED",
   "NOT_A_CUSTOMER",
   "ASSISTED_LIMIT_REACHED",
-  // Mechanic onboarding (P3-T01)
+  // Mechanic onboarding (P3-T01) and assisted onboarding (P3-T14)
   "APPLICATION_INCOMPLETE",
+  "NOT_A_MECHANIC",
   // Job services (P3-T07, 06-module-booking §2)
   "OTP_INVALID",
   "OTP_LOCKED",

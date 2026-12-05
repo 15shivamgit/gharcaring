@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
-import { uuidv7 } from "@/lib/db/ids";
+import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { files, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
 import type { DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
@@ -28,12 +28,36 @@ import { writeAudit } from "./audit";
  * through an allow-list (status, ratings, employment type, store and review fields are never
  * theirs to set). Staff move the status: review (pending_review → approved/rejected) and
  * suspend/reinstate — each in one transaction with its audit row.
+ *
+ * Assisted onboarding (P3-T14, FR-D-14): staff fill in the same application for a mechanic with
+ * `{ onBehalfOf: mechanicId }` — the same rules, plus an audit row per change.
  */
 
 type Locked = Pick<Mechanic, "id" | "status" | "idKind">;
 
+/** Staff acting for a mechanic (assisted onboarding, P3-T14). Absent = the mechanic themself. */
+export type OnBehalf = { onBehalfOf?: string };
+
+/** Whose application a call changes, and whether staff are doing it. */
+type Target = { id: string; staff: boolean };
+
 function requireMechanic(actor: Actor) {
   if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+}
+
+function targetOf(actor: Actor, onBehalfOf: string | undefined): Target {
+  if (onBehalfOf === undefined) {
+    requireMechanic(actor);
+    return { id: actor.userId, staff: false };
+  }
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN"); // until staff roles: `partner.onboard_assisted`
+  if (!isUuid(onBehalfOf)) throw new AppError("NOT_FOUND");
+  return { id: onBehalfOf, staff: true };
+}
+
+/** One audit row per change staff make for a mechanic — field names only, never the values. */
+async function auditAssisted(tx: Tx, actor: Actor, target: Target, payload: Record<string, unknown>, action = "mechanic.assisted_edit") {
+  if (target.staff) await writeAudit(tx, actor, { action, targetTable: "mechanics", targetId: target.id, payload });
 }
 
 async function lockMechanic(tx: Tx, id: string): Promise<Locked | null> {
@@ -45,9 +69,9 @@ async function lockMechanic(tx: Tx, id: string): Promise<Locked | null> {
   return row ?? null;
 }
 
-/** Own row, locked, still editable. */
-async function lockOwnEditable(tx: Tx, actor: Actor): Promise<Locked> {
-  const row = await lockMechanic(tx, actor.userId);
+/** The target's row, locked, still editable. */
+async function lockEditable(tx: Tx, id: string): Promise<Locked> {
+  const row = await lockMechanic(tx, id);
   if (!row) throw new AppError("NOT_FOUND");
   if (!isEditable(row.status)) throw new AppError("NOT_ALLOWED", `status ${row.status}`);
   return row;
@@ -65,13 +89,13 @@ function parse<T>(schema: { safeParse(v: unknown): { success: true; data: T } | 
  * Saves the given profile fields (one wizard step at a time). Switching to a different ID kind
  * deletes the ID photos, which show the other ID (P3-T03); their files go after commit.
  */
-export async function updateMechanicProfile(actor: Actor, input: unknown): Promise<void> {
-  requireMechanic(actor);
+export async function updateMechanicProfile(actor: Actor, input: unknown, { onBehalfOf }: OnBehalf = {}): Promise<void> {
+  const target = targetOf(actor, onBehalfOf);
   const data = parse(mechanicProfileInput, input);
 
   const removedPaths = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const locked = await lockOwnEditable(tx, actor);
+      const locked = await lockEditable(tx, target.id);
       if (data.baseCity !== undefined) {
         const [area] = await tx
           .select({ city: serviceAreas.city })
@@ -95,15 +119,16 @@ export async function updateMechanicProfile(actor: Actor, input: unknown): Promi
         patch.bankAccountNumberLast4 = data.bankAccountNumber ? data.bankAccountNumber.slice(-4) : null;
         patch.bankIfsc = data.bankIfsc ?? null;
       }
-      if (Object.keys(patch).length) await tx.update(mechanics).set(patch).where(eq(mechanics.id, actor.userId));
-      if (data.fullName !== undefined) await tx.update(profiles).set({ fullName: data.fullName }).where(eq(profiles.id, actor.userId));
+      if (Object.keys(patch).length) await tx.update(mechanics).set(patch).where(eq(mechanics.id, target.id));
+      if (data.fullName !== undefined) await tx.update(profiles).set({ fullName: data.fullName }).where(eq(profiles.id, target.id));
+      await auditAssisted(tx, actor, target, { step: "profile", fields: Object.keys(data) });
 
       if (data.idKind === undefined || locked.idKind === null || data.idKind === locked.idKind) return [];
       const idPhotos = await tx
         .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
         .from(mechanicDocuments)
         .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
-        .where(and(eq(mechanicDocuments.mechanicId, actor.userId), inArray(mechanicDocuments.docType, ID_PHOTOS)));
+        .where(and(eq(mechanicDocuments.mechanicId, target.id), inArray(mechanicDocuments.docType, ID_PHOTOS)));
       if (idPhotos.length === 0) return [];
       await tx.delete(mechanicDocuments).where(inArray(mechanicDocuments.id, idPhotos.map((d) => d.id)));
       await tx.delete(files).where(inArray(files.id, idPhotos.map((d) => d.fileId)));
@@ -116,20 +141,21 @@ export async function updateMechanicProfile(actor: Actor, input: unknown): Promi
 const ID_PHOTOS: DocumentType[] = ["id_front", "id_back"];
 
 /** Replaces the mechanic's skills with 1–20 active services. */
-export async function setMechanicSkills(actor: Actor, categoryIds: unknown): Promise<void> {
-  requireMechanic(actor);
+export async function setMechanicSkills(actor: Actor, categoryIds: unknown, { onBehalfOf }: OnBehalf = {}): Promise<void> {
+  const target = targetOf(actor, onBehalfOf);
   const ids = parse(mechanicSkillsInput, categoryIds);
 
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockOwnEditable(tx, actor);
+      await lockEditable(tx, target.id);
       const [active] = await tx
         .select({ n: count() })
         .from(serviceCategories)
         .where(and(inArray(serviceCategories.id, ids), eq(serviceCategories.isActive, true)));
       if ((active?.n ?? 0) !== ids.length) throw new AppError("NOT_FOUND", "category");
-      await tx.delete(mechanicSkills).where(eq(mechanicSkills.mechanicId, actor.userId));
-      await tx.insert(mechanicSkills).values(ids.map((categoryId) => ({ mechanicId: actor.userId, categoryId })));
+      await tx.delete(mechanicSkills).where(eq(mechanicSkills.mechanicId, target.id));
+      await tx.insert(mechanicSkills).values(ids.map((categoryId) => ({ mechanicId: target.id, categoryId })));
+      await auditAssisted(tx, actor, target, { step: "skills", categoryIds: ids });
     }),
   );
 }
@@ -138,8 +164,13 @@ export async function setMechanicSkills(actor: Actor, categoryIds: unknown): Pro
  * Uploads (or replaces) one document. The file is written first so the DB never points at a
  * missing file; the replaced file row goes in the same transaction and its bytes after commit.
  */
-export async function uploadMechanicDocument(actor: Actor, docType: unknown, bytes: Uint8Array): Promise<{ id: string; fileId: string }> {
-  requireMechanic(actor);
+export async function uploadMechanicDocument(
+  actor: Actor,
+  docType: unknown,
+  bytes: Uint8Array,
+  { onBehalfOf }: OnBehalf = {},
+): Promise<{ id: string; fileId: string }> {
+  const target = targetOf(actor, onBehalfOf);
   const type = parse(documentTypeInput, docType);
   if (bytes.byteLength === 0) throw new AppError("VALIDATION", "Empty file");
   if (bytes.byteLength > MECHANIC_DOC_MAX_BYTES) throw new AppError("FILE_TOO_LARGE");
@@ -147,28 +178,30 @@ export async function uploadMechanicDocument(actor: Actor, docType: unknown, byt
   if (!mime || !MECHANIC_DOC_MIMES.includes(mime)) throw new AppError("FILE_TYPE_NOT_ALLOWED");
 
   // Cheap check before touching the disk; the transaction checks again under the lock.
-  const [current] = await requireDb().select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
+  const [current] = await requireDb().select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, target.id)).limit(1);
   if (!current) throw new AppError("NOT_FOUND");
   if (!isEditable(current.status)) throw new AppError("NOT_ALLOWED", `status ${current.status}`);
 
   const fileId = uuidv7();
-  // Built only from server values (session user id + new id) — never from the upload.
-  const relative = `mechanic-docs/${actor.userId}/${fileId}.${EXTENSION[mime]}`;
+  // Built only from server values (the checked mechanic id + new id) — never from the upload.
+  const relative = `mechanic-docs/${target.id}/${fileId}.${EXTENSION[mime]}`;
   await saveFile(relative, bytes);
 
   try {
     const { id, oldPath } = await withTxRetry(() =>
       requireDb().transaction(async (tx) => {
-        await lockOwnEditable(tx, actor);
-        await tx.insert(files).values({ id: fileId, ownerId: actor.userId, kind: "mechanic_doc", path: relative, mime, sizeBytes: bytes.byteLength });
+        await lockEditable(tx, target.id);
+        // The mechanic owns their documents, also when staff took the photo.
+        await tx.insert(files).values({ id: fileId, ownerId: target.id, kind: "mechanic_doc", path: relative, mime, sizeBytes: bytes.byteLength });
+        await auditAssisted(tx, actor, target, { step: "documents", docType: type });
         const [existing] = await tx
           .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
           .from(mechanicDocuments)
           .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
-          .where(and(eq(mechanicDocuments.mechanicId, actor.userId), eq(mechanicDocuments.docType, type)));
+          .where(and(eq(mechanicDocuments.mechanicId, target.id), eq(mechanicDocuments.docType, type)));
         if (!existing) {
           const docId = uuidv7();
-          await tx.insert(mechanicDocuments).values({ id: docId, mechanicId: actor.userId, docType: type, fileId });
+          await tx.insert(mechanicDocuments).values({ id: docId, mechanicId: target.id, docType: type, fileId });
           return { id: docId, oldPath: null };
         }
         await tx.update(mechanicDocuments).set({ fileId, status: "pending", reviewNote: null }).where(eq(mechanicDocuments.id, existing.id));
@@ -185,22 +218,23 @@ export async function uploadMechanicDocument(actor: Actor, docType: unknown, byt
 }
 
 /** Removes the optional certificate (required documents are replaced, not removed). */
-export async function removeMechanicDocument(actor: Actor, docType: unknown): Promise<void> {
-  requireMechanic(actor);
+export async function removeMechanicDocument(actor: Actor, docType: unknown, { onBehalfOf }: OnBehalf = {}): Promise<void> {
+  const target = targetOf(actor, onBehalfOf);
   const type = parse(documentTypeInput, docType);
   if (type !== "certificate") throw new AppError("NOT_ALLOWED");
 
   const path = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockOwnEditable(tx, actor);
+      await lockEditable(tx, target.id);
       const [doc] = await tx
         .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
         .from(mechanicDocuments)
         .innerJoin(files, eq(files.id, mechanicDocuments.fileId))
-        .where(and(eq(mechanicDocuments.mechanicId, actor.userId), eq(mechanicDocuments.docType, type)));
+        .where(and(eq(mechanicDocuments.mechanicId, target.id), eq(mechanicDocuments.docType, type)));
       if (!doc) return null;
       await tx.delete(mechanicDocuments).where(eq(mechanicDocuments.id, doc.id));
       await tx.delete(files).where(eq(files.id, doc.fileId));
+      await auditAssisted(tx, actor, target, { step: "documents", docType: type, removed: true });
       return doc.path;
     }),
   );
@@ -208,11 +242,11 @@ export async function removeMechanicDocument(actor: Actor, docType: unknown): Pr
 }
 
 /** draft / rejected → pending_review, once everything required is there. */
-export async function submitMechanicApplication(actor: Actor): Promise<void> {
-  requireMechanic(actor);
+export async function submitMechanicApplication(actor: Actor, { onBehalfOf }: OnBehalf = {}): Promise<void> {
+  const target = targetOf(actor, onBehalfOf);
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const locked = await lockMechanic(tx, actor.userId);
+      const locked = await lockMechanic(tx, target.id);
       if (!locked) throw new AppError("NOT_FOUND");
       if (!isEditable(locked.status)) throw new AppError("INVALID_TRANSITION", `from ${locked.status}`);
 
@@ -220,12 +254,12 @@ export async function submitMechanicApplication(actor: Actor): Promise<void> {
         .select({ fullName: profiles.fullName, experienceYears: mechanics.experienceYears, baseCity: mechanics.baseCity, languages: mechanics.languages })
         .from(mechanics)
         .innerJoin(profiles, eq(profiles.id, mechanics.id))
-        .where(eq(mechanics.id, actor.userId));
-      const [skills] = await tx.select({ n: count() }).from(mechanicSkills).where(eq(mechanicSkills.mechanicId, actor.userId));
+        .where(eq(mechanics.id, target.id));
+      const [skills] = await tx.select({ n: count() }).from(mechanicSkills).where(eq(mechanicSkills.mechanicId, target.id));
       const documents = await tx
         .select({ docType: mechanicDocuments.docType, status: mechanicDocuments.status })
         .from(mechanicDocuments)
-        .where(eq(mechanicDocuments.mechanicId, actor.userId));
+        .where(eq(mechanicDocuments.mechanicId, target.id));
       const missing = applicationMissing({
         fullName: row!.fullName,
         experienceYears: row!.experienceYears,
@@ -240,7 +274,8 @@ export async function submitMechanicApplication(actor: Actor): Promise<void> {
       await tx
         .update(mechanics)
         .set({ status: "pending_review", submittedAt: new Date(), rejectionReason: null })
-        .where(eq(mechanics.id, actor.userId));
+        .where(eq(mechanics.id, target.id));
+      await auditAssisted(tx, actor, target, {}, "mechanic.assisted_submit");
       // Admin notification after commit arrives with notifications (Phase 6).
     }),
   );

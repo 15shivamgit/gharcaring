@@ -144,8 +144,18 @@ export type OwnApplication = MechanicWithSkills & { documents: MechanicDocumentV
 /** The signed-in mechanic's application: profile, skills, documents and what is still missing (P3-T01). */
 export async function getOwnApplication(actor: Actor): Promise<OwnApplication> {
   if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
-  const mechanic = await getOwnMechanic(actor);
-  const documents = await listMechanicDocuments(actor, actor.userId);
+  return withMissing(actor, await getOwnMechanic(actor));
+}
+
+/** A mechanic's application for staff filling it in for them (assisted onboarding, P3-T14). */
+export async function getApplicationForAdmin(actor: Actor, id: string): Promise<OwnApplication> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!UUID.test(id)) throw new AppError("NOT_FOUND");
+  return withMissing(actor, await getMechanicForAdmin(actor, id));
+}
+
+async function withMissing(actor: Actor, mechanic: MechanicWithSkills): Promise<OwnApplication> {
+  const documents = await listMechanicDocuments(actor, mechanic.id);
   const missing = applicationMissing({
     fullName: mechanic.fullName,
     experienceYears: mechanic.experienceYears,
@@ -235,18 +245,22 @@ export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFi
 
 export type AdminPartnerRow = Awaited<ReturnType<typeof listPartnersForAdmin>>["items"][number];
 
-export type AdminPartnerDetail = MechanicWithSkills & { documents: MechanicDocumentView[]; reviewerName: string | null };
+export type AdminPartnerDetail = MechanicWithSkills & { documents: MechanicDocumentView[]; reviewerName: string | null; onboardedByName: string | null };
 
 /** One partner for the staff detail page: profile, skills, documents and who reviewed them. */
 export async function getPartnerForAdmin(actor: Actor, id: string): Promise<AdminPartnerDetail> {
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   if (!UUID.test(id)) throw new AppError("NOT_FOUND");
   const mechanic = await getMechanicForAdmin(actor, id);
-  const [documents, reviewer] = await Promise.all([
+  const staffName = async (staffId: string | null) => {
+    if (!staffId) return null;
+    const [row] = await requireDb().select({ fullName: profiles.fullName, phone: profiles.phone }).from(profiles).where(eq(profiles.id, staffId)).limit(1);
+    return row ? (row.fullName ?? row.phone) : null;
+  };
+  const [documents, reviewerName, onboardedByName] = await Promise.all([
     listMechanicDocuments(actor, id),
-    mechanic.reviewedBy
-      ? requireDb().select({ fullName: profiles.fullName, phone: profiles.phone }).from(profiles).where(eq(profiles.id, mechanic.reviewedBy)).limit(1)
-      : Promise.resolve([]),
+    staffName(mechanic.reviewedBy),
+    staffName(mechanic.onboardedBy),
   ]);
-  return { ...mechanic, documents, reviewerName: reviewer[0] ? (reviewer[0].fullName ?? reviewer[0].phone) : null };
+  return { ...mechanic, documents, reviewerName, onboardedByName };
 }

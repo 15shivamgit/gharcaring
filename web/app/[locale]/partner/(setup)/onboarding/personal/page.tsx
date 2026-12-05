@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { editableApplication } from "@/lib/mechanics/partner-routing";
-import { OnboardingHeader } from "@/components/partner/onboarding-header";
-import { PersonalStep } from "@/components/partner/personal-step";
+import { selfWizard } from "@/lib/mechanics/wizard";
+import { PersonalScreen } from "@/components/partner/onboarding-screens";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -12,24 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Registration step 1: selfie, name, experience, languages (P3-T02). */
 export default async function OnboardingPersonalPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  // Session first: it makes the page dynamic, so the build never runs the screen's DB reads.
   const application = await editableApplication(locale);
-  const selfie = application.documents.find((d) => d.docType === "selfie");
-  return (
-    <div className="space-y-6">
-      <OnboardingHeader step="personal" t={t.partner.onb} />
-      <p className="text-sm text-ink-muted">{t.partner.onb.savedNote}</p>
-      <PersonalStep
-        locale={locale}
-        initial={{
-          fullName: application.fullName ?? "",
-          experienceYears: application.experienceYears,
-          languages: application.languages,
-          selfieFileId: selfie?.fileId ?? null,
-          selfieNote: selfie?.status === "rejected" ? (selfie.reviewNote ?? "") : null,
-        }}
-        t={t.partner.onb}
-        te={t.errors}
-      />
-    </div>
-  );
+  return <PersonalScreen application={application} target={selfWizard(locale)} locale={locale} t={t} />;
 }

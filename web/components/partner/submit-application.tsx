@@ -6,18 +6,19 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { submitApplicationAction } from "@/lib/actions/partner-onboarding";
+import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 
 /** The review screen's sticky "Submit application" (P3-T03): draft / rejected → pending_review. */
 export function SubmitApplication({
-  locale,
+  target,
   missingText,
   resubmit,
   t,
   te,
 }: {
-  locale: string;
+  target: WizardTarget;
   /** "Please complete: …" when something required is missing; submitting is then disabled. */
   missingText: string | null;
   resubmit: boolean;
@@ -33,9 +34,9 @@ export function SubmitApplication({
     setProblem(null);
     startSubmit(async () => {
       try {
-        const result = await submitApplicationAction(locale);
+        const result = await submitApplicationAction(target.mechanicId);
         if (!result.ok) return setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
-        router.push(result.next);
+        router.push(target.done);
       } catch {
         setProblem(navigator.onLine ? te.generic : te.network);
       }

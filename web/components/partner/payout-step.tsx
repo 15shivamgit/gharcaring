@@ -9,6 +9,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { IFSC, UPI_ID } from "@/lib/validation/mechanic";
 import { savePayoutAction } from "@/lib/actions/partner-onboarding";
+import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
@@ -25,12 +26,12 @@ const input =
  * last 4 digits of an account number are kept, so a saved account is shown, not refilled.
  */
 export function PayoutStep({
-  locale,
+  target,
   initial,
   t,
   te,
 }: {
-  locale: string;
+  target: WizardTarget;
   initial: { upiId: string | null; bank: { name: string | null; last4: string; ifsc: string | null } | null };
   t: Messages["partner"]["onb"];
   te: Messages["errors"];
@@ -64,17 +65,18 @@ export function PayoutStep({
     setTried(true);
     setProblem(null);
     if (errors.size) return;
+    const mechanicId = target.mechanicId;
     const payload =
       method === "upi"
-        ? ({ locale, method: "upi", upiId: upi.trim() } as const)
+        ? ({ mechanicId, method: "upi", upiId: upi.trim() } as const)
         : editBank
-          ? ({ locale, method: "bank", bankAccountName: name, bankAccountNumber: digits, bankIfsc: ifsc.trim() } as const)
-          : ({ locale, method: "keep" } as const);
+          ? ({ mechanicId, method: "bank", bankAccountName: name, bankAccountNumber: digits, bankIfsc: ifsc.trim() } as const)
+          : ({ mechanicId, method: "keep" } as const);
     startSave(async () => {
       try {
         const result = await savePayoutAction(payload);
         if (!result.ok) return setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
-        router.push(result.next);
+        router.push(`${target.base}/review`);
       } catch {
         setProblem(navigator.onLine ? te.generic : te.network);
       }
@@ -183,7 +185,7 @@ export function PayoutStep({
             {saving ? t.saving : t.continue}
           </Button>
           <Link
-            href={`/${locale}/partner/onboarding/review`}
+            href={`${target.base}/review`}
             className="flex min-h-11 items-center justify-center text-base font-semibold text-navy-700 underline-offset-4 hover:underline"
           >
             {t.skipPayout}

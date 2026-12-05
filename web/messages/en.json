@@ -815,6 +815,9 @@
         "reject": "Rejected",
         "suspend": "Suspended",
         "reinstate": "Reinstated",
+        "onboard": "Registration started for them",
+        "assisted_edit": "Application filled in for them",
+        "assisted_submit": "Application submitted for them",
         "other": "Changed ({action})"
       },
       "auditBy": "by {name}",
@@ -849,7 +852,32 @@
       "doneReinstated": "Partner reinstated.",
       "reasonNeeded": "Write a reason of at least 5 characters.",
       "noteTooShort": "Write at least 5 characters, or leave the note empty.",
-      "close": "Close"
+      "close": "Close",
+      "onboardedBy": "Onboarded by"
+    },
+    "ob": {
+      "title": "Onboard partner",
+      "intro": "Register a technician for them during a visit. Their account uses their own mobile number; they log in with it later.",
+      "back": "All partners",
+      "phone": "Technician's mobile number",
+      "phoneHint": "10 digits, e.g. 98765 43210",
+      "invalidPhone": "Enter a valid 10-digit mobile number.",
+      "name": "Technician's full name (as on their ID)",
+      "nameHint": "If they already started registering, the name they gave is kept.",
+      "consentTitle": "Read this to the technician",
+      "consentScript": "\"Hum aapka naam, number, photo aur ID documents sirf aapki jaanch aur aapko kaam bhejne ke liye save karenge. Aap baad mein app mein apni jaankari dekh ya hata sakte hain. Kya aap sahmat hain?\"",
+      "consentLabel": "The technician agreed",
+      "missing": "Enter the number and the name, and read the notice to them.",
+      "start": "Start registration",
+      "starting": "Starting…",
+      "onBehalf": "Registering {name} · {phone} for them",
+      "onBehalfHint": "Every step is saved on their application. Take the photos with your phone's camera.",
+      "submittedTitle": "Application submitted",
+      "submittedBody": "Check the photos below and approve now, or leave it in the Applications queue.",
+      "tellThem": "Tell {name}: open the GharCare Partner app and log in with {phone}. At the first login they choose their language and accept the privacy notice.",
+      "toActions": "Approve or reject",
+      "existingTitle": "This number already has an application",
+      "existingBody": "It was submitted earlier, so its page opens instead of the registration steps."
     }
   },
   "offline": {
@@ -1127,7 +1155,8 @@
     "OTP_INVALID": "That code is wrong. Ask the customer for the 4-digit code on their booking.",
     "OTP_LOCKED": "Too many wrong codes. Call support to start this job.",
     "ESTIMATE_INVALID": "Check the estimate: add at least one item, and keep each price between ₹0 and ₹50,000.",
-    "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support."
+    "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support.",
+    "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

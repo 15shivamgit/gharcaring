@@ -67,7 +67,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 
 Also added on 2026-12-02:
 - `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
-- `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14)
+- `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14, P3-T14)
 - `/admin/dispatch` — dispatch queue
 - `/admin/customers` — customers (CRM-lite)
 - `/admin/website/*` — CMS
@@ -85,6 +85,8 @@ Customer- and partner-side additions:
 | `/admin/bookings` | Table with filters, search, status chips, quick assign |
 | `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
 | `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed |
+| `/admin/partners/new` | Assisted onboarding on a phone (P3-T14): mobile number, name, "I explained the privacy notice and they agreed" → Start. A number with a submitted or approved application opens that partner's page instead |
+| `/admin/partners/new/[id]/…` | The partner wizard's four steps and review (the same components), saved for the mechanic, under a banner "Registering <name> · <mobile> for them". The photo step uses the back camera. Submit → the partner page with "Application submitted": approve now, and what to tell the mechanic (log in with this number in the partner app) |
 | `/admin/partners/[id]` | Profile (experience, city, radius, languages, bio, payout on file), skills, documents with status (viewer: zoom, rotate, next/previous, served by `/api/files/{id}`, `private, no-store`), actions by status — approve / reject (reason 5–500 chars + which documents to take again) / suspend (reason) / reinstate — latest 10 jobs, rating & jobs done (reviews list in Phase 6), and the audit history of this partner (P3-T05) |
 | `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s |
 | `/admin/services` | CRUD service categories |
