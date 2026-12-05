@@ -94,6 +94,8 @@ export const bookings = mysqlTable(
     dispatchAttempts: tinyint("dispatch_attempts", { unsigned: true }).notNull().default(0),
     // When the next dispatch round may run; null = none scheduled (06 §4, P4-T07).
     dispatchRetryAt: dt("dispatch_retry_at"),
+    // Start of the current dispatch cycle (P4-T10): offers before it don't block a mechanic; null = all count.
+    dispatchCycleAt: dt("dispatch_cycle_at"),
     // Idempotency key from the client (double tap / retry → same booking).
     clientRequestId: uuidColumn("client_request_id"),
     source: mysqlEnum("source", bookingSources).notNull().default("app"),

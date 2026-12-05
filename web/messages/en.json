@@ -492,9 +492,15 @@
       "revenueSoon": "Arrives with payments",
       "kpiNote": "Counts bookings scheduled for today (India time).",
       "attentionTitle": "Needs attention",
-      "attentionHint": "Pending for more than {minutes} min",
+      "attentionHint": "Pending for more than {minutes} min, or nobody accepted",
       "attentionEmpty": "Nothing waiting. No booking has been pending for more than {minutes} min.",
       "waiting": "waiting {duration}",
+      "reasons": {
+        "no_pin": "No map pin — assign by hand",
+        "exhausted": "Nobody accepted — assign by hand",
+        "offering": "Offering to a technician (attempt {n} of {max})",
+        "waiting": "No technician free nearby yet (attempt {n} of {max})"
+      },
       "durMinutes": "{n} min",
       "durHours": "{n} h",
       "durDays": "{n} d",
@@ -514,6 +520,8 @@
         "offer_withdrawn": "Offer withdrawn",
         "dispatch_no_candidates": "No technician nearby — trying again",
         "dispatch_exhausted": "Auto-assign gave up — assign manually",
+        "unassigned_alert": "Waiting for staff — alert raised",
+        "dispatch_restarted": "Dispatch restarted (daily retry)",
         "note": "Note",
         "status": "Status: {status}",
         "other": "Updated"
@@ -994,6 +1002,103 @@
       "adding": "Adding…",
       "addedTitle": "In-house technician added",
       "addedBody": "{name} is approved and works from {store}."
+    },
+    "set": {
+      "title": "Settings",
+      "intro": "Rules the app follows: how jobs are offered to technicians, booking slots and fees, contact numbers and partner terms. Changes apply at once; public pages show them on their next load.",
+      "groups": {
+        "dispatch": "Dispatch",
+        "bookings": "Bookings & fees",
+        "contact": "Contact",
+        "partners": "Partners & payments"
+      },
+      "keys": {
+        "offer_timeout_seconds": {
+          "label": "Offer timeout (seconds)",
+          "help": "How long a technician has to accept a job offer. New offers use the new value.",
+          "error": "Enter a whole number from 30 to 600."
+        },
+        "dispatch_radius_km": {
+          "label": "Dispatch radius (km)",
+          "help": "Technicians farther than this from the customer are not offered the job.",
+          "error": "Enter a number from 1 to 50."
+        },
+        "max_dispatch_attempts": {
+          "label": "Offers before staff take over",
+          "help": "Dispatch rounds (offers, or tries that found nobody) before the booking waits for you.",
+          "error": "Enter a whole number from 1 to 20."
+        },
+        "dispatch_prefer_in_house": {
+          "label": "In-house technicians first",
+          "help": "Give salaried in-house technicians a head start in dispatch and list them first when assigning.",
+          "error": "Choose on or off."
+        },
+        "dispatch_score_weights": {
+          "label": "Dispatch score weights",
+          "help": "How much nearness, rating and acceptance rate count when choosing who gets an offer, and the in-house head start. Each from 0 to 1.",
+          "error": "Each weight 0 to 1, and distance, rating and acceptance can't all be 0."
+        },
+        "slots_enabled": {
+          "label": "Booking slots",
+          "help": "Time slots customers can book. At least one.",
+          "error": "Pick at least one slot."
+        },
+        "late_cancel_fee_paise": {
+          "label": "Late-cancel fee (₹)",
+          "help": "Charged when a customer cancels after the technician has set off.",
+          "error": "Enter ₹0 to ₹1,000, no more than the lowest inspection fee."
+        },
+        "warranty_days": {
+          "label": "Repair warranty (days)",
+          "help": "Days after a repair in which a re-visit is free.",
+          "error": "Enter a whole number from 0 to 365."
+        },
+        "support_phone": {
+          "label": "Support phone",
+          "help": "Shown on the website and in the apps. 10-digit mobile number; leave empty to hide.",
+          "error": "Enter a 10-digit Indian mobile number, or leave empty."
+        },
+        "support_whatsapp": {
+          "label": "WhatsApp number",
+          "help": "For the WhatsApp button. Empty = the support phone.",
+          "error": "Enter a 10-digit Indian mobile number, or leave empty."
+        },
+        "whatsapp_greeting": {
+          "label": "WhatsApp first message",
+          "help": "The message a chat from the website starts with.",
+          "error": "Write both, up to 200 characters each."
+        },
+        "commission_percent": {
+          "label": "Commission (%)",
+          "help": "GharCare's share of partner earnings (used from Phase 7).",
+          "error": "Enter a number from 0 to 100."
+        },
+        "partner_review_days": {
+          "label": "Partner review time (days)",
+          "help": "What the partner status screen says a review usually takes.",
+          "error": "Enter a whole number from 1 to 14."
+        },
+        "company_upi_id": {
+          "label": "GharCare UPI ID",
+          "help": "For \"UPI to GharCare\" when a technician collects payment. Empty = not offered.",
+          "error": "Enter a UPI ID like gharcare@okaxis, or leave empty."
+        }
+      },
+      "weights": {
+        "distance": "Distance",
+        "rating": "Rating",
+        "acceptance": "Acceptance",
+        "inHouse": "In-house head start"
+      },
+      "english": "English",
+      "hindi": "Hindi",
+      "save": "Save settings",
+      "saving": "Saving…",
+      "saved": "Settings saved.",
+      "noChanges": "Nothing changed.",
+      "checkFields": "Check the highlighted settings.",
+      "changed": "Someone changed these settings after you opened this page: {list}. Nothing was saved. Reload to see the latest values.",
+      "reload": "Reload"
     }
   },
   "offline": {
@@ -1280,7 +1385,8 @@
     "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support.",
     "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number.",
     "ALREADY_TECHNICIAN": "This number already has a technician account. Find them in the partners list.",
-    "OFFER_NO_LONGER_AVAILABLE": "This job is no longer available — it went to someone else or the time ran out."
+    "OFFER_NO_LONGER_AVAILABLE": "This job is no longer available — it went to someone else or the time ran out.",
+    "SETTINGS_CHANGED": "Someone changed these settings meanwhile. Reload to see the latest values."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

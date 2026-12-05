@@ -212,16 +212,37 @@
 
 ---
 
-### [ ] P4-T10 · Admin settings & unassigned alerts · `S`
+### [x] P4-T10 · Admin settings & unassigned alerts · `S`
 **Steps:**
-- `/admin/settings`: edit `app_settings` (offer timeout, dispatch radius, max attempts, score weights, slots, support phone, late-cancel fee) with validation.
-- Hostinger cron → `/api/cron/unassigned-alert`; the admin dashboard highlights those bookings (incl. `dispatch_exhausted`); manual assign still works and withdraws the active offer (done in P4-T07).
-- Hostinger cron → `/api/cron/dispatch-future` (daily 8 AM IST, 06 §4 "Future bookings"): unassigned future bookings get another try. Decide there how attempts reset and whether mechanics offered earlier may be asked again.
+- `/admin/settings`: edit `app_settings` (offer timeout, dispatch radius, max attempts, score weights, slots, support phone, late-cancel fee) with validation — every registry key, generated from the registry (08, 09 §7.7 v1); `saveSettings` with cross-field rules, per-key concurrency and before/after audit.
+- Hostinger cron → `/api/cron/unassigned-alert` (`alertUnassignedBookings`); the admin dashboard highlights those bookings (incl. `dispatch_exhausted`) with the reason and a link, refreshing every 15 s; manual assign still works and withdraws the active offer (done in P4-T07).
+- Hostinger cron → `/api/cron/dispatch-future` (daily 8 AM IST, 06 §4 "Future bookings"): unassigned future bookings get another try. Decided: a new cycle (`bookings.dispatch_cycle_at`, migration) — attempts back to 0, and mechanics asked in an earlier cycle may be asked again.
+- Tests: `test:db` (saveSettings rules / concurrency / audit, a new timeout on new offers, the alert job, the daily restart), e2e (settings page edit + error + saved; dashboard reason + link).
 
 **Done when:**
-- [ ] Changing the timeout affects new offers; manual assign withdraws an open offer
+- [x] Changing the timeout affects new offers; manual assign withdraws an open offer
 
 **Depends on:** P4-T07 · **Refs:** FR-D-09
+
+> **Done (2026-12-05):**
+> - **Specs:** 03 (`bookings.dispatch_cycle_at`; staff-only events `unassigned_alert` and `dispatch_restarted`; services `saveSettings`, `alertUnassignedBookings`, `restartFutureDispatch`; cron `unassigned-alert` every 5 min and `dispatch-future` daily at 02:30 UTC = 8:00 IST). 06 §4 (candidates are mechanics not yet asked in the current cycle; the daily restart). 08 `/admin` ("Needs attention" reasons, 15 s refresh) and `/admin/settings`. 09 §7.7 v1. Guide 07 cron list.
+> - **Migration** `0016_dispatch_cycle`: `bookings.dispatch_cycle_at` (nullable).
+> - **Settings page** `/admin/settings` (admin only):
+>   - One section per registry group (Dispatch, Bookings, Contact, Partners) and one field per key. Each key's kind comes from the registry (`group`, `input`), so a new key appears on its own. Money is entered in rupees, phone numbers are normalised, and the WhatsApp greeting has English and Hindi boxes.
+>   - Save sends only the changed keys, each with the value it was loaded with.
+>   - `saveSettings` (lib/services/settings.ts): admin only. An unknown key or bad value is refused with the keys, and each such field shows its error. Cross-field rules: the late-cancel fee is at most the cheapest active inspection fee; the distance + rating + acceptance weights are above 0. If someone changed a key after the form loaded → `SETTINGS_CHANGED`, nothing is saved, and the page offers "Reload". All keys in one transaction, one `setting.update` audit row per key with before / after; the `settings` cache tag expires.
+> - **Alerts:** `alertUnassignedBookings` (cron `/api/cron/unassigned-alert`, every 5 min). A pending booking waiting more than 10 min, or one dispatch gave up on (all attempts used, no open offer), gets one staff-only `unassigned_alert` event with the reason and minutes waited. Never twice for the same booking. Push / WhatsApp to staff: P6-T03.
+> - **Dashboard** "Needs attention" uses the same rule (`lib/bookings/attention.ts`). Each booking says why it waits and links to its page:
+>   - "No map pin — assign by hand" and "Nobody accepted — assign by hand" (red);
+>   - "Offering to a technician (attempt n of max)" and "No technician free nearby yet (attempt n of max)".
+>   - The page refreshes every 15 s while visible (`components/shared/auto-refresh.tsx`).
+> - **Daily restart** `restartFutureDispatch` (cron `/api/cron/dispatch-future`, 02:30 UTC). Pending bookings for today or later that dispatch gave up on start a new cycle: attempts back to 0, `dispatch_cycle_at` = now, event `dispatch_restarted`, and round 1 runs at once. Mechanics asked in an earlier cycle may be asked again. Past-dated bookings stay with staff. Safe to run twice.
+> - **Done when:** a new timeout reaching new offers is tested in DB 270 (set to 120 s → the next offer lasts 120 s). Manual assign withdrawing the open offer was built and tested in P4-T07 (250 "withdrawals").
+> - **Tests:**
+>   - Unit `lib/settings/form.test.ts` (5): form values ↔ setting values, changed keys only.
+>   - DB `270-settings-alerts` (5): saveSettings refusals and cross-field rules; concurrency + audit; the new timeout on the next offer; the alert job (reason, minutes, once); the daily restart (new cycle asks mechanic A again, past-dated untouched, idempotent).
+>   - E2E `admin-settings.spec.ts` (desktop, 2): a bad value is marked, a good one saved and still there after reload, a change made meanwhile caught with Reload; the dashboard reason + link + staff timeline entry, and both cron routes refuse requests without the secret.
+> - **Owner:** run `pnpm db:migrate` on staging / prod (0013–0016). Add Hostinger cron jobs `unassigned-alert` (every 5 min) and `dispatch-future` (daily 02:30 UTC), with the same `CRON_SECRET` header as the others.
 
 ---
 

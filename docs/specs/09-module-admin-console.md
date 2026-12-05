@@ -406,6 +406,7 @@ Every visible part of the public site and apps, and where staff change it. Anyth
 - One file, `lib/settings/registry.ts`, maps every setting key to `{ zod schema, default, group, label (en/hi), help text, input type, permission }`. Input types: `text | textarea | email | phone | money | int | boolean | lines | image | select | colorPreset | json`.
 - Keys are namespaced: `site.*`, `contact.*`, `business.*`, `grievance.*`, `booking.*`, `dispatch.*`, `fees.*`, `warranty.*`, `payment.*`, `notify.*`, `seo.*`, `tracking.*`, `theme.*`, `flags.*`.
 - The admin **Settings** screen is generated from the registry (tabs = groups). Adding a setting takes ~2 lines of code and needs no new UI.
+- **v1 (P4-T10):** the `app_settings` keys of `lib/settings/registry.ts` gain `group` and `input` (`int | number | money | boolean | phone | text | slots | weights | localizedText`); labels and hints live in `messages/*.json` (`admin.settings.keys.<key>`), like every UI string. One page with a section per group (no tabs while there are four). Concurrency is per key: the form sends each changed key's loaded value, and the save is refused if any of them changed since (`SETTINGS_CHANGED`). Only admins (`settings.edit` comes with staff roles, AC-T01).
 - **Write path:**
   - The server validates each key against its schema and rejects unknown keys.
   - Cross-field rules run on the merged result (e.g. late-cancel fee ≤ smallest inspection fee; GSTIN state code matches the business state).

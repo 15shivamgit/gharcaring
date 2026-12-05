@@ -1,23 +1,26 @@
 import "server-only";
-import { and, asc, count, desc, eq, lt } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingEvents, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { todayIST } from "@/lib/utils/dates";
+import { attentionReason, hasOpenOffer, needsStaff } from "@/lib/bookings/attention";
+import { getSetting } from "./settings";
 
 /*
  * Admin dashboard v1 (P2-T09, 09-module-admin-console §4). Staff only.
  *
  *   KPIs        — bookings scheduled for today (IST): total, pending, in progress, completed,
  *                 cancelled. Revenue arrives with payments (Phase 7).
- *   Attention   — pending bookings (any date) created more than 10 minutes ago: the total, and
- *                 the 20 oldest; and partner applications waiting for review (P3-T05).
+ *   Attention   — bookings that need staff (lib/bookings/attention.ts: pending for more than
+ *                 10 minutes, or dispatch gave up): the total, and the 20 oldest with the reason
+ *                 (P4-T10); and partner applications waiting for review (P3-T05).
  *   Activity    — the latest booking events across all bookings (internal ones included).
  */
 
-export const STALE_PENDING_MINUTES = 10;
+export { STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
 const LIST_LIMIT = 20;
 
 const IN_PROGRESS: readonly BookingStatus[] = ["assigned", "on_the_way", "arrived", "inspecting", "estimate_sent", "in_repair"];
@@ -28,9 +31,8 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
   if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const today = todayIST(now);
-  const staleBefore = new Date(now.getTime() - STALE_PENDING_MINUTES * 60_000);
-
-  const stale = and(eq(bookings.status, "pending"), lt(bookings.createdAt, staleBefore));
+  const maxAttempts = await getSetting("max_dispatch_attempts");
+  const stale = needsStaff(now, maxAttempts);
   const [byStatus, [staleCount], stalePending, recentEvents, [applications]] = await Promise.all([
     db
       .select({ status: bookings.status, n: count() })
@@ -46,6 +48,9 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
         scheduledDate: bookings.scheduledDate,
         timeSlot: bookings.timeSlot,
         createdAt: bookings.createdAt,
+        lat: bookings.lat,
+        dispatchAttempts: bookings.dispatchAttempts,
+        hasOpenOffer: hasOpenOffer(),
         customerName: profiles.fullName,
         category: { nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi },
       })
@@ -85,7 +90,8 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
   return {
     today,
     kpis,
-    stalePending,
+    stalePending: stalePending.map(({ lat, hasOpenOffer: open, ...b }) => ({ ...b, reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: open }, maxAttempts) })),
+    maxAttempts,
     stalePendingCount: Number(staleCount?.n ?? 0),
     recentEvents,
     partnerApplications: Number(applications?.n ?? 0),

@@ -84,7 +84,7 @@ Customer- and partner-side additions:
 - Partner first-launch language picker (FR-M-17)
 | Route | Screen |
 |---|---|
-| `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity |
+| `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity. **Needs attention** (P4-T10): pending bookings created more than 10 min ago or that dispatch gave up on, oldest first. Each links to the booking and says why — "Nobody accepted — assign by hand" (dispatch gave up), "No map pin — assign by hand", "Offering to a technician (attempt n of max)" or "No technician free nearby yet (attempt n of max)". The page refreshes itself every 15 s while visible (03 §5 `admin:ops`) |
 | `/admin/bookings` | Table with filters, search, status chips, quick assign |
 | `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
 | `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed. A type filter All / Partners / In-house (`?type=partner|in_house`, kept across tabs and search) and an "In-house" chip on in-house rows; header buttons "Onboard partner" and "Add in-house technician" (P3-T15) |
@@ -97,7 +97,7 @@ Customer- and partner-side additions:
 | `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s |
 | `/admin/services` | CRUD service categories |
 | `/admin/areas` | Service areas (map circle editor, Phase 4) |
-| `/admin/settings` | `app_settings` form |
+| `/admin/settings` | `app_settings` form (P4-T10), generated from the registry (09 §7.7): sections Dispatch (offer timeout, radius, max attempts, in-house first, score weights), Bookings & fees (slots, late-cancel fee, warranty days), Contact (support phone, WhatsApp number, WhatsApp greeting en/hi), Partners & payments (commission %, review days, GharCare UPI ID). Each field has a hint and a field-level error. Save sends only the changed keys with the values they were loaded with: if someone else changed one of them meanwhile, nothing is saved and the form lists those settings with a Reload button. Saved → "Settings saved". Money is typed in rupees, stored in paise |
 | `/admin/payouts` | Phase 7 |
 | `/admin/complaints` | Phase 8 |
 

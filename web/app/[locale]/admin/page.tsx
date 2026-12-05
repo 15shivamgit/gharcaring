@@ -9,6 +9,7 @@ import type { BookingStatus } from "@/lib/db/schema/enums";
 import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
+import { AutoRefresh } from "@/components/shared/auto-refresh";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -32,12 +33,15 @@ function Tile({ label, value, Icon, tone, testId, note }: { label: string; value
   );
 }
 
-/** Admin dashboard v1 (P2-T09, 09-module-admin-console §4): today's KPIs, stale pending bookings, recent activity. */
+/**
+ * Admin dashboard v1 (P2-T09, 09-module-admin-console §4): today's KPIs, bookings that need staff
+ * (with the reason and a link, P4-T10), recent activity. Refreshes itself every 15 s while visible.
+ */
 export default async function AdminDashboardPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("admin", locale);
   const now = new Date();
-  const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications } = await getAdminDashboard(session.actor, { now });
+  const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = await getAdminDashboard(session.actor, { now });
   const d = t.admin.dash;
 
   const eventLabel = (e: (typeof recentEvents)[number]) => {
@@ -48,6 +52,8 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {/* 03 §5 admin:ops — polling instead of WebSockets. */}
+      <AutoRefresh everyMs={15_000} />
       <div>
         <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
         <p className="text-sm text-ink-muted">{fmt(d.todayLabel, { date: formatDayIST(today, locale) })}</p>
@@ -100,19 +106,31 @@ export default async function AdminDashboardPage() {
           ) : (
             <ul className="divide-y divide-border" data-testid="stale-pending">
               {stalePending.map((b) => (
-                <li key={b.id} className="flex items-start justify-between gap-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-semibold tabular-nums">{b.code}</p>
-                    <p className="truncate text-ink-muted">
-                      {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city}
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      {formatDayIST(b.scheduledDate, locale)} · {t.slots[b.timeSlot]}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                    {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime(), d) })}
-                  </span>
+                <li key={b.id}>
+                  <Link
+                    href={`/${locale}/admin/bookings/${b.id}`}
+                    className="-mx-2 flex items-start justify-between gap-3 rounded-[var(--radius-md)] px-2 py-2 text-sm hover:bg-navy-50"
+                    data-testid="stale-booking"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-semibold text-navy-700 tabular-nums">{b.code}</p>
+                      <p className="truncate text-ink-muted">
+                        {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city}
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        {formatDayIST(b.scheduledDate, locale)} · {t.slots[b.timeSlot]}
+                      </p>
+                      <p
+                        data-testid="stale-reason"
+                        className={cn("text-xs font-semibold", b.reason === "no_pin" || b.reason === "exhausted" ? "text-red-600" : "text-ink-muted")}
+                      >
+                        {fmt(d.reasons[b.reason], { n: b.dispatchAttempts, max: maxAttempts })}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                      {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime(), d) })}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

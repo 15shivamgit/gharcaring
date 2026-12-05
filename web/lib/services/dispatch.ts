@@ -10,6 +10,7 @@ import { rankCandidates, type ScoreWeights } from "@/lib/bookings/dispatch-score
 import { getAllSettings } from "@/lib/data/settings";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
+import { todayIST } from "@/lib/utils/dates";
 import { STALE_ONLINE_MS } from "./locations";
 
 /*
@@ -20,7 +21,8 @@ import { STALE_ONLINE_MS } from "./locations";
  *
  * Rounds run: right after a booking is created (`dispatchAfterCommit`), after a reject (same
  * transaction), from the booking status poll (`advanceDispatchIfDue`), the partner offer poll
- * (`advanceOwnOverdueOffers`, P4-T08) and from the cron sweep (`runDispatchSweep`). Bookings without a pin are never auto-dispatched.
+ * (`advanceOwnOverdueOffers`, P4-T08) and from the cron sweep (`runDispatchSweep`). Once a day
+ * `restartFutureDispatch` gives bookings that ran out of attempts a new cycle (P4-T10). Bookings without a pin are never auto-dispatched.
  */
 
 /** A round that found nobody tries again after this. */
@@ -127,7 +129,14 @@ export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: Dispatc
           db
             .select({ one: sql`1` })
             .from(bookingOffers)
-            .where(and(eq(bookingOffers.mechanicId, mechanics.id), eq(bookingOffers.bookingId, booking.id))),
+            .where(
+              and(
+                eq(bookingOffers.mechanicId, mechanics.id),
+                eq(bookingOffers.bookingId, booking.id),
+                // Only this cycle's offers count (P4-T10): the daily restart may ask earlier mechanics again.
+                booking.dispatchCycleAt ? gte(bookingOffers.offeredAt, booking.dispatchCycleAt) : undefined,
+              ),
+            ),
         ),
         notExists(
           db
@@ -403,4 +412,55 @@ export async function advanceOwnOverdueOffers(actor: Actor, { now = new Date() }
     if (result.outcome !== "waiting" && result.outcome !== "skipped") advanced++;
   }
   return advanced;
+}
+
+/**
+ * Cron `/api/cron/dispatch-future` (daily, 8 AM IST; 06 §4 "Daily restart", P4-T10): pending
+ * bookings with a pin, scheduled today or later, that dispatch gave up on start a new cycle —
+ * attempts back to 0, `dispatch_cycle_at` = now (so mechanics asked before may be asked again),
+ * event `dispatch_restarted` — and get a round at once. Safe to run twice: a restarted booking
+ * is below the limit again. Up to 100 bookings or 60 s a run.
+ */
+export async function restartFutureDispatch({ now = new Date() }: { now?: Date } = {}): Promise<{ restarted: number }> {
+  const db = requireDb();
+  const cfg = await dispatchConfig();
+  const today = todayIST(now);
+  const stalled = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.status, "pending"),
+        isNotNull(bookings.lat),
+        gte(bookings.scheduledDate, today),
+        gte(bookings.dispatchAttempts, cfg.maxAttempts),
+        notExists(db.select({ one: sql`1` }).from(bookingOffers).where(eq(bookingOffers.openBookingId, bookings.id))),
+      ),
+    )
+    .orderBy(bookings.scheduledDate, bookings.createdAt)
+    .limit(SWEEP_LIMIT);
+
+  const started = Date.now();
+  let restarted = 0;
+  for (const { id } of stalled) {
+    if (Date.now() - started > SWEEP_BUDGET_MS) break;
+    try {
+      const done = await withTxRetry(() =>
+        db.transaction(async (tx) => {
+          const booking = await lockBooking(tx, id);
+          if (!booking || booking.status !== "pending" || booking.lat === null || booking.scheduledDate < today) return false;
+          if (booking.dispatchAttempts < cfg.maxAttempts || (await lockOpenOffer(tx, id))) return false;
+          const fresh = { ...booking, dispatchAttempts: 0, dispatchCycleAt: now, dispatchRetryAt: now };
+          await tx.update(bookings).set({ dispatchAttempts: 0, dispatchCycleAt: now, dispatchRetryAt: now }).where(eq(bookings.id, id));
+          await event(tx, id, "dispatch_restarted", { reason: "daily" });
+          await round(tx, fresh, cfg, now, false);
+          return true;
+        }),
+      );
+      if (done) restarted++;
+    } catch (error) {
+      console.error("[dispatch] daily restart failed", id, error instanceof Error ? error.message : error);
+    }
+  }
+  return { restarted };
 }

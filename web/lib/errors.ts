@@ -44,6 +44,8 @@ export const errorCodes = [
   "PAYMENT_MISMATCH",
   // Dispatch (P4-T07)
   "OFFER_NO_LONGER_AVAILABLE",
+  // Admin settings (P4-T10)
+  "SETTINGS_CHANGED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

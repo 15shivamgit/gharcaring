@@ -34,8 +34,14 @@ export async function getAllSettings(): Promise<Settings> {
   return out as Settings;
 }
 
+/** The values the admin Settings page starts from (P4-T10): every key, stored or default. */
+export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
+  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  return getAllSettings();
+}
+
 /**
- * Writes one setting (admin). Callers in a Server Action must also expire the public settings
+ * Writes one setting (admin; scripts and tests — the Settings page uses `saveSettings`). Callers in a Server Action must also expire the public settings
  * cache: updateTag(SETTINGS_TAG) from lib/settings/cached.ts (AC-T07's Settings page will).
  */
 export async function setSetting(actor: Actor, key: string, value: unknown): Promise<void> {

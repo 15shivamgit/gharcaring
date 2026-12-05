@@ -38,7 +38,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
     { href: `${base}/services`, label: t.admin.services, Icon: Package, ready: true },
     { href: `${base}/stores`, label: t.admin.stores, Icon: Store, ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, ready: false },
-    { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, ready: false },
+    { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, ready: true },
   ];
 
   const nav = (

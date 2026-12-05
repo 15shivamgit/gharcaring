@@ -51,6 +51,8 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "otp_failed",
   "flagged",
   "dispatch_exhausted",
+  "unassigned_alert",
+  "dispatch_restarted",
 ];
 
 /** The start OTP goes to the customer once a technician is assigned, until it is used (06 §5). */
