@@ -1,0 +1,81 @@
+"use client";
+
+import { useId, useRef, useState, useTransition } from "react";
+import type { Messages } from "@/lib/i18n/messages";
+import { setOnlineAction } from "@/lib/actions/partner-app";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { FormMessage } from "@/components/auth/form-message";
+import { cn } from "@/lib/utils/cn";
+
+/**
+ * The big Online/Offline switch on partner home (P3-T06, FR-M-06). Optimistic: it flips at once
+ * and flips back if saving fails (guides/04 §21). Taps while a save is in flight are ignored,
+ * so answers can't arrive out of order.
+ */
+export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages["partner"]["home"]; te: Messages["errors"] }) {
+  const hydrated = useHydrated();
+  const hintId = useId();
+  const [isOnline, setIsOnline] = useState(initial);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const busy = useRef(false);
+
+  function toggle() {
+    if (busy.current) return;
+    busy.current = true;
+    const next = !isOnline;
+    setIsOnline(next);
+    setProblem(null);
+    startSaving(async () => {
+      try {
+        const result = await setOnlineAction(next);
+        if (result.ok) return setIsOnline(result.isOnline);
+        setIsOnline(!next);
+        setProblem(result.code === "MECHANIC_NOT_APPROVED" ? t.notApproved : result.code in te ? te[result.code as keyof typeof te] : te.generic);
+      } catch {
+        setIsOnline(!next);
+        setProblem(navigator.onLine ? te.generic : te.network);
+      } finally {
+        busy.current = false;
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isOnline}
+        aria-label={t.switchLabel}
+        aria-describedby={hintId}
+        aria-busy={saving}
+        disabled={!hydrated}
+        onClick={toggle}
+        data-testid="online-toggle"
+        className={cn(
+          "flex w-full items-center gap-4 rounded-[var(--radius-lg)] border-2 p-5 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-navy-700",
+          isOnline ? "border-green-700 bg-green-700 text-white" : "border-border bg-surface text-ink",
+        )}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-xl font-bold" data-testid="online-state">
+            {isOnline ? t.onlineTitle : t.offlineTitle}
+          </span>
+          <span id={hintId} className={cn("block text-sm", isOnline ? "text-white" : "text-ink-muted")}>
+            {isOnline ? t.onlineHint : t.offlineHint}
+          </span>
+        </span>
+        <span aria-hidden="true" className={cn("relative h-9 w-16 shrink-0 rounded-full transition-colors", isOnline ? "bg-white/30" : "bg-navy-100")}>
+          <span
+            className={cn(
+              "absolute top-1 left-1 size-7 rounded-full shadow transition-transform",
+              isOnline ? "translate-x-7 bg-white" : "translate-x-0 bg-ink-subtle",
+            )}
+          />
+        </span>
+      </button>
+      {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+    </div>
+  );
+}

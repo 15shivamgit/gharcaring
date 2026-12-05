@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, like, lt, lte, ne, notInArray, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { requireDb } from "@/lib/db/client";
 import {
@@ -17,6 +17,8 @@ import type { BookingSource, BookingStatus, TimeSlot } from "@/lib/db/schema/enu
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { startOfDayIST } from "@/lib/bookings/slots";
+import { todayIST } from "@/lib/utils/dates";
 import { getMechanicPublic } from "./mechanics";
 
 /*
@@ -238,6 +240,101 @@ export async function listAssignedBookings(actor: Actor, { limit = 50 }: { limit
     .where(eq(bookings.mechanicId, actor.userId))
     .orderBy(desc(bookings.scheduledDate), desc(bookings.createdAt))
     .limit(Math.min(Math.max(limit, 1), 200));
+}
+
+// Partner home and My jobs (P3-T06, 08-screens §1.4).
+
+/** Assigned and not finished yet. */
+const OPEN_JOB: readonly BookingStatus[] = ["assigned", "on_the_way", "arrived", "inspecting", "estimate_sent", "in_repair"];
+
+const jobColumns = { ...listColumns, addressSnapshot: bookings.addressSnapshot, completedAt: bookings.completedAt };
+
+function requireMechanicRole(actor: Actor) {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+}
+
+/** "Today" for the partner: scheduled today (any status) or still open from an earlier day. */
+function todayJobs(mechanicId: string, today: string): SQL {
+  return and(
+    eq(bookings.mechanicId, mechanicId),
+    or(eq(bookings.scheduledDate, today), and(lt(bookings.scheduledDate, today), inArray(bookings.status, OPEN_JOB))),
+  )!;
+}
+
+function upcomingJobs(mechanicId: string, today: string): SQL {
+  return and(eq(bookings.mechanicId, mechanicId), gt(bookings.scheduledDate, today), inArray(bookings.status, OPEN_JOB))!;
+}
+
+function completedJobs(mechanicId: string): SQL {
+  return and(eq(bookings.mechanicId, mechanicId), eq(bookings.status, "completed"))!;
+}
+
+export const PARTNER_JOB_TABS = ["today", "upcoming", "completed"] as const;
+export type PartnerJobTab = (typeof PARTNER_JOB_TABS)[number];
+const COMPLETED_SHOWN = 50;
+
+/**
+ * My jobs: one tab's list plus the count of every tab. Today and Upcoming go by date and slot;
+ * Completed is newest first (the latest 50).
+ */
+export async function listPartnerJobs(actor: Actor, tab: PartnerJobTab, { now = new Date() }: { now?: Date } = {}) {
+  requireMechanicRole(actor);
+  const today = todayIST(now);
+  const where = { today: todayJobs(actor.userId, today), upcoming: upcomingJobs(actor.userId, today), completed: completedJobs(actor.userId) };
+  const db = requireDb();
+  const countOf = (condition: SQL) => db.select({ n: count() }).from(bookings).where(condition);
+  const list = db.select(jobColumns).from(bookings).innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId)).where(where[tab]);
+  const [items, [t], [u], [c]] = await Promise.all([
+    tab === "completed"
+      ? list.orderBy(desc(bookings.completedAt), desc(bookings.id)).limit(COMPLETED_SHOWN)
+      : list.orderBy(asc(bookings.scheduledDate), asc(bookings.timeSlot), asc(bookings.id)).limit(200),
+    countOf(where.today),
+    countOf(where.upcoming),
+    countOf(where.completed),
+  ]);
+  return { items, today, counts: { today: Number(t?.n ?? 0), upcoming: Number(u?.n ?? 0), completed: Number(c?.n ?? 0) } };
+}
+
+export type PartnerJob = Awaited<ReturnType<typeof listPartnerJobs>>["items"][number];
+
+/**
+ * Partner home: today's numbers and the next job. Jobs today = scheduled today and not
+ * cancelled. Collected today = total due of the jobs they completed today (IST) — the cash they
+ * took, because `completeJob` accepts exactly the total due. The next job is one already in
+ * progress, else the earliest open job by date and slot.
+ */
+export async function getPartnerHome(actor: Actor, { now = new Date() }: { now?: Date } = {}) {
+  requireMechanicRole(actor);
+  const today = todayIST(now);
+  const dayStart = startOfDayIST(now);
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60_000);
+  const me = eq(bookings.mechanicId, actor.userId);
+  const db = requireDb();
+  const [[mechanic], [scheduled], [done], [next]] = await Promise.all([
+    db.select({ isOnline: mechanics.isOnline }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1),
+    db
+      .select({ n: count() })
+      .from(bookings)
+      .where(and(me, eq(bookings.scheduledDate, today), ne(bookings.status, "cancelled"))),
+    db
+      .select({ n: count(), paise: sql<string>`COALESCE(SUM(${bookings.totalDuePaise}), 0)` })
+      .from(bookings)
+      .where(and(me, eq(bookings.status, "completed"), gte(bookings.completedAt, dayStart), lt(bookings.completedAt, dayEnd))),
+    db
+      .select(jobColumns)
+      .from(bookings)
+      .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+      .where(and(me, inArray(bookings.status, OPEN_JOB)))
+      .orderBy(sql`${bookings.status} = 'assigned'`, asc(bookings.scheduledDate), asc(bookings.timeSlot), asc(bookings.id))
+      .limit(1),
+  ]);
+  if (!mechanic) throw new AppError("NOT_FOUND");
+  return {
+    isOnline: mechanic.isOnline,
+    today,
+    summary: { jobsToday: Number(scheduled?.n ?? 0), doneToday: Number(done?.n ?? 0), collectedTodayPaise: Number(done?.paise ?? 0) },
+    nextJob: next ?? null,
+  };
 }
 
 /** The assigned mechanic's view: address + job details + the customer's name. Never the OTP. */

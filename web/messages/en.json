@@ -117,9 +117,42 @@
   },
   "partner": {
     "homeTitle": "Partner home",
-    "homeBody": "Registration and jobs open in an upcoming update.",
+    "home": {
+      "greeting": "Namaste, {name}",
+      "switchLabel": "Online",
+      "onlineTitle": "You're online",
+      "onlineHint": "New job requests can reach you. Go offline when you stop working.",
+      "offlineTitle": "You're offline",
+      "offlineHint": "Tap to go online and get new job requests.",
+      "notApproved": "Your partner account isn't active, so you can't go online.",
+      "todayTitle": "Today",
+      "jobsToday": "Jobs",
+      "doneToday": "Done",
+      "collectedToday": "Collected",
+      "nextJobTitle": "Next job",
+      "currentJobTitle": "Current job",
+      "noNextJob": "No jobs lined up right now.",
+      "noNextJobHint": "Keep the switch on to get new job requests.",
+      "allJobs": "See all jobs"
+    },
     "jobsTitle": "My jobs",
-    "jobsEmpty": "Your jobs will appear here.",
+    "jobs": {
+      "tabsLabel": "Job lists",
+      "tabs": {
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "completed": "Completed"
+      },
+      "empty": {
+        "today": "No jobs for today.",
+        "upcoming": "No upcoming jobs.",
+        "completed": "No completed jobs yet."
+      },
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "collected": "Collected {amount}",
+      "latestShown": "Showing your latest {n} completed jobs."
+    },
     "earningsTitle": "Earnings",
     "earningsEmpty": "Your earnings will appear here.",
     "profileTitle": "Profile",

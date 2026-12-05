@@ -246,6 +246,27 @@ export async function submitMechanicApplication(actor: Actor): Promise<void> {
   );
 }
 
+// ── The working partner ──────────────────────────────────────────────────────
+
+/**
+ * The Online/Offline switch (P3-T06, FR-M-06). Only an approved partner can go online; going
+ * offline is always allowed. Returns the saved value.
+ */
+export async function setOnline(actor: Actor, isOnline: unknown): Promise<boolean> {
+  requireMechanic(actor);
+  if (typeof isOnline !== "boolean") throw new AppError("VALIDATION", "isOnline must be a boolean");
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const locked = await lockMechanic(tx, actor.userId);
+      if (!locked) throw new AppError("NOT_FOUND");
+      if (isOnline && locked.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED", `status ${locked.status}`);
+      await tx.update(mechanics).set({ isOnline }).where(eq(mechanics.id, actor.userId));
+      return isOnline;
+    }),
+  );
+}
+
 // ── Staff ─────────────────────────────────────────────────────────────────────
 
 /** Approve, or reject with a reason (and optionally which documents must be uploaded again). */

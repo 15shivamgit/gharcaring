@@ -188,16 +188,41 @@
 
 ---
 
-### [ ] P3-T06 · Partner home: online toggle & jobs list · `M`
+### [x] P3-T06 · Partner home: online toggle & jobs list · `M`
 **Steps:**
 - Service `setOnline(session, bool)` (approved only).
 - `/partner`: big Online/Offline switch (optimistic), today's summary (jobs, collected amount), next job card.
 - `/partner/jobs`: Today / Upcoming / Completed lists.
 
 **Done when:**
-- [ ] The toggle persists; non-approved mechanics can't go online (tested)
+- [x] The toggle persists; non-approved mechanics can't go online (tested)
 
 **Depends on:** P3-T04 · **Refs:** FR-M-06, FR-M-08
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 03-data-model `setOnline`: going online needs `approved` (otherwise `MECHANIC_NOT_APPROVED`); going offline is always allowed.
+>   - 08-screens §1.4: what home's numbers mean, which job is "next", and what each jobs tab holds.
+> - **Service:** `setOnline(actor, isOnline)` in `lib/services/mechanics.ts` locks the row and checks the status in the same transaction. Action: `setOnlineAction` (`lib/actions/partner-app.ts`).
+> - **`/partner`:**
+>   - A big Online/Offline switch (`role="switch"`). It is optimistic: it flips at once and flips back with a message if saving fails. Taps while a save is in flight are ignored. It is disabled until hydrated.
+>   - Today: jobs today (not cancelled), done today, and collected today.
+>   - The next job: a job in progress first, otherwise the earliest open job.
+> - **`/partner/jobs`:**
+>   - Tabs with counts; they are links (`?tab=`).
+>   - Today: jobs scheduled today, plus unfinished jobs from earlier days.
+>   - Upcoming: unfinished jobs after today.
+>   - Completed: newest first, the latest 50.
+>   - Each card shows the service, day + slot, area, status, and the amount once completed.
+> - **Data:** `getPartnerHome` and `listPartnerJobs` in `lib/data/bookings.ts`. They are for mechanics only and return only the mechanic's own jobs.
+> - **Tests:**
+>   - `tests/db/170-partner-home.test.ts`: the switch persists, and draft, pending, rejected and suspended partners can't go online but can go offline. Also the tab split, order and counts, collected today, the next-job priority, and mechanic-only access.
+>   - `tests/e2e/partner-home.spec.ts`: the switch survives a reload and is saved in the DB; Hindi; one job followed through Today → Completed (home numbers) → Upcoming.
+>   - Lesson: with `cacheComponents`, Next keeps visited pages mounted but hidden, so the e2e looks at visible elements only.
+> - **Not in this task:**
+>   - Opening a job (the cards link once the job detail exists, P3-T08).
+>   - Incoming offers and location while online (Phase 4).
+>   - Going offline automatically after a while.
 
 ---
 

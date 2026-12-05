@@ -117,9 +117,42 @@
   },
   "partner": {
     "homeTitle": "पार्टनर होम",
-    "homeBody": "रजिस्ट्रेशन और जॉब्स आने वाले अपडेट में शुरू होंगे।",
+    "home": {
+      "greeting": "नमस्ते, {name}",
+      "switchLabel": "ऑनलाइन",
+      "onlineTitle": "आप ऑनलाइन हैं",
+      "onlineHint": "नए काम की रिक्वेस्ट आप तक पहुँच सकती हैं। काम बंद करें तो ऑफ़लाइन हो जाएँ।",
+      "offlineTitle": "आप ऑफ़लाइन हैं",
+      "offlineHint": "ऑनलाइन होने के लिए टैप करें और नए काम पाएँ।",
+      "notApproved": "आपका पार्टनर अकाउंट चालू नहीं है, इसलिए आप ऑनलाइन नहीं हो सकते।",
+      "todayTitle": "आज",
+      "jobsToday": "काम",
+      "doneToday": "पूरे",
+      "collectedToday": "मिले पैसे",
+      "nextJobTitle": "अगला काम",
+      "currentJobTitle": "अभी का काम",
+      "noNextJob": "अभी कोई काम तय नहीं है।",
+      "noNextJobHint": "नए काम पाने के लिए स्विच चालू रखें।",
+      "allJobs": "सभी काम देखें"
+    },
     "jobsTitle": "मेरे जॉब्स",
-    "jobsEmpty": "आपके जॉब्स यहाँ दिखेंगे।",
+    "jobs": {
+      "tabsLabel": "काम की सूची",
+      "tabs": {
+        "today": "आज",
+        "upcoming": "आने वाले",
+        "completed": "पूरे हुए"
+      },
+      "empty": {
+        "today": "आज कोई काम नहीं।",
+        "upcoming": "आगे कोई काम नहीं।",
+        "completed": "अभी कोई काम पूरा नहीं हुआ।"
+      },
+      "today": "आज",
+      "tomorrow": "कल",
+      "collected": "मिले {amount}",
+      "latestShown": "आपके आख़िरी {n} पूरे काम दिख रहे हैं।"
+    },
     "earningsTitle": "कमाई",
     "earningsEmpty": "आपकी कमाई यहाँ दिखेगी।",
     "profileTitle": "प्रोफ़ाइल",
