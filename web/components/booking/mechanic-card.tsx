@@ -28,7 +28,7 @@ export function MechanicCard({
 }) {
   if (!mechanic) {
     return (
-      <p className="flex items-center gap-2 rounded-[var(--radius-md)] bg-navy-50 p-3 text-sm text-navy-700" data-testid="mechanic-finding">
+      <p className="flex items-center gap-2 rounded-md bg-navy-50 p-3 text-sm text-navy-700" data-testid="mechanic-finding">
         <Search aria-hidden="true" className="size-4 shrink-0" />
         {findingLabel}
       </p>
@@ -37,7 +37,7 @@ export function MechanicCard({
   const name = mechanic.fullName ?? "—";
   const skills = mechanic.skills.map((s) => (locale === "hi" ? s.nameHi : s.nameEn)).join(", ");
   return (
-    <section aria-label={t.mechanicTitle} className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid="mechanic-card">
+    <section aria-label={t.mechanicTitle} className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="mechanic-card">
       <div className="flex items-center gap-3">
         {mechanic.avatarFileId ? (
           // Avatars are public files behind our own route; next/image would add nothing here.

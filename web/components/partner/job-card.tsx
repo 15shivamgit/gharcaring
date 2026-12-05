@@ -20,7 +20,7 @@ export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: str
     <Link
       href={`/${locale}/partner/jobs/${job.id}`}
       data-testid="job-card"
-      className="flex items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors hover:border-navy-100 hover:bg-navy-50"
+      className="flex items-start gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 transition-colors hover:border-navy-100 hover:bg-navy-50"
     >
       <ServiceIcon icon={job.category.icon} className="size-11 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">

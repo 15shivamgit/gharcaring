@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function Tile({ label, value, Icon, tone, testId, note }: { label: string; value: string; Icon: LucideIcon; tone: string; testId: string; note?: string }) {
   return (
-    <div className="space-y-1 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid={testId}>
+    <div className="space-y-1 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-ink-muted">{label}</span>
         <span className={cn("grid size-8 place-items-center rounded-full", tone)}>
@@ -72,7 +72,7 @@ export default async function AdminDashboardPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="attention-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
           <div>
             <h2 id="attention-title" className="flex items-center gap-2 font-semibold">
               <AlertTriangle aria-hidden="true" className="size-4 text-amber-800" />
@@ -88,7 +88,7 @@ export default async function AdminDashboardPage() {
           {partnerApplications > 0 ? (
             <Link
               href={`/${locale}/admin/partners`}
-              className="flex items-center gap-3 rounded-[var(--radius-md)] bg-amber-100 p-3 text-sm font-semibold text-amber-800 hover:brightness-95"
+              className="flex items-center gap-3 rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800 hover:brightness-95"
               data-testid="attention-applications"
             >
               <UserPlus aria-hidden="true" className="size-5 shrink-0" />
@@ -109,7 +109,7 @@ export default async function AdminDashboardPage() {
                 <li key={b.id}>
                   <Link
                     href={`/${locale}/admin/bookings/${b.id}`}
-                    className="-mx-2 flex items-start justify-between gap-3 rounded-[var(--radius-md)] px-2 py-2 text-sm hover:bg-navy-50"
+                    className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-navy-50"
                     data-testid="stale-booking"
                   >
                     <div className="min-w-0 space-y-0.5">
@@ -137,7 +137,7 @@ export default async function AdminDashboardPage() {
           )}
         </section>
 
-        <section aria-labelledby="activity-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <section aria-labelledby="activity-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
           <h2 id="activity-title" className="flex items-center gap-2 font-semibold">
             <Activity aria-hidden="true" className="size-4 text-navy-700" />
             {d.activityTitle}

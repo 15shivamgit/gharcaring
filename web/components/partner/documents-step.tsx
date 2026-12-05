@@ -174,14 +174,14 @@ export function DocumentsStep({
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.idKindTitle}</legend>
         <p className="text-sm text-ink-muted">{t.idKindHelp}</p>
-        <div className={cn("grid grid-cols-2 gap-3", tried && missing.includes("idKind") && "rounded-[12px] outline-2 outline-offset-4 outline-red-600")}>
+        <div className={cn("grid grid-cols-2 gap-3", tried && missing.includes("idKind") && "rounded-md outline-2 outline-offset-4 outline-red-600")}>
           {idKinds.map((kind) => {
             const on = idKind === kind;
             return (
               <label
                 key={kind}
                 className={cn(
-                  "flex min-h-20 cursor-pointer items-start gap-3 rounded-[var(--radius-lg)] border-2 p-3",
+                  "flex min-h-20 cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-3",
                   on ? "border-navy-700 bg-navy-50" : "border-border bg-surface hover:border-navy-700",
                 )}
               >
@@ -196,7 +196,7 @@ export function DocumentsStep({
         </div>
 
         {askKind ? (
-          <div ref={askRef} role="group" aria-labelledby={`${id}-ask`} className="space-y-3 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4">
+          <div ref={askRef} role="group" aria-labelledby={`${id}-ask`} className="space-y-3 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4">
             <p id={`${id}-ask`} className="font-semibold text-amber-800">
               {fmt(t.switchIdTitle, { kind: t.idKinds[askKind] })} {t.switchIdBody}
             </p>
@@ -220,11 +220,11 @@ export function DocumentsStep({
 
       {idKind === "masked_aadhaar" ? (
         <div className="space-y-3">
-          <p className="flex gap-2 rounded-[12px] border-2 border-amber-800 bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="aadhaar-warning">
+          <p className="flex gap-2 rounded-md border-2 border-amber-800 bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="aadhaar-warning">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             {t.aadhaarWarning}
           </p>
-          <details className="rounded-[12px] border-2 border-border bg-surface p-3">
+          <details className="rounded-md border-2 border-border bg-surface p-3">
             <summary className="min-h-8 cursor-pointer font-semibold text-navy-700">{t.maskedHelpTitle}</summary>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
               <li>{t.maskedHelp1}</li>
@@ -249,7 +249,7 @@ export function DocumentsStep({
           {required.includes("id_back") ? <DocumentSlot {...slotProps("id_back")} title={fmt(t.docBack, { kind: kindName })} /> : null}
         </div>
       ) : (
-        <p className="rounded-[12px] border-2 border-dashed border-border p-4 text-center text-ink-muted">{t.chooseIdFirst}</p>
+        <p className="rounded-md border-2 border-dashed border-border p-4 text-center text-ink-muted">{t.chooseIdFirst}</p>
       )}
 
       <DocumentSlot {...slotProps("certificate")} title={t.certificateTitle} help={t.certificateHelp} onRemove={removeCertificate} />
@@ -335,7 +335,7 @@ function DocumentSlot({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={cn("space-y-3 rounded-[var(--radius-lg)] border-2 bg-surface p-4", missing || rejected ? "border-red-600" : "border-border")}
+      className={cn("space-y-3 rounded-(--radius-lg) border-2 bg-surface p-4", missing || rejected ? "border-red-600" : "border-border")}
       data-testid={`doc-${slot}`}
     >
       <div className="flex items-start gap-4">

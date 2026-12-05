@@ -87,7 +87,7 @@ export function EstimateResponse({
       </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={t.rejectTitle} closeLabel={t.close}>
-        <p className="rounded-[var(--radius-md)] bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectBody, { fee })}</p>
+        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectBody, { fee })}</p>
         <div className="space-y-1.5">
           <label htmlFor="estimate-reject-reason" className="text-sm font-semibold">
             {t.reason}
@@ -99,7 +99,7 @@ export function EstimateResponse({
             maxLength={REJECT_REASON_MAX}
             rows={3}
             placeholder={t.reasonHint}
-            className="w-full rounded-[var(--radius-md)] border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
           />
         </div>
         {problem && open ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}

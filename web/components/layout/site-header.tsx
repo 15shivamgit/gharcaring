@@ -13,7 +13,7 @@ export async function SiteHeader() {
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
-      <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-3 px-4 md:h-[72px] md:px-6">
+      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-3 px-4 md:h-18 md:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
           <Logo tagline={t.common.tagline} />

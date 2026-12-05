@@ -31,7 +31,7 @@ export function ServiceGrid({
         <li key={s.slug}>
           <Link
             href={`/${locale}/${linkTo}/${s.slug}`}
-            className="group flex h-full flex-col items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-center transition-colors hover:border-navy-700 hover:bg-navy-50"
+            className="group flex h-full flex-col items-center gap-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-center transition-colors hover:border-navy-700 hover:bg-navy-50"
           >
             <ServiceIcon icon={s.icon} />
             <span className="leading-snug font-semibold">{localized(s.name, locale)}</span>
@@ -54,7 +54,7 @@ export function ServiceGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <ul aria-hidden="true" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="flex flex-col items-center gap-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+        <li key={i} className="flex flex-col items-center gap-2 rounded-(--radius-lg) border border-border bg-surface p-4">
           <Skeleton className="size-12 rounded-full" />
           <Skeleton className="h-4 w-20" />
           <Skeleton className="h-3.5 w-14" />

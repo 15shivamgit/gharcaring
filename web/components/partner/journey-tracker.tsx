@@ -74,7 +74,7 @@ export function JourneyTracker({ bookingId, t }: { bookingId: string; t: Message
   const problem = shown === "denied" || shown === "unsupported";
 
   return (
-    <section aria-label={t.title} className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid="journey-tracker">
+    <section aria-label={t.title} className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="journey-tracker">
       <p
         role="status"
         className={`flex items-start gap-2 text-sm font-semibold ${shown === "sharing" ? "text-green-700" : problem || shown === "offline" ? "text-red-600" : "text-ink"}`}

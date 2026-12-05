@@ -105,7 +105,7 @@ export function StartCodeSheet({
     <Sheet open={open} onClose={onClose} title={locked ? t.lockedTitle : t.codeTitle} closeLabel={t.close}>
       {locked ? (
         <div className="space-y-4" data-testid="start-code-locked">
-          <p className="rounded-[var(--radius-md)] bg-red-50 p-3 text-sm font-medium text-red-600">{t.lockedBody}</p>
+          <p className="rounded-md bg-red-50 p-3 text-sm font-medium text-red-600">{t.lockedBody}</p>
           {support ? (
             <a href={support.href} className={buttonVariants({ variant: "primary", block: true })}>
               <Phone aria-hidden="true" />
@@ -137,7 +137,7 @@ export function StartCodeSheet({
                   maxLength={4}
                   aria-label={fmt(t.digit, { n: i + 1 })}
                   aria-invalid={problem === "OTP_INVALID" || undefined}
-                  className="size-14 rounded-[var(--radius-md)] border-2 border-border bg-surface text-center text-2xl font-bold tabular-nums focus:border-navy-700 focus:outline-none"
+                  className="size-14 rounded-md border-2 border-border bg-surface text-center text-2xl font-bold tabular-nums focus:border-navy-700 focus:outline-none"
                   data-testid="start-code-digit"
                 />
               ))}

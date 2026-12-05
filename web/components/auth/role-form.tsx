@@ -32,7 +32,7 @@ export function RoleForm({ t, locale, next }: { t: Strings; locale: string; next
           disabled={pending}
           className="flex w-full items-center gap-4 rounded-[14px] border-2 border-border bg-surface p-4 text-left transition-colors hover:border-navy-700 hover:bg-navy-50 disabled:opacity-60"
         >
-          <span className="grid size-14 shrink-0 place-items-center rounded-[12px] bg-navy-50 text-navy-700">
+          <span className="grid size-14 shrink-0 place-items-center rounded-md bg-navy-50 text-navy-700">
             <Icon aria-hidden="true" className="size-7" />
           </span>
           <span className="min-w-0 flex-1">

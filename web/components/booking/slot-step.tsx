@@ -136,7 +136,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
       <StepViewed step={3} service={service.slug} city={address.city} />
       <DateSlotPicker days={days} date={date} slot={slot} onDate={pickDate} onSlot={pickSlot} slotLabels={slotLabels} t={t} />
 
-      <section aria-labelledby="summary-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section aria-labelledby="summary-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <h2 id="summary-title" className="font-semibold">
           {t.summaryTitle}
         </h2>

@@ -93,7 +93,7 @@ export function PhotoPicker({ service, t, onCountChange }: { service: string; t:
       <p className="text-sm text-ink-muted">{t.photosHint}</p>
       <ul className="grid grid-cols-3 gap-3">
         {photos.map((p, i) => (
-          <li key={p.id} className="relative aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+          <li key={p.id} className="relative aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
             {/* Local blob preview: next/image can't optimise object URLs. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -118,7 +118,7 @@ export function PhotoPicker({ service, t, onCountChange }: { service: string; t:
           <li>
             <label
               htmlFor={id}
-              className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border-2 border-dashed border-navy-100 text-center text-sm font-semibold text-navy-700 hover:border-navy-700 hover:bg-navy-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-navy-700"
+              className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-navy-100 text-center text-sm font-semibold text-navy-700 hover:border-navy-700 hover:bg-navy-50 has-focus-visible:outline-2 has-focus-visible:outline-navy-700"
             >
               {busy ? <Loader2 aria-hidden="true" className="size-6 animate-spin" /> : <Camera aria-hidden="true" className="size-6" />}
               <span>{busy ? t.preparingPhoto : t.addPhoto}</span>

@@ -11,7 +11,7 @@ import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
 
 const input =
-  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 
 /** 10 digits after dropping spaces, dashes and a +91 / 0 prefix (the server checks it properly). */
 const tenDigits = (s: string) => s.replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, "");
@@ -73,7 +73,7 @@ export function OnboardPartnerForm({ locale, t, te }: { locale: string; t: Messa
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} autoComplete="off" className={input} aria-invalid={(tried && badName) || undefined} />
           <span className="block text-xs font-normal text-ink-muted">{t.nameHint}</span>
         </label>
-        <div className={cn("space-y-2 rounded-[var(--radius-md)] border bg-surface p-3", tried && !consent ? "border-red-600" : "border-border")}>
+        <div className={cn("space-y-2 rounded-md border bg-surface p-3", tried && !consent ? "border-red-600" : "border-border")}>
           <p className="text-xs font-semibold text-ink-muted uppercase">{t.consentTitle}</p>
           <p className="text-sm italic">{t.consentScript}</p>
           <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">

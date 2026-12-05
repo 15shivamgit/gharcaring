@@ -195,7 +195,7 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
         <button
           type="button"
           onClick={() => router.push(`/${locale}/login${window.location.search}`)}
-          className="rounded-[8px] px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50"
+          className="rounded-sm px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50"
         >
           {t.changeNumber}
         </button>
@@ -208,7 +208,7 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
             type="button"
             onClick={resend}
             disabled={resending}
-            className="rounded-[8px] px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50"
+            className="rounded-sm px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50"
           >
             {t.resend}
           </button>

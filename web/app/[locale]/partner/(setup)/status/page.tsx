@@ -41,7 +41,7 @@ export default async function PartnerStatusPage() {
       {application.status === "pending_review" ? (
         <section className="space-y-5" data-testid="status-pending">
           <Heading icon={<Hourglass aria-hidden="true" className="size-7 text-navy-700" />} tone="bg-navy-50" title={s.pendingTitle} body={s.pendingBody} />
-          <div className="space-y-3 rounded-[var(--radius-lg)] border-2 border-border bg-surface p-4">
+          <div className="space-y-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
             <h2 className="text-lg font-bold">{s.nextTitle}</h2>
             <ol className="space-y-3">
               {[s.next1, s.next2, s.next3].map((step, i) => (
@@ -62,13 +62,13 @@ export default async function PartnerStatusPage() {
         <section className="space-y-5" data-testid="status-rejected">
           <Heading icon={<AlertTriangle aria-hidden="true" className="size-7 text-amber-800" />} tone="bg-amber-100" title={s.rejectedTitle} body={s.rejectedBody} />
           {application.rejectionReason ? (
-            <div className="space-y-1 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800">
+            <div className="space-y-1 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4 text-amber-800">
               <p className="text-sm font-bold">{s.reasonLabel}</p>
               <p className="text-base">{application.rejectionReason}</p>
             </div>
           ) : null}
           {redo.length ? (
-            <div className="space-y-2 rounded-[var(--radius-lg)] border-2 border-border bg-surface p-4">
+            <div className="space-y-2 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
               <p className="font-bold">{s.redoTitle}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {redo.map((r) => (
@@ -89,7 +89,7 @@ export default async function PartnerStatusPage() {
       )}
 
       {phone || whatsapp ? (
-        <section aria-labelledby="status-help" className="space-y-3 rounded-[var(--radius-lg)] border-2 border-border bg-surface p-4">
+        <section aria-labelledby="status-help" className="space-y-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
           <h2 id="status-help" className="text-lg font-bold">
             {s.helpTitle}
           </h2>

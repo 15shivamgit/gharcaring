@@ -18,7 +18,7 @@ export function RateCard({ items, t, locale }: { items: RateCardItem[]; t: Messa
       {items.length === 0 ? (
         <p className="text-sm text-ink-muted">{t.services.ratesEmpty}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-[var(--radius-lg)] border border-border bg-surface">
+        <ul className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
           {items.map((item) => (
             <li key={item.key} className="flex items-baseline justify-between gap-3 px-4 py-3">
               <span>
@@ -30,7 +30,7 @@ export function RateCard({ items, t, locale }: { items: RateCardItem[]; t: Messa
           ))}
         </ul>
       )}
-      <p className="flex gap-2 rounded-[var(--radius-md)] bg-blue-50 p-3 text-sm text-ink">
+      <p className="flex gap-2 rounded-md bg-blue-50 p-3 text-sm text-ink">
         <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
         {t.services.ratesNote}
       </p>

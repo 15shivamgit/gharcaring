@@ -75,7 +75,7 @@ export function AddressForm({
             <label
               key={choice}
               className={cn(
-                "flex h-11 cursor-pointer items-center rounded-full border-2 px-4 font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-navy-700",
+                "flex h-11 cursor-pointer items-center rounded-full border-2 px-4 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-navy-700",
                 label === choice ? "border-navy-700 bg-navy-50 text-navy-700" : "border-border bg-surface text-ink",
               )}
             >

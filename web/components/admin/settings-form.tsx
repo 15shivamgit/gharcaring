@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils/cn";
  */
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 const WEIGHT_KEYS = ["distance", "rating", "acceptance", "inHouse"] as const;
 const KEYS = Object.keys(SETTINGS) as SettingKey[];
 
@@ -80,7 +80,7 @@ export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Te
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={t.title}>
       <fieldset disabled={!hydrated || pending} className="space-y-5">
         {SETTING_GROUPS.map((group) => (
-          <fieldset key={group} className="space-y-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid={`settings-${group}`}>
+          <fieldset key={group} className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={`settings-${group}`}>
             <legend className="px-1 text-base font-semibold">{t.groups[group]}</legend>
             {KEYS.filter((key) => SETTINGS[key].group === group).map((key) => (
               <Field key={key} name={key} value={form[key]} onChange={(v) => set(key, v)} invalid={bad.includes(key)} t={t} slots={slots} />
@@ -92,7 +92,7 @@ export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Te
       <div className="space-y-3">
         {notice ? (
           notice.tone === "ok" ? (
-            <p role="status" className="flex items-center gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 text-sm font-semibold text-green-700">
+            <p role="status" className="flex items-center gap-2 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700">
               <CheckCircle2 aria-hidden="true" className="size-4" />
               {notice.text}
             </p>

@@ -68,7 +68,7 @@ export function SkillsStep({
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.skillsTitle}</legend>
         <p className="text-sm text-ink-muted">{t.skillsHelp}</p>
-        <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", bad("skills") && "rounded-[12px] outline-2 outline-offset-4 outline-red-600")}>
+        <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3", bad("skills") && "rounded-md outline-2 outline-offset-4 outline-red-600")}>
           {services.map((s) => {
             const on = picked.includes(s.id);
             return (
@@ -78,7 +78,7 @@ export function SkillsStep({
                 aria-pressed={on}
                 onClick={() => setPicked((p) => (on ? p.filter((x) => x !== s.id) : [...p, s.id]))}
                 className={cn(
-                  "relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] border-2 p-3 text-center text-base font-semibold",
+                  "relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-(--radius-lg) border-2 p-3 text-center text-base font-semibold",
                   on ? "border-navy-700 bg-navy-50" : "border-border bg-surface hover:border-navy-700",
                 )}
               >
@@ -101,7 +101,7 @@ export function SkillsStep({
           value={city}
           onChange={(e) => setCity(e.target.value)}
           aria-invalid={bad("baseCity") || undefined}
-          className={cn("h-14 w-full rounded-[12px] border-2 bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none", bad("baseCity") ? "border-red-600" : "border-border")}
+          className={cn("h-14 w-full rounded-md border-2 bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none", bad("baseCity") ? "border-red-600" : "border-border")}
         >
           <option value="">{t.pickCity}</option>
           {cities.map((c) => (

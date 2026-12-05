@@ -36,10 +36,10 @@ export default async function AdminServicesPage() {
       <p className="text-sm text-ink-muted">{s.intro}</p>
 
       {services.length === 0 ? (
-        <p className="rounded-[var(--radius-lg)] border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{s.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{s.empty}</p>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-surface">
-          <table className="w-full min-w-[760px] text-left text-sm" data-testid="admin-services">
+        <div className="overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
+          <table className="w-full min-w-190 text-left text-sm" data-testid="admin-services">
             <thead className="border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">{s.colService}</th>

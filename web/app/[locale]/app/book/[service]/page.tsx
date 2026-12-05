@@ -30,7 +30,7 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
       <StepViewed step={1} service={service.slug} />
       <WizardHeader title={fmt(t.book.title, { service: name })} step={1} backHref={`/${locale}/app`} t={t} />
 
-      <div className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <div className="flex items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <ServiceIcon icon={service.icon} className="size-12 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{name}</p>
@@ -47,7 +47,7 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
         t={t.book}
         rates={
           service.rateCard.length > 0 ? (
-            <details className="group rounded-[var(--radius-lg)] border border-border bg-surface">
+            <details className="group rounded-(--radius-lg) border border-border bg-surface">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
                 {t.book.ratesToggle}
                 <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />

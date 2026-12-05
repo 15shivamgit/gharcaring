@@ -147,7 +147,7 @@ export function EstimateBuilder({
                   type="button"
                   disabled={full}
                   onClick={() => add({ kind: r.kind, name: label(r), rupees: "", key: r.key, min: r.min_paise, max: r.max_paise })}
-                  className="flex min-h-14 w-full items-center gap-3 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-left hover:border-navy-100 hover:bg-navy-50 disabled:opacity-50"
+                  className="flex min-h-14 w-full items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 text-left hover:border-navy-100 hover:bg-navy-50 disabled:opacity-50"
                   data-testid="quick-pick"
                 >
                   <Plus aria-hidden="true" className="size-5 shrink-0 text-navy-700" />
@@ -169,7 +169,7 @@ export function EstimateBuilder({
           {t.itemsTitle}
         </h2>
         {rows.length === 0 ? (
-          <p className="rounded-[var(--radius-lg)] border border-dashed border-border bg-surface p-6 text-center text-sm text-ink-muted">{t.empty}</p>
+          <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-sm text-ink-muted">{t.empty}</p>
         ) : (
           <ul className="space-y-3">
             {rows.map((r) => {
@@ -177,7 +177,7 @@ export function EstimateBuilder({
               const above = r.max !== null && paise !== null && paise > r.max;
               const shownName = r.name.trim() || t.unnamed; // for screen-reader labels
               return (
-                <li key={r.uid} className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid="estimate-row">
+                <li key={r.uid} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="estimate-row">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       {r.key ? (
@@ -199,7 +199,7 @@ export function EstimateBuilder({
                             aria-label={t.customName}
                             aria-invalid={(checked && nameBad(r)) || undefined}
                             className={cn(
-                              "h-11 w-full rounded-[var(--radius-md)] border bg-surface px-3 text-base focus:border-navy-700 focus:outline-none",
+                              "h-11 w-full rounded-md border bg-surface px-3 text-base focus:border-navy-700 focus:outline-none",
                               checked && nameBad(r) ? "border-red-600" : "border-border",
                             )}
                           />
@@ -248,14 +248,14 @@ export function EstimateBuilder({
                       aria-invalid={(checked && priceBad(r)) || undefined}
                       aria-describedby={above ? `${r.uid}-above` : undefined}
                       className={cn(
-                        "h-12 w-full rounded-[var(--radius-md)] border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700 focus:outline-none",
+                        "h-12 w-full rounded-md border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700 focus:outline-none",
                         checked && priceBad(r) ? "border-red-600" : "border-border",
                       )}
                       data-testid="estimate-price"
                     />
                   </div>
                   {above ? (
-                    <p id={`${r.uid}-above`} className="flex items-start gap-2 rounded-[var(--radius-md)] bg-amber-100 p-2.5 text-sm font-medium text-amber-800" data-testid="above-warning">
+                    <p id={`${r.uid}-above`} className="flex items-start gap-2 rounded-md bg-amber-100 p-2.5 text-sm font-medium text-amber-800" data-testid="above-warning">
                       <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                       {t.aboveWarning}
                     </p>
@@ -289,11 +289,11 @@ export function EstimateBuilder({
           maxLength={ESTIMATE_NOTE_MAX}
           rows={3}
           placeholder={t.noteHint}
-          className="w-full rounded-[var(--radius-md)] border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
         />
       </div>
 
-      <div className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
+      <div className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
         <dl className="space-y-0.5 text-sm">
           <div className="flex items-baseline justify-between">
             <dt>{t.repairTotal}</dt>

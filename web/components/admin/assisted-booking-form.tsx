@@ -32,8 +32,8 @@ type Source = (typeof assistedSources)[number];
 type Problem = keyof Messages["errors"] | "invalidPhone" | "missing";
 
 const input =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
-const card = "space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const card = "space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4";
 const emptyAddress = { label: "Home", line1: "", landmark: "", area: "", city: "", pincode: "" };
 
 export function AssistedBookingForm({
@@ -179,7 +179,7 @@ export function AssistedBookingForm({
           {fmt(t.doneTitle, { code: done.code })}
         </h2>
         <p className="text-sm">{fmt(done.newCustomer ? t.doneNew : t.doneExisting, { phone: done.phone })}</p>
-        <p className="flex items-start gap-2 rounded-[var(--radius-md)] bg-amber-50 p-3 text-sm" data-testid="sms-status">
+        <p className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm" data-testid="sms-status">
           <MessageSquareOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-800" />
           {t.smsStatus}
         </p>
@@ -226,7 +226,7 @@ export function AssistedBookingForm({
         {problem && !caller ? <FormMessage tone="error">{problemText(problem)}</FormMessage> : null}
 
         {caller ? (
-          <div className="space-y-3 rounded-[var(--radius-md)] bg-navy-50 p-3" data-testid="caller-card">
+          <div className="space-y-3 rounded-md bg-navy-50 p-3" data-testid="caller-card">
             {caller.found ? (
               <>
                 <p className="flex items-center gap-2 font-semibold">
@@ -265,7 +265,7 @@ export function AssistedBookingForm({
               </label>
             ) : null}
             {bookable && needsConsent ? (
-              <div className={cn("space-y-2 rounded-[var(--radius-md)] border bg-surface p-3", bad("consent") ? "border-red-600" : "border-border")}>
+              <div className={cn("space-y-2 rounded-md border bg-surface p-3", bad("consent") ? "border-red-600" : "border-border")}>
                 <p className="text-xs font-semibold text-ink-muted uppercase">{t.consentTitle}</p>
                 <p className="text-sm italic">{t.consentScript}</p>
                 <label className="flex items-center gap-3 text-sm font-semibold">
@@ -288,7 +288,7 @@ export function AssistedBookingForm({
               <legend className="sr-only">{t.stepAddress}</legend>
               {caller.found
                 ? caller.addresses.map((a) => (
-                    <label key={a.id} className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-border p-3 text-sm has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50">
+                    <label key={a.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm has-checked:border-navy-700 has-checked:bg-navy-50">
                       <input type="radio" name="address" checked={addressId === a.id} onChange={() => setAddressId(a.id)} className="mt-1 size-4 accent-navy-700" />
                       <span>
                         <span className="block font-semibold">{a.label}</span>
@@ -297,7 +297,7 @@ export function AssistedBookingForm({
                     </label>
                   ))
                 : null}
-              <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border border-border p-3 text-sm font-semibold has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50">
+              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 text-sm font-semibold has-checked:border-navy-700 has-checked:bg-navy-50">
                 <input type="radio" name="address" checked={addressId === "new"} onChange={() => setAddressId("new")} className="size-4 accent-navy-700" />
                 {t.newAddress}
               </label>
@@ -424,7 +424,7 @@ export function AssistedBookingForm({
             <fieldset className="flex flex-wrap gap-2">
               <legend className="sr-only">{t.stepSource}</legend>
               {assistedSources.map((s) => (
-                <label key={s} className="flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50">
+                <label key={s} className="flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-medium has-checked:border-navy-700 has-checked:bg-navy-50">
                   <input type="radio" name="source" checked={source === s} onChange={() => setSource(s)} className="size-4 accent-navy-700" />
                   {t.sources[s]}
                 </label>

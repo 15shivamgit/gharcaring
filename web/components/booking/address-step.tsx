@@ -75,7 +75,7 @@ function AddressForm({ service, addresses, addNewHref, stepOneHref, nextHref, lo
 
   if (addresses.length === 0) {
     return (
-      <div className="space-y-3 rounded-[var(--radius-lg)] border border-dashed border-border bg-surface p-5 text-center">
+      <div className="space-y-3 rounded-(--radius-lg) border border-dashed border-border bg-surface p-5 text-center">
         <p className="font-semibold">{t.noAddressTitle}</p>
         <p className="text-sm text-ink-muted">{t.noAddressBody}</p>
         {addNew}
@@ -92,7 +92,7 @@ function AddressForm({ service, addresses, addNewHref, stepOneHref, nextHref, lo
           <label
             key={a.id}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-[var(--radius-lg)] border-2 p-4",
+              "flex cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-4",
               a.id === selected ? "border-navy-700 bg-navy-50" : "border-border bg-surface",
             )}
           >

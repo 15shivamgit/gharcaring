@@ -34,7 +34,7 @@ export default async function ContactPage() {
             {stores.map((s) => {
               const [time, days] = hoursLines(s.openingHours, locale, c, t.common.weekdays);
               return (
-                <li key={s.id} className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+                <li key={s.id} className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
                   <h3 className="text-lg font-semibold">{s.name}</h3>
                   <p className="flex gap-2 text-ink">
                     <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />

@@ -1,7 +1,7 @@
 /** Lightweight inline hero art (no image request, < 2 KB). */
 export function HeroIllustration() {
   return (
-    <svg viewBox="0 0 260 220" aria-hidden="true" className="h-auto w-full max-w-[260px]">
+    <svg viewBox="0 0 260 220" aria-hidden="true" className="h-auto w-full max-w-65">
       <circle cx="130" cy="120" r="96" fill="#1a4a7c" />
       <path d="M58 118 130 58l72 60" fill="none" stroke="#ffffff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M78 108v62a8 8 0 0 0 8 8h88a8 8 0 0 0 8-8v-62" fill="#214e7e" stroke="#ffffff" strokeWidth="10" strokeLinejoin="round" />

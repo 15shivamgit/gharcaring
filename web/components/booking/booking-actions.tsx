@@ -107,7 +107,7 @@ export function BookingActions({
   return (
     <div className="space-y-3">
       {done ? (
-        <p role="status" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 font-semibold text-green-700">
+        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           {done === "cancelled" ? t.cancelDone : t.rescheduleDone}
         </p>
@@ -132,13 +132,13 @@ export function BookingActions({
 
       {cancel ? (
         <Sheet open={open === "cancel"} onClose={() => setOpen(null)} title={t.cancelTitle} closeLabel={t.close}>
-          <p className={cn("rounded-[var(--radius-md)] p-3 text-sm font-medium", cancel.fee ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700")}>
+          <p className={cn("rounded-md p-3 text-sm font-medium", cancel.fee ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700")}>
             {cancel.fee ? fmt(t.cancelFee, { fee: cancel.fee }) : t.cancelFree}
           </p>
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">{t.cancelReason}</legend>
             {(Object.keys(CANCEL_REASONS) as CancelReasonKey[]).map((key) => (
-              <label key={key} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border border-border px-3 has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50">
+              <label key={key} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-border px-3 has-checked:border-navy-700 has-checked:bg-navy-50">
                 <input type="radio" name="cancelReason" value={key} checked={reason === key} onChange={() => setReason(key)} className="size-4 accent-navy-700" />
                 <span className="text-sm">{t.cancelReasons[key]}</span>
               </label>

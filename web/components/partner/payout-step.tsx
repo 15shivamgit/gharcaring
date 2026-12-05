@@ -18,7 +18,7 @@ type Method = "upi" | "bank";
 type FieldError = keyof Messages["partner"]["onb"]["payoutErrors"];
 
 const input =
-  "h-14 w-full rounded-[12px] border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 
 /**
  * Registration step 4 (P3-T03, FR-M-03): a UPI ID or a bank account, checked for format in the
@@ -97,7 +97,7 @@ export function PayoutStep({
               <label
                 key={m}
                 className={cn(
-                  "flex min-h-16 cursor-pointer items-center gap-2 rounded-[var(--radius-lg)] border-2 p-3 text-base font-semibold",
+                  "flex min-h-16 cursor-pointer items-center gap-2 rounded-(--radius-lg) border-2 p-3 text-base font-semibold",
                   on ? "border-navy-700 bg-navy-50 text-navy-700" : "border-border bg-surface hover:border-navy-700",
                 )}
               >
@@ -159,13 +159,13 @@ export function PayoutStep({
               />
             )}
           </Field>
-          <p className="flex gap-2 rounded-[12px] bg-navy-50 p-3 text-sm text-ink">
+          <p className="flex gap-2 rounded-md bg-navy-50 p-3 text-sm text-ink">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
             {t.bankSecurity}
           </p>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-[var(--radius-lg)] border-2 border-border bg-surface p-4" data-testid="bank-saved">
+        <div className="flex items-center justify-between gap-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4" data-testid="bank-saved">
           <div className="min-w-0">
             <p className="font-semibold">{initial.bank!.name}</p>
             <p className="text-ink-muted tabular-nums">{fmt(t.bankSaved, { last4: initial.bank!.last4, ifsc: initial.bank!.ifsc ?? "" })}</p>

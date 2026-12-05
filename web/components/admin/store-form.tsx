@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils/cn";
  */
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 
 export function StoreForm({
   id,
@@ -95,7 +95,7 @@ export function StoreForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create}>
-      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.name}</span>

@@ -58,7 +58,7 @@ export function AddressPicker({
   }
 
   return (
-    <div className="rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+    <div className="rounded-(--radius-lg) border border-border bg-surface p-4">
       <input type="hidden" name={name} value={selectedId} />
       <div className="flex items-start gap-3">
         <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />

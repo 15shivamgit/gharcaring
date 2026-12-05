@@ -75,7 +75,7 @@ export function DateSlotPicker({
             <label
               key={s.slot}
               className={cn(
-                "flex min-h-16 flex-col justify-center rounded-[var(--radius-lg)] border-2 px-4 py-3",
+                "flex min-h-16 flex-col justify-center rounded-(--radius-lg) border-2 px-4 py-3",
                 !s.available && "cursor-not-allowed border-border bg-navy-50 text-ink-subtle",
                 s.available && slot === s.slot && "cursor-pointer border-navy-700 bg-navy-50",
                 s.available && slot !== s.slot && "cursor-pointer border-border bg-surface hover:border-navy-700",

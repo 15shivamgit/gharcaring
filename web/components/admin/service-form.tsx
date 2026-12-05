@@ -32,9 +32,9 @@ let nextUid = 1;
 const uid = () => nextUid++;
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 const areaClass =
-  "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-[invalid=true]:border-red-600";
+  "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 
 function move<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) return list;
@@ -144,7 +144,7 @@ export function ServiceForm({
   if (!iconOptions.includes(form.icon)) iconOptions.push(form.icon);
   const iconLabel = (key: string) => (key in t.icons ? t.icons[key as keyof typeof t.icons] : key);
 
-  const section = "space-y-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4";
+  const section = "space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4";
   const label = "space-y-1 text-sm font-medium";
 
   return (
@@ -285,7 +285,7 @@ export function ServiceForm({
             <li
               key={row.uid}
               aria-label={fmt(t.rowName, { n: i + 1 })}
-              className="grid items-end gap-2 rounded-[var(--radius-md)] border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+              className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
             >
               <label className={label}>
                 <span>{t.rateEn}</span>

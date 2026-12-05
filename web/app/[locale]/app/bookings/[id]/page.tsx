@@ -94,7 +94,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
       {query.booked === "1" ? (
         <div className="space-y-2">
-          <p role="status" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 font-semibold text-green-700">
+          <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
             <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
             {t.book.booked}
           </p>
@@ -153,7 +153,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       ) : null}
 
       {due ? (
-        <p className="rounded-[var(--radius-md)] bg-navy-50 p-3 text-sm" data-testid="payment-due">
+        <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="payment-due">
           {fmt(tb.payment.due, { amount: formatINR(booking.totalDuePaise, locale) })}
         </p>
       ) : null}
@@ -170,14 +170,14 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       ) : null}
 
       {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (
-        <p className="rounded-[var(--radius-md)] bg-orange-50 p-3 text-sm font-medium text-orange-700">
+        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
           {fmt(tb.cancelledFee, { fee: formatINR(booking.cancellationFeePaise, locale) })}
         </p>
       ) : null}
 
       <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
 
-      <dl className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
+      <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
         <div className="flex gap-2">
           <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy-700" />
           <div>
@@ -211,7 +211,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <h2 className="font-semibold">{t.book.detailPhotos}</h2>
           <ul className="grid grid-cols-3 gap-3">
             {booking.photos.map((p, i) => (
-              <li key={p.id} className="aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+              <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
                 {/* Private, session-checked file route: not optimisable by next/image. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -237,7 +237,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         te={t.errors}
       />
 
-      <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-[var(--radius-lg)] bg-navy-50 p-4">
+      <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
         <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
         <div className="space-y-1">
           <h2 id="help-title" className="font-semibold">

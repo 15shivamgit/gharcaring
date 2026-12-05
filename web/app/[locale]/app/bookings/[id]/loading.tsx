@@ -12,9 +12,9 @@ export default function BookingDetailLoading() {
           <Skeleton className="h-4 w-56" />
         </div>
       </div>
-      <Skeleton className="h-16 w-full rounded-[var(--radius-lg)]" />
-      <Skeleton className="h-48 w-full rounded-[var(--radius-lg)]" />
-      <Skeleton className="h-40 w-full rounded-[var(--radius-lg)]" />
+      <Skeleton className="h-16 w-full rounded-(--radius-lg)" />
+      <Skeleton className="h-48 w-full rounded-(--radius-lg)" />
+      <Skeleton className="h-40 w-full rounded-(--radius-lg)" />
     </div>
   );
 }

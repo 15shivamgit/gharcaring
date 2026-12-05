@@ -34,7 +34,7 @@ export default async function AdminInHouseNewPage({ searchParams }: PageProps<"/
       <h1 className="text-2xl font-bold">{ih.title}</h1>
       <p className="text-ink-muted">{ih.intro}</p>
       {stores.length === 0 ? (
-        <div className="space-y-3 rounded-[var(--radius-lg)] border-2 border-dashed border-border bg-surface p-5" data-testid="no-store">
+        <div className="space-y-3 rounded-(--radius-lg) border-2 border-dashed border-border bg-surface p-5" data-testid="no-store">
           <p className="font-semibold">{ih.noStore}</p>
           <Link href={`/${locale}/admin/stores/new`} className={buttonVariants({ size: "sm" })}>
             <Plus aria-hidden="true" />

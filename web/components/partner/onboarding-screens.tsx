@@ -131,7 +131,7 @@ export async function ReviewScreen({ application, target, locale, t }: ScreenPro
       <OnboardingHeader step="review" backHref={step("payout")} t={onb} />
 
       {application.status === "rejected" && application.rejectionReason ? (
-        <div className="space-y-1 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" data-testid="rejection-reason">
+        <div className="space-y-1 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" data-testid="rejection-reason">
           <p className="flex items-center gap-2 font-bold">
             <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
             {onb.rejectedTitle}
@@ -199,7 +199,7 @@ export async function ReviewScreen({ application, target, locale, t }: ScreenPro
 
 function Section({ title, href, done, onb, children }: { title: string; href: string; done: boolean; onb: Onb; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="space-y-3 rounded-[var(--radius-lg)] border-2 border-border bg-surface p-4">
+    <section aria-label={title} className="space-y-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           {done ? <CheckCircle2 aria-hidden="true" className="size-5 text-green-700" /> : <Circle aria-hidden="true" className="size-5 text-ink-subtle" />}

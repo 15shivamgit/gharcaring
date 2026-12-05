@@ -61,7 +61,7 @@ export function JourneyLive({ bookingId, initial, home, journeyStartedAt, phone,
   if (view.kind === "ended") return null;
   if (view.kind === "arrived") {
     return (
-      <p role="status" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 font-semibold text-green-700" data-testid="journey-arrived">
+      <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700" data-testid="journey-arrived">
         <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         {startCode ? fmt(t.arrived, { code: startCode }) : t.arrivedNoCode}
       </p>
@@ -77,7 +77,7 @@ export function JourneyLive({ bookingId, initial, home, journeyStartedAt, phone,
     ) : null;
 
   return (
-    <section aria-label={t.title} className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid="journey-live" data-kind={view.kind}>
+    <section aria-label={t.title} className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="journey-live" data-kind={view.kind}>
       {view.kind === "live" || view.kind === "stale" ? (
         <>
           <p className="flex items-center gap-2 text-lg font-bold" data-testid="journey-eta">

@@ -31,7 +31,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
   const others = catalog.filter((s) => s.slug !== service.slug);
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-6 md:px-6 md:py-10">
+    <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10">
       <ServiceViewed service={service.slug} />
       <Link
         href={`/${locale}#services`}
@@ -45,7 +45,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
         <div className="space-y-8">
           <section>
             <div className="flex items-center gap-4">
-              <span className="grid size-16 shrink-0 place-items-center rounded-[var(--radius-lg)] bg-navy-50">
+              <span className="grid size-16 shrink-0 place-items-center rounded-(--radius-lg) bg-navy-50">
                 <ServiceIcon icon={service.icon} className="size-11" />
               </span>
               <div>
@@ -58,7 +58,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
               </div>
             </div>
             <p className="mt-5 text-lg">{localized(service.description, locale)}</p>
-            <p className="mt-4 flex gap-2 rounded-[var(--radius-md)] bg-blue-50 p-3 text-sm text-ink">
+            <p className="mt-4 flex gap-2 rounded-md bg-blue-50 p-3 text-sm text-ink">
               <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
               {t.services.pageNote}
             </p>
@@ -88,7 +88,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
 
         <Card className="h-fit space-y-4 md:sticky md:top-24">
           <PriceRow label={t.common.inspectionFee} amount={formatINR(service.inspectionFeePaise, locale)} emphasis />
-          <div className="rounded-[var(--radius-md)] bg-orange-50 p-4">
+          <div className="rounded-md bg-orange-50 p-4">
             <p className="font-semibold">{t.services.bookingSoonTitle}</p>
             <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>
           </div>

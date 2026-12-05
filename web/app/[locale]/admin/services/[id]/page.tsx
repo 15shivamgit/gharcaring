@@ -37,7 +37,7 @@ export default async function AdminServiceEditPage({ params, searchParams }: Pag
       </Link>
       <h1 className="text-2xl font-bold">{fmt(s.editTitle, { name })}</h1>
       {query.saved === "1" ? (
-        <p role="status" className="flex items-center gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 text-sm font-semibold text-green-700">
+        <p role="status" className="flex items-center gap-2 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700">
           <CheckCircle2 aria-hidden="true" className="size-4" />
           {s.saved}
         </p>

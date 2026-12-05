@@ -89,14 +89,14 @@ export function PartnerDocuments({ items, t }: { items: PartnerDocumentItem[]; t
                   onClick={() => show(index)}
                   disabled={!hydrated}
                   aria-label={fmt(t.openDoc, { doc: doc.label })}
-                  className="block aspect-[3/4] w-full overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50 hover:border-navy-700 focus-visible:outline-2 focus-visible:outline-navy-700"
+                  className="block aspect-3/4 w-full overflow-hidden rounded-md border border-border bg-navy-50 hover:border-navy-700 focus-visible:outline-2 focus-visible:outline-navy-700"
                 >
                   {/* Private, session-checked file route: next/image would cache it. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/files/${doc.fileId}`} alt="" loading="lazy" className="size-full object-contain" />
                 </button>
               ) : (
-                <div className="grid aspect-[3/4] w-full place-items-center rounded-[var(--radius-md)] border-2 border-dashed border-border bg-surface p-2 text-center text-xs text-ink-muted">
+                <div className="grid aspect-3/4 w-full place-items-center rounded-md border-2 border-dashed border-border bg-surface p-2 text-center text-xs text-ink-muted">
                   <span className="space-y-1">
                     <FileX2 aria-hidden="true" className="mx-auto size-6 text-ink-subtle" />
                     <span className="block">{t.docMissing}</span>

@@ -149,7 +149,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
       </header>
 
       {notice === "onboarded" ? (
-        <div className="space-y-2 rounded-[var(--radius-lg)] border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="onboarded-notice">
+        <div className="space-y-2 rounded-(--radius-lg) border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="onboarded-notice">
           <p className="flex items-center gap-2 font-bold text-green-700">
             <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
             {ob.submittedTitle}
@@ -161,7 +161,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           </a>
         </div>
       ) : notice === "added" ? (
-        <div className="space-y-2 rounded-[var(--radius-lg)] border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="added-notice">
+        <div className="space-y-2 rounded-(--radius-lg) border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="added-notice">
           <p className="flex items-center gap-2 font-bold text-green-700">
             <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
             {t.admin.ih.addedTitle}
@@ -170,7 +170,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           <p className="text-sm font-semibold">{fmt(ob.tellThem, { name, phone: partner.phone })}</p>
         </div>
       ) : notice === "existing" ? (
-        <div className="flex gap-2 rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" role="status" data-testid="existing-notice">
+        <div className="flex gap-2 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" role="status" data-testid="existing-notice">
           <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <p>
             <strong className="block">{ob.existingTitle}</strong>
@@ -180,7 +180,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
       ) : null}
 
       {partner.status === "rejected" && partner.rejectionReason ? (
-        <div className="rounded-[var(--radius-lg)] border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" data-testid="partner-rejection">
+        <div className="rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4 text-amber-800" data-testid="partner-rejection">
           <p className="text-sm font-bold">{p.rejectionReason}</p>
           <p>{partner.rejectionReason}</p>
         </div>
@@ -189,7 +189,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {inHouse && partner.documents.length === 0 ? null : (
-            <section aria-labelledby="partner-docs" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+            <section aria-labelledby="partner-docs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="partner-docs" className="font-semibold">
                   {p.documentsTitle}
@@ -202,7 +202,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             </section>
           )}
 
-          <section aria-labelledby="partner-profile" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="partner-profile" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="partner-profile" className="font-semibold">
               {p.profileTitle}
             </h2>
@@ -230,7 +230,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             </div>
           </section>
 
-          <section aria-labelledby="partner-jobs" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="partner-jobs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="partner-jobs" className="font-semibold">
                 {p.jobsTitle}
@@ -268,7 +268,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} t={p} te={t.errors} />
           </div>
 
-          <section aria-labelledby="partner-ratings" className="space-y-2 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="partner-ratings" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="partner-ratings" className="font-semibold">
               {p.ratingsTitle}
             </h2>
@@ -280,7 +280,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             <p className="text-xs text-ink-muted">{p.reviewsLater}</p>
           </section>
 
-          <section aria-labelledby="partner-audit" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="partner-audit" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="partner-audit" className="font-semibold">
               {p.auditTitle}
             </h2>

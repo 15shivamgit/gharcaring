@@ -14,7 +14,7 @@ export function AddressCard({ address, locale, t }: { address: Address; locale: 
   return (
     <article
       aria-label={label}
-      className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4"
+      className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4"
       data-testid="address-card"
     >
       <div className="flex items-start gap-3">

@@ -32,7 +32,7 @@ export function EstimateCard({
   return (
     <section
       aria-labelledby="estimate-title"
-      className={cn("space-y-3 rounded-[var(--radius-lg)] border bg-surface p-4", estimate.status === "pending" ? "border-2 border-navy-700" : "border-border")}
+      className={cn("space-y-3 rounded-(--radius-lg) border bg-surface p-4", estimate.status === "pending" ? "border-2 border-navy-700" : "border-border")}
       data-testid="estimate-card"
     >
       <div className="flex items-center justify-between gap-3">
@@ -64,7 +64,7 @@ export function EstimateCard({
       </ul>
 
       {estimate.note ? (
-        <p className="rounded-[var(--radius-md)] bg-navy-50 p-3 text-sm">
+        <p className="rounded-md bg-navy-50 p-3 text-sm">
           <span className="font-semibold">{t.note}:</span> {estimate.note}
         </p>
       ) : null}
@@ -92,7 +92,7 @@ export function EstimateCard({
       </dl>
 
       {rejected ? (
-        <p className="rounded-[var(--radius-md)] bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectedDue, { fee })}</p>
+        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectedDue, { fee })}</p>
       ) : null}
     </section>
   );

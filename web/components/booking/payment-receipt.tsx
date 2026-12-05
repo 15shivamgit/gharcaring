@@ -35,7 +35,7 @@ export function PaymentReceipt({
   ];
 
   return (
-    <section aria-labelledby="receipt-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4" data-testid="payment-receipt">
+    <section aria-labelledby="receipt-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="payment-receipt">
       <div className="flex items-start gap-3">
         <CheckCircle2 aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-green-700" />
         <div className="min-w-0 flex-1">

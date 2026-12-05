@@ -34,9 +34,9 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-[1120px] px-4 md:px-6">
+    <div className="mx-auto max-w-280 px-4 md:px-6">
       {/* Hero */}
-      <section className="mt-5 flex items-center justify-between gap-6 overflow-hidden rounded-[var(--radius-xl)] bg-gradient-to-br from-navy-900 to-navy-700 px-6 py-10 text-white md:mt-8 md:px-12 md:py-14">
+      <section className="mt-5 flex items-center justify-between gap-6 overflow-hidden rounded-(--radius-xl) bg-linear-to-br from-navy-900 to-navy-700 px-6 py-10 text-white md:mt-8 md:px-12 md:py-14">
         <div className="max-w-xl">
           <p className="text-xs font-extrabold tracking-[0.14em] text-orange-500 uppercase">
             {t.home.eyebrow}
@@ -71,7 +71,7 @@ export default async function HomePage() {
         {trust.map(({ label, Icon }) => (
           <li
             key={label}
-            className="flex items-center gap-2 rounded-[var(--radius-md)] bg-green-50 px-3 py-2.5 text-sm font-semibold text-green-700"
+            className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2.5 text-sm font-semibold text-green-700"
           >
             <Icon aria-hidden="true" className="size-5 shrink-0" />
             {label}
@@ -98,7 +98,7 @@ export default async function HomePage() {
         <h2 className="mt-1 mb-5 text-2xl font-bold tracking-tight md:text-3xl">{t.home.howTitle}</h2>
         <ol className="grid gap-3 md:grid-cols-4">
           {steps.map(({ key, Icon }, i) => (
-            <li key={key} className="rounded-[var(--radius-lg)] border border-border bg-surface p-5">
+            <li key={key} className="rounded-(--radius-lg) border border-border bg-surface p-5">
               <div className="flex items-center gap-3">
                 <span className="grid size-10 place-items-center rounded-full bg-navy-50 text-navy-700">
                   <Icon aria-hidden="true" className="size-5" />
@@ -113,7 +113,7 @@ export default async function HomePage() {
       </section>
 
       {/* Cities */}
-      <section className="mb-12 rounded-[var(--radius-xl)] bg-navy-50 p-6 md:p-8">
+      <section className="mb-12 rounded-(--radius-xl) bg-navy-50 p-6 md:p-8">
         <p className="text-xs font-extrabold tracking-[0.14em] text-orange-700 uppercase">
           {t.home.citiesEyebrow}
         </p>
@@ -138,7 +138,7 @@ export default async function HomePage() {
       {/* Partner CTA */}
       <section
         id="partner"
-        className="mb-14 flex scroll-mt-24 flex-col items-start gap-4 rounded-[var(--radius-xl)] border border-orange-500/40 bg-orange-50 p-6 md:flex-row md:items-center md:justify-between md:p-8"
+        className="mb-14 flex scroll-mt-24 flex-col items-start gap-4 rounded-(--radius-xl) border border-orange-500/40 bg-orange-50 p-6 md:flex-row md:items-center md:justify-between md:p-8"
       >
         <div>
           <h2 className="text-2xl font-bold tracking-tight">{t.home.partnerTitle}</h2>

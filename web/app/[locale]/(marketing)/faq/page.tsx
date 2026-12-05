@@ -50,7 +50,7 @@ export default async function FaqPage() {
           <h2 id={`faq-${section.key}`} className="text-xl font-semibold">
             {section.title}
           </h2>
-          <div className="divide-y divide-border rounded-[var(--radius-lg)] border border-border bg-surface">
+          <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
             {section.items.map((item) => (
               <details key={item.id} id={item.id} className="group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-medium [&::-webkit-details-marker]:hidden">
@@ -64,7 +64,7 @@ export default async function FaqPage() {
         </section>
       ))}
 
-      <section aria-labelledby="faq-help" className="space-y-3 rounded-[var(--radius-lg)] bg-navy-50 p-5">
+      <section aria-labelledby="faq-help" className="space-y-3 rounded-(--radius-lg) bg-navy-50 p-5">
         <h2 id="faq-help" className="text-lg font-semibold">
           {t.faq.stillNeedHelp}
         </h2>

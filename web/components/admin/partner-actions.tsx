@@ -118,13 +118,13 @@ export function PartnerActions({
   );
 
   return (
-    <section aria-labelledby={`${id}-title`} className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+    <section aria-labelledby={`${id}-title`} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
       <h2 id={`${id}-title`} className="font-semibold">
         {t.actionsTitle}
       </h2>
 
       {done ? (
-        <p role="status" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 text-sm font-semibold text-green-700">
+        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {t[done]}
         </p>
@@ -173,7 +173,7 @@ export function PartnerActions({
           <legend className="text-sm font-semibold">{t.redoLabel}</legend>
           {documents.length === 0 ? <p className="text-sm text-ink-muted">{t.redoNone}</p> : null}
           {documents.map((d) => (
-            <label key={d.type} className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border border-border p-3 has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50">
+            <label key={d.type} className="flex cursor-pointer items-center gap-3 rounded-md border border-border p-3 has-checked:border-navy-700 has-checked:bg-navy-50">
               <input
                 type="checkbox"
                 checked={redo.includes(d.type)}

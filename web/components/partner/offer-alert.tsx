@@ -206,7 +206,7 @@ export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolea
       data-testid="offer-alert"
       // Escape doesn't dismiss an offer: the answer is Accept or Reject (or waiting it out).
       onCancel={(event) => event.preventDefault()}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/60 sm:m-auto sm:h-auto sm:max-w-md sm:rounded-[var(--radius-lg)]"
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/60 sm:m-auto sm:h-auto sm:max-w-md sm:rounded-(--radius-lg)"
     >
       {offer && distance ? (
         <div className="flex min-h-full flex-col items-center gap-5 px-5 pt-8 pb-6">
@@ -218,7 +218,7 @@ export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolea
             {state.spoken !== null ? fmt(o.secondsLeft, { seconds: state.spoken }) : ""}
           </p>
 
-          <div id={detailsId} className="w-full space-y-3 rounded-[var(--radius-lg)] border border-border p-4">
+          <div id={detailsId} className="w-full space-y-3 rounded-(--radius-lg) border border-border p-4">
             <p className="flex items-center gap-3 text-lg font-semibold">
               <ServiceIcon icon={offer.category.icon} className="size-11 shrink-0" />
               <span data-testid="offer-service">{locale === "hi" ? offer.category.nameHi : offer.category.nameEn}</span>

@@ -61,7 +61,7 @@ export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages
         onClick={toggle}
         data-testid="online-toggle"
         className={cn(
-          "flex w-full items-center gap-4 rounded-[var(--radius-lg)] border-2 p-5 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-navy-700",
+          "flex w-full items-center gap-4 rounded-(--radius-lg) border-2 p-5 text-left transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-navy-700",
           isOnline ? "border-green-700 bg-green-700 text-white" : "border-border bg-surface text-ink",
         )}
       >

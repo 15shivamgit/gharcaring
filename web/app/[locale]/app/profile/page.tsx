@@ -26,7 +26,7 @@ export default async function ProfilePage() {
         t={t.profile}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
       />
-      <section aria-labelledby="profile-help" className="flex items-start gap-3 rounded-[var(--radius-lg)] bg-navy-50 p-4">
+      <section aria-labelledby="profile-help" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
         <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
         <div className="space-y-1">
           <h2 id="profile-help" className="font-semibold">

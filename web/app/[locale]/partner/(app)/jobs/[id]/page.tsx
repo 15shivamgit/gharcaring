@@ -123,7 +123,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
 
       {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
 
-      <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
           <User className="size-5" />
         </span>
@@ -148,7 +148,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         ) : null}
       </section>
 
-      <section aria-labelledby="job-address" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section aria-labelledby="job-address" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <div className="flex gap-2">
           <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
           <div className="min-w-0 text-sm">
@@ -173,7 +173,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </a>
       </section>
 
-      <dl className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
+      <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
         <div>
           <dt className="text-ink-muted">{j.problem}</dt>
           <dd className="font-medium" data-testid="job-problem">
@@ -201,7 +201,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           <h2 className="font-semibold">{j.photos}</h2>
           <ul className="grid grid-cols-3 gap-3">
             {job.photos.map((p, i) => (
-              <li key={p.id} className="aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+              <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
                 {/* Private, session-checked file route: not optimisable by next/image. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/files/${p.fileId}`} alt={fmt(j.photoAlt, { n: i + 1 })} loading="lazy" className="size-full object-cover" data-testid="job-photo" />
@@ -233,7 +233,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           te={t.errors}
         />
       ) : collect ? (
-        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">
             {statusLine(job, locale, j)}
           </p>
@@ -250,7 +250,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           />
         </div>
       ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
-        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">
             {statusLine(job, locale, j)}
           </p>
@@ -265,7 +265,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </div>
       ) : (
         <p
-          className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border"
+          className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
           data-testid="job-status-line"
         >
           {statusLine(job, locale, j)}

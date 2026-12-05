@@ -84,7 +84,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
               <Menu aria-hidden="true" className="size-5" />
               {t.admin.menu}
             </summary>
-            <nav aria-label={t.admin.menu} className="absolute top-12 left-0 w-64 rounded-[var(--radius-lg)] bg-navy-900 p-3 shadow-lg">
+            <nav aria-label={t.admin.menu} className="absolute top-12 left-0 w-64 rounded-(--radius-lg) bg-navy-900 p-3 shadow-lg">
               {nav}
             </nav>
           </details>

@@ -97,7 +97,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
 
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          <section aria-labelledby="admin-timeline" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="admin-timeline" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="admin-timeline" className="font-semibold">
               {b.timelineTitle}
             </h2>
@@ -109,7 +109,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                     <span className="text-ink-muted"> · {fmt(b.by, { name: actorLabel(e) })}</span>
                   </p>
                   {e.event === "note" && (e.payload as Payload | null)?.text ? (
-                    <p className="mt-1 rounded-[var(--radius-md)] bg-amber-50 p-2 whitespace-pre-line">{(e.payload as Payload).text}</p>
+                    <p className="mt-1 rounded-md bg-amber-50 p-2 whitespace-pre-line">{(e.payload as Payload).text}</p>
                   ) : null}
                   {eventDetail(e, booking.names, t, locale).map((line) => (
                     <p key={line} className="text-ink-muted">
@@ -122,7 +122,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
             </ol>
           </section>
 
-          <section aria-labelledby="admin-issue" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+          <section aria-labelledby="admin-issue" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="admin-issue" className="font-semibold">
               {b.issueTitle}
             </h2>
@@ -130,7 +130,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
             {booking.photos.length > 0 ? (
               <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {booking.photos.map((p, i) => (
-                  <li key={p.id} className="aspect-square overflow-hidden rounded-[var(--radius-md)] border border-border bg-navy-50">
+                  <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
                     <a href={`/api/files/${p.fileId}`} target="_blank" rel="noreferrer">
                       {/* Private, session-checked file route. */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -146,7 +146,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         <div className="space-y-5">
           <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
 
-          <dl className="space-y-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4 text-sm">
+          <dl className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
             <div>
               <dt className="text-ink-muted">{b.mechanicTitle}</dt>
               <dd className="font-semibold" data-testid="admin-booking-mechanic">

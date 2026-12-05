@@ -14,7 +14,7 @@ export function ActiveBookingCard({ booking, t, locale }: { booking: BookingList
     <section aria-label={t.app.activeBookingTitle}>
       <Link
         href={`/${locale}/app/bookings/${booking.id}`}
-        className="flex items-center gap-3 rounded-[var(--radius-lg)] border border-navy-100 bg-navy-50 p-4 transition-colors hover:border-navy-700"
+        className="flex items-center gap-3 rounded-(--radius-lg) border border-navy-100 bg-navy-50 p-4 transition-colors hover:border-navy-700"
         data-testid="active-booking"
       >
         <ServiceIcon icon={booking.category.icon} className="size-11 shrink-0" />

@@ -27,7 +27,7 @@ export function HelpSheet({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const link = "flex items-center gap-3 rounded-[var(--radius-md)] border border-border p-3 text-sm font-semibold hover:bg-navy-50";
+  const link = "flex items-center gap-3 rounded-md border border-border p-3 text-sm font-semibold hover:bg-navy-50";
 
   return (
     <>

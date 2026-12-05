@@ -16,7 +16,7 @@ export function AssistedFrame({ application, locale, t, children }: { applicatio
         <ArrowLeft aria-hidden="true" className="size-4" />
         {ob.back}
       </Link>
-      <div className="flex gap-3 rounded-[var(--radius-md)] border-2 border-navy-700 bg-navy-50 p-3 text-sm" data-testid="assisted-banner">
+      <div className="flex gap-3 rounded-md border-2 border-navy-700 bg-navy-50 p-3 text-sm" data-testid="assisted-banner">
         <UserCog aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
         <p className="min-w-0">
           <strong className="block">{fmt(ob.onBehalf, { name: application.fullName ?? application.phone, phone: application.phone })}</strong>

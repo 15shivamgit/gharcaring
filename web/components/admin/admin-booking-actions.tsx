@@ -90,13 +90,13 @@ export function AdminBookingActions({
   const errorIn = (sheet: SheetName) => (problem && open === sheet ? <FormMessage tone="error">{problemText}</FormMessage> : null);
 
   return (
-    <section aria-labelledby="actions-title" className="space-y-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+    <section aria-labelledby="actions-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
       <h2 id="actions-title" className="font-semibold">
         {t.actionsTitle}
       </h2>
 
       {done ? (
-        <p role="status" className="flex items-start gap-2 rounded-[var(--radius-md)] bg-green-50 p-3 text-sm font-semibold text-green-700">
+        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {t[done]}
         </p>
@@ -154,7 +154,7 @@ export function AdminBookingActions({
                 <label
                   key={m.id}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-border p-3 has-[:checked]:border-navy-700 has-[:checked]:bg-navy-50",
+                    "flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-checked:border-navy-700 has-checked:bg-navy-50",
                     m.id === currentMechanicId && "opacity-60",
                   )}
                 >

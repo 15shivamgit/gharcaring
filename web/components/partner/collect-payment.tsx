@@ -103,7 +103,7 @@ export function CollectPayment({
         {mode === "complete" ? t.completeJob : t.recordPayment}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={t.title} closeLabel={t.close}>
-        <div className="rounded-[var(--radius-md)] bg-navy-50 p-4 text-center">
+        <div className="rounded-md bg-navy-50 p-4 text-center">
           <p className="text-sm text-ink-muted">{t.amountLabel}</p>
           <p className="text-3xl font-bold tabular-nums" data-testid="collect-amount">
             {amount}
@@ -116,7 +116,7 @@ export function CollectPayment({
             <label
               key={value}
               className={cn(
-                "flex min-h-14 cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border bg-surface px-3 py-2 has-focus-visible:ring-2 has-focus-visible:ring-navy-700",
+                "flex min-h-14 cursor-pointer items-center gap-3 rounded-md border bg-surface px-3 py-2 has-focus-visible:ring-2 has-focus-visible:ring-navy-700",
                 choice === value ? "border-2 border-navy-700" : "border-border",
               )}
             >
@@ -138,7 +138,7 @@ export function CollectPayment({
         </fieldset>
 
         {choice ? (
-          <p className="rounded-[var(--radius-md)] bg-amber-100 p-3 text-sm font-medium text-amber-800" data-testid="collect-check">
+          <p className="rounded-md bg-amber-100 p-3 text-sm font-medium text-amber-800" data-testid="collect-check">
             {check[choice]}
           </p>
         ) : null}

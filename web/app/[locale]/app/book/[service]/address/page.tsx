@@ -31,7 +31,7 @@ export default async function BookAddressPage({ params }: PageProps<"/[locale]/a
     <div className="space-y-6">
       <StepViewed step={2} service={service.slug} />
       <WizardHeader title={fmt(t.book.title, { service: localized(service.name, locale) })} step={2} backHref={base} t={t} />
-      <section className="flex items-start justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section className="flex items-start justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <DraftSummary
           service={service.slug}
           labels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}

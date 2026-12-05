@@ -40,7 +40,7 @@ export default async function PartnerHomePage() {
         </h2>
         <dl className="grid grid-cols-3 gap-3">
           {tiles.map((tile) => (
-            <div key={tile.testId} className="rounded-[var(--radius-lg)] border border-border bg-surface p-3">
+            <div key={tile.testId} className="rounded-(--radius-lg) border border-border bg-surface p-3">
               <dt className="text-sm text-ink-muted">{tile.label}</dt>
               <dd className="text-xl font-bold tabular-nums" data-testid={tile.testId}>
                 {tile.value}
@@ -65,7 +65,7 @@ export default async function PartnerHomePage() {
             <JobCard job={nextJob} today={today} locale={locale} t={t} />
           </div>
         ) : (
-          <div className="rounded-[var(--radius-lg)] border border-dashed border-border bg-surface p-5 text-center" data-testid="no-next-job">
+          <div className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-5 text-center" data-testid="no-next-job">
             <p className="font-semibold">{h.noNextJob}</p>
             <p className="text-sm text-ink-muted">{h.noNextJobHint}</p>
           </div>

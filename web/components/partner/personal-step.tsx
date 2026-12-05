@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils/cn";
 type Language = (typeof MECHANIC_LANGUAGES)[number];
 type Missing = keyof Messages["partner"]["onb"]["missing"];
 
-const input = "h-14 w-full rounded-[12px] border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none";
+const input = "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none";
 
 /**
  * Registration step 1 (P3-T02, FR-M-01): selfie (front camera), name, years of experience,
@@ -113,7 +113,7 @@ export function PersonalStep({
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
     <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
-      <section aria-labelledby={`${id}-photo`} className={cn("space-y-3 rounded-[var(--radius-lg)] border-2 bg-surface p-4", bad("selfie") ? "border-red-600" : "border-border")}>
+      <section aria-labelledby={`${id}-photo`} className={cn("space-y-3 rounded-(--radius-lg) border-2 bg-surface p-4", bad("selfie") ? "border-red-600" : "border-border")}>
         <h2 id={`${id}-photo`} className="text-lg font-semibold">
           {t.photoTitle}
         </h2>
@@ -150,7 +150,7 @@ export function PersonalStep({
           <Button variant="outline" size="icon" className="size-14" aria-label={t.fewerYears} onClick={() => setYears((y) => Math.max(0, (y ?? 1) - 1))}>
             <Minus aria-hidden="true" />
           </Button>
-          <output aria-live="polite" className={cn("min-w-28 rounded-[12px] border-2 px-4 py-3 text-center text-xl font-bold tabular-nums", bad("experience") ? "border-red-600" : "border-border")} data-testid="experience-value">
+          <output aria-live="polite" className={cn("min-w-28 rounded-md border-2 px-4 py-3 text-center text-xl font-bold tabular-nums", bad("experience") ? "border-red-600" : "border-border")} data-testid="experience-value">
             {years === null ? "—" : fmt(t.years, { n: years })}
           </output>
           <Button variant="outline" size="icon" className="size-14" aria-label={t.moreYears} onClick={() => setYears((y) => Math.min(60, (y ?? -1) + 1))}>
@@ -161,7 +161,7 @@ export function PersonalStep({
 
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">{t.languages}</legend>
-        <div className={cn("flex flex-wrap gap-2 rounded-[12px]", bad("languages") && "outline-2 outline-offset-4 outline-red-600")}>
+        <div className={cn("flex flex-wrap gap-2 rounded-md", bad("languages") && "outline-2 outline-offset-4 outline-red-600")}>
           {MECHANIC_LANGUAGES.map((l) => {
             const on = languages.includes(l);
             return (

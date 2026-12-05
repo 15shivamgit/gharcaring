@@ -150,7 +150,7 @@ export function JobActionBar({
 
   return (
     <div
-      className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border"
+      className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
       data-testid="job-action-bar"
     >
       {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
@@ -222,7 +222,7 @@ export function JobActionBar({
 
       {status === "on_the_way" ? (
         <Sheet open={sheet === "far"} onClose={() => setSheet(null)} title={t.farTitle} closeLabel={t.close}>
-          <p className="rounded-[var(--radius-md)] bg-orange-50 p-3 text-sm font-medium text-orange-700" data-testid="far-warning">
+          <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700" data-testid="far-warning">
             {fmt(t.farBody, { distance: formatDistance(farBy, locale) })}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">

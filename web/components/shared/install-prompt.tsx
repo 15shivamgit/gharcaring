@@ -97,7 +97,7 @@ export function InstallPrompt({ text, partner = false }: { text: InstallPromptTe
       role="dialog"
       aria-labelledby="install-title"
       data-testid="install-prompt"
-      className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-sheet)] md:bottom-5"
+      className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md items-start gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 shadow-(--shadow-sheet) md:bottom-5"
     >
       <Mark className="size-11 shrink-0" />
       <div className="min-w-0 flex-1">

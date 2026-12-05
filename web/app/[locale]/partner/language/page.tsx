@@ -63,7 +63,7 @@ export default async function PartnerLanguagePage() {
                 name="preferredLocale"
                 value={c.locale}
                 lang={c.locale}
-                className="flex min-h-20 flex-col items-center justify-center rounded-[var(--radius-lg)] border-2 border-navy-700 bg-surface px-4 py-3 text-navy-700 transition-colors hover:bg-navy-50 active:bg-navy-100"
+                className="flex min-h-20 flex-col items-center justify-center rounded-(--radius-lg) border-2 border-navy-700 bg-surface px-4 py-3 text-navy-700 transition-colors hover:bg-navy-50 active:bg-navy-100"
                 data-testid={`language-${c.locale}`}
               >
                 <span className="text-2xl font-bold">{c.label}</span>

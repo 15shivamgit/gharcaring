@@ -170,12 +170,12 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
       </form>
 
       {items.length === 0 ? (
-        <p className="rounded-[var(--radius-lg)] border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="partners-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="partners-empty">
           {q ? fmt(p.emptySearch, { q }) : p.empty[status]}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-surface">
-          <table className="w-full min-w-[820px] text-left text-sm" data-testid="admin-partners">
+        <div className="overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
+          <table className="w-full min-w-205 text-left text-sm" data-testid="admin-partners">
             <thead className="border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">{p.colPartner}</th>

@@ -99,7 +99,7 @@ function ProblemForm({ service, issues, nextHref, t, rates }: Props) {
           rows={3}
           placeholder={t.notePlaceholder}
           onChange={(e) => update({ ...draft, note: e.target.value })}
-          className="w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2.5 text-base focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base focus:border-navy-700 focus:outline-none"
         />
         <p className="text-right text-xs text-ink-muted tabular-nums" aria-live="polite">
           {fmt(t.noteCount, { count: draft.note.length, max: ISSUE_NOTE_MAX })}

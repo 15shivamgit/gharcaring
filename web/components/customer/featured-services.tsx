@@ -31,7 +31,7 @@ export function FeaturedServices({
           <li key={s.slug} className="w-64 shrink-0 snap-start">
             <Link
               href={`/${locale}/${linkTo}/${s.slug}`}
-              className="flex h-full items-center gap-3 rounded-[var(--radius-lg)] border border-orange-500/40 bg-orange-50 p-4 transition-colors hover:border-orange-700"
+              className="flex h-full items-center gap-3 rounded-(--radius-lg) border border-orange-500/40 bg-orange-50 p-4 transition-colors hover:border-orange-700"
             >
               <ServiceIcon icon={s.icon} className="size-12 shrink-0" />
               <span className="min-w-0 space-y-1">

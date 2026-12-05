@@ -38,7 +38,7 @@ export function ProfileSettings({
 
   return (
     <div className="space-y-6">
-      <section className="space-y-5 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
+      <section className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
         <AvatarPicker src={avatarSrc} name={profile.fullName ?? ""} t={t} />
         <NameForm defaultName={profile.fullName ?? ""} t={t} />
         <div className="space-y-1">
@@ -62,7 +62,7 @@ export function ProfileSettings({
         <h2 id="profile-more" className="text-lg font-bold text-ink">
           {t.moreTitle}
         </h2>
-        <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface">
+        <ul className="divide-y divide-border overflow-hidden rounded-(--radius-lg) border border-border bg-surface">
           {links.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link href={href} prefetch={false} className="flex min-h-12 items-center gap-3 px-4 py-3 text-ink hover:bg-navy-50">

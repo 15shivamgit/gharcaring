@@ -20,7 +20,7 @@ export async function WhatsAppFab() {
       aria-label={t.help.fab}
       title={t.help.fab}
       data-testid="whatsapp-fab"
-      className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-full bg-green-700 text-white shadow-[var(--shadow-sheet)] hover:brightness-95 md:right-6 md:bottom-6"
+      className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-full bg-green-700 text-white shadow-(--shadow-sheet) hover:brightness-95 md:right-6 md:bottom-6"
     >
       <MessageCircle aria-hidden="true" className="size-7" />
     </a>
