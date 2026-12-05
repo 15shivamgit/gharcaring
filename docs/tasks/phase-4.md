@@ -246,8 +246,16 @@
 
 ---
 
-### [ ] P4-T11 · E2E: auto-dispatch · `S`
+### [x] P4-T11 · E2E: auto-dispatch · `S`
 **Done when:**
-- [ ] Playwright: booking → the offer appears for the nearest mechanic context → accept → the customer sees the assignment; plus the reject → next mechanic path
+- [x] Playwright: booking → the offer appears for the nearest mechanic context → accept → the customer sees the assignment; plus the reject → next mechanic path
 
 **Depends on:** P4-T08 · **Refs:** guides/06
+
+> **Done (2026-12-05):**
+> - **Spec:** guide 06 §2 lists auto-dispatch as e2e critical flow 9.
+> - **E2E** `tests/e2e/auto-dispatch.spec.ts` (mobile, 2 tests). Three phones: a customer and two AC technicians, online with their phone location 1 km and 3 km from the customer. Each test uses its own random spot in a region no other test uses.
+>   - Nearest first: the booking made in the wizard starts dispatch by itself. Only the nearer technician gets an offer, and their phone shows it ("1 km away") on its next poll; the other phone shows nothing. Accept → the job page. The customer's page, without a reload, turns *Assigned* with the technician's name, the Call button and the start code. MySQL: booking assigned to them, their offer accepted, none for the other.
+>   - Reject → next: the nearer one rejects; the farther one's phone shows the offer ("3 km away") and they accept. The customer sees them assigned. Offers in MySQL: nearer rejected, farther accepted. The one who said no is not asked again.
+> - **Pin:** there is no map picker before P4-T04, so the customer's saved address gets its pin in MySQL before booking. Everything after that is the real flow: `createBooking` → round 1, the partner offer poll, `respondOffer` → the next round, the customer's status poll.
+> - **Checks:** lint and typecheck; the spec passed 3 runs in a row locally. Only a test and a guide changed, so no rebuild was needed.

@@ -32,6 +32,7 @@ Each test file creates its own users/rows (or runs in a transaction that is roll
 6. **Live tracking** (Phase 5): the mechanic context with `setGeolocation` moves; the customer marker updates.
 7. **Language toggle** persists across reloads.
 8. **Cancellation** rules (free before journey, fee after).
+9. **Auto-dispatch** (Phase 4, three contexts: customer + two online technicians at different distances): the booking is offered to the nearest one; Accept → the customer sees them assigned; Reject → the next nearest is asked. Until the map picker (P4-T04) the test pins the address in MySQL.
 
 Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) before the e2e run in CI. Tests must not depend on each other.
 
