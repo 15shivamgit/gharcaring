@@ -293,14 +293,15 @@ Inserted only inside service-function transactions. Nothing updates or deletes r
 |---|---|---|
 | id | char(36) PK | |
 | booking_id | char(36) → bookings | |
-| items | json | `[{ "kind": "part"\|"labour", "name": "Gas refill", "amount_paise": 150000 }]` |
+| items | json | `[{ "kind": "part"\|"labour", "name": "Gas refill", "amount_paise": 150000, "key": "gas_refill"\|null, "above_range": false }]` — `key` = rate-card item it was picked from; `above_range` set by the service (06 §6) |
 | total_paise | int unsigned | Computed in `submitEstimate`, never trusted from the client |
-| status | estimate_status | |
-| note | text | |
-| responded_at | datetime(3) | |
+| status | estimate_status | `rejected` with `responded_at` null = superseded by a revision; with `responded_at` = the customer said no |
+| note | text null | Mechanic's note to the customer |
+| responded_at | datetime(3) null | When the customer approved/rejected |
 | pending_booking_id | char(36) generated stored | `IF(status = 'pending', booking_id, NULL)`, unique |
+| created_at | datetime(3) | |
 
-Only one `pending` estimate per booking at a time (the unique generated column + booking row lock).
+Only one `pending` estimate per booking at a time (the unique generated column + booking row lock). Index `(booking_id, created_at)`. The customer's reject reason goes in the `estimate_rejected` event payload.
 
 ### `payments`
 | Column | Type | Notes |
@@ -310,9 +311,12 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 | amount_paise | int unsigned | |
 | method | payment_method | |
 | status | payment_txn_status | `created` / `captured` / `failed` / `refunded` |
-| collected_by | char(36) null | Mechanic, for cash/UPI-direct |
-| razorpay_order_id / razorpay_payment_id | varchar(40) ascii | Phase 7. Unique on payment_id (idempotency) |
-| raw | json | Webhook payload (Phase 7) |
+| collected_by | char(36) null → profiles | Mechanic, for cash/UPI-direct |
+| razorpay_order_id / razorpay_payment_id | varchar(40) ascii null | Phase 7. Unique on payment_id (idempotency) |
+| raw | json null | Webhook payload (Phase 7) |
+| created_at | datetime(3) | |
+
+Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `captured` row for the cash or UPI-direct money the mechanic collected.
 
 ### `reviews`
 `booking_id char(36) PK`, `customer_id`, `mechanic_id`, `rating tinyint unsigned CHECK (rating BETWEEN 1 AND 5)`, `tags json`, `comment text`, `is_hidden boolean` (admin moderation).
@@ -413,12 +417,14 @@ Common rules for every function:
 | `addBookingNote(bookingId, text)` | admin | Staff; 1–1000 chars | booking | Internal event `note` (`payload.text`) + audit |
 | `setOnline(isOnline)` — `lib/services/mechanics.ts` | mechanic | Going online: status `approved` (else `MECHANIC_NOT_APPROVED`). Going offline: always allowed (P3-T06) | mechanic | `mechanics.is_online` |
 | `updateMechanicLocation(lat, lng, heading, accuracy, bookingId?)` | mechanic | Approved + online; plausible coordinates; ≥ 5 s since last post. With `bookingId`: assigned to them and status `on_the_way`/`arrived` | — (upserts) | `mechanic_locations` (at most every 30 s); `booking_live_location` upsert when `bookingId` is given |
-| `startJourney(bookingId)` | mechanic | Assigned to them | booking | assigned → on_the_way, `journey_started_at`, event |
-| `markArrived(bookingId)` | mechanic | Assigned to them | booking | on_the_way → arrived, `arrived_at`, distance from pin in event payload (+ `location_mismatch` flag if far) |
-| `verifyStartOtp(bookingId, otp)` | mechanic | Assigned to them; status `arrived`; `attempts` < 5; constant-time compare | booking → OTP | Wrong: `attempts`+1, event `otp_failed`. Right: `verified_at`, arrived → inspecting, `started_at`, delete `booking_live_location`, event |
-| `submitEstimate(bookingId, items)` | mechanic | Assigned; status `inspecting`; no pending estimate; total computed here; item above the rate-card max → flag `estimate_out_of_range` (not blocked) | booking | `estimates` (`pending`), inspecting → estimate_sent, `flags`, event |
-| `respondEstimate(estimateId, approve)` | customer | Owner; estimate `pending`; booking `estimate_sent` | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise`. Reject: → completed (inspection fee only). Estimate status + `responded_at`, event |
-| `completeJob(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `in_repair`; amount = `total_due_paise` | booking | in_repair → completed, `completed_at`, `payment_status`, `payments` row, `jobs_completed`+1, event |
+| `startJourney(bookingId)` — `lib/services/jobs.ts` (P3-T07; errors as in 06 §2) | mechanic | Assigned to them; mechanic `approved`; status `assigned`; now ≥ slot start − 2 h (`NOT_ALLOWED`) | booking | assigned → on_the_way, `journey_started_at`, event `journey_started` |
+| `markArrived(bookingId, position?)` | mechanic | Assigned to them; status `on_the_way`; `position` = `{lat, lng}` from the phone, optional | booking | on_the_way → arrived, `arrived_at`, event `arrived` with `distanceM` (null without a position); > 300 m → `location_mismatch` flag + `flagged` event |
+| `verifyStartOtp(bookingId, otp)` | mechanic | Assigned to them; status `arrived`; 4 digits (`VALIDATION`); `attempts` < 5 (`OTP_LOCKED`); constant-time compare | booking → OTP | Wrong: `attempts`+1, event `otp_failed`, committed, then `OTP_INVALID` (`OTP_LOCKED` on the 5th). Right: `verified_at`, arrived → inspecting, `started_at`, delete `booking_live_location` (from Phase 4, when that table exists), event `otp_verified` |
+| `submitEstimate(bookingId, {items, note})` | mechanic | Assigned; status `inspecting`; no pending estimate; items per 06 §6 (`ESTIMATE_INVALID`); total computed here; item above the rate-card max → flag `estimate_out_of_range` (not blocked) | booking | `estimates` (`pending`), inspecting → estimate_sent, `flags` (+ `flagged` event), event `estimate_submitted` |
+| `reviseEstimate(bookingId)` | mechanic | Assigned; status `estimate_sent` | booking → estimate | Pending estimate → `rejected` (superseded, `responded_at` stays null), estimate_sent → inspecting, event `estimate_revised` |
+| `respondEstimate(estimateId, approve, reason?)` | customer | Owner; booking `estimate_sent`; estimate `pending` (a superseded one → `INVALID_TRANSITION`); reason ≤ 500 chars | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise` = fee + estimate + cancellation fee. Reject: → completed, `completed_at`, `total_due_paise` = fee (+ cancellation fee), mechanic `jobs_completed`+1. Estimate status + `responded_at`, event `estimate_approved` / `estimate_rejected` (+ reason) |
+| `completeJob(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `in_repair`; method `cash`/`upi_direct` (`VALIDATION`); amount = `total_due_paise` (`PAYMENT_MISMATCH`) | booking → mechanic | in_repair → completed, `completed_at`, `payment_status` = paid, `payments` row (`captured`, `collected_by`), `jobs_completed`+1, event `completed` |
+| `recordPayment(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `completed` (else `INVALID_TRANSITION`); `payment_status` unpaid (else `NOT_ALLOWED`); method and amount as `completeJob` | booking | `payments` row, `payment_status` = paid, event `payment_recorded` (no status change) |
 | `submitReview(bookingId, rating, tags, comment)` | customer | Owner; booking `completed`; no review yet | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event |
 | `updateMechanicProfile(input)` — `lib/services/mechanics.ts` | mechanic | Own row; status `draft`/`rejected` (the application is frozen while `pending_review`; edits after approval come with the partner profile screen). Input is a strict allow-list: `fullName`, `experienceYears`, `bio`, `baseCity` (a live service area), `serviceRadiusKm` (3–20), `languages`, `idKind`, `upiId`, bank name / account number (→ last 4 only) / IFSC. `status`, ratings, `employment_type`, `store_id` are refused (`VALIDATION`). Changing `idKind` from one kind to another deletes the `id_front`/`id_back` documents, because they show the other ID (P3-T03); their files are removed after commit | mechanic | `mechanics` (+ `profiles.full_name`, `mechanic_documents`) |
 | `setMechanicSkills(categoryIds)` | mechanic | Status `draft`/`rejected`; 1–20 active categories | mechanic | Replaces `mechanic_skills` |

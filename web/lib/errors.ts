@@ -34,6 +34,11 @@ export const errorCodes = [
   "ASSISTED_LIMIT_REACHED",
   // Mechanic onboarding (P3-T01)
   "APPLICATION_INCOMPLETE",
+  // Job services (P3-T07, 06-module-booking §2)
+  "OTP_INVALID",
+  "OTP_LOCKED",
+  "ESTIMATE_INVALID",
+  "PAYMENT_MISMATCH",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

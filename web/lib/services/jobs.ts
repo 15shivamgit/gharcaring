@@ -1,0 +1,377 @@
+import "server-only";
+import { timingSafeEqual } from "node:crypto";
+import type { z } from "zod";
+import { and, eq, sql } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
+import { bookingEvents, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
+import type { BookingStatus, PaymentMethod } from "@/lib/db/schema/enums";
+import { AppError, type ErrorCode } from "@/lib/errors";
+import type { Actor } from "@/lib/auth/actor";
+import { canTransition } from "@/lib/bookings/state";
+import { slotStart } from "@/lib/bookings/slots";
+import { distanceKm } from "@/lib/utils/geo";
+import {
+  collectedPaymentInput,
+  positionInput,
+  respondEstimateInput,
+  START_OTP,
+  submitEstimateInput,
+  type SubmitEstimateInput,
+} from "@/lib/validation/job";
+
+/*
+ * The visit, from "on my way" to paid (P3-T07; 06-module-booking §2, §5, §6; 03-data-model §4).
+ * Each function is one transaction: lock the booking (FOR UPDATE) → check role, ownership and
+ * status → write → `booking_events` row, with the matching timestamp column.
+ *
+ *   startJourney     assigned → on_the_way        mechanic, from 2 h before the slot
+ *   markArrived      on_the_way → arrived         distance to the pin; > 300 m flags the booking
+ *   verifyStartOtp   arrived → inspecting         customer's 4-digit code, 5 tries
+ *   submitEstimate   inspecting → estimate_sent   total computed here; above rate card → flag
+ *   reviseEstimate   estimate_sent → inspecting   pending estimate superseded
+ *   respondEstimate  estimate_sent → in_repair (approve) | completed (reject)   customer
+ *   completeJob      in_repair → completed        records the cash/UPI collected
+ *   recordPayment    completed (unpaid)           inspection fee after a rejected estimate
+ *
+ * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
+ * other status), plus NOT_ALLOWED, MECHANIC_NOT_APPROVED, OTP_INVALID, OTP_LOCKED,
+ * ESTIMATE_INVALID, PAYMENT_MISMATCH, VALIDATION where noted. Notifications come after commit
+ * (Phase 6).
+ */
+
+/** "Start journey" opens this long before the slot starts (06 §2). */
+export const JOURNEY_LEAD_MS = 2 * 60 * 60 * 1000;
+/** Farther than this from the pin when arriving → `location_mismatch` (06 §2, §5). */
+export const ARRIVAL_RADIUS_M = 300;
+/** Wrong start codes allowed before the OTP locks (06 §5). */
+export const MAX_OTP_ATTEMPTS = 5;
+
+type Clock = { now?: Date };
+type BookingPatch = Partial<typeof bookings.$inferInsert>;
+
+export type JobStep = { id: string; status: BookingStatus };
+export type ArrivedResult = JobStep & { distanceM: number | null; locationMismatch: boolean };
+export type SubmittedEstimate = JobStep & { estimateId: string; totalPaise: number; aboveRange: boolean };
+export type RespondedEstimate = JobStep & { estimateId: string; totalDuePaise: number };
+export type CollectedPayment = JobStep & { paymentId: string; amountPaise: number; method: PaymentMethod };
+
+function parse<S extends z.ZodType>(schema: S, input: unknown, code: ErrorCode = "VALIDATION"): z.output<S> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new AppError(code, parsed.error.message);
+  return parsed.data;
+}
+
+function requireRole(actor: Actor, role: "mechanic" | "customer") {
+  if (actor.role !== role) throw new AppError("FORBIDDEN");
+}
+
+/** The booking, locked, when it is this mechanic's job and in the `from` status. */
+async function lockJob(tx: Tx, actor: Actor, bookingId: string, from: BookingStatus): Promise<Booking> {
+  const [row] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for("update");
+  if (!row || row.mechanicId !== actor.userId) throw new AppError("NOT_FOUND");
+  if (row.status !== from) throw new AppError("INVALID_TRANSITION", `status ${row.status}`);
+  return row;
+}
+
+/** Status change + its event, checked against the state machine (lib/bookings/state.ts). */
+async function move(
+  tx: Tx,
+  booking: Booking,
+  to: BookingStatus,
+  actor: Actor,
+  event: string,
+  patch: BookingPatch,
+  payload: Record<string, unknown> | null = null,
+) {
+  if (!canTransition(booking.status, to)) throw new AppError("INVALID_TRANSITION", `${booking.status} → ${to}`);
+  await tx
+    .update(bookings)
+    .set({ ...patch, status: to })
+    .where(eq(bookings.id, booking.id));
+  await tx.insert(bookingEvents).values({
+    bookingId: booking.id,
+    actorType: actor.role === "customer" ? "customer" : "mechanic",
+    actorId: actor.userId,
+    fromStatus: booking.status,
+    toStatus: to,
+    event,
+    payload,
+  });
+}
+
+/** `flags` with `flag` added once (the array object is unchanged when it is already there). */
+function withFlag(flags: string[], flag: string, when: boolean): string[] {
+  return when && !flags.includes(flag) ? [...flags, flag] : flags;
+}
+
+/** Staff-only `flagged` event (INTERNAL_EVENTS) for admin review. */
+async function flagged(tx: Tx, bookingId: string, actor: Actor, flag: string, detail: Record<string, unknown>) {
+  await tx.insert(bookingEvents).values({ bookingId, actorType: "mechanic", actorId: actor.userId, event: "flagged", payload: { flag, ...detail } });
+}
+
+async function countCompleted(tx: Tx, mechanicId: string) {
+  await tx
+    .update(mechanics)
+    .set({ jobsCompleted: sql`${mechanics.jobsCompleted} + 1` })
+    .where(eq(mechanics.id, mechanicId));
+}
+
+function sameCode(expected: string, given: string): boolean {
+  const a = Buffer.from(expected, "ascii");
+  const b = Buffer.from(given, "ascii");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// ── startJourney ──────────────────────────────────────────────────────────────
+
+export async function startJourney(actor: Actor, bookingId: string, { now = new Date() }: Clock = {}): Promise<JobStep> {
+  requireRole(actor, "mechanic");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "assigned");
+      const [me] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).limit(1);
+      if (me?.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+      const opensAt = slotStart(booking.scheduledDate, booking.timeSlot).getTime() - JOURNEY_LEAD_MS;
+      if (now.getTime() < opensAt) throw new AppError("NOT_ALLOWED", "too early to start the journey");
+
+      await move(tx, booking, "on_the_way", actor, "journey_started", { journeyStartedAt: now });
+      return { id: bookingId, status: "on_the_way" as const };
+    }),
+  );
+}
+
+// ── markArrived ───────────────────────────────────────────────────────────────
+
+/** `position` is the phone's GPS fix; without one the distance is recorded as unknown (null). */
+export async function markArrived(actor: Actor, bookingId: string, position?: unknown, { now = new Date() }: Clock = {}): Promise<ArrivedResult> {
+  requireRole(actor, "mechanic");
+  const pos = position == null ? null : parse(positionInput, position);
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "on_the_way");
+      const pin = booking.lat != null && booking.lng != null ? { lat: booking.lat, lng: booking.lng } : null;
+      const distanceM = pos && pin ? Math.round(distanceKm(pos, pin) * 1000) : null;
+      const far = distanceM !== null && distanceM > ARRIVAL_RADIUS_M;
+      const flags = withFlag(booking.flags, "location_mismatch", far);
+
+      await move(tx, booking, "arrived", actor, "arrived", { arrivedAt: now, flags }, { distanceM });
+      if (flags !== booking.flags) await flagged(tx, bookingId, actor, "location_mismatch", { distanceM });
+      return { id: bookingId, status: "arrived" as const, distanceM, locationMismatch: far };
+    }),
+  );
+}
+
+// ── verifyStartOtp ────────────────────────────────────────────────────────────
+
+export async function verifyStartOtp(actor: Actor, bookingId: string, otp: unknown, { now = new Date() }: Clock = {}): Promise<JobStep> {
+  requireRole(actor, "mechanic");
+  if (typeof otp !== "string" || !START_OTP.test(otp)) throw new AppError("VALIDATION", "start code must be 4 digits");
+
+  // A wrong try must be saved, so the transaction commits and the error is thrown afterwards.
+  const outcome = await withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "arrived");
+      const [code] = await tx.select().from(bookingOtps).where(eq(bookingOtps.bookingId, bookingId)).for("update");
+      if (!code) throw new AppError("NOT_FOUND", "start code");
+      if (code.attempts >= MAX_OTP_ATTEMPTS) return "locked" as const;
+
+      if (!sameCode(code.otp, otp)) {
+        const attempts = code.attempts + 1;
+        await tx.update(bookingOtps).set({ attempts }).where(eq(bookingOtps.bookingId, bookingId));
+        await tx.insert(bookingEvents).values({ bookingId, actorType: "mechanic", actorId: actor.userId, event: "otp_failed", payload: { attempts } });
+        return attempts >= MAX_OTP_ATTEMPTS ? ("locked" as const) : ("wrong" as const);
+      }
+
+      await tx.update(bookingOtps).set({ verifiedAt: now }).where(eq(bookingOtps.bookingId, bookingId));
+      await move(tx, booking, "inspecting", actor, "otp_verified", { startedAt: now });
+      // Location sharing stops here: the booking_live_location row is deleted in this
+      // transaction once that table exists (Phase 4, 03-data-model).
+      return "verified" as const;
+    }),
+  );
+  if (outcome === "locked") throw new AppError("OTP_LOCKED");
+  if (outcome === "wrong") throw new AppError("OTP_INVALID");
+  return { id: bookingId, status: "inspecting" };
+}
+
+// ── submitEstimate / reviseEstimate ───────────────────────────────────────────
+
+export async function submitEstimate(
+  actor: Actor,
+  bookingId: string,
+  input: SubmitEstimateInput,
+  { now = new Date() }: Clock = {},
+): Promise<SubmittedEstimate> {
+  requireRole(actor, "mechanic");
+  const data = parse(submitEstimateInput, input, "ESTIMATE_INVALID");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "inspecting");
+      const [category] = await tx
+        .select({ rateCard: serviceCategories.rateCard })
+        .from(serviceCategories)
+        .where(eq(serviceCategories.id, booking.categoryId))
+        .limit(1);
+      const card = new Map((category?.rateCard ?? []).map((r) => [r.key, r]));
+
+      // The max comes from the rate card here, never from the phone (06 §6).
+      const items: EstimateItem[] = data.items.map((item) => {
+        const rate = item.rateKey ? card.get(item.rateKey) : undefined;
+        return {
+          kind: item.kind,
+          name: item.name,
+          amount_paise: item.amountPaise,
+          key: rate?.key ?? null,
+          above_range: rate ? item.amountPaise > rate.max_paise : false,
+        };
+      });
+      const totalPaise = items.reduce((sum, item) => sum + item.amount_paise, 0);
+      const aboveRange = items.some((item) => item.above_range);
+      const estimateId = uuidv7();
+      await tx.insert(estimates).values({ id: estimateId, bookingId, items, totalPaise, status: "pending", note: data.note, createdAt: now });
+
+      const flags = withFlag(booking.flags, "estimate_out_of_range", aboveRange);
+      await move(tx, booking, "estimate_sent", actor, "estimate_submitted", { flags }, { estimateId, totalPaise });
+      if (flags !== booking.flags) await flagged(tx, bookingId, actor, "estimate_out_of_range", { estimateId });
+      return { id: bookingId, status: "estimate_sent" as const, estimateId, totalPaise, aboveRange };
+    }),
+  );
+}
+
+/** Takes the sent estimate back so a new one can be sent (the old one is superseded). */
+export async function reviseEstimate(actor: Actor, bookingId: string): Promise<JobStep> {
+  requireRole(actor, "mechanic");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "estimate_sent");
+      const [pending] = await tx
+        .select({ id: estimates.id })
+        .from(estimates)
+        .where(and(eq(estimates.bookingId, bookingId), eq(estimates.status, "pending")))
+        .for("update");
+      // Superseded = rejected with no responded_at (the customer never answered it).
+      if (pending) await tx.update(estimates).set({ status: "rejected" }).where(eq(estimates.id, pending.id));
+      await move(tx, booking, "inspecting", actor, "estimate_revised", {}, { estimateId: pending?.id ?? null });
+      return { id: bookingId, status: "inspecting" as const };
+    }),
+  );
+}
+
+// ── respondEstimate (customer) ────────────────────────────────────────────────
+
+export async function respondEstimate(
+  actor: Actor,
+  estimateId: string,
+  approve: unknown,
+  reason?: string | null,
+  { now = new Date() }: Clock = {},
+): Promise<RespondedEstimate> {
+  requireRole(actor, "customer");
+  const data = parse(respondEstimateInput, { approve, reason });
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const [ref] = await tx.select({ bookingId: estimates.bookingId }).from(estimates).where(eq(estimates.id, estimateId)).limit(1);
+      if (!ref) throw new AppError("NOT_FOUND");
+      // Booking first, then the estimate: the same lock order as the mechanic's functions.
+      const [booking] = await tx.select().from(bookings).where(eq(bookings.id, ref.bookingId)).for("update");
+      if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
+      const [estimate] = await tx.select().from(estimates).where(eq(estimates.id, estimateId)).for("update");
+      if (booking.status !== "estimate_sent" || estimate?.status !== "pending") throw new AppError("INVALID_TRANSITION");
+
+      await tx
+        .update(estimates)
+        .set({ status: data.approve ? "approved" : "rejected", respondedAt: now })
+        .where(eq(estimates.id, estimateId));
+
+      if (data.approve) {
+        const totalDuePaise = booking.inspectionFeePaise + estimate.totalPaise + booking.cancellationFeePaise; // 06 §8
+        await move(
+          tx,
+          booking,
+          "in_repair",
+          actor,
+          "estimate_approved",
+          { approvedEstimatePaise: estimate.totalPaise, totalDuePaise },
+          { estimateId, totalPaise: estimate.totalPaise },
+        );
+        return { id: booking.id, status: "in_repair" as const, estimateId, totalDuePaise };
+      }
+
+      // Rejected: the visit ends here and only the inspection fee is due.
+      const totalDuePaise = booking.inspectionFeePaise + booking.cancellationFeePaise;
+      await move(tx, booking, "completed", actor, "estimate_rejected", { completedAt: now, totalDuePaise }, { estimateId, reason: data.reason });
+      if (booking.mechanicId) await countCompleted(tx, booking.mechanicId);
+      return { id: booking.id, status: "completed" as const, estimateId, totalDuePaise };
+    }),
+  );
+}
+
+// ── completeJob / recordPayment ───────────────────────────────────────────────
+
+type Collected = z.output<typeof collectedPaymentInput>;
+
+/** The money the mechanic took: must be exactly what is due (06 §2). */
+async function insertPayment(tx: Tx, booking: Booking, actor: Actor, pay: Collected, now: Date): Promise<string> {
+  if (pay.amountPaise !== booking.totalDuePaise) throw new AppError("PAYMENT_MISMATCH", `due ${booking.totalDuePaise}, got ${pay.amountPaise}`);
+  const id = uuidv7();
+  await tx.insert(payments).values({
+    id,
+    bookingId: booking.id,
+    amountPaise: pay.amountPaise,
+    method: pay.method,
+    status: "captured",
+    collectedBy: actor.userId,
+    createdAt: now,
+  });
+  return id;
+}
+
+export async function completeJob(
+  actor: Actor,
+  bookingId: string,
+  method: unknown,
+  amountPaise: unknown,
+  { now = new Date() }: Clock = {},
+): Promise<CollectedPayment> {
+  requireRole(actor, "mechanic");
+  const pay = parse(collectedPaymentInput, { method, amountPaise });
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "in_repair");
+      const paymentId = await insertPayment(tx, booking, actor, pay, now);
+      await move(tx, booking, "completed", actor, "completed", { completedAt: now, paymentStatus: "paid" }, { paymentId, ...pay });
+      await countCompleted(tx, actor.userId);
+      return { id: bookingId, status: "completed" as const, paymentId, ...pay };
+    }),
+  );
+}
+
+/** The inspection fee collected after the customer rejected the estimate (status stays completed). */
+export async function recordPayment(
+  actor: Actor,
+  bookingId: string,
+  method: unknown,
+  amountPaise: unknown,
+  { now = new Date() }: Clock = {},
+): Promise<CollectedPayment> {
+  requireRole(actor, "mechanic");
+  const pay = parse(collectedPaymentInput, { method, amountPaise });
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "completed");
+      if (booking.paymentStatus !== "unpaid") throw new AppError("NOT_ALLOWED", `payment ${booking.paymentStatus}`);
+      const paymentId = await insertPayment(tx, booking, actor, pay, now);
+      await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, bookingId));
+      await tx.insert(bookingEvents).values({
+        bookingId,
+        actorType: "mechanic",
+        actorId: actor.userId,
+        event: "payment_recorded",
+        payload: { paymentId, ...pay },
+      });
+      return { id: bookingId, status: "completed" as const, paymentId, ...pay };
+    }),
+  );
+}

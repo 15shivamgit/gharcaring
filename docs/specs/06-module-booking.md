@@ -40,20 +40,23 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | pending | assigned | `respondOffer(accept)` | mechanic | Offer still `offered` and not expired; mechanic approved + online + has skill + no other active job overlapping the slot; `SELECT … FOR UPDATE` on booking |
 | pending | assigned | `adminAssign` | admin | Mechanic approved; skill + no other active booking in the same date/slot (`MECHANIC_NO_SKILL` / `MECHANIC_BUSY`). Staff can override those two with a reason (kept in the event + audit). Reassign while `assigned` swaps the mechanic (event `reassigned`) |
 | assigned | pending | `adminUnassign` / mechanic "can't make it" | admin / mechanic | Mechanic drop counts against their reliability; dispatch restarts |
-| assigned | on_the_way | `startJourney` | mechanic | Allowed from 2 h before slot start; location sharing begins |
-| on_the_way | arrived | `markArrived` | mechanic | Records distance to the pin. If > 300 m, show a warning but allow it |
+| assigned | on_the_way | `startJourney` | mechanic | Mechanic still `approved` (`MECHANIC_NOT_APPROVED`); allowed from 2 h before slot start (earlier → `NOT_ALLOWED`); location sharing begins |
+| on_the_way | arrived | `markArrived` | mechanic | Records the distance to the pin when the phone sends its position. If > 300 m: allowed, but the booking gets the flag `location_mismatch` and a staff-only `flagged` event (the app shows a warning first) |
 | arrived | inspecting | `verifyStartOtp` | mechanic | OTP matches; ≤ 5 attempts (then admin must help); sets `started_at`; location sharing stops and the `booking_live_location` row is deleted |
-| inspecting | estimate_sent | `submitEstimate` | mechanic | ≥ 1 item; each amount 0–₹50,000; total computed server-side |
+| inspecting | estimate_sent | `submitEstimate` | mechanic | 1–20 items; each amount 0–₹50,000 (`ESTIMATE_INVALID`); total computed server-side; above the rate-card max → flag `estimate_out_of_range` (§6) |
 | estimate_sent | in_repair | `respondEstimate(approve)` | customer | Sets `approved_estimate_paise`, `total_due = fee + estimate` |
-| estimate_sent | completed | `respondEstimate(reject)` | customer | `total_due = inspection fee`; mechanic must still collect the fee |
-| estimate_sent | inspecting | mechanic "revise estimate" | mechanic | Old estimate → `rejected` (superseded) |
-| in_repair | completed | `completeJob` | mechanic | Payment method + amount recorded (cash/UPI must equal total_due, or admin adjusts) |
+| estimate_sent | completed | `respondEstimate(reject)` | customer | `total_due = inspection fee`; the visit counts as completed; the mechanic still collects the fee and records it with `recordPayment` |
+| estimate_sent | inspecting | `reviseEstimate` | mechanic | Old estimate → `rejected` with no `responded_at` (superseded); the mechanic then sends a new one with `submitEstimate` |
+| in_repair | completed | `completeJob` | mechanic | Payment method (`cash` / `upi_direct`; Razorpay is Phase 7) + amount recorded; amount must equal `total_due` (`PAYMENT_MISMATCH` — admin adjusts, Phase 7) |
+| completed (unpaid) | (same) | `recordPayment` | mechanic | After an estimate rejection: the inspection fee collected (`cash` / `upi_direct`, amount = `total_due`); `payment_status` → `paid` |
 | pending / assigned | cancelled | `cancelBooking` | customer | Free |
 | pending / assigned | (same) | `rescheduleBooking` | customer | New date/slot per §3; status unchanged and an assigned mechanic stays assigned (told after commit, may drop); event `rescheduled` with from → to. Same date+slot = no-op |
 | on_the_way / arrived | cancelled | `cancelBooking` | customer | Late-cancel fee (`late_cancel_fee_paise`, default ₹49, shown before confirming) |
 | any non-final | cancelled | `cancelBooking` | admin | Reason required; audit-logged |
 
 Every transition inserts into `booking_events` and sets the matching timestamp column **in the same transaction**. After commit, the service sends notifications (Phase 6); a cron retry catches any that failed (`02-architecture.md §6.4`).
+
+**Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair or reject).
 
 ## 3. Time slots
 
@@ -110,12 +113,14 @@ score = 0.6 * (1 - distance_km / radius_km)
 - The **customer** sees it on the booking detail screen once the booking is `assigned` ("Share this code with the technician when they arrive").
 - The **mechanic** can never read it. They type it in, and `verifyStartOtp` compares.
 - After 5 wrong attempts the OTP is locked. The mechanic taps "Call support". An admin can verify the customer by phone and force-start (audit-logged).
-- If the mechanic is more than 300 m from the booking pin when verifying, the job still starts. A `location_mismatch` event is logged and flagged for admin review.
+- If the mechanic is more than 300 m from the booking pin when they mark arrival (`markArrived`, the step just before the OTP), the job still goes ahead. The booking gets the `location_mismatch` flag and a staff-only `flagged` event for admin review.
+- A wrong OTP is saved (`attempts` + 1, event `otp_failed`) even though the call answers `OTP_INVALID`; the 5th wrong try answers `OTP_LOCKED`, and so does every try after it. A code that isn't 4 digits is `VALIDATION` and doesn't count.
 
 ## 6. Estimates
 
 - After inspection the mechanic builds the estimate: line items `{kind: part|labour, name, amount}`. Quick-pick items come from the service's **rate card** (`service_categories.rate_card`, ADR-020), e.g. "Gas refill ₹1,500–2,500". The mechanic picks an item and enters the actual price; custom items are allowed.
-- An item priced above its rate-card maximum is allowed but adds the booking flag `estimate_out_of_range`. The customer sees "Above usual range" next to it, and admin reviews it.
+- An item priced above its rate-card maximum is allowed but adds the booking flag `estimate_out_of_range`. The customer sees "Above usual range" next to it, and admin reviews it. A picked item carries the rate card's `key`; the service looks up the max itself and saves `above_range` on the item. Custom items (no key, or a key the card doesn't have) are never flagged.
+- Input limits: 1–20 items; name 1–80 characters; amount a whole number of paise, 0–₹50,000; note ≤ 500 characters. Anything else → `ESTIMATE_INVALID`.
 - The customer sees: items, total, note, plus "Inspection fee ₹X is included / already counted". Buttons: **Approve** · **Reject** (with optional reason).
 - Rules:
   - The repair must not start before approval — that's our trust promise. The UI blocks "Complete" until the estimate is approved or rejected.

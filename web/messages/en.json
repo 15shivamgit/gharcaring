@@ -990,7 +990,11 @@
     "NOT_A_CUSTOMER": "This number can't get a customer booking. Use the customer's own number.",
     "ASSISTED_LIMIT_REACHED": "You have made 50 phone bookings today, the daily limit. Ask another admin.",
     "APPLICATION_INCOMPLETE": "Some details are still missing. Complete the marked steps, then submit.",
-    "LIMIT_REACHED": "This customer already has the most saved addresses. Pick one of them."
+    "LIMIT_REACHED": "This customer already has the most saved addresses. Pick one of them.",
+    "OTP_INVALID": "That code is wrong. Ask the customer for the 4-digit code on their booking.",
+    "OTP_LOCKED": "Too many wrong codes. Call support to start this job.",
+    "ESTIMATE_INVALID": "Check the estimate: add at least one item, and keep each price between ₹0 and ₹50,000.",
+    "PAYMENT_MISMATCH": "This amount doesn't match the total due. Check it, or call support."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

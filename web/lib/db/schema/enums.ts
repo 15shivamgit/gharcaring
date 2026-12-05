@@ -56,3 +56,14 @@ export type BookingSource = (typeof bookingSources)[number];
 
 export const photoKinds = ["problem", "before", "after"] as const;
 export type PhotoKind = (typeof photoKinds)[number];
+
+// Estimates and payments (P3-T07, 06-module-booking §6)
+export const estimateStatuses = ["pending", "approved", "rejected"] as const;
+export type EstimateStatus = (typeof estimateStatuses)[number];
+
+export const paymentMethods = ["cash", "upi_direct", "razorpay"] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
+
+/** `payments.status` (a single money movement), not `bookings.payment_status`. */
+export const paymentTxnStatuses = ["created", "captured", "failed", "refunded"] as const;
+export type PaymentTxnStatus = (typeof paymentTxnStatuses)[number];

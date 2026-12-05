@@ -17,7 +17,17 @@ import {
   type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
 import { asciiChar, asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { actorTypes, bookingSources, bookingStatuses, paymentStatuses, photoKinds, timeSlots } from "./enums";
+import {
+  actorTypes,
+  bookingSources,
+  bookingStatuses,
+  estimateStatuses,
+  paymentMethods,
+  paymentStatuses,
+  paymentTxnStatuses,
+  photoKinds,
+  timeSlots,
+} from "./enums";
 import { profiles } from "./profiles";
 import { mechanics } from "./mechanics";
 import { serviceCategories } from "./catalog";
@@ -164,3 +174,61 @@ export const bookingPhotos = mysqlTable(
   },
   (t) => [index("booking_photos_booking_idx").on(t.bookingId)],
 );
+
+/** One estimate line (06 §6). JSON keys are snake_case like `rate_card`. */
+export type EstimateItem = {
+  kind: "part" | "labour";
+  name: string;
+  amount_paise: number;
+  /** Rate-card item it was picked from; null for a custom item. */
+  key: string | null;
+  /** Above that rate-card item's max — set by the service, shown to the customer. */
+  above_range: boolean;
+};
+
+/**
+ * Repair estimates (P3-T07). A revision supersedes the pending one (→ `rejected`, no
+ * `responded_at`). At most one `pending` row per booking: unique `pending_booking_id`.
+ */
+export const estimates = mysqlTable(
+  "estimates",
+  {
+    id: uuidColumn("id").primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    items: json("items").$type<EstimateItem[]>().notNull(),
+    totalPaise: int("total_paise", { unsigned: true }).notNull(),
+    status: mysqlEnum("status", estimateStatuses).notNull().default("pending"),
+    note: text("note"),
+    respondedAt: dt("responded_at"),
+    pendingBookingId: uuidColumn("pending_booking_id").generatedAlwaysAs(sql`IF(status = 'pending', booking_id, NULL)`, { mode: "stored" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("estimates_booking_created_idx").on(t.bookingId, t.createdAt), uniqueIndex("estimates_pending_booking_uq").on(t.pendingBookingId)],
+);
+
+export type Estimate = typeof estimates.$inferSelect;
+
+/** Money movements for a booking. v1: cash / UPI collected by the mechanic (`captured`). */
+export const payments = mysqlTable(
+  "payments",
+  {
+    id: uuidColumn("id").primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    amountPaise: int("amount_paise", { unsigned: true }).notNull(),
+    method: mysqlEnum("method", paymentMethods).notNull(),
+    status: mysqlEnum("status", paymentTxnStatuses).notNull(),
+    collectedBy: uuidColumn("collected_by").references(() => profiles.id, { onDelete: "restrict" }),
+    // Phase 7 (Razorpay). Unique payment id = webhook idempotency.
+    razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
+    razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),
+    raw: json("raw").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("payments_booking_idx").on(t.bookingId)],
+);
+
+export type Payment = typeof payments.$inferSelect;

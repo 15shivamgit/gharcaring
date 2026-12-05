@@ -226,7 +226,7 @@
 
 ---
 
-### [ ] P3-T07 · Job state machine services (journey → complete) · `M`
+### [x] P3-T07 · Job state machine services (journey → complete) · `M`
 **Steps:**
 - Migrations: `estimates` (+ enum), `payments` (+ `payment_method` enum).
 - Services in `lib/services/jobs.ts`: `startJourney`, `markArrived`, `verifyStartOtp` (max 5 attempts, lock), `submitEstimate` (server-computed total, revise supersedes), `respondEstimate`, `completeJob` (records payment; checks the amount equals `total_due`). Each runs in one transaction with `SELECT … FOR UPDATE` on the booking.
@@ -234,9 +234,40 @@
 - `test:db`: the full allowed/disallowed transition matrix from 06-module-booking §2.
 
 **Done when:**
-- [ ] The entire state machine is covered by passing tests
+- [x] The entire state machine is covered by passing tests
 
 **Depends on:** P2-T03 · **Refs:** 06-module-booking §2, §5, §6
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 06 §2: the guards and error codes for each job step, plus a "Job services" paragraph covering the shared errors, the event names, and when `jobs_completed` goes up.
+>   - New: `reviseEstimate` (estimate_sent → inspecting) and `recordPayment`, which records the inspection fee after a rejected estimate. Without `recordPayment` the reject path had no way to record that money.
+>   - 06 §5: the 300 m check happens at `markArrived`, and the wrong-OTP behaviour is spelled out.
+>   - 06 §6: estimate input limits and rate-card matching by `key`.
+>   - 03-data-model: the `estimates` / `payments` columns and the service-function rows.
+> - **Migration `0010_estimates_payments`:**
+>   - `estimates`: at most one `pending` estimate per booking, enforced by a unique generated `pending_booking_id`.
+>   - `payments`.
+>   - Enums: `estimate_status`, `payment_method`, `payment_txn_status`.
+> - **Services (`lib/services/jobs.ts`):** each step is one transaction. It locks the booking `FOR UPDATE`, checks the role, ownership and status, writes the change and its timestamp, and inserts the event. The status change is also checked against `TRANSITIONS`.
+>   - `startJourney`: allowed from 2 h before the slot starts; the mechanic must be `approved`.
+>   - `markArrived`: optional GPS position. Distance in the event; > 300 m adds the `location_mismatch` flag and a staff-only `flagged` event.
+>   - `verifyStartOtp`: constant-time compare. A wrong code is committed first, then the error is thrown. The 5th wrong code answers `OTP_LOCKED`.
+>   - `submitEstimate`: the total is computed on the server. The rate-card max is looked up here, which sets `above_range` and the `estimate_out_of_range` flag.
+>   - `reviseEstimate`: the old estimate becomes `rejected` with no `responded_at` (superseded).
+>   - `respondEstimate`: customer only. Approve: `total_due` = fee + estimate. Reject: completed, with the fee only.
+>   - `completeJob` / `recordPayment`: cash or UPI only. The amount must equal `total_due`, otherwise `PAYMENT_MISMATCH`. Writes a `payments` row and adds 1 to `jobs_completed`.
+> - **Error codes:** `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH` (en + hi messages). Input schemas are in `lib/validation/job.ts`, shared with the coming screens.
+> - **Tests (`tests/db/180-job-state-machine.test.ts`, 21):**
+>   - The matrix: 9 job actions × 9 statuses. Each action works only from its "From" status; every other status gets `INVALID_TRANSITION`, with no change and no event. Also checked: every state-machine edge has a service.
+>   - The approve path and the revise → reject → fee path end to end, including timestamps, events, flags, the payment and the counter. The customer timeline hides `otp_failed` and `flagged`.
+>   - The OTP lock, arrival distance, estimate limits, and who may act.
+>   - Races: approve vs reject at once, a double tap on Complete, and two estimates at once.
+> - **Not in this task:**
+>   - The screens (P3-T08+).
+>   - Admin force-start and approve-on-behalf (audit-logged), and admin payment adjustments (Phase 7).
+>   - Deleting `booking_live_location`, which comes with that table (Phase 4).
+>   - Notifications (Phase 6).
 
 ---
 
