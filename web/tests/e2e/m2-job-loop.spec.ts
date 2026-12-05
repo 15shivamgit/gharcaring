@@ -84,7 +84,9 @@ test("M2: customer books → admin assigns → technician does the job with the 
     await expect(jobStatus(partner)).toHaveText("On the way");
     await expect(customer.getByTestId("booking-status")).toHaveText("On the way", POLLED);
 
-    // 4. Arrives (the address has no map pin yet, so no distance check).
+    // 4. Arrives (the address has no map pin yet, so no distance check). The arrival reading
+    // must be ≤ 10 s old; a real phone keeps reporting, the emulated GPS only when it is set.
+    await partnerContext.setGeolocation({ latitude: 25.4182, longitude: 86.1272 });
     await jobAction(partner).click();
     await expect(jobStatus(partner)).toHaveText("Arrived");
     await expect(customer.getByTestId("booking-status")).toHaveText("Arrived", POLLED);

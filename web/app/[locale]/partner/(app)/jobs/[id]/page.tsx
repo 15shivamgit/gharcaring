@@ -29,6 +29,8 @@ import { jobDay } from "@/lib/partner/job-day";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
 import { CollectPayment } from "@/components/partner/collect-payment";
+import { JourneyTracker } from "@/components/partner/journey-tracker";
+import { isLiveStatus } from "@/lib/tracking/live";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -71,7 +73,7 @@ function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["par
 /**
  * Partner job detail (P3-T08–T10, FR-M-09, 08-screens §1.4): who, where, what's wrong, the
  * estimate, photos and progress, with ONE action at the bottom for the current step. Polls the status and refreshes
- * when the customer (or staff) moves the job on.
+ * when the customer (or staff) moves the job on. On the way / arrived, it shares their live location (P5-T03).
  */
 export default async function PartnerJobPage({ params }: PageProps<"/[locale]/partner/jobs/[id]">) {
   const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
@@ -118,6 +120,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           <StatusChip status={job.status} label={t.status[job.status]} />
         </span>
       </header>
+
+      {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
 
       <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">

@@ -6,6 +6,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { announceOnline, onOnlineChange } from "@/lib/partner/online-event";
 import { isDue, toLastKnownFix } from "@/lib/tracking/last-known";
+import { journeyActive } from "@/lib/partner/journey-state";
 
 /** How often the sender checks whether a fix is due (the fixes themselves go once a minute). */
 const CHECK_MS = 15_000;
@@ -13,7 +14,8 @@ const CHECK_MS = 15_000;
 /**
  * The last-known location sender (P4-T06, 07-module-live-tracking §3), in the partner app layout
  * so it runs on every partner screen. While online and the app is visible: one low-accuracy fix
- * a minute to `POST /api/partner/location`. Hidden → paused; offline → stopped. A failed send is
+ * a minute to `POST /api/partner/location`. Hidden → paused; offline → stopped; during a journey
+ * → paused, because each live point also updates the last-known one (P5-T03). A failed send is
  * dropped (the next one is fresher). If location is blocked, a note says job offers need it.
  */
 export function LocationBeacon({ initialOnline, t }: { initialOnline: boolean; t: Messages["partner"]["location"] }) {
@@ -47,7 +49,7 @@ export function LocationBeacon({ initialOnline, t }: { initialOnline: boolean; t
     }
 
     function tick() {
-      if (stopped || document.visibilityState !== "visible" || !isDue(lastTry.current, Date.now())) return;
+      if (stopped || journeyActive() || document.visibilityState !== "visible" || !isDue(lastTry.current, Date.now())) return;
       lastTry.current = Date.now();
       navigator.geolocation.getCurrentPosition(
         (position) => {

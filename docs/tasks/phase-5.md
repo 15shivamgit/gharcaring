@@ -75,15 +75,36 @@
 
 ### [ ] P5-T03 · JourneyTracker in the partner app · `M`
 **Steps:**
-- Start journey → permission check (guide screens if denied/GPS off) → `watchPosition` → sender → `POST /api/bookings/[id]/location` (~10 s, latest point only); also `updateMechanicLocation` every 60 s.
+- Start journey → permission check (guide screens if denied/GPS off; built in P3-T08) → `watchPosition` → sender → `POST /api/bookings/[id]/location` (~10 s, latest point only). The live post also refreshes the last-known location (P5-T01), so the 60 s location beacon pauses during the journey.
 - **Screen Wake Lock** (`navigator.wakeLock.request('screen')`), re-acquired on `visibilitychange`; a banner "Keep this screen open while travelling".
-- Stop on status change, on offline, or when leaving the job. Clean up on unmount.
+- Stop on status change (or the server refusing) and when leaving the job; clean up on unmount. Without internet: say so, keep trying (07 §3). The Online switch doesn't stop it (07 §3).
 - Show the mechanic their own sharing status ("Sharing live location with customer ●").
 
 **Done when:**
 - [ ] On a real phone: the customer sees a new position every ~10 s while moving; the screen stays on; tracking stops after OTP verification
 
 **Depends on:** P5-T01, P5-T02 · **Refs:** 07 §2, §5, FR-M-11
+
+> **Built (2026-12-05) — the "Done when" waits for a real phone:**
+> - **Spec:**
+>   - 07 §3, when sharing stops: the status moves on, the server refuses, or the technician leaves the job screen. The Online switch doesn't stop it. Without internet the card says so and sharing resumes by itself.
+>   - 07 §3, last-known location: the 60 s beacon pauses during a journey, because the live post already refreshes it.
+>   - 08, partner job detail: the **Live location** card.
+> - **Card** `components/partner/journey-tracker.tsx` (`JourneyTracker`), on the job detail while the job is `on_the_way` or `arrived`:
+>   - `watchPosition` (high accuracy, `maximumAge` 5 s, `timeout` 20 s) → the P5-T02 sender → `POST /api/bookings/[id]/location`.
+>   - It shows one of: finding your location / sharing ● / couldn't send, trying again / no internet / location is off / this browser can't share. Below it: "Keep this screen open while travelling".
+>   - It stops when the booking moves on (the page then refreshes), on 401 / 403 / 404, and when the screen goes away. Next keeps a visited page mounted but hidden, and hiding it also ends the GPS watch; coming back starts again with the current position.
+> - **Screen kept on** `lib/hooks/use-wake-lock.ts`: takes the screen Wake Lock, takes it again when the page comes back, lets it go on unmount. A refusal (battery saver) or a browser without the API changes nothing; the note still asks.
+> - **Beacon pause:** `lib/partner/journey-state.ts` (`beginJourney` / `journeyActive`). `LocationBeacon` skips its tick while a journey is shared.
+> - **Found while testing:** the arrival reading (P3-T08) asked for a brand-new position (`maximumAge` 0). With the card's GPS watch running, the browser then waits for the watch's next update. Emulated GPS sends one only when the test sets it, so arrival hung for the full 15 s timeout. Arrival now accepts a reading up to 10 s old. The watch keeps that reading current, so arrival is usually instant, and it is still never the reading from the start of the trip (the P3-T08 bug). `m2-job-loop.spec.ts` sets the GPS once more just before arriving. Guide 06 has the convention.
+> - **Tests:**
+>   - Unit: `journey-state.test.ts` (1) and `journey-tracker.test.tsx` (13). These fake GPS, fetch, Wake Lock and online/offline, and cover: first fix sent at once; failed / no-network / unreadable answer → trying again; moved-on status → stop + refresh; location blocked; offline and back; unmount cleanup; server render; no geolocation; wake lock retaken on return, refused, granted after leaving, release failing; no Wake Lock API.
+>   - Coverage: the three new files are in the 100% gate. 5 files, 204/204 statements, 150/150 branches.
+>   - E2E `tests/e2e/journey-tracker.spec.ts` (phone, 2 tests, stub Wake Lock):
+>     - (1) Start journey → sharing, the live row has the start point, one lock held → GPS moves → the row follows within 20 s → arrived, still shared → start code → card gone, row gone, lock released, no post for 12 s after a move.
+>     - (2) Offline → the card says so, and stops saying so when back. Going to the jobs list → lock released, no post for 12 s after a move. Back on the job → the current point goes at once.
+> - **Checks:** lint, typecheck, unit 207 (`pnpm test:coverage`), test:db 254, i18n 1330, build without DB and build. E2E: journey-tracker 2, partner-job 3, m2-job-loop, partner-location, live-location.
+> - **Still open (Done when):** the real-phone ride. The customer's map comes in P5-T06 (needs the Ola key). Until then, the customer's signed-in browser can open `/api/bookings/<id>/location` and watch the point change while the technician rides, with the screen on. After the start code it shows `position: null`. Guide 06 §5 "Live tracking" covers the same check.
 
 ---
 

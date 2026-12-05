@@ -148,6 +148,16 @@
       "denied": "Location is off. Job requests need your location — turn it on, or you'll be set offline after 20 minutes.",
       "unsupported": "This browser can't share your location, so you'll be set offline after 20 minutes. Open GharCare Partner in Chrome."
     },
+    "journey": {
+      "title": "Live location",
+      "locating": "Finding your location…",
+      "sharing": "Sharing your live location with the customer",
+      "retrying": "Couldn't send your location — trying again",
+      "offline": "No internet. The customer sees your last position; sharing starts again when you're back online.",
+      "denied": "Location is off, so the customer can't see you coming. Allow location for this app in your phone settings.",
+      "unsupported": "This browser can't share your location. Call the customer to tell them where you are.",
+      "keepOpen": "Keep this screen open while travelling. Sharing pauses if the screen locks or you switch to another app."
+    },
     "offer": {
       "title": "New job request",
       "secondsUnit": "sec",

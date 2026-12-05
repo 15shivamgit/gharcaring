@@ -21,7 +21,10 @@ type ErrorKey = keyof Messages["errors"];
 
 /**
  * One GPS reading. "unavailable" (timeout, no signal) is not a permission problem. A precise
- * reading (arrival) must be fresh: a cached one could be from the start of the trip.
+ * reading (arrival) must be recent — at most 10 s old, never the one from the start of the trip.
+ * On the way, the journey card's GPS watch (P5-T03) keeps the browser's reading current, so this
+ * is usually instant; asking for a brand-new one (maximumAge 0) would wait for the watch's next
+ * update.
  */
 function locate(precise: boolean): Promise<Located> {
   return new Promise((resolve) => {
@@ -29,7 +32,7 @@ function locate(precise: boolean): Promise<Located> {
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ fix: { lat: p.coords.latitude, lng: p.coords.longitude } }),
       (e) => resolve({ error: e.code === e.PERMISSION_DENIED ? "denied" : "unavailable" }),
-      { enableHighAccuracy: precise, timeout: 15_000, maximumAge: precise ? 0 : 300_000 },
+      { enableHighAccuracy: precise, timeout: 15_000, maximumAge: precise ? 10_000 : 300_000 },
     );
   });
 }
