@@ -191,6 +191,32 @@
 
 **Depends on:** P5-T06 · **Refs:** 07 §9
 
+> **Simulator built (2026-12-06) — the e2e waits for the customer's marker (P5-T06):**
+> - **Spec:** 07 §9 now spells out the simulator: dev builds only, who signs in, the route format, what it sends, and that it keeps reporting at the end.
+> - **Route** `web/tests/fixtures/routes/begusarai-1.json`:
+>   - Format: `{ name, note, points: [{ lat, lng, t }] }`.
+>   - Made up, not recorded (the `note` says so): 147 points, a ~3.5 km ride with 7 corners at 18–22 km/h, a 40 s stop, ≈ 11:38, ending at the e2e pin.
+>   - The field test (P5-T09) can swap in a real ride.
+> - **Replay** `lib/tracking/replay.ts`:
+>   - `isValidRoute`.
+>   - `positionOnRoute`: interpolated by time; heading and speed from the current stretch; no heading while standing; the last point, `done`, after the end.
+>   - `createRouteReplay`: reports at once and then every second, at 1× or 5× (changeable on the way), resumes from `fromMs`, calls `onDone` once and keeps reporting the last point.
+> - **Also changed:**
+>   - `bearingDeg` added to `lib/utils/geo.ts`.
+>   - The POST helper moved out of JourneyTracker into `lib/tracking/post.ts` (`postJourneyFix`), so the simulator sends through exactly the same code.
+> - **Page** `/[locale]/dev/gps-sim` (`components/dev/gps-simulator.tsx`). English only, like `/dev/ui`.
+>   - `notFound()` in production builds.
+>   - Signed in as an approved technician, it lists their jobs that are on the way or arrived. You pick one and a speed, then Start / Pause / Resume / Reset.
+>   - It shows ride time, position (heading, km/h), sends and the last answer. It stops and says why when the booking moves on or the server refuses.
+> - **Checked by hand** in `pnpm dev`: a one-off Playwright run against the running dev server, files deleted afterwards. Partner signed in, job on the way, Start: the first point reached the live row at once and the row then followed the route (2:25 into the ride: 25.40354, 86.1112; 77°, 19.8 km/h).
+> - **Tests:**
+>   - `replay.test.ts` (10): the built-in route checked for length, top speed, the stop and the end point.
+>   - `gps-simulator.test.tsx` (6) and `geo.test.ts` (bearing).
+>   - Coverage gate: `post.ts`, `replay.ts` and the simulator join it. 8 files at 100%.
+>   - Smoke e2e: `/en/dev/ui` and `/en/dev/gps-sim` are "not found" in the production build.
+> - **Checks:** lint, typecheck, unit 224 (`pnpm test:coverage`), test:db 254, i18n 1330, build without DB and build. E2E: smoke (both projects), journey-tracker, live-location.
+> - **Still open (Done when):** the tracking e2e asserts that the customer's marker moves. The marker comes with the TrackingMap (P5-T06, needs the map layer P4-T02/T03 and the Ola key). The partner side of that test already exists: `journey-tracker.spec.ts` drives `setGeolocation` and checks the live row.
+
 ---
 
 ### [ ] P5-T09 · Field test & tuning (real devices, Begusarai) · `S`

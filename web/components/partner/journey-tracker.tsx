@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MapPinOff, RefreshCw, Smartphone, WifiOff } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
-import { createJourneySender, outcomeOf, type JourneyPayload, type SendOutcome } from "@/lib/tracking/sender";
+import { createJourneySender } from "@/lib/tracking/sender";
+import { postJourneyFix } from "@/lib/tracking/post";
 import { beginJourney } from "@/lib/partner/journey-state";
 import { useWakeLock } from "@/lib/hooks/use-wake-lock";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -18,20 +19,6 @@ function subscribeOnline(onChange: () => void) {
     window.removeEventListener("online", onChange);
     window.removeEventListener("offline", onChange);
   };
-}
-
-async function postFix(bookingId: string, payload: JourneyPayload): Promise<SendOutcome> {
-  try {
-    const res = await fetch(`/api/bookings/${bookingId}/location`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
-    return outcomeOf(res.status, await res.json().catch(() => null));
-  } catch {
-    return { kind: "failed" }; // no network: dropped, the next try sends the latest fix
-  }
 }
 
 /**
@@ -58,7 +45,7 @@ export function JourneyTracker({ bookingId, t }: { bookingId: string; t: Message
     const endJourney = beginJourney();
     const sender = createJourneySender({
       post: async (payload) => {
-        const outcome = await postFix(bookingId, payload);
+        const outcome = await postJourneyFix(bookingId, payload);
         setPhase(outcome.kind === "answered" ? "sharing" : "retrying");
         return outcome;
       },

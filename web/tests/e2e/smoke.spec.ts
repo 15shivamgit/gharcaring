@@ -33,6 +33,13 @@ test("unknown pages return the localized 404", async ({ page }) => {
   await expect(page.getByText("Page not found")).toBeVisible();
 });
 
+test("developer tools (UI kit, GPS simulator) are not in production builds", async ({ page }) => {
+  for (const path of ["/en/dev/ui", "/en/dev/gps-sim"]) {
+    await page.goto(path);
+    await expect(page.getByText("Page not found")).toBeVisible();
+  }
+});
+
 test("customer and partner apps have their own manifests", async ({ page, request }) => {
   await page.goto("/en");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");

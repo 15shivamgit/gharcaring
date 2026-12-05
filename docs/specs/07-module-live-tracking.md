@@ -128,7 +128,11 @@ Database: one `booking_live_location` row per active journey (deleted at the end
 
 - **Unit:** `sender.ts` throttle/filter rules and `eta.ts` maths (Vitest, fake timers).
 - **Manual on real devices:** two phones (mechanic + customer), a walk/ride around the block, screen on/off, network toggling, Google Maps switch.
-- **Simulator:** dev-only page `/dev/gps-sim` replays a recorded route (JSON list of points around Begusarai), so tracking can be tested on a desktop. Chrome DevTools → Sensors → Location also works.
+- **Simulator (P5-T08):** `/[locale]/dev/gps-sim`, so tracking can be tested on a desktop. It exists in dev builds only (`pnpm dev`); production builds answer "not found".
+  - Sign in as the assigned technician. The page lists their jobs that are on the way or arrived. Start the journey on the job screen first (or set the status in MySQL), then close that screen: it would share the computer's own location too.
+  - It replays a route JSON at 1× or 5×. The format is `{ name, points: [{ lat, lng, t }] }`, with `t` in seconds from the start. The built-in route is `web/tests/fixtures/routes/begusarai-1.json`: a made-up ~3.5 km ride (≈ 11 min, with a 40 s stop) ending at the e2e pin. Swap in a real recording from the field test (P5-T09).
+  - Every second, the position along the route goes into the same sender (`createJourneySender`, §3) and the same `POST …/location`. The position is interpolated by time, with heading and speed from the current stretch (`lib/tracking/replay.ts`). At the end it stays on the last point, standing, so the heartbeat goes on.
+  - Chrome DevTools → Sensors → Location also works, one point at a time.
 - **E2E (Playwright):** `context.setGeolocation()` + `grantPermissions(['geolocation'])` for both browser contexts. Assert that the customer's marker moves.
 - **Permissions (`pnpm test:db`):** an unrelated user gets `403` on GET and POST; nobody can read or write after `inspecting`; the row is gone after `verifyStartOtp`.
 

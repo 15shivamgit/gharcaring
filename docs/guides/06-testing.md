@@ -43,6 +43,7 @@ Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) 
 - Fake timers for throttling and countdowns.
 - Browser APIs in component tests (GPS, Wake Lock, `navigator.onLine`): replace them with `Object.defineProperty(navigator, …, { configurable: true })` per test; the real browser run is the e2e (Playwright's `setGeolocation`, `setOffline`). A mocked `useRouter` must return the same object on every render, as Next does (`vi.hoisted`); a new one each render restarts effects that depend on it.
 - Code that must stay fully tested is listed under `coverage.include` in `web/vitest.config.mts`; `pnpm test:coverage` runs the unit suite and fails below 100% (statements, branches, functions, lines). Entries: the live-location sender (P5-T02), the partner app's journey card with its wake-lock hook and journey flag (P5-T03), the ETA maths (P5-T05).
+- Live tracking on a desktop: the dev GPS simulator `/en/dev/gps-sim` (`pnpm dev`, signed in as the technician) replays a ride through the real sender (07 §9). Production builds answer "not found" (smoke e2e).
 - E2E with emulated GPS: the browser reports a position only when the test sets one (a real phone keeps reporting). While the journey card watches the GPS, a reading that must be recent (arrival, ≤ 10 s) needs a `setGeolocation` just before the click.
 - Stable selectors: `getByRole` / `getByLabel` first, `data-testid` only when needed.
 - Every bug fix adds a test that fails before the fix.
