@@ -1,0 +1,68 @@
+import { datetime, index, json, mysqlEnum, mysqlTable, tinyint, varchar } from "drizzle-orm/mysql-core";
+import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { pushApps, pushStatuses } from "./enums";
+import { profiles } from "./profiles";
+import { bookings } from "./bookings";
+
+const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
+
+/** Values for a notification's `{placeholders}` (name, appliance, amount…). */
+export type NotificationParams = Record<string, string | number>;
+
+/**
+ * In-app notifications, one per recipient (03-data-model §3). Title and body are translation keys,
+ * rendered in the reader's language. Each row is also the outbox for its push copy: the services
+ * insert it in the transaction that writes the booking event, and the push goes after commit (P6-T03).
+ */
+export const notifications = mysqlTable(
+  "notifications",
+  {
+    id: uuidColumn("id").primaryKey(),
+    userId: uuidColumn("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    type: asciiVarchar("type", { length: 40 }).notNull(),
+    titleKey: asciiVarchar("title_key", { length: 100 }).notNull(),
+    bodyKey: asciiVarchar("body_key", { length: 100 }).notNull(),
+    params: json("params").$type<NotificationParams>().notNull(),
+    bookingId: uuidColumn("booking_id").references(() => bookings.id, { onDelete: "restrict" }),
+    readAt: dt("read_at"),
+    pushStatus: mysqlEnum("push_status", pushStatuses).notNull().default("pending"),
+    pushAttempts: tinyint("push_attempts", { unsigned: true }).notNull().default(0),
+    pushTriedAt: dt("push_tried_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    index("notifications_push_status_created_idx").on(t.pushStatus, t.createdAt),
+  ],
+);
+
+export type Notification = typeof notifications.$inferSelect;
+
+/**
+ * Web Push subscriptions (03-data-model §3): one per browser/app install. The endpoint is unique,
+ * so a phone that signs in as someone else moves its subscription to them.
+ */
+export const pushSubscriptions = mysqlTable(
+  "push_subscriptions",
+  {
+    id: uuidColumn("id").primaryKey(),
+    userId: uuidColumn("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    endpoint: asciiVarchar("endpoint", { length: 1024 }).notNull().unique(),
+    p256dh: asciiVarchar("p256dh", { length: 128 }).notNull(),
+    auth: asciiVarchar("auth", { length: 64 }).notNull(),
+    userAgent: varchar("user_agent", { length: 255 }),
+    app: mysqlEnum("app", pushApps).notNull(),
+    createdAt: createdAt(),
+    // Last saved by the browser (each app start re-saves; the per-user cap keeps the newest).
+    updatedAt: updatedAt(),
+    // Last successful send (P6-T03).
+    lastUsedAt: dt("last_used_at"),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId, t.updatedAt)],
+);
+
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

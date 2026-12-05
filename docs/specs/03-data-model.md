@@ -43,6 +43,7 @@ booking_source   ENUM('app','phone','whatsapp','walk_in')
 photo_kind       ENUM('problem','before','after')
 ledger_entry     ENUM('job_earning','commission','payout','adjustment')
 push_app         ENUM('customer','partner')
+push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
 complaint_status ENUM('open','in_progress','resolved')
 file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media')
 ```
@@ -345,10 +346,38 @@ Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `c
 `id`, `mechanic_id`, `booking_id null`, `entry_type ledger_entry` (`job_earning` | `commission` | `payout` | `adjustment`), `amount_paise int` (+/−), `note`, `created_at`. Balance = sum.
 
 ### `notifications`
-`id`, `user_id`, `type`, `title_key`, `body_key`, `params json`, `booking_id null`, `read_at`, `created_at`. Titles are translation keys, so they render in the user's language. Index `(user_id, created_at)`.
+One in-app notification per recipient; it is also the **outbox** for its push copy (P6-T01, sent from P6-T03).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | UUID v7 |
+| user_id | char(36) → profiles | The recipient |
+| type | varchar(40) ascii | What happened, e.g. `booking_assigned`, `offer_sent` (the P6-T03 event table) |
+| title_key / body_key | varchar(100) ascii | Translation keys (`notifications.*` in `messages/*.json`), so the text renders in the reader's language at read time |
+| params | json | Values for the keys' `{placeholders}` (name, appliance, amount…); `{}` when none |
+| booking_id | char(36) null → bookings | The booking it is about; the tap opens it |
+| read_at | datetime(3) null | Set when the owner marks it read |
+| push_status | push_status, default `pending` | `pending`: not sent yet · `sent` · `failed`: the last try failed (the cron tries again) · `skipped`: no push wanted or possible (no subscription, in-app only) |
+| push_attempts | tinyint unsigned, default 0 | Tries so far; the retry cron gives up at a limit (P6-T03) |
+| push_tried_at | datetime(3) null | Last try |
+| created_at | datetime(3) | |
+
+Indexes `(user_id, created_at)` (the owner's list, unread count) and `(push_status, created_at)` (the retry cron).
+The services that write a `booking_events` row insert the recipients' rows **in the same transaction** (P6-T03). The push goes after commit, so a crash between the two leaves a `pending` row for the cron rather than a lost or doubled message.
 
 ### `push_subscriptions`
-`id`, `user_id`, `endpoint varchar(1024) ascii unique`, `p256dh`, `auth`, `user_agent`, `app push_app` (`customer` | `partner`), `last_used_at`.
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | UUID v7 |
+| user_id | char(36) → profiles | |
+| endpoint | varchar(1024) ascii, unique | The push service URL: https on a known push service only (FCM, Mozilla, Apple, Windows) — the server POSTs to it, so any other host is refused (SSRF guard). Saving an endpoint another account holds moves it to the new owner: one phone, one signed-in user |
+| p256dh / auth | varchar(128) / varchar(64) ascii | The browser's keys, base64url (a 65-byte P-256 key / a 16-byte secret) |
+| user_agent | varchar(255) null | For the profile's device list and support |
+| app | push_app | Which installed app (scope) subscribed: `customer` or `partner` |
+| created_at / updated_at | datetime(3) | `updated_at`: last saved by the browser (the app re-saves on start) |
+| last_used_at | datetime(3) null | Last successful send (P6-T03); 404 / 410 from the push service deletes the row |
+
+Index `(user_id, updated_at)`. At most **10** per user: saving an 11th drops the least recently saved (bounds the sends per notification).
 
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
@@ -409,7 +438,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `booking_offers` | Mechanic: own offers. The partner app reads only the live one (`getOpenOfferForMechanic`, P4-T08): service, area and city (not the exact address), distance, date + slot, inspection fee and time left. Never the customer's name, phone or exact address before accepting. Staff (`booking.view`) | Service functions only |
 | `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |
 | `booking_photos` / `estimates` / `payments` | Booking parties + staff (`booking.view`; payments also `payment.view`) | Photos: booking's customer/mechanic. Estimates/payments: services only |
-| `notifications` / `push_subscriptions` | Own | Own (mark read; subscribe/unsubscribe) |
+| `notifications` / `push_subscriptions` | Own (`lib/data/notifications.ts`) | Own: mark read; subscribe / unsubscribe. New notifications: server services only (P6-T03), inside the transaction that writes the booking event |
 | `analytics_events` | Staff (`reports.view`) | `/api/events` only |
 | `admin_audit_log` | Staff (`audit.view`) | Insert inside admin services only |
 | `files` | By `kind`: see §6 | Upload route only |

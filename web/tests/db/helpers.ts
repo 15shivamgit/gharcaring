@@ -16,8 +16,10 @@ import {
   bookingOffers,
   mechanicSkills,
   mechanics,
+  notifications,
   payments,
   profiles,
+  pushSubscriptions,
   user,
   verification,
 } from "@/lib/db/schema";
@@ -60,7 +62,8 @@ export async function createTestMechanic(
 
 /**
  * Removes test users and everything that points at them, children first
- * (bookings → audit rows → mechanics → addresses/files → profiles → user; every FK is RESTRICT).
+ * (notifications → bookings → audit rows → mechanics → addresses/files → profiles → user; every FK
+ * is RESTRICT).
  */
 export async function deleteTestUsers(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
@@ -70,6 +73,10 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .from(bookings)
     .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids), inArray(bookings.createdBy, ids)));
   const bookingIds = owned.map((b) => b.id);
+  await db
+    .delete(notifications)
+    .where(bookingIds.length ? or(inArray(notifications.userId, ids), inArray(notifications.bookingId, bookingIds)) : inArray(notifications.userId, ids));
+  await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.userId, ids));
   await db
     .delete(bookingOffers)
     .where(bookingIds.length ? or(inArray(bookingOffers.bookingId, bookingIds), inArray(bookingOffers.mechanicId, ids)) : inArray(bookingOffers.mechanicId, ids));

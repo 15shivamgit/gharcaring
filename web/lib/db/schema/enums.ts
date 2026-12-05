@@ -79,3 +79,12 @@ export type PaymentPayee = (typeof paymentPayees)[number];
 // Store opening hours (P3-T15): the days a store is shut.
 export const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof weekdays)[number];
+
+// Notifications (P6-T01, 03-data-model §3)
+/** `push_subscriptions.app`: which installed app (scope) subscribed. */
+export const pushApps = ["customer", "partner"] as const;
+export type PushApp = (typeof pushApps)[number];
+
+/** `notifications.push_status`: the push copy's outbox state (P6-T03 sends and retries). */
+export const pushStatuses = ["pending", "sent", "failed", "skipped"] as const;
+export type PushStatus = (typeof pushStatuses)[number];

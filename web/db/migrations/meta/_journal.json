@@ -127,6 +127,13 @@
       "when": 1796489559256,
       "tag": "0017_booking_live_location",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1796500442409,
+      "tag": "0018_notifications",
+      "breakpoints": true
     }
   ]
 }

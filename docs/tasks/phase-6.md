@@ -6,14 +6,36 @@
 
 ---
 
-### [ ] P6-T01 · Notification tables · `S`
+### [x] P6-T01 · Notification tables · `S`
 **Steps:**
 - Migrations `notifications`, `push_subscriptions` (+ `lib/data/notifications.ts`: owner only; inserts by server services). `test:db`.
 
 **Done when:**
-- [ ] `pnpm test:db` passes
+- [x] `pnpm test:db` passes
 
 **Depends on:** P1-T01 · **Refs:** 03-data-model §3
+
+> **Done (2026-12-06):**
+> - **Spec** 03 §1 / §3 / §3a:
+>   - `notifications` is also the push outbox for P6-T03: `push_status` (`pending` · `sent` · `failed` · `skipped`), `push_attempts`, `push_tried_at`, index `(push_status, created_at)`. The services insert the rows in the transaction that writes the booking event; the push goes after commit.
+>   - Column types written out. `params` is JSON (`{}` when none).
+>   - `push_subscriptions`:
+>     - The endpoint must be https on a known push service (FCM, Mozilla, Apple, Windows). The server will POST to it, so this guards against SSRF.
+>     - The keys are base64url of the RFC 8291 sizes.
+>     - `updated_at` added.
+>     - At most 10 per user; saving an 11th drops the least recently saved one.
+>     - An endpoint saved by another account moves to the new user.
+> - **Migration** `0018_notifications` (two tables, FKs RESTRICT to profiles and bookings); enums `pushApps`, `pushStatuses`; schema `lib/db/schema/notifications.ts`.
+> - **Validation** `lib/validation/push.ts`: `isPushEndpoint` and `pushSubscriptionInput`. It takes `PushSubscription.toJSON()` plus `app`, and stores keys without padding. Unit test (23) and coverage gate (100%).
+> - **Data** `lib/data/notifications.ts` (server-only, owner only):
+>   - `listOwnNotifications`: newest first, at most 50.
+>   - `countOwnUnread`.
+>   - `markOwnNotificationsRead(ids?)`: given ids or all; others' ids are skipped, and the first `read_at` is kept.
+>   - `saveOwnPushSubscription`: upsert on the endpoint, the cap, and the user agent cut to 255 characters. It locks the profile row and retries on deadlock.
+>   - `deleteOwnPushSubscription`: own endpoint only.
+>   - Nothing here inserts notifications; that is left to the P6-T03 services.
+> - **Tests** `tests/db/290-notifications.test.ts` (22). `deleteTestUsers` also deletes notifications and subscriptions. `pnpm test:db`: 30 files, 276 tests, all passing.
+> - **Owner:** run `pnpm db:migrate` on staging/prod (adds `0018`).
 
 ---
 
