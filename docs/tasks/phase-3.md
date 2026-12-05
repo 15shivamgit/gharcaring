@@ -508,12 +508,32 @@
 
 ---
 
-### [ ] P3-T13 · E2E: full job loop (two browser contexts) · `M`
+### [~] P3-T13 · E2E: full job loop (two browser contexts) · `M`
 **Done when:**
-- [ ] Playwright: customer books → admin assigns → mechanic journey → arrived → OTP → estimate → customer approves → complete → both sides show completed
-- [ ] **Milestone M2**: the same flow is done manually on 2 real phones
+- [x] Playwright: customer books → admin assigns → mechanic journey → arrived → OTP → estimate → customer approves → complete → both sides show completed
+- [ ] **Milestone M2**: the same flow is done manually on 2 real phones. **Pending:** it needs staging (P0-T10) and real SMS OTP (P1-T02); the steps are in guides/06 §5 "M2 run"
 
 **Depends on:** P3-T10, P3-T11 · **Refs:** guides/06 §2
+
+> **Status (2026-12-05):** the Playwright part is done; only the real-phone run is left (above).
+> - **Test:** `tests/e2e/m2-job-loop.spec.ts`, phone project. Three browsers: the customer and the technician on phones, the admin on a desktop. About 1.3 min alone; the timeout is 300 s.
+> - **What it does, all on the real screens:**
+>   1. The customer books an AC repair through the wizard.
+>   2. The admin finds it by code and assigns the technician. No override reason is needed: the technician has the skill and is free.
+>   3. The customer's page shows Assigned, the technician's name, the **Call** button and the start code.
+>   4. The technician opens the job from My jobs (customer name and call link) → **Start journey** → **I've arrived**. The customer's page follows each step.
+>   5. The technician types the start code **read from the customer's screen**. The code then disappears there.
+>   6. The technician sends a rate-card estimate (₹2,500 + ₹199 fee). The customer sees the line and the total, and approves.
+>   7. The technician's page moves to *In repair* by itself. **Complete job** → cash → confirmed.
+>   8. *Completed* on the technician's, customer's and admin's screens. The customer has the receipt (₹2,699, paid in cash) and nothing left to pay.
+>   9. Database: booking completed and paid with this technician; one cash payment collected by them; the timeline events in order (created → assigned → journey_started → arrived → otp_verified → estimate_submitted → estimate_approved → completed).
+> - **Not reloaded:** the customer's and admin's pages, which follow by polling (P2-T08). The technician's page follows the approval the same way.
+> - **Set in MySQL, as in the other specs:**
+>   - The technician's approval and AC skill (onboarding and approval have their own specs).
+>   - The "clock": after the assignment the slot is moved to one already open for **Start journey**, so the test doesn't wait until 2 h before the slot.
+> - **No map pin:** the e2e address has none (pins come in Phase 4), so **I've arrived** has no distance check here; `partner-job.spec.ts` covers the far-away warning.
+> - **Docs:** guides/06 §5 gets an "M2 run" checklist for the two-phone test: the same steps, plus what only a phone shows (location prompt, dialer, Google Maps, the installed app).
+> - **Milestone M2** is complete when that run passes.
 
 ---
 

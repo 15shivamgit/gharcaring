@@ -71,3 +71,19 @@ Devices: one low-end Android (2–3 GB RAM, Android 10–12), one mid-range Andr
 - [ ] Hindi and English screens: no truncation, correct fonts
 - [ ] Text zoom 200%: still usable
 - [ ] Battery/data: 30-min journey uses an acceptable amount (note the numbers in the PR)
+
+### M2 run: the full job loop on two real phones (end of Phase 3)
+The same flow as the e2e `tests/e2e/m2-job-loop.spec.ts`, by hand. It needs the staging URL (P0-T10) and real SMS OTP (P1-T02).
+Phone A is the customer, phone B the technician (an approved partner with the AC skill, the partner app installed), and a laptop is the admin.
+1. A books an AC repair for today.
+2. Laptop: the admin assigns B. A shows the technician, the **Call** button and the start code without a reload.
+3. B: My jobs → the job → **Start journey** (allow location when asked) → **I've arrived**. A follows each step.
+4. A reads out the start code; B types it. A's code disappears.
+5. B sends an estimate; A approves it. B's page moves to *In repair* by itself.
+6. B: **Complete job** → takes the money → confirms. A shows the receipt; the admin shows *Completed*.
+
+Check what only a real phone shows:
+- the location prompt;
+- **Call** opens the dialer on both phones; **Navigate** opens Google Maps;
+- the pages keep updating while the screen is on;
+- B's installed app opens straight into the job list.
