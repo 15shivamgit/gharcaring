@@ -110,7 +110,7 @@ score = 0.6 * (1 - distance_km / radius_km)
 ## 5. Start OTP (proof of visit)
 
 - When a booking is created, a random **4-digit** OTP is generated into `booking_otps` (unique per booking). Only the customer-facing data-access function returns it.
-- The **customer** sees it on the booking detail screen once the booking is `assigned` ("Share this code with the technician when they arrive").
+- The **customer** sees it on the booking detail screen once the booking is `assigned` ("Share this code with the technician when they arrive"). `getBookingForCustomer` returns it only while the booking is `assigned` / `on_the_way` / `arrived` and the code is unused: not while `pending`, and never again once the job has started.
 - The **mechanic** can never read it. They type it in, and `verifyStartOtp` compares.
 - After 5 wrong attempts the OTP is locked. The mechanic taps "Call support". An admin can verify the customer by phone and force-start (audit-logged).
 - If the mechanic is more than 300 m from the booking pin when they mark arrival (`markArrived`, the step just before the OTP), the job still goes ahead. The booking gets the `location_mismatch` flag and a staff-only `flagged` event for admin review.
@@ -156,7 +156,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 | Mechanic goes offline while assigned | Booking stays assigned. If the mechanic doesn't start the journey within 30 min of slot start → admin alert |
 | Mechanic's GPS off / denied | Partner app blocks "Start journey" until location permission is on (with a how-to guide) |
 | Two mechanics accept at the same time | Row lock: the first wins, the second gets "Job already taken" |
-| Customer app offline while mechanic arrives | OTP is still visible from the cached booking detail (cached on load) |
+| Customer app offline while mechanic arrives | The start code is still visible: the booking detail saves it on the phone when it loads, and the offline page shows it (P3-T11, 02 §8) |
 | Duplicate booking (double tap) | Client disables the button + server idempotency key (`client_request_id` unique per customer). Same key within 10 min → the first booking is returned; after that → `DUPLICATE_REQUEST` (the wizard makes a new key per attempt) |
 | Wrong OTP 5 times | Locked → support flow (§5) |
 | Payment dispute | Booking flagged → complaint (Phase 8) |

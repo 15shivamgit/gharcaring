@@ -409,15 +409,53 @@
 
 ---
 
-### [ ] P3-T11 · Customer: start OTP & mechanic card · `S`
+### [x] P3-T11 · Customer: start OTP & mechanic card · `S`
 **Steps:**
-- Booking detail shows `OtpDisplay` once the status is `assigned` (from `booking_otps`, returned only by the customer's `lib/data` function), with the copy "Share this code when the technician arrives".
-- Mechanic card from `getMechanicPublic()` (photo, name, rating, jobs done, skills, call button).
+- Booking detail shows `OtpDisplay` from `assigned` until the job starts (from `booking_otps`, returned only by the customer's `lib/data` function, only in those statuses), with the copy "Share this code when the technician arrives".
+- Mechanic card from `getMechanicPublic()` (photo, name, rating, jobs done, skills, call button). The technician's number comes separately and only inside the NFR-S-05 window, the same rule as the customer's number for the partner.
+- The code stays readable offline (06 §9; promised in P2-T07): the booking detail keeps it on the phone and the offline page shows it.
 
 **Done when:**
-- [ ] The OTP is visible to the customer only; the mechanic API can't fetch it (test)
+- [x] The OTP is visible to the customer only; the mechanic API can't fetch it (test)
 
 **Depends on:** P3-T07, P2-T07 · **Refs:** FR-C-12, FR-C-13
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - NFR-S-05 now covers both numbers: the customer's for the partner and the technician's for the customer, from `assigned` until 24 h after `completed`, never for a cancelled booking.
+>   - 06 §5 and 03 §3a: the code is returned only while `assigned` / `on_the_way` / `arrived` and unused.
+>   - 08-screens: the technician card and the start code block on the booking detail.
+>   - Offline (02 §8, 06 §9, 08): instead of "a cached booking detail", the SW still caches no app pages. The booking detail keeps the code in `localStorage`, and the offline page shows it.
+> - **Start code:**
+>   - `getBookingForCustomer` no longer returns it while `pending`. Before, it did, and the page hid it.
+>   - New `components/booking/otp-display.tsx`: one big box per digit, the existing "Share this code with the technician when they arrive. Never share it on the phone." copy.
+> - **Start code offline (`lib/booking/start-codes.ts`):**
+>   - `StartCodeMemory` on the booking detail saves `{booking, service, code}` while the page shows a code and forgets it once it doesn't (job started, cancelled, used).
+>   - The offline page (`OfflineStartCodes`) shows what is saved: "AC Repair · Booking GC…", the same code block, "Saved on this phone when you last opened the booking."
+>   - Entries expire after 15 days. **Sign out** clears them (`SignOutButton` is now a client component; the form still posts without JavaScript).
+> - **Technician card (`components/booking/mechanic-card.tsx`):**
+>   - Photo or initial, name, rating or "New", jobs done, skills.
+>   - A green **Call** button (`tel:`, "Call {name}"), only while the number is visible.
+>   - Outside the window: "The technician's number is hidden once the booking is over."
+> - **Data:**
+>   - `getBookingForCustomer` returns `mechanicPhone` (null outside NFR-S-05), with a `now` option for tests.
+>   - `MechanicPublic` itself still has no phone.
+>   - The rule is shared: `customerPhoneVisible` → `phonesVisible` in `lib/bookings/job-rules.ts`.
+> - **Tests:**
+>   - DB `210-start-otp-technician`:
+>     - The code: hidden while pending; shown for assigned / on the way / arrived; gone from `inspecting` on, when cancelled, and once used; another customer gets NOT_FOUND.
+>     - Every mechanic-facing read carries no value equal to the code and no `otp`-like key, before the job starts: job detail, assigned list, the three My jobs tabs, home, status poll, estimate builder. The check is proven by finding the code in the owner's own view.
+>     - `verifyStartOtp` (wrong and right) never echoes it; staff reads don't carry it either.
+>     - The technician's number: through `in_repair`, until 24 h after completion, never while pending or cancelled. The public card never has it.
+>   - DB `060`: right after booking (`pending`) the customer no longer gets the code.
+>   - Unit `lib/booking/start-codes.test.ts`: save / replace / forget / clear, expiry, bad stored data ignored.
+>   - e2e `customer-technician.spec.ts`:
+>     - "Finding…" → assigned: card (name, New, 0 jobs done, AC Repair), Call `tel:` link, the code, and the offline page shows it.
+>     - Job started → no code, Call stays, and the offline page no longer shows it. Completed 25 h ago → card without Call, plus the hidden-number note.
+>     - Hindi: "कॉल करें" and the code while on the way; sign out clears the saved code.
+> - **Not in this task:**
+>   - The start code by SMS once assigned (P6-T03).
+>   - Masked calling (Phase 9, PARKING-LOT).
 
 ---
 

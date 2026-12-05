@@ -23,14 +23,15 @@ import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
-import { customerPhoneVisible, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
+import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import { getMechanicPublic } from "./mechanics";
 
 /*
  * Booking reads (03-data-model §3a). Writes never happen here — only lib/services.
  *
- *   customer  → own bookings; may see the start OTP of their own booking
+ *   customer  → own bookings; the start OTP until the job starts, the technician's public card
+ *               and — inside the NFR-S-05 window — the technician's number
  *   mechanic  → bookings assigned to them; NEVER the OTP (they verify through verifyStartOtp)
  *   staff     → all bookings (city scope arrives with staff roles, ADR-021); not the OTP either
  *
@@ -49,10 +50,13 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "dispatch_exhausted",
 ];
 
-/** OTP is shown to the customer until it is used, while the job hasn't started. */
-const OTP_VISIBLE: readonly BookingStatus[] = ["pending", "assigned", "on_the_way", "arrived"];
+/** The start OTP goes to the customer once a technician is assigned, until it is used (06 §5). */
+const OTP_VISIBLE: readonly BookingStatus[] = ["assigned", "on_the_way", "arrived"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `profiles` once more, for the assigned technician (a query may already join the customer's). */
+const mechanicProfile = alias(profiles, "mechanic_profile");
 
 const listColumns = {
   id: bookings.id,
@@ -242,11 +246,17 @@ export async function getActiveBookingForCustomer(actor: Actor) {
 
 export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>["items"][number];
 
-export async function getBookingForCustomer(actor: Actor, id: string) {
+/**
+ * The customer's booking detail (P2-T07, P3-T09–T11): the booking, the technician's public card
+ * and — only inside the NFR-S-05 window — their number, the start OTP (06 §5), the visible
+ * estimate, the receipt, public events and photos.
+ */
+export async function getBookingForCustomer(actor: Actor, id: string, { now = new Date() }: { now?: Date } = {}) {
   const [row] = await requireDb()
-    .select(partyColumns)
+    .select({ ...partyColumns, mechanicPhone: mechanicProfile.phone })
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
     .where(and(eq(bookings.id, id), eq(bookings.customerId, actor.userId)))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
@@ -259,10 +269,11 @@ export async function getBookingForCustomer(actor: Actor, id: string) {
         .limit(1)
     : [];
 
-  const { mechanicId, ...booking } = row;
+  const { mechanicId, mechanicPhone, ...booking } = row;
   return {
     ...booking,
     mechanic: mechanicId ? await getMechanicPublic(mechanicId) : null,
+    mechanicPhone: mechanicId && mechanicPhone && phonesVisible(row.status, row.completedAt, now) ? mechanicPhone : null,
     startOtp: otpRow?.otp ?? null,
     estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
     payment: row.paymentStatus === "paid" ? await receiptFor(id) : null,
@@ -440,7 +451,7 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
   const { mechanicId: _assigned, customerName, customerPhone, otpAttempts, ...booking } = row;
   return {
     ...booking,
-    customer: { fullName: customerName, phone: customerPhoneVisible(row.status, row.completedAt, now) ? customerPhone : null },
+    customer: { fullName: customerName, phone: phonesVisible(row.status, row.completedAt, now) ? customerPhone : null },
     startCodeTriesLeft: Math.max(0, MAX_OTP_ATTEMPTS - (otpAttempts ?? 0)),
     estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
@@ -502,7 +513,6 @@ export type AdminBookingFilters = {
 };
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const mechanicProfile = alias(profiles, "mechanic_profile");
 
 /** Turns the search box into a filter: a mobile number matches the customer, anything else the code. */
 function searchFilter(q: string): SQL | undefined {

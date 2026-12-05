@@ -379,7 +379,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 
 | Table | Read | Write |
 |---|---|---|
-| `profiles` | Own row. Staff (`customer.view`). Mechanics see a customer's name only through booking-scoped reads (`getBookingForMechanic`) | Own row, except `role` (only `setRole`, once) and `phone` (copied from auth) |
+| `profiles` | Own row. Staff (`customer.view`). Mechanics see a customer's name only through booking-scoped reads (`getBookingForMechanic`); the customer's phone, and for the customer their technician's phone (`getBookingForCustomer`), only inside the NFR-S-05 window | Own row, except `role` (only `setRole`, once) and `phone` (copied from auth) |
 | `addresses` | Owner. Staff (`customer.view`) | Owner |
 | `service_categories` | Everyone (anon too): active rows. Staff: all | Staff (`catalog.edit`) |
 | `service_areas` / `stores` | Everyone (active rows; areas via `isServiceable`) | Staff (`areas.edit`) |
@@ -388,7 +388,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `mechanic_locations` | Staff (live map); dispatch service | `updateMechanicLocation` only |
 | `booking_live_location` | Booking's customer, assigned mechanic, staff (`booking.view`, city) | Assigned mechanic via `updateMechanicLocation`, only while `on_the_way`/`arrived` |
 | `bookings` | Customer: own. Mechanic: `mechanic_id` = them. Staff (`booking.view`, city) | **Service functions only** — no direct insert/update/delete |
-| `booking_otps` | Booking's customer only (to show the code). The mechanic **never** reads it; they verify through `verifyStartOtp` | Service functions only |
+| `booking_otps` | Booking's customer only (to show the code), while `assigned` / `on_the_way` / `arrived` and unused. The mechanic **never** reads it; they verify through `verifyStartOtp` | Service functions only |
 | `booking_offers` | Mechanic: own offers. Staff (`booking.view`) | Service functions only |
 | `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |
 | `booking_photos` / `estimates` / `payments` | Booking parties + staff (`booking.view`; payments also `payment.view`) | Photos: booking's customer/mechanic. Estimates/payments: services only |

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CheckCircle2, KeyRound, LifeBuoy, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, LifeBuoy, MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
@@ -18,6 +18,8 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { FormMessage } from "@/components/auth/form-message";
 import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { MechanicCard } from "@/components/booking/mechanic-card";
+import { OtpDisplay } from "@/components/booking/otp-display";
+import { StartCodeMemory } from "@/components/booking/start-code-memory";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { EstimateCard } from "@/components/booking/estimate-card";
@@ -40,13 +42,11 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
   }
 }
 
-/** The start code is shown once a technician is assigned, until the job starts (06 §5; full block in P3-T11). */
-const OTP_SHOWN = ["assigned", "on_the_way", "arrived"] as const;
-
 /**
- * Booking detail (P2-T07, FR-C-10/12/15/16/17): status, technician (or "finding…"), start code,
- * the repair estimate with Approve / Reject (P3-T09), what's left to pay or the payment receipt
- * (P3-T10), timeline, summary, photos, help, and Cancel / Reschedule when the rules allow them.
+ * Booking detail (P2-T07, FR-C-10/12/13/15/16/17): status, technician card with Call (P3-T11; or
+ * "finding…"), the start code from `assigned` until the job starts (P3-T11), the repair estimate
+ * with Approve / Reject (P3-T09), what's left to pay or the payment receipt (P3-T10), timeline,
+ * summary, photos, help, and Cancel / Reschedule when the rules allow them.
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
@@ -71,7 +71,6 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         slot: booking.timeSlot,
       }
     : null;
-  const showOtp = booking.startOtp && (OTP_SHOWN as readonly string[]).includes(booking.status);
   const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
 
   return (
@@ -109,21 +108,12 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       </header>
 
       {!isFinal(booking.status) || booking.mechanic ? (
-        <MechanicCard mechanic={booking.mechanic} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
+        <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
       ) : null}
 
-      {showOtp ? (
-        <section aria-labelledby="otp-title" className="space-y-2 rounded-[var(--radius-lg)] border-2 border-navy-700 bg-surface p-4 text-center">
-          <h2 id="otp-title" className="flex items-center justify-center gap-2 font-semibold">
-            <KeyRound aria-hidden="true" className="size-4 text-navy-700" />
-            {tb.otpTitle}
-          </h2>
-          <p className="text-4xl font-bold tracking-[0.4em] tabular-nums" data-testid="start-otp">
-            {booking.startOtp}
-          </p>
-          <p className="text-xs text-ink-muted">{tb.otpHelp}</p>
-        </section>
-      ) : null}
+      {/* Only returned while assigned / on the way / arrived and unused (06 §5); kept on the phone for the offline page (06 §9). */}
+      {booking.startOtp ? <OtpDisplay code={booking.startOtp} title={tb.otpTitle} help={tb.otpHelp} /> : null}
+      <StartCodeMemory bookingId={booking.id} bookingCode={booking.code} service={name} code={booking.startOtp} />
 
       {booking.estimate ? (
         <div className="space-y-3">

@@ -846,7 +846,9 @@
   "offline": {
     "title": "You are offline",
     "body": "Please check your internet connection. Pages you opened before are still available.",
-    "banner": "You are offline. Some actions are paused until you reconnect."
+    "banner": "You are offline. Some actions are paused until you reconnect.",
+    "startCodeFor": "{service} · Booking {code}",
+    "startCodeSaved": "Saved on this phone when you last opened the booking."
   },
   "install": {
     "title": "Install GharCare",
@@ -1144,6 +1146,9 @@
     "mechanicTitle": "Your technician",
     "mechanicJobs": "{count} jobs done",
     "mechanicNew": "New",
+    "mechanicCall": "Call",
+    "mechanicCallLabel": "Call {name}",
+    "mechanicPhoneHidden": "The technician's number is hidden once the booking is over.",
     "otpTitle": "Start code",
     "otpHelp": "Share this code with the technician when they arrive. Never share it on the phone.",
     "cancelledFee": "Cancellation fee due: {fee}",

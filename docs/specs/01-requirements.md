@@ -130,7 +130,7 @@ Each requirement has an ID that task files reference. Priority: **P0** = must ha
 | NFR-S-02 | Database credentials and server secrets (`DATABASE_URL`, auth secret, cron secret, API keys) are never sent to the browser |
 | NFR-S-03 | Mechanic documents and booking photos sit in a private folder on the hosting disk, outside `public/`. Access is only through an authorised route handler that checks the permission on every request (ADR-030) |
 | NFR-S-04 | The mechanic's live location is visible only to the booking's customer and to admins, and only while status is `on_the_way` or `arrived` |
-| NFR-S-05 | The customer's phone number is visible to the mechanic only from `assigned` until 24 h after `completed` |
+| NFR-S-05 | The customer's and the technician's phone numbers are visible to each other only from `assigned` until 24 h after `completed`, never for a cancelled booking (masked calling comes later, Phase 9) |
 | NFR-S-06 | Rate limits (stored in MySQL): OTP requests per phone and per IP (default 3 per phone / 15 min, 20 per IP / hour), at most 5 bookings per customer per day, at most 5 start-OTP attempts per booking |
 | NFR-S-07 | Comply with the DPDP Act 2023 & DPDP Rules 2025: consent notice at signup, purpose limitation, deletion requests, breach process |
 | NFR-S-08 | Money is stored as integer paise. Payment status is verified server-side only (webhooks/signature) |

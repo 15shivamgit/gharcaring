@@ -12,7 +12,7 @@ export const JOURNEY_LEAD_MS = 2 * 60 * 60 * 1000;
 export const ARRIVAL_RADIUS_M = 300;
 /** Wrong start codes allowed before the code locks (06 §5). */
 export const MAX_OTP_ATTEMPTS = 5;
-/** NFR-S-05: the mechanic sees the customer's number until this long after completion. */
+/** NFR-S-05: the two parties see each other's number until this long after completion. */
 export const CUSTOMER_PHONE_AFTER_DONE_MS = 24 * 60 * 60 * 1000;
 
 // Estimate limits (06 §6) — checked by lib/validation/job.ts and shown by the builder.
@@ -30,8 +30,11 @@ export function journeyOpensAt(date: string, slot: TimeSlot): Date {
   return new Date(slotStart(date, slot).getTime() - JOURNEY_LEAD_MS);
 }
 
-/** NFR-S-05: from `assigned` until 24 h after `completed`; never for cancelled jobs. */
-export function customerPhoneVisible(status: BookingStatus, completedAt: Date | null, now: Date = new Date()): boolean {
+/**
+ * NFR-S-05: the customer's number for the mechanic, and the mechanic's number for the customer —
+ * from `assigned` until 24 h after `completed`; never for cancelled jobs.
+ */
+export function phonesVisible(status: BookingStatus, completedAt: Date | null, now: Date = new Date()): boolean {
   if (ON_JOB.includes(status)) return true;
   return status === "completed" && completedAt !== null && now.getTime() - completedAt.getTime() < CUSTOMER_PHONE_AFTER_DONE_MS;
 }

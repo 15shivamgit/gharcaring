@@ -225,7 +225,7 @@ Secrets live in the Hostinger app's environment settings (hPanel), never in git.
 | Marketing pages | Static generation + CDN. Stale-while-revalidate in the SW |
 | Service catalog (categories, fees, rate cards) | Server cache: `getCatalog()` in `lib/catalog/cached.ts` (`"use cache"`, profile `catalog` in `next.config.ts`: re-read from MySQL at most hourly, tag `catalog`). Feeds the marketing home, service pages, footer, sitemap and `/app`. Admin catalog edits call `revalidateCatalog()` (P2-T11). With no `DATABASE_URL` (CI build job) it serves the seed catalog |
 | Map tiles | Runtime cache-first, max 300 entries, 7 days |
-| App data (pages, route handlers) | Not cached by the SW. TanStack Query persists the last bookings list to IndexedDB for offline viewing |
+| App data (pages, route handlers) | Not cached by the SW. TanStack Query persists the last bookings list to IndexedDB for offline viewing. Exception, the **start code** (P3-T11): the booking detail keeps the code it shows in `localStorage` (cleared when the page no longer shows it, after 15 days, and on sign-out), and the offline page shows it |
 | Mutations while offline | Blocked, with a clear message ("Internet nahi hai — booking ke liye online aayein"). No background sync in v1 |
 | Offline navigation | Fallback to `/offline` page |
 

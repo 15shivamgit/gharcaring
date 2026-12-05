@@ -136,7 +136,7 @@ describe("createBooking", () => {
 
     const [otp] = await db.select().from(bookingOtps).where(eq(bookingOtps.bookingId, result.id));
     expect(otp!.otp).toMatch(/^\d{4}$/);
-    expect((await getBookingForCustomer(c, result.id)).startOtp).toBe(otp!.otp);
+    expect((await getBookingForCustomer(c, result.id)).startOtp).toBeNull(); // the customer sees it once assigned (06 §5)
 
     const [event] = await events(result.id);
     expect(event).toMatchObject({ event: "created", actorType: "customer", actorId: c.userId, fromStatus: null, toStatus: "pending" });
