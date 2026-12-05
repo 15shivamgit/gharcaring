@@ -7,6 +7,8 @@ import { fmt } from "@/lib/i18n/format";
 import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
 import { getBookingForMechanic, type MechanicBookingDetail } from "@/lib/data/bookings";
 import { getPublicSettings } from "@/lib/settings/cached";
+import { getSetting } from "@/lib/data/settings";
+import { getOwnMechanic } from "@/lib/data/mechanics";
 import { journeyOpensAt } from "@/lib/bookings/job-rules";
 import { buildTimeline } from "@/lib/bookings/timeline";
 import { isAppError } from "@/lib/errors";
@@ -26,6 +28,7 @@ import { EstimateCard } from "@/components/booking/estimate-card";
 import { jobDay } from "@/components/partner/job-card";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
+import { CollectPayment } from "@/components/partner/collect-payment";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -50,7 +53,7 @@ function navigateHref(job: MechanicBookingDetail): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
 }
 
-/** What the bar says for the current status (the Complete button comes in P3-T10). */
+/** What the bar says for the current status. */
 function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"]): string {
   switch (job.status) {
     case "inspecting":
@@ -66,7 +69,7 @@ function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["par
 }
 
 /**
- * Partner job detail (P3-T08/T09, FR-M-09, 08-screens §1.4): who, where, what's wrong, the
+ * Partner job detail (P3-T08–T10, FR-M-09, 08-screens §1.4): who, where, what's wrong, the
  * estimate, photos and progress, with ONE action at the bottom for the current step. Polls the status and refreshes
  * when the customer (or staff) moves the job on.
  */
@@ -85,6 +88,11 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       : fmt(j.startsOn, { day: formatDayIST(job.scheduledDate, locale), time: formatTimeIST(opensAt, locale) });
   const customerName = job.customer.fullName || j.customer;
   const showTotal = job.totalDuePaise !== job.inspectionFeePaise || job.status === "completed";
+  // Money to collect: after the repair, or the fee after a rejected estimate (P3-T10).
+  const collect = job.status === "in_repair" ? "complete" : job.status === "completed" && job.paymentStatus === "unpaid" ? "record" : null;
+  const [companyUpi, ownUpi] = collect
+    ? await Promise.all([getSetting("company_upi_id"), getOwnMechanic(session.actor).then((m) => m.upiId)])
+    : ["", null];
 
   return (
     <div className="space-y-5">
@@ -219,6 +227,22 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           t={j}
           te={t.errors}
         />
+      ) : collect ? (
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
+          <p className="text-center text-sm font-medium" data-testid="job-status-line">
+            {statusLine(job, locale, j)}
+          </p>
+          <CollectPayment
+            bookingId={job.id}
+            mode={collect}
+            amountPaise={job.totalDuePaise}
+            amount={formatINR(job.totalDuePaise, locale)}
+            companyUpi={companyUpi || null}
+            ownUpi={ownUpi}
+            t={t.partner.collect}
+            te={t.errors}
+          />
+        </div>
       ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
         <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-[var(--radius-lg)] md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">

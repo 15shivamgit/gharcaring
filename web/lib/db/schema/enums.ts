@@ -67,3 +67,7 @@ export type PaymentMethod = (typeof paymentMethods)[number];
 /** `payments.status` (a single money movement), not `bookings.payment_status`. */
 export const paymentTxnStatuses = ["created", "captured", "failed", "refunded"] as const;
 export type PaymentTxnStatus = (typeof paymentTxnStatuses)[number];
+
+/** `payments.paid_to`: whose account got the money (P3-T10; the Phase 7 ledger reads it). */
+export const paymentPayees = ["mechanic", "company"] as const;
+export type PaymentPayee = (typeof paymentPayees)[number];

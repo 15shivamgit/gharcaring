@@ -6,7 +6,8 @@ import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
-import type { BookingStatus, PaymentMethod } from "@/lib/db/schema/enums";
+import type { BookingStatus, PaymentMethod, PaymentPayee } from "@/lib/db/schema/enums";
+import { getSetting } from "@/lib/data/settings";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { canTransition } from "@/lib/bookings/state";
@@ -32,7 +33,7 @@ import {
  *   submitEstimate   inspecting → estimate_sent   total computed here; above rate card → flag
  *   reviseEstimate   estimate_sent → inspecting   pending estimate superseded
  *   respondEstimate  estimate_sent → in_repair (approve) | completed (reject)   customer
- *   completeJob      in_repair → completed        records the cash/UPI collected
+ *   completeJob      in_repair → completed        records the cash/UPI collected (and who got it)
  *   recordPayment    completed (unpaid)           inspection fee after a rejected estimate
  *
  * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
@@ -48,7 +49,7 @@ export type JobStep = { id: string; status: BookingStatus };
 export type ArrivedResult = JobStep & { distanceM: number | null; locationMismatch: boolean };
 export type SubmittedEstimate = JobStep & { estimateId: string; totalPaise: number; aboveRange: boolean };
 export type RespondedEstimate = JobStep & { estimateId: string; totalDuePaise: number };
-export type CollectedPayment = JobStep & { paymentId: string; amountPaise: number; method: PaymentMethod };
+export type CollectedPayment = JobStep & { paymentId: string; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee };
 
 function parse<S extends z.ZodType>(schema: S, input: unknown, code: ErrorCode = "VALIDATION"): z.output<S> {
   const parsed = schema.safeParse(input);
@@ -304,6 +305,13 @@ export async function respondEstimate(
 
 type Collected = z.output<typeof collectedPaymentInput>;
 
+/** Checks the input; "UPI to GharCare" only while GharCare has a UPI ID set (P3-T10). */
+async function parseCollected(method: unknown, amountPaise: unknown, paidTo: unknown): Promise<Collected> {
+  const pay = parse(collectedPaymentInput, { method, amountPaise, paidTo });
+  if (pay.paidTo === "company" && !(await getSetting("company_upi_id"))) throw new AppError("VALIDATION", "no company UPI ID");
+  return pay;
+}
+
 /** The money the mechanic took: must be exactly what is due (06 §2). */
 async function insertPayment(tx: Tx, booking: Booking, actor: Actor, pay: Collected, now: Date): Promise<string> {
   if (pay.amountPaise !== booking.totalDuePaise) throw new AppError("PAYMENT_MISMATCH", `due ${booking.totalDuePaise}, got ${pay.amountPaise}`);
@@ -315,6 +323,7 @@ async function insertPayment(tx: Tx, booking: Booking, actor: Actor, pay: Collec
     method: pay.method,
     status: "captured",
     collectedBy: actor.userId,
+    paidTo: pay.paidTo,
     createdAt: now,
   });
   return id;
@@ -325,10 +334,11 @@ export async function completeJob(
   bookingId: string,
   method: unknown,
   amountPaise: unknown,
+  paidTo?: unknown,
   { now = new Date() }: Clock = {},
 ): Promise<CollectedPayment> {
   requireRole(actor, "mechanic");
-  const pay = parse(collectedPaymentInput, { method, amountPaise });
+  const pay = await parseCollected(method, amountPaise, paidTo);
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "in_repair");
@@ -346,10 +356,11 @@ export async function recordPayment(
   bookingId: string,
   method: unknown,
   amountPaise: unknown,
+  paidTo?: unknown,
   { now = new Date() }: Clock = {},
 ): Promise<CollectedPayment> {
   requireRole(actor, "mechanic");
-  const pay = parse(collectedPaymentInput, { method, amountPaise });
+  const pay = await parseCollected(method, amountPaise, paidTo);
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "completed");

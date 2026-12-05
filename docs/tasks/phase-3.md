@@ -368,15 +368,44 @@
 
 ---
 
-### [ ] P3-T10 · Complete job & payment collection · `S`
+### [x] P3-T10 · Complete job & payment collection · `S`
 **Steps:**
-- Complete sheet: shows `total_due`; method Cash / UPI (to the mechanic or company UPI QR from `app_settings`); confirm.
+- Complete sheet: shows `total_due`; method Cash / UPI (to the mechanic, or to GharCare's UPI ID from `app_settings` — the customer pays it from the company's printed QR card; an in-app QR needs a QR library, see the note below); confirm.
+- The same sheet records the inspection fee after a rejected estimate (`recordPayment`).
+- Who got UPI money is stored (`payments.paid_to`; company UPI ID = setting `company_upi_id`) so the Phase 7 ledger knows who holds it.
 - Customer sees the "Payment received ₹X via Cash" summary (receipt view; PDF invoice comes in Phase 7).
 
 **Done when:**
-- [ ] The payment row is created; `payment_status` = paid; the booking is completed
+- [x] The payment row is created; `payment_status` = paid; the booking is completed
 
 **Depends on:** P3-T09 · **Refs:** FR-M-13, FR-C-18
+
+> **Done (2026-12-05):**
+> - **Spec changes:**
+>   - 03: enum `payment_payee`, column `payments.paid_to`, setting `company_upi_id`, and the `paidTo` argument of `completeJob` / `recordPayment`.
+>   - 06 §2: the two payment rows record who got the money.
+>   - 08-screens: the collect sheet on the job detail, and the customer's "to pay" note and receipt.
+> - **Migration `0011_payments_paid_to`:** `payments.paid_to` enum(`mechanic`, `company`). Rows already there get `mechanic`.
+> - **Services:** `completeJob` / `recordPayment` take an optional `paidTo` (default `mechanic`). `company` is refused for cash, and refused while `company_upi_id` is empty. It is stored on the payment and in the event.
+> - **Setting `company_upi_id`:** GharCare's UPI ID, empty by default. Empty = the sheet doesn't offer "UPI to GharCare". Set it with `pnpm db:seed --set company_upi_id=…`.
+> - **Partner job detail:**
+>   - `in_repair` → **Complete job**; `completed` + unpaid (rejected estimate) → **Record payment**.
+>   - Both open the collect sheet (`components/partner/collect-payment.tsx`): the amount to collect, then Cash / UPI to GharCare (with its UPI ID) / UPI to you (with the partner's UPI ID, if any).
+>   - Each choice says what to check before confirming. Then **Received ₹X**.
+>   - If the amount due changed meanwhile, the server refuses, and the sheet shows the error and the fresh amount.
+> - **Customer booking detail:**
+>   - While money is due: "To pay: ₹X. Pay the technician by cash or UPI."
+>   - After payment: a receipt card with the amount, how it was paid (cash / UPI to GharCare / UPI to the technician), the breakdown, the date and time (IST) and the booking ID.
+> - **Tests:**
+>   - DB `200-payment-collection`: who got the money; cash or unknown payee to the company refused; company refused while there is no UPI ID; company recorded once it is set (complete and record); the receipt before and after.
+>   - DB `180` is unchanged and still passes.
+>   - e2e `partner-payment.spec.ts` (phone):
+>     - Complete job: three options; the total changes meanwhile → refused, and the new amount is shown; UPI to GharCare → completed. DB: `paid_to = company`. The customer's receipt.
+>     - Record payment after a rejected estimate: the customer's "to pay" note first; no company option; cash → the receipt. Hindi button.
+> - **Not done here — a payment QR in the app:** drawing a QR needs a new library, and adding one was blocked in this session. Until then the sheet shows GharCare's UPI ID, and the company's own printed QR card (bank / PhonePe Business) is used to collect.
+> - **Not in this task:**
+>   - Razorpay online payment, the PDF invoice and the ledger (Phase 7).
+>   - Admin adjusting the amount due (Phase 7).
 
 ---
 

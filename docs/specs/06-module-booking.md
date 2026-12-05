@@ -47,8 +47,8 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | estimate_sent | in_repair | `respondEstimate(approve)` | customer | Sets `approved_estimate_paise`, `total_due = fee + estimate` |
 | estimate_sent | completed | `respondEstimate(reject)` | customer | `total_due = inspection fee`; the visit counts as completed; the mechanic still collects the fee and records it with `recordPayment` |
 | estimate_sent | inspecting | `reviseEstimate` | mechanic | Old estimate → `rejected` with no `responded_at` (superseded); the mechanic then sends a new one with `submitEstimate` |
-| in_repair | completed | `completeJob` | mechanic | Payment method (`cash` / `upi_direct`; Razorpay is Phase 7) + amount recorded; amount must equal `total_due` (`PAYMENT_MISMATCH` — admin adjusts, Phase 7) |
-| completed (unpaid) | (same) | `recordPayment` | mechanic | After an estimate rejection: the inspection fee collected (`cash` / `upi_direct`, amount = `total_due`); `payment_status` → `paid` |
+| in_repair | completed | `completeJob` | mechanic | Payment method (`cash` / `upi_direct`; Razorpay is Phase 7) + amount + who got the money (`paid_to`: the mechanic, or GharCare's UPI ID when `company_upi_id` is set) recorded; amount must equal `total_due` (`PAYMENT_MISMATCH` — admin adjusts, Phase 7) |
+| completed (unpaid) | (same) | `recordPayment` | mechanic | After an estimate rejection: the inspection fee collected (`cash` / `upi_direct`, amount = `total_due`, `paid_to` as `completeJob`); `payment_status` → `paid` |
 | pending / assigned | cancelled | `cancelBooking` | customer | Free |
 | pending / assigned | (same) | `rescheduleBooking` | customer | New date/slot per §3; status unchanged and an assigned mechanic stays assigned (told after commit, may drop); event `rescheduled` with from → to. Same date+slot = no-op |
 | on_the_way / arrived | cancelled | `cancelBooking` | customer | Late-cancel fee (`late_cancel_fee_paise`, default ₹49, shown before confirming) |

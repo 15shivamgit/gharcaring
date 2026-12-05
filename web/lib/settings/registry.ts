@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { timeSlots } from "@/lib/db/schema/enums";
+import { UPI_ID } from "@/lib/validation/mechanic";
 
 /*
  * Settings registry (ADR-021 / 09 §7.7): every `app_settings` key, its schema and its default
@@ -28,6 +29,8 @@ export const SETTINGS = {
   },
   // How long the partner status screen says an application review usually takes (P3-T04).
   partner_review_days: { schema: z.number().int().min(1).max(14), default: 2 },
+  // GharCare's UPI ID for "UPI to GharCare" on the complete sheet (P3-T10); empty = not offered.
+  company_upi_id: { schema: z.union([z.literal(""), z.string().regex(UPI_ID)]), default: "" },
   slots_enabled: {
     schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
     default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],

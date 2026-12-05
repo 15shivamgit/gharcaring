@@ -413,6 +413,24 @@
       "sending": "भेज रहे हैं…",
       "nameMissing": "हर चीज़ का नाम लिखें।",
       "priceMissing": "हर चीज़ की कीमत लिखें ({max} तक)।"
+    },
+    "collect": {
+      "completeJob": "काम पूरा करें",
+      "recordPayment": "पेमेंट दर्ज करें",
+      "title": "पेमेंट लें",
+      "amountLabel": "लेने की रकम",
+      "howPaid": "ग्राहक ने कैसे पेमेंट किया?",
+      "cash": "नकद",
+      "upiCompany": "GharCare को UPI",
+      "upiOwn": "आपको UPI",
+      "upiTo": "{upi} पर",
+      "upiOwnNoId": "आपके अपने UPI नंबर पर",
+      "checkCash": "पुष्टि करने से पहले नकद गिन लें।",
+      "checkCompany": "ग्राहक से {upi} पर {amount} भेजने को कहें (GharCare QR कार्ड)। उनके ऐप में पेमेंट सफल दिखने के बाद ही पुष्टि करें।",
+      "checkOwn": "पुष्टि करने से पहले देख लें कि {amount} आपके UPI खाते में आ गए हैं।",
+      "confirm": "{amount} मिल गए",
+      "saving": "सेव हो रहा है…",
+      "close": "बंद करें"
     }
   },
   "admin": {
@@ -1164,6 +1182,19 @@
       "reasonHint": "जैसे: बहुत महँगा है, बाद में कराएँगे",
       "rejectConfirm": "हाँ, रिपेयर नहीं कराना",
       "close": "बंद करें"
+    },
+    "payment": {
+      "due": "देना है: {amount}। टेक्नीशियन को नकद या UPI से पेमेंट करें।",
+      "received": "पेमेंट मिल गया",
+      "viaCash": "नकद दिया",
+      "viaUpiCompany": "GharCare को UPI से दिया",
+      "viaUpiTechnician": "टेक्नीशियन को UPI से दिया",
+      "viaOnline": "ऑनलाइन दिया",
+      "inspectionFee": "जाँच शुल्क",
+      "repair": "रिपेयर",
+      "lateCancelFee": "देर से रद्द करने का शुल्क",
+      "paidOn": "पेमेंट का समय",
+      "bookingId": "बुकिंग ID"
     }
   },
   "help": {

@@ -413,6 +413,24 @@
       "sending": "Sending…",
       "nameMissing": "Give every item a name.",
       "priceMissing": "Enter a price for every item (up to {max})."
+    },
+    "collect": {
+      "completeJob": "Complete job",
+      "recordPayment": "Record payment",
+      "title": "Collect payment",
+      "amountLabel": "Amount to collect",
+      "howPaid": "How did the customer pay?",
+      "cash": "Cash",
+      "upiCompany": "UPI to GharCare",
+      "upiOwn": "UPI to you",
+      "upiTo": "To {upi}",
+      "upiOwnNoId": "To your own UPI number",
+      "checkCash": "Count the cash before you confirm.",
+      "checkCompany": "Ask the customer to pay {amount} to {upi} (the GharCare QR card). Confirm only after their app shows the payment as successful.",
+      "checkOwn": "Check that {amount} has reached your UPI account before you confirm.",
+      "confirm": "Received {amount}",
+      "saving": "Saving…",
+      "close": "Close"
     }
   },
   "admin": {
@@ -1164,6 +1182,19 @@
       "reasonHint": "For example: too expensive, will repair later",
       "rejectConfirm": "Yes, don't repair",
       "close": "Close"
+    },
+    "payment": {
+      "due": "To pay: {amount}. Pay the technician by cash or UPI.",
+      "received": "Payment received",
+      "viaCash": "Paid in cash",
+      "viaUpiCompany": "Paid by UPI to GharCare",
+      "viaUpiTechnician": "Paid by UPI to the technician",
+      "viaOnline": "Paid online",
+      "inspectionFee": "Inspection fee",
+      "repair": "Repair",
+      "lateCancelFee": "Late-cancel fee",
+      "paidOn": "Paid on",
+      "bookingId": "Booking ID"
     }
   },
   "help": {

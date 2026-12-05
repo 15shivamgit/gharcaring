@@ -4,10 +4,10 @@ import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
-import { markArrived, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
+import { completeJob, markArrived, recordPayment, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
 
 /*
- * The job detail's step buttons (P3-T08). Every rule lives in lib/services/jobs.ts; these only
+ * The job detail's step buttons (P3-T08–T10). Every rule lives in lib/services/jobs.ts; these only
  * attach the session, map errors to codes and refresh the page after a change.
  */
 
@@ -54,4 +54,21 @@ export async function submitEstimateAction(bookingId: unknown, input: unknown): 
 /** Takes the sent estimate back so the builder can send a new one. */
 export async function reviseEstimateAction(bookingId: unknown): Promise<JobActionResult> {
   return run("reviseEstimate", (actor) => reviseEstimate(actor, str(bookingId)));
+}
+
+/**
+ * The collect sheet's "Received ₹X" (P3-T10): `in_repair` → completes the job; `completed` and
+ * unpaid → records the inspection fee. The service checks the amount against what is due.
+ */
+export async function collectPaymentAction(
+  bookingId: unknown,
+  mode: unknown,
+  method: unknown,
+  amountPaise: unknown,
+  paidTo: unknown,
+): Promise<JobActionResult> {
+  const id = str(bookingId);
+  return mode === "record"
+    ? run("recordPayment", (actor) => recordPayment(actor, id, method, amountPaise, paidTo))
+    : run("completeJob", (actor) => completeJob(actor, id, method, amountPaise, paidTo));
 }

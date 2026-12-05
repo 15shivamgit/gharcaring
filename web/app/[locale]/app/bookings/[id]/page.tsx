@@ -22,6 +22,7 @@ import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
+import { PaymentReceipt } from "@/components/booking/payment-receipt";
 import { HelpSheet } from "@/components/support/help-sheet";
 import { helpSheetProps } from "@/lib/support/help-props";
 
@@ -44,8 +45,8 @@ const OTP_SHOWN = ["assigned", "on_the_way", "arrived"] as const;
 
 /**
  * Booking detail (P2-T07, FR-C-10/12/15/16/17): status, technician (or "finding…"), start code,
- * the repair estimate with Approve / Reject (P3-T09), timeline, summary, photos, help, and
- * Cancel / Reschedule when the rules allow them.
+ * the repair estimate with Approve / Reject (P3-T09), what's left to pay or the payment receipt
+ * (P3-T10), timeline, summary, photos, help, and Cancel / Reschedule when the rules allow them.
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
@@ -71,6 +72,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       }
     : null;
   const showOtp = booking.startOtp && (OTP_SHOWN as readonly string[]).includes(booking.status);
+  const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
 
   return (
     <div className="space-y-5">
@@ -135,6 +137,23 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             />
           ) : null}
         </div>
+      ) : null}
+
+      {due ? (
+        <p className="rounded-[var(--radius-md)] bg-navy-50 p-3 text-sm" data-testid="payment-due">
+          {fmt(tb.payment.due, { amount: formatINR(booking.totalDuePaise, locale) })}
+        </p>
+      ) : null}
+      {booking.payment ? (
+        <PaymentReceipt
+          payment={booking.payment}
+          code={booking.code}
+          inspectionFeePaise={booking.inspectionFeePaise}
+          approvedEstimatePaise={booking.approvedEstimatePaise}
+          cancellationFeePaise={booking.cancellationFeePaise}
+          locale={locale}
+          t={tb.payment}
+        />
       ) : null}
 
       {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (

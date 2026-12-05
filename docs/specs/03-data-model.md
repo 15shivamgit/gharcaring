@@ -35,6 +35,7 @@ time_slot        ENUM('09_12','12_15','15_18','18_20')
 offer_status     ENUM('offered','accepted','rejected','expired','withdrawn')
 estimate_status  ENUM('pending','approved','rejected')
 payment_method   ENUM('cash','upi_direct','razorpay')
+payment_payee    ENUM('mechanic','company')                              -- payments.paid_to
 payment_status   ENUM('unpaid','paid','refunded','partially_refunded')   -- bookings.payment_status
 payment_txn_status ENUM('created','captured','failed','refunded')        -- payments.status
 actor_type       ENUM('customer','mechanic','admin','system')
@@ -312,6 +313,7 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 | method | payment_method | |
 | status | payment_txn_status | `created` / `captured` / `failed` / `refunded` |
 | collected_by | char(36) null → profiles | Mechanic, for cash/UPI-direct |
+| paid_to | payment_payee | Whose account got the money (P3-T10): cash → `mechanic`; UPI-direct → `company` (paid to GharCare's UPI ID, `company_upi_id`) or `mechanic` (their own UPI); Razorpay → `company` (Phase 7). The Phase 7 ledger uses it: money the mechanic holds → they owe the commission; money GharCare holds → GharCare owes the earning |
 | razorpay_order_id / razorpay_payment_id | varchar(40) ascii null | Phase 7. Unique on payment_id (idempotency) |
 | raw | json null | Webhook payload (Phase 7) |
 | created_at | datetime(3) | |
@@ -333,7 +335,7 @@ Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `c
 
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04).
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10).
 Public pages read the support contact, late-cancel fee and warranty days through `lib/settings/cached.ts` (cache tag `settings`, ≤ 1 h). Whoever changes them in the app expires that tag. Until the admin Settings page (AC-T07), `pnpm db:seed --set key=value` writes a value.
 
 ### `analytics_events` (ADR-018)
@@ -423,8 +425,8 @@ Common rules for every function:
 | `submitEstimate(bookingId, {items, note})` | mechanic | Assigned; status `inspecting`; no pending estimate; items per 06 §6 (`ESTIMATE_INVALID`); total computed here; item above the rate-card max → flag `estimate_out_of_range` (not blocked) | booking | `estimates` (`pending`), inspecting → estimate_sent, `flags` (+ `flagged` event), event `estimate_submitted` |
 | `reviseEstimate(bookingId)` | mechanic | Assigned; status `estimate_sent` | booking → estimate | Pending estimate → `rejected` (superseded, `responded_at` stays null), estimate_sent → inspecting, event `estimate_revised` |
 | `respondEstimate(estimateId, approve, reason?)` | customer | Owner; booking `estimate_sent`; estimate `pending` (a superseded one → `INVALID_TRANSITION`); reason ≤ 500 chars | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise` = fee + estimate + cancellation fee. Reject: → completed, `completed_at`, `total_due_paise` = fee (+ cancellation fee), mechanic `jobs_completed`+1. Estimate status + `responded_at`, event `estimate_approved` / `estimate_rejected` (+ reason) |
-| `completeJob(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `in_repair`; method `cash`/`upi_direct` (`VALIDATION`); amount = `total_due_paise` (`PAYMENT_MISMATCH`) | booking → mechanic | in_repair → completed, `completed_at`, `payment_status` = paid, `payments` row (`captured`, `collected_by`), `jobs_completed`+1, event `completed` |
-| `recordPayment(bookingId, paymentMethod, amountPaise)` | mechanic | Assigned; status `completed` (else `INVALID_TRANSITION`); `payment_status` unpaid (else `NOT_ALLOWED`); method and amount as `completeJob` | booking | `payments` row, `payment_status` = paid, event `payment_recorded` (no status change) |
+| `completeJob(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `in_repair`; method `cash`/`upi_direct` (`VALIDATION`); amount = `total_due_paise` (`PAYMENT_MISMATCH`); `paidTo` `mechanic` (default) or `company` — `company` only with `upi_direct` and only while `company_upi_id` is set (`VALIDATION`) | booking → mechanic | in_repair → completed, `completed_at`, `payment_status` = paid, `payments` row (`captured`, `collected_by`, `paid_to`), `jobs_completed`+1, event `completed` |
+| `recordPayment(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `completed` (else `INVALID_TRANSITION`); `payment_status` unpaid (else `NOT_ALLOWED`); method, amount and `paidTo` as `completeJob` | booking | `payments` row, `payment_status` = paid, event `payment_recorded` (no status change) |
 | `submitReview(bookingId, rating, tags, comment)` | customer | Owner; booking `completed`; no review yet | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event |
 | `updateMechanicProfile(input)` — `lib/services/mechanics.ts` | mechanic | Own row; status `draft`/`rejected` (the application is frozen while `pending_review`; edits after approval come with the partner profile screen). Input is a strict allow-list: `fullName`, `experienceYears`, `bio`, `baseCity` (a live service area), `serviceRadiusKm` (3–20), `languages`, `idKind`, `upiId`, bank name / account number (→ last 4 only) / IFSC. `status`, ratings, `employment_type`, `store_id` are refused (`VALIDATION`). Changing `idKind` from one kind to another deletes the `id_front`/`id_back` documents, because they show the other ID (P3-T03); their files are removed after commit | mechanic | `mechanics` (+ `profiles.full_name`, `mechanic_documents`) |
 | `setMechanicSkills(categoryIds)` | mechanic | Status `draft`/`rejected`; 1–20 active categories | mechanic | Replaces `mechanic_skills` |

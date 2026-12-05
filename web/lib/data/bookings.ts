@@ -10,6 +10,7 @@ import {
   estimates,
   mechanicSkills,
   mechanics,
+  payments,
   profiles,
   serviceCategories,
   type BookingEvent,
@@ -17,7 +18,7 @@ import {
   type LocalizedText,
   type RateCardItem,
 } from "@/lib/db/schema";
-import type { BookingSource, BookingStatus, EstimateStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingSource, BookingStatus, EstimateStatus, PaymentMethod, PaymentPayee, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
@@ -180,6 +181,19 @@ async function visibleEstimate(bookingId: string, categoryId: string): Promise<E
   };
 }
 
+/** The money received for a booking (P3-T10): the latest captured payment — the receipt. */
+export type PaymentReceipt = { id: string; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee; createdAt: Date };
+
+async function receiptFor(bookingId: string): Promise<PaymentReceipt | null> {
+  const [row] = await requireDb()
+    .select({ id: payments.id, amountPaise: payments.amountPaise, method: payments.method, paidTo: payments.paidTo, createdAt: payments.createdAt })
+    .from(payments)
+    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "captured")))
+    .orderBy(desc(payments.id))
+    .limit(1);
+  return row ?? null;
+}
+
 /** Booking statuses that can have an estimate to show. */
 const HAS_ESTIMATE: readonly BookingStatus[] = ["estimate_sent", "in_repair", "completed", "cancelled"];
 
@@ -251,6 +265,7 @@ export async function getBookingForCustomer(actor: Actor, id: string) {
     mechanic: mechanicId ? await getMechanicPublic(mechanicId) : null,
     startOtp: otpRow?.otp ?? null,
     estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
+    payment: row.paymentStatus === "paid" ? await receiptFor(id) : null,
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };

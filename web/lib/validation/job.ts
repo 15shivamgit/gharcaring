@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paymentPayees } from "@/lib/db/schema/enums";
 import {
   ESTIMATE_ITEM_MAX_PAISE,
   ESTIMATE_ITEM_NAME_MAX,
@@ -40,11 +41,17 @@ export const respondEstimateInput = z.object({
   reason: optionalText(REJECT_REASON_MAX),
 });
 
-/** What the mechanic can record in v1; Razorpay payments arrive by webhook (Phase 7). */
-export const collectedPaymentInput = z.object({
-  method: z.enum(["cash", "upi_direct"]),
-  amountPaise: z.number().int().min(0),
-});
+/**
+ * What the mechanic can record in v1; Razorpay payments arrive by webhook (Phase 7). `paidTo` =
+ * whose account got the money: cash is always the mechanic's; UPI may go to GharCare's UPI ID.
+ */
+export const collectedPaymentInput = z
+  .object({
+    method: z.enum(["cash", "upi_direct"]),
+    amountPaise: z.number().int().min(0),
+    paidTo: z.enum(paymentPayees).nullish().transform((p) => p ?? "mechanic"),
+  })
+  .refine((p) => p.method === "upi_direct" || p.paidTo === "mechanic", { path: ["paidTo"], message: "cashToCompany" });
 
 /** The phone's position when marking arrival. */
 export const positionInput = z.object({

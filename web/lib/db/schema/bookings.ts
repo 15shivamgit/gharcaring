@@ -23,6 +23,7 @@ import {
   bookingStatuses,
   estimateStatuses,
   paymentMethods,
+  paymentPayees,
   paymentStatuses,
   paymentTxnStatuses,
   photoKinds,
@@ -222,6 +223,8 @@ export const payments = mysqlTable(
     method: mysqlEnum("method", paymentMethods).notNull(),
     status: mysqlEnum("status", paymentTxnStatuses).notNull(),
     collectedBy: uuidColumn("collected_by").references(() => profiles.id, { onDelete: "restrict" }),
+    // Cash → mechanic; UPI-direct → company (company_upi_id) or mechanic; Razorpay → company.
+    paidTo: mysqlEnum("paid_to", paymentPayees).notNull(),
     // Phase 7 (Razorpay). Unique payment id = webhook idempotency.
     razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
     razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),
