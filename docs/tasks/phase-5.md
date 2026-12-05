@@ -41,15 +41,35 @@
 
 ---
 
-### [ ] P5-T02 · Tracking sender logic (pure) · `S`
+### [x] P5-T02 · Tracking sender logic (pure) · `S`
 **Steps:**
-- `lib/tracking/sender.ts`: accuracy filter (> 100 m dropped), throttle (≥ 10 s or ≥ 25 m, min 3 s), heartbeat 30 s, coordinate rounding, payload builder.
+- `lib/tracking/sender.ts`: accuracy filter (> 100 m dropped), throttle (≥ 10 s and ≥ 10 m moved; never two tries within 5 s, the server's limit), heartbeat 30 s (not with a fix older than 2 min), coordinate rounding, payload builder, stop on the answer (07 §3).
 - Unit tests with fake timers and synthetic GPS sequences.
 
 **Done when:**
-- [ ] 100% branch coverage on the sender rules
+- [x] 100% branch coverage on the sender rules
 
 **Depends on:** — · **Refs:** 07 §3
+
+> **Done (2026-12-05):**
+> - **Spec:** the throttle in this task ("≥ 10 s or ≥ 25 m, min 3 s") disagreed with 07 §3 ("every ~10 s while moving, if moved ≥ 10 m"). 07 wins, since its load maths (§6) assume ~10 s and the server keeps one point per 5 s anyway. 07 §3 now also says:
+>   - the first good fix goes at once;
+>   - the heartbeat never repeats a fix older than 2 min (lost GPS shows as an ageing point, not a fresh one);
+>   - never two tries within 5 s, also after a failure;
+>   - which answers mean "stop": a status that moved on, 401 / 403 / 404.
+> - **Rules** `lib/tracking/sender.ts` (pure, client-safe):
+>   - `toFix`: browser position → fix. Heading and speed are null when NaN or unknown; a negative speed or one above 100 m/s is dropped.
+>   - `acceptFix`: fixes worse than 100 m are dropped.
+>   - `dueSend` → first / moved (≥ 10 s and ≥ 10 m) / heartbeat (30 s), or nothing.
+>   - `toPayload`: 5 decimals, heading 0–359, speed 0.1 m/s, accuracy whole metres. This is the body `POST /api/bookings/[id]/location` accepts.
+>   - `outcomeOf(http, body)` → answered / refused / failed.
+> - **Driver** `createJourneySender({ post, onStop })`, which JourneyTracker (P5-T03) feeds with `watchPosition` fixes:
+>   - checks every second and sends one request at a time;
+>   - a failed send is dropped (no queue);
+>   - stops by itself on a finished status or a refusal (`onStop`); `stop()` is final, and a late answer changes nothing.
+> - **Tests** `lib/tracking/sender.test.ts` (19, fake timers). Made-up GPS tracks around Begusarai: riding at 8 m/s, standing still with jitter, GPS lost, poor accuracy, failed and refused sends, arriving and starting, stopping mid-request.
+> - **Coverage:** new dev dependency `@vitest/coverage-v8` 5.1.2 (owner approved) and the script `pnpm test:coverage`. `vitest.config.mts` lists `lib/tracking/sender.ts` with a 100% threshold. Measured: statements 68/68, branches 72/72, functions 15/15, lines 51/51. A partial run fails the threshold, so the check works. CI still runs plain `pnpm test`.
+> - **Checks:** lint, typecheck, unit 180. No page imports the sender yet (P5-T03), so the builds and e2e are unaffected.
 
 ---
 

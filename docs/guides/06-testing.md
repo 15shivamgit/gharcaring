@@ -41,6 +41,7 @@ Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) 
 - Test names describe behaviour: `it('rejects booking when address is outside service area')`.
 - Prefer real MySQL (local Docker / CI service container) over mocks for data tests. Mock only external vendors (MSG91, Razorpay, Ola) through their `lib/*` interfaces.
 - Fake timers for throttling and countdowns.
+- Rules that must stay fully tested are listed under `coverage.include` in `web/vitest.config.mts`; `pnpm test:coverage` runs the unit suite and fails below 100% (statements, branches, functions, lines). First entry: the live-location sender (P5-T02).
 - Stable selectors: `getByRole` / `getByLabel` first, `data-testid` only when needed.
 - Every bug fix adds a test that fails before the fix.
 

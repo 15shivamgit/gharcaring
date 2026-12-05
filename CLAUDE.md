@@ -10,7 +10,7 @@ Home-appliance repair marketplace (Bihar). Website + customer PWA + partner PWA 
 - `balmukund/` — old static prototype, reference only.
 
 ## Commands (run in `web/`)
-`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm test:db` · `pnpm i18n:check` · `pnpm db:up` · `pnpm db:migrate`
+`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm test:coverage` · `pnpm test:db` · `pnpm i18n:check` · `pnpm db:up` · `pnpm db:migrate`
 
 ## Rules that matter
 - Every UI string goes in both `web/messages/en.json` and `hi.json` (default locale: English).

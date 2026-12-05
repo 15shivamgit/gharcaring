@@ -48,15 +48,16 @@ Mechanic: markArrived → keeps sending (every 30 s) until OTP verified → veri
 | Rule | Value | Why |
 |---|---|---|
 | Drop fixes with accuracy worse than | 100 m | Avoid jumping markers |
-| Send when | every ~10 s while moving (only if moved ≥ 10 m since the last send) | Matches the customer's poll rate; one small request |
-| Send even if not moving | every 30 s (heartbeat), also while `arrived` | Customer knows the app is alive |
+| Send when | the first good fix at once; then every ~10 s while moving (≥ 10 s **and** moved ≥ 10 m since the last send) | Matches the customer's poll rate; one small request |
+| Send even if not moving | every 30 s (heartbeat) with the latest fix, also while `arrived` — but not a fix older than 2 min (GPS lost): then nothing is sent, so the customer sees the point getting old (§4 staleness) | Customer knows the app is alive, and never sees an old point as fresh |
+| Minimum gap | never two tries within 5 s (the server's limit), also after a failed one | Matches the server; no hammering on a bad network |
 | Payload | `{ lat, lng, heading, speed, accuracy }` (coordinates rounded to 5 decimals ≈ 1 m; speed in m/s as the GPS gives it). The server stamps the time, because a phone's clock can be wrong | ~100 bytes |
 | Server-side rate limit | `/api/bookings/{id}/location` saves at most one point per 5 s per booking (an earlier one is ignored, `saved: false`) and answers 429 above 20 posts a minute per user | Protects the shared-plan request budget |
 | Last-known update | every 60 s while online and the app is open and visible: `POST /api/partner/location` `{ lat, lng, heading, accuracy }` from any partner screen (P4-T06), low accuracy (Wi-Fi/cell, `enableHighAccuracy: false`, `maximumAge` 60 s), fixes worse than 1 km dropped; during a journey piggy-backed on the track request instead (Phase 5). Server ignores updates < 30 s apart and answers `{ saved, online }` — `online: false` stops the sender and flips the switch to Offline | Dispatch & admin map |
-| Failed send | Drop it and send the next latest fix (no queue) | No backlog on poor networks |
-| Stop when | status leaves `on_the_way` / `arrived`, or the mechanic goes offline | Privacy + battery |
+| Failed send | Network error, 429 or 5xx: drop it and send the latest fix on the next try (no queue) | No backlog on poor networks |
+| Stop when | the answer's status is no longer `on_the_way` / `arrived`; the server refuses (401 / 403 / 404: signed out, or no longer their job); or the mechanic goes offline / leaves the job (P5-T03) | Privacy + battery |
 
-Code location: `web/lib/tracking/sender.ts` (pure throttling logic, unit-tested) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/bookings/[id]/location/route.ts` (POST → `lib/services/tracking.ts` `shareJourneyLocation`, GET → `lib/data/tracking.ts` `getJourneyLocation`). Last known (P4-T06): `web/lib/tracking/last-known.ts` (pure rules, unit-tested) + `web/components/partner/location-beacon.tsx` (in the partner app layout) + `web/app/api/partner/location/route.ts` (calls `lib/services/locations.ts`).
+Code location: `web/lib/tracking/sender.ts` (the rules above as pure functions, plus `createJourneySender`, a small timer driver the component feeds with GPS fixes — all unit-tested with fake timers, 100% branches) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/bookings/[id]/location/route.ts` (POST → `lib/services/tracking.ts` `shareJourneyLocation`, GET → `lib/data/tracking.ts` `getJourneyLocation`). Last known (P4-T06): `web/lib/tracking/last-known.ts` (pure rules, unit-tested) + `web/components/partner/location-beacon.tsx` (in the partner app layout) + `web/app/api/partner/location/route.ts` (calls `lib/services/locations.ts`).
 
 **Stale online mechanics (P4-T06):** an online mechanic whose last location (and going online) is older than 20 min is set offline by the `stale-online-mechanics` cron (every 5 min, 03-data-model §7) — the app was closed, in the background, or location is off. If location is off, the partner app says so under the top bar while they are online. A push "You were set offline" follows with P6-T03.
 
