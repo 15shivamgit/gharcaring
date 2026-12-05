@@ -1,0 +1,24 @@
+{
+  "note": "P4-T01 Ola quality baseline: what customers in our towns would type. Mixed on purpose — landmarks, mohallas, a ward, a lane, Hindi script and a misspelling. Public places only (no customer addresses). Edit freely; the owner knows the towns best.",
+  "cities": {
+    "Begusarai": { "lat": 25.4182, "lng": 86.1272 },
+    "Patna": { "lat": 25.5941, "lng": 85.1376 }
+  },
+  "places": [
+    { "id": "bgs-station", "city": "Begusarai", "kind": "landmark", "query": "Begusarai Junction" },
+    { "id": "bgs-kali-asthan", "city": "Begusarai", "kind": "temple", "query": "Kali Asthan Begusarai" },
+    { "id": "bgs-sadar-hospital", "city": "Begusarai", "kind": "hospital", "query": "Sadar Hospital Begusarai" },
+    { "id": "bgs-gd-college", "city": "Begusarai", "kind": "college", "query": "GD College Begusarai" },
+    { "id": "bgs-kachahari-chowk", "city": "Begusarai", "kind": "chowk", "query": "Kachahari Chowk Begusarai" },
+    { "id": "bgs-vishnupur", "city": "Begusarai", "kind": "mohalla", "query": "Vishnupur Begusarai" },
+    { "id": "bgs-ward-12", "city": "Begusarai", "kind": "ward", "query": "Ward 12 Vishnupur Begusarai" },
+    { "id": "bgs-hindi-kali-asthan", "city": "Begusarai", "kind": "hindi", "query": "काली स्थान बेगूसराय" },
+    { "id": "bgs-misspelt-pokharia", "city": "Begusarai", "kind": "misspelt", "query": "begusaray pokharia" },
+    { "id": "pat-gandhi-maidan", "city": "Patna", "kind": "landmark", "query": "Gandhi Maidan Patna" },
+    { "id": "pat-mahavir-mandir", "city": "Patna", "kind": "temple", "query": "Mahavir Mandir Patna" },
+    { "id": "pat-pmch", "city": "Patna", "kind": "hospital", "query": "PMCH Patna" },
+    { "id": "pat-kankarbagh", "city": "Patna", "kind": "mohalla", "query": "Kankarbagh Patna" },
+    { "id": "pat-rajendra-nagar-road-5", "city": "Patna", "kind": "lane", "query": "Rajendra Nagar Road No 5 Patna" },
+    { "id": "pat-hindi-boring-road", "city": "Patna", "kind": "hindi", "query": "बोरिंग रोड पटना" }
+  ]
+}

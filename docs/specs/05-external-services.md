@@ -77,7 +77,51 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   - **Plan using the official 100K figure.** That is plenty for the pilot.
 - **ONDC offer:** startups on ONDC were offered free access for multiple years. Check eligibility.
 - **Integration:** the Web SDK (`olamaps-web-sdk`) is built on MapLibre, or use `maplibre-gl` directly with the Ola style URL (`https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json?api_key=…`). Verify the exact style name in the docs.
-- **Docs:** [Pricing details](https://maps.olakrutrim.com/pricing/details) · [Vector map tiles](https://maps.olakrutrim.com/krutrim/docs/map-tiles/2D-tiles/vector-map-tiles) · [Web SDK setup](https://maps.olakrutrim.com/krutrim/docs/sdks/web-sdk/setup)
+- **Docs:** [Pricing details](https://maps.olakrutrim.com/pricing/details) · [Vector map tiles](https://maps.olakrutrim.com/krutrim/docs/map-tiles/2D-tiles/vector-map-tiles) · [Web SDK setup](https://maps.olakrutrim.com/krutrim/docs/sdks/web-sdk/setup) · [Authentication](https://maps.olakrutrim.com/docs/auth) · [Autocomplete](https://maps.olakrutrim.com/krutrim/docs/places-apis/autocomplete-api) · [Geocoding](https://maps.olakrutrim.com/krutrim/docs/geocoding/geocoding-api) · [Reverse geocoding](https://maps.olakrutrim.com/krutrim/docs/geocoding/reverse-geocoding-api)
+- **REST basics (from the guides, checked 2026-12-05):** `GET https://api.olamaps.io/places/v1/autocomplete?input=…&location=<lat>,<lng>`, `GET …/places/v1/geocode?address=…[&language=hi]`, `GET …/places/v1/reverse-geocode?latlng=<lat>,<lng>`. Auth is `api_key=<key>` in the query (or an OAuth client-credentials token from `POST https://api.olamaps.io/auth/v1/token` as `Authorization: Bearer …`). The samples send an `X-Request-Id` header. The guides don't document the response JSON; the full reference (`/krutrim/apidocs`) is a JS app, so P4-T01's raw answers are the reference for P4-T02. Credentials are made in Krutrim Cloud → Ola Maps → Maps Credentials, and **domains must be whitelisted** for them.
+- **Two keys:** `NEXT_PUBLIC_OLA_MAPS_API_KEY` (browser: map tiles only, restricted to our domains) and `OLA_MAPS_API_KEY` (server only: geocoding, autocomplete and directions behind `/api/maps/*` from P4-T02, and `pnpm maps:baseline`). If Ola can't issue a key usable without a browser referrer, use the OAuth token on the server instead — P4-T01 finds out.
+
+### Ola quality baseline (P4-T01)
+**Status:** method, places and mitigations ready; **results pending the Ola key** (owner task P0-T11). Fill in the table below from the script's report, then mark P4-T01 done.
+
+**Method**
+1. Put `OLA_MAPS_API_KEY` in `web/.env.local`, then run `pnpm maps:baseline` in `web/` (`scripts/maps-baseline.mjs`). For each place in `scripts/maps-baseline-places.json` it calls Autocomplete (biased to the city centre), Geocode, and Reverse geocode of the best point. It writes `baseline.md` (one row per place, with a Google Maps link to the point) and the raw JSON to the OS temp folder, never the repo. The key is stripped from everything it saves. About 45 calls, inside the free tier.
+2. A person who knows the town marks each row's **Verdict**: ✅ right place · ⚠️ right area, > 300 m off · ❌ wrong or missing. Anything more than 15 km from the city centre already counts as not found.
+3. **Lane detail, by eye:** at zoom 16–18 around Vishnupur and Kali Asthan (Begusarai) and Rajendra Nagar (Patna), do the small lanes (galis) show and have names? Use the Krutrim Cloud map playground or the first MapView build (P4-T03).
+4. Note the median latency, and whether Hindi-script queries work.
+
+**Places** (public places only, 15): Begusarai — Begusarai Junction (station), Kali Asthan (temple), Sadar Hospital, GD College, Kachahari Chowk, Vishnupur (mohalla), "Ward 12 Vishnupur" (ward), "काली स्थान बेगूसराय" (Hindi), "begusaray pokharia" (misspelt). Patna — Gandhi Maidan, Mahavir Mandir, PMCH (abbreviation), Kankarbagh (mohalla), "Rajendra Nagar Road No 5" (lane), "बोरिंग रोड पटना" (Hindi). The owner may swap in places they know better.
+
+**Results** — pending:
+
+| Measure | Begusarai | Patna |
+|---|---|---|
+| Autocomplete found (✅) / 9 · 6 | – | – |
+| Geocode found (✅) | – | – |
+| Reverse geocode names the mohalla/ward (not just the city) | – | – |
+| Hindi-script query works | – | – |
+| Lanes visible and named at zoom 17 | – | – |
+| Median latency (autocomplete) | – | – |
+
+**What the results decide**
+- Autocomplete ✅ for ≥ 10 of 15, and landmarks reliably found → build as planned (Ola for everything).
+- Landmarks fine but mohallas/wards/lanes poor → as planned: the pin carries the job, so search is only a way to get near the right spot (see the mitigations).
+- Fewer than 8 of 15, or Begusarai mostly ❌ → mixed provider from the start (Ola tiles, Google Places Autocomplete via `lib/maps/provider.ts`; ADR-006 allows this). Record it as a new ADR.
+
+**UX mitigations (build these whatever the results)** — the house is found by the **pin and the landmark**, not by geocoding:
+1. The picker opens on the city with **"Use my current location"** first. Most customers book from home, so GPS is the most accurate route. Search comes second.
+2. When search finds nothing useful: "Can't find it? Move the map so the pin is on your house" under the search box, and the pin stays draggable all the time.
+3. The **Landmark** field ("near Durga Mandir") stays prominent on the address form, with an example in the placeholder. Technicians use it together with a call to the customer.
+4. Autocomplete is biased to the chosen city (`location` = city centre), starts at 3 characters, 300 ms debounce, and accepts Hindi script.
+5. Reverse geocode only **suggests** locality and pincode. It never overwrites what the customer typed (house, ward, landmark).
+6. The booking summary and the technician's job card show the pin on a small static map, so a wrong pin is noticed before the visit.
+7. Technicians navigate to the **coordinates** (Google Maps deep link), never to the geocoded text, so a bad geocode can't send them wrong.
+8. If Ola is down (errors or timeouts), the picker still saves a GPS or typed address. The booking is flagged "location not confirmed", and support confirms it by phone (P4-T04 decides the admin side).
+
+**Measuring the ADR-006 switch triggers (analytics plan, built in P4-T03)** — first-party events, allow-listed, no address text (ADR-018):
+- `maps_lookup_failed` `{ surface: "address_picker", outcome: "no_results" | "error", city, query_length }` — one per failed search string (after the debounce): no usable suggestion within 15 km of the city, or the provider failed. `query_length` is a number, never the text. New allowed prop key: `query_length`.
+- `address_pin_set` (new event) `{ method: "search" | "drag" | "gps", outcome: "found" | "not_found" | "no_search", city }` — once when the customer saves the pin. `found`: they picked a suggestion; `not_found`: they typed a search but didn't pick one; `no_search`: they never searched.
+- **Trigger 1 (ADR-006):** per city and week, with at least 30 pins: `not_found` ÷ (`found` + `not_found`) > **15%** → plan the Google switch (P9-E10). `maps_lookup_failed` with `error` > 2% of searches → check Ola's availability (trigger 3). Shown in the Phase 8 funnel report.
 
 ### Google Maps Platform (fallback / comparison)
 - Since **1 Mar 2025**, the old $200 credit was replaced by **free monthly caps per SKU**.

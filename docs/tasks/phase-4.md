@@ -13,11 +13,17 @@
 - Test Ola autocomplete hits, reverse-geocode quality, and the map detail of small lanes.
 - Record the results in a new "Ola quality baseline" section in `05-external-services.md §4`, plus UX mitigations (e.g. "Can't find it? Drag the pin and type a landmark").
 - Plan a `maps_lookup_failed` analytics event to measure the Google switch triggers in ADR-006.
+- Tooling: `pnpm maps:baseline` (`web/scripts/maps-baseline.mjs` + `maps-baseline-places.json`) runs the 15 places against Ola and writes a report to fill in.
 
 **Done when:**
 - [ ] Baseline results and mitigations are documented
 
 **Depends on:** P0-T11 (API keys) · **Refs:** ADR-006
+
+> **Progress (2026-12-05) — blocked on the Ola key (P0-T11):**
+> - **Done:** the "Ola quality baseline" section in 05 §4 — method, the 15 places, the results table to fill in, what the results decide, eight UX mitigations, and the analytics plan (`maps_lookup_failed` + new `address_pin_set`, the 15% trigger formula; ADR-006 and P4-T03 updated). The REST basics from Ola's guides (endpoints, `api_key`, `X-Request-Id`, domain whitelisting) and the two-key setup (`OLA_MAPS_API_KEY` added to `.env.example` and guides/01).
+> - **Tooling:** `pnpm maps:baseline` (`web/scripts/maps-baseline.mjs`, places in `maps-baseline-places.json`). It was tried with faked Ola answers: errors, non-JSON answers, results in the wrong city, no results, and the key stripped from the saved files.
+> - **To finish:** the owner adds `OLA_MAPS_API_KEY` to `web/.env.local`; run `pnpm maps:baseline`; someone who knows the towns fills in the Verdicts and checks lane detail; copy the numbers into the results table and pick the outcome under "What the results decide".
 
 ---
 
@@ -40,7 +46,7 @@
 - `components/map/MapView.tsx`: MapLibre + provider style, loaded with `next/dynamic` (`ssr:false`), fixed-height container (no CLS), attribution.
 - `LocationPicker`: centre pin (the map moves under a fixed pin), "Use my current location" (Geolocation API, permission UX), reverse geocode → suggested area/city/pincode, search box with debounced autocomplete (300 ms).
 - Verify the map chunk is **not** in the first-load JS of other routes.
-- Track `maps_lookup_failed` (autocomplete with no usable result, or the user gave up searching and dragged the pin) with `{city, query_length}` — **never the query text** (it may contain an address). This feeds the ADR-006 switch-to-Google triggers.
+- Track `maps_lookup_failed` `{surface, outcome, city, query_length}` for each failed search and the new `address_pin_set` `{method, outcome, city}` when the pin is saved — **never the query text** (it may contain an address). Add `address_pin_set` to the event allow-list and `query_length` to the allowed prop keys (`lib/analytics/events.ts`, 03 §`analytics_events`). Definitions and the trigger formula: 05-external-services §4 "Ola quality baseline". Build the UX mitigations listed there.
 
 **Done when:**
 - [ ] Picker works on a low-end phone; the map chunk loads only on this screen (checked in build output/analyzer)

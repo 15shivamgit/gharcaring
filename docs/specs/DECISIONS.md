@@ -52,7 +52,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - All map calls go through `lib/maps/provider.ts`, so we can switch to Google Maps (India pricing: 70K free Essentials requests/month).
 - **Consequences:** ✅ India-focused data, generous free tier, no heavy SDK on most pages. ❌ Ola's data quality in small towns must be verified during Phase 4 (task P4-T01).
 - **Switch-to-Google plan:** a Google implementation of `lib/maps/provider.ts` is added in Phase 9 (P9-E10), or earlier if a trigger is hit. Triggers, measured from `maps_lookup_failed` events:
-  - more than 15% of address searches end in "not found" or a manual pin;
+  - more than 15% of address searches end in "not found" or a manual pin — measured as `address_pin_set` with `outcome: not_found` ÷ pins where the customer searched, per city and week (05-external-services §4, "Ola quality baseline");
   - repeated complaints that the map is wrong;
   - Ola pricing or availability changes.
   The provider can also be mixed: Ola tiles with Google autocomplete.

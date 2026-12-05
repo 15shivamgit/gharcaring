@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "i18n:check": "node scripts/i18n-check.mjs",
+    "maps:baseline": "node scripts/maps-baseline.mjs",
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait db",
     "db:down": "docker compose -f ../docker-compose.yml down",
