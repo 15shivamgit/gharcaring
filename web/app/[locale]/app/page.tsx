@@ -11,6 +11,8 @@ import { ServiceGrid, ServiceGridSkeleton } from "@/components/marketing/service
 import { FeaturedServices } from "@/components/customer/featured-services";
 import { ActiveBookingCard } from "@/components/customer/active-booking-card";
 import { HomeHeader, HomeHeaderSkeleton } from "@/components/customer/home-header";
+import { PushCard } from "@/components/push/push-card";
+import { vapidPublicKey } from "@/lib/push/vapid";
 
 type Props = { t: Messages; locale: Locale };
 
@@ -48,7 +50,15 @@ async function Header({ t, locale }: Props) {
 async function ActiveBooking({ t, locale }: Props) {
   const session = await requireRole("customer", locale);
   const booking = await getActiveBookingForCustomer(session.actor);
-  return booking ? <ActiveBookingCard booking={booking} t={t} locale={locale} /> : null;
+  if (!booking) return null;
+  const publicKey = vapidPublicKey();
+  return (
+    <>
+      <ActiveBookingCard booking={booking} t={t} locale={locale} />
+      {/* After the first booking: updates even with the app closed (P6-T02). */}
+      {publicKey ? <PushCard publicKey={publicKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
+    </>
+  );
 }
 
 async function Catalog({ t, locale }: Props) {

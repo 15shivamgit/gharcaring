@@ -71,7 +71,11 @@ Devices: one low-end Android (2–3 GB RAM, Android 10–12), one mid-range Andr
 - [ ] Login with a real OTP (staging, after DLT approval)
 - [ ] Booking flow under 60 s for a returning customer
 - [ ] Offline: open the app in airplane mode → shell + cached bookings + offline banner
-- [ ] Push notifications arrive with the app closed (Android) and installed (iOS)
+- [ ] Push notifications arrive with the app closed (Android) and installed (iOS). P6-T02 check, on staging with the VAPID keys set:
+  - Android Chrome: Profile → Notifications → turn on → Allow. Tap "Send a test notification" and at once close the app (swipe it away from recent apps): it arrives within a few seconds (another try is allowed after 30 s). From P6-T03, any booking event tests it too. The notification shows the GharCare icon; a tap opens the profile.
+  - iPhone (iOS 16.4+): open the site in Safari → the card asks to Add to Home Screen first. Add it, open it from the Home Screen, turn on → Allow → test notification arrives with the app closed.
+  - Partner app: the same from the partner home card; the notification shows the partner icon.
+  - Turn the switch off → the test button goes; sign out → no more notifications on that phone.
 - [ ] Live tracking: walk/ride test; screen stays on; switching to Google Maps and back resumes tracking
 - [ ] Hindi and English screens: no truncation, correct fonts
 - [ ] Text zoom 200%: still usable

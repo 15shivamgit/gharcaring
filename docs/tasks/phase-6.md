@@ -51,6 +51,47 @@
 
 **Depends on:** P6-T01, P0-T07 · **Refs:** 05-external-services §5
 
+> **Built (2026-12-06) — the "Done when" is a real-phone check (owner, guide 06 §5) on staging after the VAPID keys are set:**
+> - **Spec:**
+>   - 05 §5 now has the implementation details: keys, sending, message format, subscribing, whose phone, test notification.
+>   - 02: push is sent by `lib/push` on node:crypto, no `web-push` library (no new dependency). §6.4 now matches the P6-T01 outbox.
+>   - 08: the profile's Notifications section and the cards.
+>   - Guides 01 (env) and 06 (device steps); `.env.example`.
+> - **Keys:** `pnpm push:keys` (`scripts/push-keys.mjs`). Env vars are `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`, replacing `NEXT_PUBLIC_…`. They are read at request time, so changing them needs no rebuild. `lib/push/vapid.ts` `readVapidKeys` turns push off if the keys are missing, malformed or don't match.
+> - **Sending** (server-only):
+>   - `lib/push/encrypt.ts`: RFC 8291 aes128gcm. The test reproduces the RFC's own example byte for byte.
+>   - `vapid.ts`: RFC 8292 ES256 JWT.
+>   - `send.ts` `sendPush` → sent / gone (404, 410) / failed. It POSTs only to known push services, follows no redirects, and times out after 10 s.
+> - **Service worker:**
+>   - `lib/push/message.ts`: the Declarative Web Push format (`web_push: 8030`), which Safari 18.4+ shows by itself.
+>   - `lib/push/sw-handlers.ts`, wired in `app/sw.ts`:
+>     - `push` shows the notification (customer or partner icon; a plain fallback if the message is unreadable; nothing when the browser shows the declarative one itself).
+>     - `notificationclick` focuses or navigates an open window, else opens a new one, always on our own site.
+> - **Browser side:**
+>   - `lib/push/client.ts`: availability (`ios-install`, `in-app`, `unsupported`, `denied`, `ready`), the Chrome intent link, waiting for the worker on a first visit, and who turned it on.
+>   - `lib/hooks/use-push.ts`:
+>     - Turn on asks permission straight from the tap and replaces a subscription made for an old key.
+>     - Turn off deletes the row and unsubscribes.
+>     - Test notification.
+>     - Re-saves once per visit while on.
+> - **UI** (strings en/hi, `push.*`):
+>   - `PushCard`: customer home under the open booking, the booking detail while open, and the partner home. Hidden for 7 days after "Not now".
+>   - `PushSettings`: a Notifications section in both profiles (switch, test, or why it isn't possible here).
+>   - `PushSync` in both app layouts.
+>   - Sign-out now sends this phone's endpoint and the server deletes that subscription. The endpoint is re-read whenever the page turns push on or off.
+> - **Server:**
+>   - `lib/actions/push.ts`: save, delete and test actions.
+>   - `lib/services/push.ts` `sendTestPush`: own subscription only; one per 30 s (claimed atomically, so two taps send one push); in the user's language; opens their profile; 410 deletes the row.
+> - **Tests:**
+>   - Unit: 389, coverage gate 100% (now also `lib/push/*`, `use-push`, the push components).
+>   - `tests/db/300-push.test.ts` (8): it decrypts the sent body like a phone would.
+>   - `tests/e2e/push.spec.ts` (2): PushManager is stubbed, because headless Chromium has no push service. They check card → row (`app` customer / partner, user agent), switch off → row gone, sign-out → row gone, and the Hindi profile.
+>   - Playwright's server gets a test-only key pair.
+> - **Owner:**
+>   - Run `pnpm push:keys` once per environment and put the three values in hPanel (staging and prod separately; the private key is a secret).
+>   - Then do the guide 06 §5 push check on an Android phone and an iPhone.
+> - **Later:** a monochrome badge icon for the Android status bar (Chrome shows its default until then).
+
 ---
 
 ### [ ] P6-T03 · Push sender & event rules · `M`

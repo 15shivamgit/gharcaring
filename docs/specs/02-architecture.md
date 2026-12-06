@@ -18,7 +18,7 @@
 | Live tracking | **HTTP polling** (~10 s both directions); only the latest point per booking in `booking_live_location` | Hostinger has no inbound WebSockets. ~10 s lag is fine for a technician driving across town (ADR-030) |
 | Files | Private folder on the hosting disk (outside `public/` and the app directory), served by an authorised route handler | No storage vendor; ID documents are never public (ADR-030) |
 | Scheduled jobs | **Hostinger cron** → `/api/cron/<job>` with a secret header, small batches (< 120 s) | No always-running workers on shared hosting (ADR-030) |
-| Push | Web Push (VAPID) via `web-push` library | Works on Android Chrome and iOS 16.4+ home-screen apps |
+| Push | Web Push (VAPID), sent by `lib/push` on node:crypto (RFC 8291/8292, no library; P6-T02) | Works on Android Chrome and iOS 16.4+ home-screen apps |
 | Payments | Cash/UPI recorded in v1 → **Razorpay** (Phase 7), Razorpay Route for payouts later | Indian standard, UPI-first |
 | Hosting | **Hostinger Business** ("Unlimited") web hosting: Next.js runs as a Node.js app, MySQL on the same plan, deployed from GitHub | One plan, one bill. Business is the cheapest Hostinger web plan that runs Node.js (ADR-030) |
 | Monitoring | **Sentry** (errors) + real-user Web Vitals via Next.js `useReportWebVitals` → first-party events (sampled) | Know about problems before users complain |
@@ -177,10 +177,11 @@ Details: `07-module-live-tracking.md`.
 
 ### 6.4 Notifications
 ```
-Service function commits a booking_events row → after commit, notify(event) in the same request
-  → look up recipients → push_subscriptions → web-push (VAPID) → service worker shows notification
-  → also inserts a notifications row (in-app notification centre)
-Retry: /api/cron/notifications re-sends anything not yet delivered (idempotent key per event + recipient + channel)
+Service function writes a booking_events row and, in the same transaction, one notifications row
+  per recipient (push_status = pending; it is also the in-app notification centre's row, 03 §3)
+  → after commit, in the same request: lib/push sends each pending row to the recipient's
+    push_subscriptions (RFC 8291/8292, 05 §5) → the service worker shows the notification
+Retry: Hostinger cron → /api/cron/send-pending-push re-sends pending / failed rows (P6-T03); 404/410 deletes the subscription
 ```
 
 ### 6.4b Website CMS publish (ADR-022)

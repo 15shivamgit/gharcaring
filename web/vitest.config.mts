@@ -5,7 +5,11 @@ import path from "node:path";
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname) },
+    alias: {
+      "@": path.resolve(import.meta.dirname),
+      // `server-only` throws outside a React Server environment; unit tests import server code too.
+      "server-only": path.resolve(import.meta.dirname, "tests/db/server-only-stub.ts"),
+    },
   },
   test: {
     environment: "jsdom",
@@ -14,7 +18,9 @@ export default defineConfig({
     exclude: ["node_modules", ".next", "tests/e2e/**", "tests/db/**"],
     // `pnpm test:coverage`: code that must stay fully tested (07 §3–§5, §9: the live-location sender
     // P5-T02, the partner app's journey card P5-T03, the ETA maths P5-T05, the customer's live card
-    // P5-T06, the GPS simulator P5-T08) and the push subscription check (the SSRF guard, P6-T01).
+    // P5-T06, the GPS simulator P5-T08), the push subscription check (the SSRF guard, P6-T01) and
+    // Web Push itself (encryption, VAPID, sending, the service worker's handlers, the subscribe
+    // flow and its cards, P6-T02).
     coverage: {
       provider: "v8",
       include: [
@@ -30,6 +36,11 @@ export default defineConfig({
         "lib/hooks/use-wake-lock.ts",
         "lib/partner/journey-state.ts",
         "lib/validation/push.ts",
+        "lib/push/*.ts",
+        "lib/hooks/use-push.ts",
+        "components/push/push-card.tsx",
+        "components/push/push-settings.tsx",
+        "components/push/push-sync.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

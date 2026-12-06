@@ -8,6 +8,7 @@ import { PartnerOffers } from "@/components/partner/partner-offers";
 import { AppTopBar } from "@/components/layout/app-top-bar";
 import { InstallPrompt } from "@/components/shared/install-prompt";
 import { partnerInstallText } from "@/lib/mechanics/install";
+import { PushSyncGate } from "@/components/push/push-sync-gate";
 
 /**
  * The working partner app: Home · Jobs · Earnings · Profile (approved partners, P3-T04; no Earnings
@@ -35,6 +36,10 @@ export default async function PartnerAppLayout({ children }: { children: React.R
         </Suspense>
       </main>
       <InstallPrompt text={partnerInstallText(t)} partner />
+      {/* Notifications on: re-save this phone's subscription once per visit (P6-T02). */}
+      <Suspense fallback={null}>
+        <PushSyncGate app="partner" />
+      </Suspense>
     </>
   );
 }

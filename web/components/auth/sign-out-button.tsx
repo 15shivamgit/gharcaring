@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/lib/actions/auth";
 import { clearStartCodes } from "@/lib/booking/start-codes";
+import { PUSH_CHANGE_EVENT, currentPushEndpoint, pushOwner } from "@/lib/push/client";
 import { Button, type ButtonProps } from "@/components/ui/button";
 
 /**
  * Sign out (P1-T05). A plain form post: works without JavaScript, ends on the home page. With
- * JavaScript it first clears the start codes kept on this phone (P3-T11).
+ * JavaScript it first clears the start codes kept on this phone (P3-T11) and sends this phone's
+ * push endpoint, so the server removes the subscription (P6-T02).
  */
 export function SignOutButton({
   locale,
@@ -20,9 +23,34 @@ export function SignOutButton({
   locale: string;
   label: string;
 } & Pick<ButtonProps, "variant" | "size" | "block" | "className">) {
+  const [endpoint, setEndpoint] = useState("");
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      currentPushEndpoint()
+        .then((value) => {
+          if (live) setEndpoint(value ?? "");
+        })
+        .catch(() => undefined);
+    void read();
+    // Turned on or off on this page (the profile's switch): the endpoint changed.
+    window.addEventListener(PUSH_CHANGE_EVENT, read);
+    return () => {
+      live = false;
+      window.removeEventListener(PUSH_CHANGE_EVENT, read);
+    };
+  }, []);
+
   return (
-    <form action={signOutAction} onSubmit={clearStartCodes}>
+    <form
+      action={signOutAction}
+      onSubmit={() => {
+        clearStartCodes();
+        pushOwner.clear();
+      }}
+    >
       <input type="hidden" name="locale" value={locale} />
+      {endpoint ? <input type="hidden" name="pushEndpoint" value={endpoint} /> : null}
       <Button type="submit" variant={variant} size={size} block={block} className={className}>
         <LogOut aria-hidden="true" />
         {label}

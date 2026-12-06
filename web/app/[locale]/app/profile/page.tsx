@@ -5,6 +5,8 @@ import { LifeBuoy } from "lucide-react";
 import { ProfileSettings } from "@/components/profile/profile-settings";
 import { HelpSheet } from "@/components/support/help-sheet";
 import { helpSheetProps } from "@/lib/support/help-props";
+import { PushSettings } from "@/components/push/push-settings";
+import { vapidPublicKey } from "@/lib/push/vapid";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -16,6 +18,7 @@ export default async function ProfilePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("customer", locale);
   const help = await helpSheetProps(locale);
+  const pushKey = vapidPublicKey();
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
@@ -25,6 +28,9 @@ export default async function ProfilePage() {
         path={`/${locale}/app/profile`}
         t={t.profile}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
+        notifications={
+          pushKey ? <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null
+        }
       />
       <section aria-labelledby="profile-help" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
         <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />

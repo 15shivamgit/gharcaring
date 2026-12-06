@@ -15,6 +15,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "i18n:check": "node scripts/i18n-check.mjs",
+    "push:keys": "node scripts/push-keys.mjs",
     "maps:baseline": "node scripts/maps-baseline.mjs",
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait db",

@@ -25,6 +25,8 @@ import { StartCodeMemory } from "@/components/booking/start-code-memory";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { JourneyLive } from "@/components/booking/journey-live";
+import { PushCard } from "@/components/push/push-card";
+import { vapidPublicKey } from "@/lib/push/vapid";
 import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
@@ -80,6 +82,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       }
     : null;
   const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
+  const pushKey = isFinal(booking.status) ? null : vapidPublicKey();
 
   return (
     <div className="space-y-5">
@@ -129,6 +132,9 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           t={tb.live}
         />
       ) : null}
+
+      {/* Updates for this booking even with the app closed (P6-T02). */}
+      {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
 
       {!isFinal(booking.status) || booking.mechanic ? (
         <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />

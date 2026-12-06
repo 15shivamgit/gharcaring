@@ -2,6 +2,7 @@
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { Serwist } from "serwist";
+import { handleNotificationClick, handlePush } from "../lib/push/sw-handlers";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -29,3 +30,7 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Web Push (P6-T02): show the notification; a tap opens its page in the app.
+self.addEventListener("push", (event) => handlePush(self, event));
+self.addEventListener("notificationclick", (event) => handleNotificationClick(self, event));

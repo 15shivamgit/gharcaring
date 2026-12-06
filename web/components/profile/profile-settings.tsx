@@ -19,9 +19,12 @@ export function ProfileSettings({
   path,
   t,
   addressesLink,
+  notifications,
 }: {
   /** Customer profile only: link to saved addresses. */
   addressesLink?: { href: string; label: string };
+  /** The "Notifications" section for this phone (P6-T02), when push is set up. */
+  notifications?: React.ReactNode;
   profile: Profile;
   locale: Locale;
   /** This page's own path, e.g. `/en/app/profile` (the language switch reloads it). */
@@ -57,6 +60,8 @@ export function ProfileSettings({
         <LanguageForm current={profile.preferredLocale} path={path} t={t} />
         <p className="text-sm text-ink-muted">{t.languageHelp}</p>
       </section>
+
+      {notifications}
 
       <section aria-labelledby="profile-more" className="space-y-2">
         <h2 id="profile-more" className="text-lg font-bold text-ink">

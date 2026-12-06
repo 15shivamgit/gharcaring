@@ -38,6 +38,11 @@ export default defineConfig({
       UPLOADS_DIR: "../.uploads/e2e",
       // Cron routes (tests/e2e/partner-location.spec.ts). A test value; production sets its own in hPanel.
       CRON_SECRET: "e2e-cron-secret-for-tests-only-000000",
+      // Web Push (tests/e2e/push.spec.ts): a key pair made for these tests only, used nowhere else.
+      // Production makes its own with `pnpm push:keys` (hPanel). The tests never send a real push.
+      VAPID_PUBLIC_KEY: "BEkYQsk8LQ8uMOUBpUGdy26JsP3uNwtBgxOyUaf_YPXWcyNQFxpgKcTqH62M_4oFIrVrBYfa1bx2zKuPq3uRtKE",
+      VAPID_PRIVATE_KEY: "UopPSpT4C4LOeISGzyoh0l0gabyqnVfSwqbK56s9lmc",
+      VAPID_SUBJECT: "mailto:e2e@gharcare.invalid",
     },
   },
 });

@@ -5,6 +5,7 @@ import { GateFallback } from "@/components/auth/gate-fallback";
 import { AppTopBar } from "@/components/layout/app-top-bar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { InstallPrompt } from "@/components/shared/install-prompt";
+import { PushSyncGate } from "@/components/push/push-sync-gate";
 
 export default async function CustomerLayout({ children }: LayoutProps<"/[locale]/app">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -33,6 +34,10 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
         </Suspense>
       </main>
       <InstallPrompt text={t.install} />
+      {/* Notifications on: re-save this phone's subscription once per visit (P6-T02). */}
+      <Suspense fallback={null}>
+        <PushSyncGate app="customer" />
+      </Suspense>
     </>
   );
 }

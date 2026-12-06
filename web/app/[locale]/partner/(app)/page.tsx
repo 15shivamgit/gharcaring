@@ -7,6 +7,8 @@ import { getPartnerHome } from "@/lib/data/bookings";
 import { formatINR } from "@/lib/utils/money";
 import { OnlineToggle } from "@/components/partner/online-toggle";
 import { JobCard } from "@/components/partner/job-card";
+import { PushCard } from "@/components/push/push-card";
+import { vapidPublicKey } from "@/lib/push/vapid";
 
 /**
  * Partner home (P3-T06, FR-M-06, 08-screens §1.4): the Online/Offline switch, today's numbers
@@ -18,6 +20,7 @@ export default async function PartnerHomePage() {
   const { isOnline, today, summary, nextJob } = await getPartnerHome(session.actor);
   const h = t.partner.home;
   const firstName = session.profile.fullName?.split(" ")[0];
+  const pushKey = vapidPublicKey();
 
   const tiles = [
     { label: h.jobsToday, value: String(summary.jobsToday), testId: "today-jobs" },
@@ -33,6 +36,9 @@ export default async function PartnerHomePage() {
       </header>
 
       <OnlineToggle initial={isOnline} t={h} te={t.errors} />
+
+      {/* New jobs and job changes even with the app closed (P6-T02). */}
+      {pushKey ? <PushCard publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null}
 
       <section aria-labelledby="today-title" className="space-y-2">
         <h2 id="today-title" className="text-lg font-bold">

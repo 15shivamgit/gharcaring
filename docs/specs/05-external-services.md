@@ -145,7 +145,32 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 
 - **Android:** Chrome and installed PWAs support push. Note: web pages opened **inside other apps' in-app browsers** (Android WebView) can't subscribe, so prompt users to open the site in Chrome.
 - **iOS:** push works on **iOS/iPadOS 16.4+** only when the web app is **added to the Home Screen**, and permission must be requested after a **user tap** (e.g. a "Turn on notifications" button). iOS 18.4+ supports **Declarative Web Push**, which is backward compatible. We keep a service worker for Chrome/Android.
-- **Implementation:** VAPID keys (`web-push generate-vapid-keys`), subscription saved in `push_subscriptions`, sending from a server route.
+- **Implementation (P6-T02):**
+  - **Keys:** `pnpm push:keys` prints a VAPID pair (node:crypto). Env: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT` (`mailto:support@<domain>`).
+    - All three are read at request time; the public key reaches the page from the server, so changing keys needs no rebuild.
+    - Missing, malformed or not a pair → push is off: no card, no profile section, nothing sent.
+    - One pair per environment. A new pair means every phone turns notifications on again (old subscriptions are tied to the old key).
+  - **Sending:** `lib/push` (server-only, no library) on node:crypto, checked byte for byte against the RFC 8291 example.
+    - Encryption: RFC 8291 `aes128gcm`, one record, body ≤ 4096 bytes.
+    - VAPID: RFC 8292, an ES256 JWT for the push service's origin, valid 12 h.
+    - Headers: `TTL`, `Urgency` (`high` for new job offers), `Topic`.
+    - POST only to an endpoint on a known push service, redirects not followed, 10 s timeout.
+    - Answers: 201 = sent; 404 / 410 = the subscription is gone (delete its row); anything else = try again later (P6-T03 cron).
+  - **Message format:** Declarative Web Push: `{"web_push": 8030, "notification": {title, body, navigate, lang, tag}}`.
+    - Safari 18.4+ shows it itself. Every other browser passes it to our service worker (`app/sw.ts` → `lib/push/sw-handlers.ts`), which shows it with the customer or partner icon (partner for `/…/partner` pages).
+    - A tap focuses the app on that page, or opens it. Only the URL's path is used, always on our own site.
+    - An unreadable message still shows a plain "GharCare" notification, because browsers require one.
+  - **Subscribing:**
+    - The "Turn on notifications" card (customer: home and booking detail while a booking is open; partner: home) or the profile switch.
+    - `Notification.requestPermission()` runs only from that tap, then `pushManager.subscribe()`. The result is saved to `push_subscriptions` with `app` (customer / partner) and the user agent.
+    - iPhone/iPad outside the Home Screen app → the Add-to-Home-Screen hint. An Android app's built-in browser (WebView, Facebook, Instagram…) → "Open in Chrome" (an `intent://` link).
+    - Blocked → the profile says how to allow it; the cards stay quiet.
+    - "Not now" hides the card for 7 days.
+  - **Whose phone:** the browser remembers which user turned notifications on.
+    - Another account on the same phone sees "off" until they turn it on themselves; that moves the subscription to them.
+    - While on, the app re-saves the subscription once per visit (new keys or a changed endpoint reach the server).
+    - Sign-out deletes this phone's subscription.
+  - **Test notification:** profile → "Send a test notification". It goes to this phone only, at most once per 30 s, in the user's language, and opens their profile. A 404/410 answer deletes the row and turns the switch off.
 - **Docs:**
   - [Next.js PWA guide](https://nextjs.org/docs/app/guides/progressive-web-apps)
   - [WebKit: Web Push for Web Apps on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
