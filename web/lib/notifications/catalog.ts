@@ -1,0 +1,141 @@
+import type { NotificationParams } from "@/lib/db/schema/notifications";
+import type { TimeSlot } from "@/lib/db/schema/enums";
+import type { Locale } from "@/lib/i18n/config";
+import type { Messages } from "@/lib/i18n/messages";
+import { fmt } from "@/lib/i18n/format";
+import { formatDayIST } from "@/lib/utils/dates";
+import { formatINR } from "@/lib/utils/money";
+
+/*
+ * The notification types (06 §13, P6-T03): who each is for, how urgent its push is, how long a
+ * push service may keep it, the page a tap opens, and its text in the reader's language. Pure:
+ * the push sender uses it now, the notification centre (P6-T04) later.
+ */
+
+export const NOTIFICATION_TYPES = [
+  // customer
+  "booking_created",
+  "booking_assigned",
+  "journey_started",
+  "technician_arrived",
+  "estimate_ready",
+  "job_completed",
+  "booking_cancelled",
+  // technician
+  "offer_sent",
+  "job_assigned",
+  "job_removed",
+  "job_rescheduled",
+  "estimate_approved",
+  "estimate_rejected",
+  "job_cancelled",
+  "set_offline",
+  // admins
+  "booking_needs_staff",
+  "otp_locked",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+type Spec = {
+  audience: "customer" | "mechanic" | "admin";
+  /** `high` wakes a sleeping phone at once. */
+  urgent?: true;
+  /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
+  ttl: "offer" | "short" | "long";
+  /** A technician page other than the job itself. */
+  page?: "home" | "jobs";
+};
+
+const SPECS: Record<NotificationType, Spec> = {
+  booking_created: { audience: "customer", ttl: "long" },
+  booking_assigned: { audience: "customer", ttl: "long" },
+  journey_started: { audience: "customer", urgent: true, ttl: "short" },
+  technician_arrived: { audience: "customer", urgent: true, ttl: "short" },
+  estimate_ready: { audience: "customer", ttl: "long" },
+  job_completed: { audience: "customer", ttl: "long" },
+  booking_cancelled: { audience: "customer", ttl: "long" },
+  offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
+  job_assigned: { audience: "mechanic", ttl: "long" },
+  job_removed: { audience: "mechanic", ttl: "long", page: "jobs" }, // no longer theirs to open
+  job_rescheduled: { audience: "mechanic", ttl: "long" },
+  estimate_approved: { audience: "mechanic", ttl: "long" },
+  estimate_rejected: { audience: "mechanic", ttl: "long" },
+  job_cancelled: { audience: "mechanic", ttl: "long" },
+  set_offline: { audience: "mechanic", ttl: "short", page: "home" },
+  booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
+  otp_locked: { audience: "admin", urgent: true, ttl: "short" },
+};
+
+export const SHORT_TTL_S = 60 * 60;
+export const LONG_TTL_S = 12 * 60 * 60;
+/** An offer row without its seconds: the default `offer_timeout_seconds`. */
+export const OFFER_FALLBACK_TTL_S = 90;
+
+export function isNotificationType(value: string): value is NotificationType {
+  return Object.hasOwn(SPECS, value);
+}
+
+export const titleKey = (type: NotificationType) => `notifications.${type}.title`;
+export const bodyKey = (type: NotificationType) => `notifications.${type}.body`;
+
+/** How long a push service may keep it for an offline phone, counted from the row's creation. */
+export function noticeTtlSeconds(type: NotificationType, params: NotificationParams): number {
+  const { ttl } = SPECS[type];
+  if (ttl === "offer") return typeof params.seconds === "number" && params.seconds > 0 ? params.seconds : OFFER_FALLBACK_TTL_S;
+  return ttl === "short" ? SHORT_TTL_S : LONG_TTL_S;
+}
+
+export function noticeUrgency(type: NotificationType): "high" | "normal" {
+  return SPECS[type].urgent ? "high" : "normal";
+}
+
+/** The page a tap opens (a path; the sender makes it absolute). */
+export function noticePath(type: NotificationType, bookingId: string | null, locale: Locale): string {
+  const { audience, page } = SPECS[type];
+  if (audience === "customer") return bookingId ? `/${locale}/app/bookings/${bookingId}` : `/${locale}/app`;
+  if (audience === "admin") return bookingId ? `/${locale}/admin/bookings/${bookingId}` : `/${locale}/admin`;
+  if (page === "jobs") return `/${locale}/partner/jobs`;
+  if (page === "home" || !bookingId) return `/${locale}/partner`;
+  return `/${locale}/partner/jobs/${bookingId}`;
+}
+
+/**
+ * The push `Topic` and the on-screen `tag`: the booking (32 hex characters), so the latest message
+ * about a booking replaces an older one; the type when there is no booking.
+ */
+export function noticeTopic(type: NotificationType, bookingId: string | null): string {
+  return bookingId ? bookingId.replaceAll("-", "") : type;
+}
+
+export type NoticeText = { title: string; body: string };
+
+/**
+ * The text in `locale`. `{x}` takes `x_<locale>` when the params have names in both languages
+ * (the service), else `x`. `{when}` (date + slot) and `{amount}` (paise) are formatted here, and a
+ * technician without a name on file is "your technician".
+ */
+export function noticeText(
+  type: NotificationType,
+  params: NotificationParams,
+  locale: Locale,
+  m: { notifications: Messages["notifications"]; slots: Messages["slots"] },
+): NoticeText {
+  const values: Record<string, string | number> = { name: m.notifications.yourTechnician };
+  for (const [key, value] of Object.entries(params)) {
+    const local = /^(\w+)_(en|hi)$/.exec(key);
+    if (!local) values[key] = value;
+    else if (local[2] === locale || !(`${local[1]}_${locale}` in params)) values[local[1]!] = value;
+  }
+  if (typeof params.date === "string" && typeof params.slot === "string") {
+    const slot = m.slots[params.slot as TimeSlot] ?? params.slot;
+    values.when = `${formatDayIST(params.date, locale)}, ${slot}`;
+  }
+  if (typeof params.amountPaise === "number") values.amount = formatINR(params.amountPaise, locale);
+  const t = m.notifications[type];
+  return { title: fmt(t.title, values), body: fmt(t.body, values) };
+}
+
+/** "800 m" / "2.4 km" (the same in both languages). */
+export function formatDistance(meters: number): string {
+  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+}

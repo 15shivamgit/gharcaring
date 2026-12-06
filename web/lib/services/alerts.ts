@@ -5,12 +5,13 @@ import { withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookings } from "@/lib/db/schema";
 import { attentionReason, hasOpenOffer, needsStaff } from "@/lib/bookings/attention";
 import { getSetting } from "@/lib/data/settings";
+import { notifyBookingEvent } from "./notify";
 
 /*
  * Staff alerts (P4-T10, 03 §7 `unassigned_alert`). The cron marks each booking that needs staff
  * once, with a staff-only `unassigned_alert` event (it shows in the booking timeline and the
- * dashboard activity). The push to admins hooks in here with P6-T03. The dashboard itself lists
- * these bookings live, whether or not the job has run.
+ * dashboard activity) and notifies every admin (`booking_needs_staff`, 06 §13). The dashboard
+ * itself lists these bookings live, whether or not the job has run.
  */
 
 const BATCH = 200;
@@ -43,13 +44,9 @@ export async function alertUnassignedBookings({ now = new Date() }: { now?: Date
           .where(and(eq(bookingEvents.bookingId, row.id), eq(bookingEvents.event, "unassigned_alert")))
           .limit(1);
         if (already) return false;
-        await tx.insert(bookingEvents).values({
-          bookingId: row.id,
-          actorType: "system",
-          event: "unassigned_alert",
-          payload: { reason: attentionReason(row, maxAttempts), minutesWaiting: Math.floor((now.getTime() - row.createdAt.getTime()) / 60_000) },
-          createdAt: now,
-        });
+        const payload = { reason: attentionReason(row, maxAttempts), minutesWaiting: Math.floor((now.getTime() - row.createdAt.getTime()) / 60_000) };
+        await tx.insert(bookingEvents).values({ bookingId: row.id, actorType: "system", event: "unassigned_alert", payload, createdAt: now });
+        await notifyBookingEvent(tx, { bookingId: row.id, event: "unassigned_alert", actor: "system", payload, now });
         return true;
       }),
     );

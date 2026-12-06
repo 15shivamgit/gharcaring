@@ -11,8 +11,7 @@ import { sendPush } from "@/lib/push/send";
 import { readVapidKeys, type VapidKeys } from "@/lib/push/vapid";
 
 /*
- * Pushes that don't come from a booking event (P6-T02). The booking-event pushes and their
- * outbox come with P6-T03.
+ * The test push (P6-T02). Booking-event pushes and their outbox: lib/services/notify.ts (P6-T03).
  */
 
 export type TestPushResult = "sent" | "too_soon" | "gone" | "failed" | "unavailable";
@@ -29,8 +28,9 @@ const endpointInput = z.string().min(1).max(1024);
 
 /**
  * "Send a test notification" on the profile: a push to the caller's own subscription for this
- * phone, in their language, opening their profile. A push service answering 404/410 means the
- * subscription is dead: its row goes and the phone must turn notifications on again.
+ * phone, in their language, opening their profile (admins: the dashboard). A push service
+ * answering 404/410 means the subscription is dead: its row goes and the phone must turn
+ * notifications on again.
  */
 export async function sendTestPush(
   actor: Actor,
@@ -49,6 +49,7 @@ export async function sendTestPush(
       auth: pushSubscriptions.auth,
       app: pushSubscriptions.app,
       locale: profiles.preferredLocale,
+      role: profiles.role,
     })
     .from(pushSubscriptions)
     .innerJoin(profiles, eq(profiles.id, pushSubscriptions.userId))
@@ -69,7 +70,8 @@ export async function sendTestPush(
   if (claim.affectedRows === 0) return "too_soon";
 
   const t = (await loadMessages(row.locale)).push;
-  const page = row.app === "partner" ? `/${row.locale}/partner/profile` : `/${row.locale}/app/profile`;
+  // Where they turned it on: the partner or customer profile, or the admin dashboard (09 §4).
+  const page = row.app === "partner" ? `/${row.locale}/partner/profile` : row.role === "admin" ? `/${row.locale}/admin` : `/${row.locale}/app/profile`;
   const message = pushMessage({ title: t.testTitle, body: t.testBody, navigate: siteUrl(page), lang: row.locale, tag: "test" });
   const result = await sendPush(keys, row, message, { ttlSeconds: 120, urgency: "high" }, { fetchImpl, now: now.getTime() });
   if (result.ok) return "sent";

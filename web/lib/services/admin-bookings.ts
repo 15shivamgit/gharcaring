@@ -11,6 +11,7 @@ import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
 import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
+import { notifyBookingEvent } from "./notify";
 
 /*
  * Staff booking actions (P2-T10; 06-module-booking §2, 03-data-model §4). Each is one
@@ -23,6 +24,7 @@ import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
  *   addBookingNote  internal `note` event (customers never see it).
  *
  * Assigning withdraws an open dispatch offer; unassigning starts dispatch again (P4-T07, 06 §4).
+ * Customer and technicians are notified per 06 §13.
  */
 
 const ASSIGNABLE: readonly BookingStatus[] = ["pending", "assigned"];
@@ -97,6 +99,7 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
         event: reassign ? "reassigned" : "assigned",
         payload,
       });
+      await notifyBookingEvent(tx, { bookingId, event: reassign ? "reassigned" : "assigned", actor: "admin", payload });
       await writeAudit(tx, actor, { action: reassign ? "booking.reassign" : "booking.assign", targetTable: "bookings", targetId: bookingId, payload });
       return { id: bookingId, status: "assigned" as const, mechanicId, changed: true };
     }),
@@ -128,6 +131,7 @@ export async function adminUnassign(actor: Actor, bookingId: string, reason?: st
         event: "unassigned",
         payload,
       });
+      await notifyBookingEvent(tx, { bookingId, event: "unassigned", actor: "admin", payload });
       await writeAudit(tx, actor, { action: "booking.unassign", targetTable: "bookings", targetId: bookingId, payload });
       return { id: bookingId, status: "pending" as const };
     }),

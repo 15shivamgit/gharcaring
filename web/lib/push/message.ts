@@ -46,7 +46,8 @@ export const FALLBACK_TITLE = "GharCare";
 
 export type ShownNotice = {
   title: string;
-  options: { body: string; icon: string; lang?: string; tag?: string; data: { url: string } };
+  /** `renotify`: a notification that replaces one with the same tag still alerts. */
+  options: { body: string; icon: string; lang?: string; tag?: string; renotify?: true; data: { url: string } };
 };
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
@@ -63,7 +64,7 @@ export function noticeFromPush(data: unknown, origin: string): ShownNotice {
       body: title ? text(n?.body, 500) : "",
       icon: partner ? PARTNER_ICON : CUSTOMER_ICON,
       ...(n?.lang === "en" || n?.lang === "hi" ? { lang: n.lang } : {}),
-      ...(typeof n?.tag === "string" && n.tag ? { tag: n.tag.slice(0, 64) } : {}),
+      ...(typeof n?.tag === "string" && n.tag ? { tag: n.tag.slice(0, 64), renotify: true as const } : {}),
       data: { url },
     },
   };

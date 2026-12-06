@@ -20,6 +20,7 @@ import { LogoMark } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { savePreferredLocaleAction } from "@/lib/actions/profile";
+import { PushSyncGate } from "@/components/push/push-sync-gate";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -102,6 +103,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             </RoleGate>
           </Suspense>
         </main>
+        {/* Re-saves this device's alerts subscription once per visit (P6-T03). */}
+        <Suspense fallback={null}>
+          <PushSyncGate app="customer" />
+        </Suspense>
       </div>
     </div>
   );

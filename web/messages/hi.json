@@ -545,7 +545,8 @@
       "applicationsOne": "1 पार्टनर आवेदन इंतज़ार में",
       "applicationsMany": "{n} पार्टनर आवेदन इंतज़ार में",
       "applicationsReview": "देखें",
-      "attentionNoStale": "कोई बुकिंग {minutes} मिनट से ज़्यादा पेंडिंग नहीं है।"
+      "attentionNoStale": "कोई बुकिंग {minutes} मिनट से ज़्यादा पेंडिंग नहीं है।",
+      "alertsIntro": "चालू करें, ताकि किसी बुकिंग को स्टाफ़ की ज़रूरत हो या स्टार्ट कोड लॉक हो जाए, तो इस डिवाइस पर नोटिफ़िकेशन आए।"
     },
     "bk": {
       "title": "बुकिंग",
@@ -1641,5 +1642,76 @@
     "testFailed": "टेस्ट नहीं भेजा जा सका। कृपया बाद में कोशिश करें।",
     "testTitle": "नोटिफ़िकेशन चालू हैं",
     "testBody": "यह GharCare की ओर से टेस्ट है। आपकी अपडेट ऐसे ही आएँगी।"
+  },
+  "notifications": {
+    "yourTechnician": "आपके टेक्नीशियन",
+    "booking_created": {
+      "title": "बुकिंग पक्की हो गई",
+      "body": "{service} · {when}। टेक्नीशियन तय होते ही हम आपको बताएँगे। बुकिंग ID {code}।"
+    },
+    "booking_assigned": {
+      "title": "टेक्नीशियन तय हो गए",
+      "body": "{name} {when} को आपकी {service} बुकिंग के लिए आएँगे।"
+    },
+    "journey_started": {
+      "title": "टेक्नीशियन रास्ते में हैं",
+      "body": "{name} आपके पास आ रहे हैं। ऐप में उनकी लोकेशन देखें।"
+    },
+    "technician_arrived": {
+      "title": "टेक्नीशियन पहुँच गए",
+      "body": "{name} आपके दरवाज़े पर हैं। अपना स्टार्ट कोड उन्हें सामने से बताएँ।"
+    },
+    "estimate_ready": {
+      "title": "एस्टिमेट {amount} — कृपया देखें",
+      "body": "{name} ने {service} के रिपेयर का एस्टिमेट भेजा है। ऐप में मंज़ूर या नामंज़ूर करें।"
+    },
+    "job_completed": {
+      "title": "काम पूरा हुआ",
+      "body": "आपकी {service} बुकिंग पूरी हो गई। GharCare चुनने के लिए धन्यवाद!"
+    },
+    "booking_cancelled": {
+      "title": "बुकिंग रद्द हुई",
+      "body": "{when} की आपकी {service} बुकिंग GharCare ने रद्द कर दी है। बुकिंग ID {code}।"
+    },
+    "offer_sent": {
+      "title": "पास में नया काम",
+      "body": "{service} · {distance} दूर · {when}। {seconds} सेकंड में जवाब दें।"
+    },
+    "job_assigned": {
+      "title": "काम पक्का हुआ",
+      "body": "{service} · {when} · {area}। बुकिंग ID {code}।"
+    },
+    "job_removed": {
+      "title": "काम हटाया गया",
+      "body": "बुकिंग {code} ({when}) अब आपकी सूची में नहीं है।"
+    },
+    "job_rescheduled": {
+      "title": "काम का समय बदला",
+      "body": "बुकिंग {code} अब {when} को है।"
+    },
+    "estimate_approved": {
+      "title": "एस्टिमेट मंज़ूर",
+      "body": "ग्राहक ने {code} के लिए {amount} मंज़ूर किया। रिपेयर शुरू करें।"
+    },
+    "estimate_rejected": {
+      "title": "एस्टिमेट नामंज़ूर",
+      "body": "ग्राहक ने {code} का एस्टिमेट नामंज़ूर किया। {amount} जाँच फ़ीस लें।"
+    },
+    "job_cancelled": {
+      "title": "काम रद्द हुआ",
+      "body": "बुकिंग {code} ({when}) रद्द हो गई। आपको जाने की ज़रूरत नहीं है।"
+    },
+    "set_offline": {
+      "title": "आपको ऑफ़लाइन कर दिया गया",
+      "body": "आपके ऐप से लोकेशन आना बंद हो गई थी। फिर से ऑनलाइन होने के लिए ऐप खोलें।"
+    },
+    "booking_needs_staff": {
+      "title": "बुकिंग पर ध्यान दें",
+      "body": "{code} · {service} · {when}: {minutes} मिनट से कोई टेक्नीशियन नहीं।"
+    },
+    "otp_locked": {
+      "title": "स्टार्ट कोड लॉक हुआ",
+      "body": "{code}: टेक्नीशियन ने {attempts} बार गलत स्टार्ट कोड डाला। ग्राहक और टेक्नीशियन को कॉल करें।"
+    }
   }
 }

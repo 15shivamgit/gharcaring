@@ -54,7 +54,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | on_the_way / arrived | cancelled | `cancelBooking` | customer | Late-cancel fee (`late_cancel_fee_paise`, default ₹49, shown before confirming) |
 | any non-final | cancelled | `cancelBooking` | admin | Reason required; audit-logged |
 
-Every transition inserts into `booking_events` and sets the matching timestamp column **in the same transaction**. After commit, the service sends notifications (Phase 6); a cron retry catches any that failed (`02-architecture.md §6.4`).
+Every transition inserts into `booking_events` and sets the matching timestamp column **in the same transaction**, together with the recipients' `notifications` rows (§13). After commit the push goes out; a cron retry catches any that failed (`02-architecture.md §6.4`).
 
 **Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair or reject).
 
@@ -218,3 +218,39 @@ Customer calls/WhatsApps support
 - Re-visit rates per mechanic feed into partner quality metrics (see `09-module-admin-console.md`).
 
 Each code has a key in `messages/{hi,en}.json` under `errors.*`.
+
+## 13. Notifications — P6-T03
+
+The service that writes a booking event also inserts one `notifications` row per recipient, in the same transaction (`notifyBookingEvent` / `queueNotifications`, `lib/services/notify.ts`; rules in `lib/notifications/rules.ts`). The push goes after commit (05 §5). The row is also the in-app notification (P6-T04).
+
+Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from the row's `params` in the recipient's `preferred_locale` when it is sent (and when it is shown). Nobody gets a push about something they did themselves; "Booking confirmed" is the one exception (it is the booking's first entry in the notification centre).
+
+| Event (who did it) | Customer | Technician | Admins |
+|---|---|---|---|
+| `created` (customer, or staff for an assisted booking) | `booking_created` "Booking confirmed" | — | — (dashboard) |
+| `offer_sent` (dispatch) | — | the offered one: `offer_sent` "New job nearby" (urgent; expires with the offer) | — |
+| `assigned`, by accepting an offer | `booking_assigned` "Technician assigned: {name} will come for your {service} booking" | — (they just accepted) | — |
+| `assigned`, by staff | `booking_assigned` | `job_assigned` "Job confirmed" | — |
+| `reassigned` (staff) | `booking_assigned` (the new name) | new: `job_assigned`; previous: `job_removed` | — |
+| `unassigned` (staff) | — | previous: `job_removed` | — |
+| `rescheduled` (customer) | — | the assigned one: `job_rescheduled` | — |
+| `journey_started` | `journey_started` "Technician is on the way" | — | — |
+| `arrived` | `technician_arrived` "Technician has arrived — share your start code" | — | — |
+| `estimate_submitted` | `estimate_ready` "Estimate ₹X — please review" | — | — |
+| `estimate_approved` | — | `estimate_approved` "Customer approved ₹X" | — |
+| `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
+| `completed` (the technician records the payment) | `job_completed` "Job done" | — | — |
+| `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
+| `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
+| `unassigned_alert` (cron, 03 §7) | — | — | every admin: `booking_needs_staff` |
+| `otp_failed` that locks the code (5th wrong try) | — | — | every admin: `otp_locked` |
+| set offline by `stale-online-mechanics` (no booking event) | — | `set_offline` "You were set offline — open the app to go online again" | — |
+
+- No notification: offer rejected / expired / withdrawn, the other dispatch events, notes, photos, `otp_verified` (the customer is there), `estimate_revised` (a new estimate follows) and `payment_recorded` (the technician records it).
+- "Payment recorded" for the technician waits for online payments (Phase 7), when someone other than the technician records the money.
+- "Job done" asks for a rating once the rating screen exists (P6-T07).
+- A tap opens:
+  - customer → the booking (`/{locale}/app/bookings/{id}`);
+  - technician → the job (`/{locale}/partner/jobs/{id}`); `offer_sent` and `set_offline` → the partner home; `job_removed` → My jobs (the job is no longer theirs);
+  - admins → the booking (`/{locale}/admin/bookings/{id}`).
+- Admins are `profiles.role = 'admin'` and not deleted. They turn alerts on from the dashboard (09 §4).

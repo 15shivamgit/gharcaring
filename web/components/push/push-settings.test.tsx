@@ -51,6 +51,13 @@ describe("PushSettings", () => {
     expect(screen.getByTestId("push-test-result")).toHaveTextContent(t.testSent);
   });
 
+  it("with an intro (the admin dashboard): says what it alerts about", async () => {
+    fakeBrowser();
+    render(<PushSettings publicKey={KEY} app="customer" userId="u1" appName="GharCare" t={t} intro={en.admin.dash.alertsIntro} />);
+    await act(async () => undefined);
+    expect(section()).toHaveTextContent(en.admin.dash.alertsIntro);
+  });
+
   it("on → off: the server row and the browser subscription both go", async () => {
     const { sub } = on();
     await show();

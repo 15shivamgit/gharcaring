@@ -60,7 +60,7 @@ Mechanic: markArrived → keeps sending (every 30 s) until OTP verified → veri
 
 Code location: `web/lib/tracking/sender.ts` (the rules above as pure functions, plus `createJourneySender`, a small timer driver the component feeds with GPS fixes — all unit-tested with fake timers, 100% branches) + `web/components/partner/JourneyTracker.tsx` + route handler `web/app/api/bookings/[id]/location/route.ts` (POST → `lib/services/tracking.ts` `shareJourneyLocation`, GET → `lib/data/tracking.ts` `getJourneyLocation`). Last known (P4-T06): `web/lib/tracking/last-known.ts` (pure rules, unit-tested) + `web/components/partner/location-beacon.tsx` (in the partner app layout) + `web/app/api/partner/location/route.ts` (calls `lib/services/locations.ts`).
 
-**Stale online mechanics (P4-T06):** an online mechanic whose last location (and going online) is older than 20 min is set offline by the `stale-online-mechanics` cron (every 5 min, 03-data-model §7) — the app was closed, in the background, or location is off. If location is off, the partner app says so under the top bar while they are online. A push "You were set offline" follows with P6-T03.
+**Stale online mechanics (P4-T06):** an online mechanic whose last location (and going online) is older than 20 min is set offline by the `stale-online-mechanics` cron (every 5 min, 03-data-model §7) — the app was closed, in the background, or location is off. If location is off, the partner app says so under the top bar while they are online. Each one gets a "You were set offline" notification (P6-T03); a tap opens the partner home.
 
 ## 4. Receiver rules (customer app)
 

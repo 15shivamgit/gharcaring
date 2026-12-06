@@ -11,6 +11,8 @@ process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
 process.env.BETTER_AUTH_SECRET ??= "test-secret-not-for-production-0123456789";
 // Uploaded files go to a throwaway folder, never the dev uploads.
 process.env.UPLOADS_DIR = mkdtempSync(path.join(tmpdir(), "gharcare-uploads-"));
+// Push is off (no VAPID keys): no test POSTs to a real push service. Push tests pass their own keys.
+process.env.VAPID_PUBLIC_KEY = "";
 
 export default defineConfig({
   resolve: {

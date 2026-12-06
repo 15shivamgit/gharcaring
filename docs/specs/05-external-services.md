@@ -170,7 +170,23 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
     - Another account on the same phone sees "off" until they turn it on themselves; that moves the subscription to them.
     - While on, the app re-saves the subscription once per visit (new keys or a changed endpoint reach the server).
     - Sign-out deletes this phone's subscription.
-  - **Test notification:** profile → "Send a test notification". It goes to this phone only, at most once per 30 s, in the user's language, and opens their profile. A 404/410 answer deletes the row and turns the switch off.
+  - **Test notification:** profile → "Send a test notification". It goes to this phone only, at most once per 30 s, in the user's language, and opens their profile (admins: the dashboard). A 404/410 answer deletes the row and turns the switch off.
+- **Booking notifications (P6-T03):** who gets what is in 06 §13.
+  - **Outbox:** the row is inserted in the event's transaction (`push_status = pending`).
+    - `withTxRetry` runs the commit hooks (`afterCommit`, `lib/db/retry.ts`) once the transaction has committed. The hook hands the rows to Next's `after()`, so the push goes after the response and a tap never waits for a push service.
+    - Outside a request (cron, scripts, tests) it is sent inline. A transaction without the hook still leaves `pending` rows for the cron.
+  - **Sending** (`sendNotificationPushes`, `lib/services/notify.ts`):
+    - Each row is claimed first (`push_attempts` + 1, `push_tried_at`), so the inline send and the cron never make the same try twice.
+    - It goes to every subscription of the recipient (≤ 10), in their language.
+    - `sent` if at least one phone accepted it; 404/410 deletes that subscription. No subscription left → `skipped`; every phone failed → `failed`. No VAPID keys → `skipped`.
+  - **Per type** (`lib/notifications/catalog.ts`):
+    - Urgency `high` for offers, on the way, arrived and the admin alerts.
+    - TTL: the offer's own seconds for offers; 1 h for on the way, arrived, the admin alerts and set offline; 12 h for the rest. A retry sends only the time left.
+    - `Topic` = the booking, so a phone that was offline gets only the latest message about it.
+    - The notification `tag` = the booking too: a newer one replaces the older on screen and still alerts (`renotify`).
+  - **Retry:** Hostinger cron `/api/cron/send-pending-push`, every 5 min (03 §7).
+    - It takes rows that are `pending` or `failed`, 1 min – 12 h old, with fewer than 5 tries and no try in the last 2 min.
+    - 200 per run; it stops after 60 s. Rows past their TTL → `skipped`.
 - **Docs:**
   - [Next.js PWA guide](https://nextjs.org/docs/app/guides/progressive-web-apps)
   - [WebKit: Web Push for Web Apps on iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)

@@ -164,6 +164,37 @@ test("M2: customer books → admin assigns → technician does the job with the 
       "estimate_approved",
       "completed", // the payment is recorded with it
     ]);
+
+    // P6-T03: each step wrote its recipients' notifications (06 §13), and the push ran after the
+    // response: nobody turned notifications on here, so every try ends `skipped` (still `pending`
+    // would mean the after-commit push never ran).
+    const notices = async () =>
+      (
+        await queryDb<{ who: string; type: string; push_status: string; push_attempts: number }>(
+          `SELECT IF(n.user_id = b.customer_id, 'customer', IF(n.user_id = b.mechanic_id, 'technician', 'other')) AS who,
+                  n.type, n.push_status, n.push_attempts
+             FROM notifications n JOIN bookings b ON b.id = n.booking_id WHERE n.booking_id = ?`,
+          [id],
+        )
+      )
+        .map((r) => `${r.who}:${r.type}:${r.push_status}:${r.push_attempts}`)
+        .sort();
+    await expect
+      .poll(notices)
+      .toEqual(
+        [
+          "customer:booking_created",
+          "customer:booking_assigned",
+          "technician:job_assigned",
+          "customer:journey_started",
+          "customer:technician_arrived",
+          "customer:estimate_ready",
+          "technician:estimate_approved",
+          "customer:job_completed",
+        ]
+          .map((s) => `${s}:skipped:1`)
+          .sort(),
+      );
   } finally {
     await customerContext.close();
     await adminContext.close();

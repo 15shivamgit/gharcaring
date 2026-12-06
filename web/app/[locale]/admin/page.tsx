@@ -10,6 +10,8 @@ import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
 import { AutoRefresh } from "@/components/shared/auto-refresh";
+import { PushSettings } from "@/components/push/push-settings";
+import { vapidPublicKey } from "@/lib/push/vapid";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -35,7 +37,8 @@ function Tile({ label, value, Icon, tone, testId, note }: { label: string; value
 
 /**
  * Admin dashboard v1 (P2-T09, 09-module-admin-console §4): today's KPIs, bookings that need staff
- * (with the reason and a link, P4-T10), recent activity. Refreshes itself every 15 s while visible.
+ * (with the reason and a link, P4-T10), recent activity, and the alerts switch for this device
+ * (P6-T03). Refreshes itself every 15 s while visible.
  */
 export default async function AdminDashboardPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -43,6 +46,7 @@ export default async function AdminDashboardPage() {
   const now = new Date();
   const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = await getAdminDashboard(session.actor, { now });
   const d = t.admin.dash;
+  const pushKey = vapidPublicKey();
 
   const eventLabel = (e: (typeof recentEvents)[number]) => {
     if (e.event in d.events && e.event !== "status" && e.event !== "other") return d.events[e.event as keyof typeof d.events];
@@ -161,6 +165,13 @@ export default async function AdminDashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
+      {pushKey ? (
+        <div className="max-w-xl">
+          <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} intro={d.alertsIntro} />
+        </div>
+      ) : null}
     </div>
   );
 }

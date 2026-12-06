@@ -1,0 +1,66 @@
+import type { ActorType } from "@/lib/db/schema/enums";
+import type { NotificationType } from "./catalog";
+
+/*
+ * Who is told about a booking event (06 §13, P6-T03). Pure: `notifyBookingEvent`
+ * (lib/services/notify.ts) turns the answer into rows inside the event's transaction. Nobody is
+ * told about what they did themselves; "Booking confirmed" is the one exception.
+ */
+
+export type Recipient = "customer" | "mechanic" | "offered_mechanic" | "previous_mechanic" | "admins";
+export type Notice = { to: Recipient; type: NotificationType };
+
+export type EventFacts = {
+  /** Who wrote the event. */
+  actor: ActorType;
+  /** A technician is on the booking (after the event's own change). */
+  hasMechanic: boolean;
+  /** The wrong start code just reached the limit (`otp_failed`). */
+  locked: boolean;
+};
+
+const customer = (type: NotificationType): Notice => ({ to: "customer", type });
+const mechanic = (type: NotificationType): Notice => ({ to: "mechanic", type });
+
+export function noticesFor(event: string, facts: EventFacts): Notice[] {
+  switch (event) {
+    case "created":
+      return [customer("booking_created")];
+    case "offer_sent":
+      return [{ to: "offered_mechanic", type: "offer_sent" }];
+    case "assigned":
+      // By accepting an offer, the technician knows already.
+      return facts.actor === "mechanic" ? [customer("booking_assigned")] : [customer("booking_assigned"), mechanic("job_assigned")];
+    case "reassigned":
+      return [customer("booking_assigned"), mechanic("job_assigned"), { to: "previous_mechanic", type: "job_removed" }];
+    case "unassigned":
+      return [{ to: "previous_mechanic", type: "job_removed" }];
+    case "rescheduled":
+      return facts.hasMechanic ? [mechanic("job_rescheduled")] : [];
+    case "journey_started":
+      return [customer("journey_started")];
+    case "arrived":
+      return [customer("technician_arrived")];
+    case "estimate_submitted":
+      return [customer("estimate_ready")];
+    case "estimate_approved":
+      return [mechanic("estimate_approved")];
+    case "estimate_rejected":
+      return [mechanic("estimate_rejected")];
+    case "completed":
+      return [customer("job_completed")];
+    case "cancelled":
+      return [...(facts.actor === "customer" ? [] : [customer("booking_cancelled")]), ...(facts.hasMechanic ? [mechanic("job_cancelled")] : [])];
+    case "unassigned_alert":
+      return [{ to: "admins", type: "booking_needs_staff" }];
+    case "otp_failed":
+      return facts.locked ? [{ to: "admins", type: "otp_locked" }] : [];
+    default:
+      return [];
+  }
+}
+
+/** Events that can notify anyone (a cheap check before the booking is read). */
+export function mayNotify(event: string, actor: ActorType): boolean {
+  return noticesFor(event, { actor, hasMechanic: true, locked: true }).length > 0;
+}

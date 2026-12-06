@@ -29,11 +29,11 @@ describe("sameOriginUrl", () => {
 });
 
 describe("noticeFromPush", () => {
-  it("our message: title, body, language, tag, the page to open, the customer icon", () => {
+  it("our message: title, body, language, tag (a replacement still alerts), the page to open, the customer icon", () => {
     const shown = noticeFromPush(pushMessage({ title: "Technician is on the way", body: "Ravi · ~12 min", navigate: `${O}/en/app/bookings/b1`, lang: "en", tag: "booking-b1" }), O);
     expect(shown).toEqual({
       title: "Technician is on the way",
-      options: { body: "Ravi · ~12 min", icon: CUSTOMER_ICON, lang: "en", tag: "booking-b1", data: { url: `${O}/en/app/bookings/b1` } },
+      options: { body: "Ravi · ~12 min", icon: CUSTOMER_ICON, lang: "en", tag: "booking-b1", renotify: true, data: { url: `${O}/en/app/bookings/b1` } },
     });
   });
 
@@ -52,6 +52,7 @@ describe("noticeFromPush", () => {
     expect(shown.options.body).toHaveLength(500);
     expect(shown.options).not.toHaveProperty("lang");
     expect(shown.options).not.toHaveProperty("tag");
+    expect(shown.options).not.toHaveProperty("renotify");
   });
 
   it.each([null, "text", {}, { notification: null }, { notification: { title: 5, body: "x" } }])("unreadable (%j): a plain GharCare notification to the home page", (data) => {

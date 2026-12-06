@@ -24,9 +24,24 @@ const TEST_TEXT: Record<TestPushResult, keyof Messages["push"]> = {
 
 /**
  * The profile's "Notifications" section (P6-T02, 08-screens): a switch for this phone (off
- * deletes the subscription), a test notification while on, or why it isn't possible here.
+ * deletes the subscription), a test notification while on, or why it isn't possible here. The
+ * admin dashboard uses it too, with an `intro` saying what it alerts about (09 §4).
  */
-export function PushSettings({ publicKey, app, userId, appName, t }: { publicKey: string; app: PushApp; userId: string; appName: string; t: Messages["push"] }) {
+export function PushSettings({
+  publicKey,
+  app,
+  userId,
+  appName,
+  t,
+  intro,
+}: {
+  publicKey: string;
+  app: PushApp;
+  userId: string;
+  appName: string;
+  t: Messages["push"];
+  intro?: string;
+}) {
   const { view, busy, problem, turnOn, turnOff, sendTest } = usePush({ publicKey, app, userId });
   const [test, setTest] = useState<"sending" | TestPushResult | null>(null);
   const id = useId();
@@ -53,6 +68,7 @@ export function PushSettings({ publicKey, app, userId, appName, t }: { publicKey
       <h2 id={id} className="text-lg font-bold text-ink">
         {t.settingsTitle}
       </h2>
+      {intro ? <p className="text-sm text-ink-muted">{intro}</p> : null}
       <div className="min-h-16 space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         {view === "on" || view === "off" ? (
           <button

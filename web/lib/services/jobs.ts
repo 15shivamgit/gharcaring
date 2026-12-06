@@ -13,6 +13,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { canTransition } from "@/lib/bookings/state";
 import { ARRIVAL_RADIUS_M, journeyOpensAt, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { distanceKm } from "@/lib/utils/geo";
+import { notifyBookingEvent } from "./notify";
 import {
   collectedPaymentInput,
   positionInput,
@@ -38,8 +39,8 @@ import {
  *
  * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
  * other status), plus NOT_ALLOWED, MECHANIC_NOT_APPROVED, OTP_INVALID, OTP_LOCKED,
- * ESTIMATE_INVALID, PAYMENT_MISMATCH, VALIDATION where noted. Notifications come after commit
- * (Phase 6).
+ * ESTIMATE_INVALID, PAYMENT_MISMATCH, VALIDATION where noted. Each event's notifications are
+ * written with it (`move` → notifyBookingEvent, 06 §13); their push goes after commit.
  */
 
 type Clock = { now?: Date };
@@ -93,6 +94,7 @@ async function move(
     event,
     payload,
   });
+  await notifyBookingEvent(tx, { bookingId: booking.id, event, actor: actor.role === "customer" ? "customer" : "mechanic", payload });
 }
 
 /** `flags` with `flag` added once (the array object is unchanged when it is already there). */
@@ -174,6 +176,7 @@ export async function verifyStartOtp(actor: Actor, bookingId: string, otp: unkno
         const attempts = code.attempts + 1;
         await tx.update(bookingOtps).set({ attempts }).where(eq(bookingOtps.bookingId, bookingId));
         await tx.insert(bookingEvents).values({ bookingId, actorType: "mechanic", actorId: actor.userId, event: "otp_failed", payload: { attempts } });
+        await notifyBookingEvent(tx, { bookingId, event: "otp_failed", actor: "mechanic", payload: { attempts } }); // the 5th: admins
         return attempts >= MAX_OTP_ATTEMPTS ? ("locked" as const) : ("wrong" as const);
       }
 

@@ -545,7 +545,8 @@
       "applicationsOne": "1 partner application waiting",
       "applicationsMany": "{n} partner applications waiting",
       "applicationsReview": "Review",
-      "attentionNoStale": "No booking has been pending for more than {minutes} min."
+      "attentionNoStale": "No booking has been pending for more than {minutes} min.",
+      "alertsIntro": "Turn on to get a notification on this device when a booking needs staff or a start code gets locked."
     },
     "bk": {
       "title": "Bookings",
@@ -1641,5 +1642,76 @@
     "testFailed": "Couldn't send the test. Please try again later.",
     "testTitle": "Notifications are on",
     "testBody": "This is a test from GharCare. Your updates will arrive like this."
+  },
+  "notifications": {
+    "yourTechnician": "Your technician",
+    "booking_created": {
+      "title": "Booking confirmed",
+      "body": "{service} · {when}. We'll let you know when a technician is assigned. Booking ID {code}."
+    },
+    "booking_assigned": {
+      "title": "Technician assigned",
+      "body": "{name} will come for your {service} booking on {when}."
+    },
+    "journey_started": {
+      "title": "Technician is on the way",
+      "body": "{name} is on the way. Follow them in the app."
+    },
+    "technician_arrived": {
+      "title": "Technician has arrived",
+      "body": "{name} is at your door. Share your start code with them in person."
+    },
+    "estimate_ready": {
+      "title": "Estimate {amount} — please review",
+      "body": "{name} sent the repair estimate for {service}. Approve or reject it in the app."
+    },
+    "job_completed": {
+      "title": "Job done",
+      "body": "Your {service} booking is complete. Thank you for choosing GharCare!"
+    },
+    "booking_cancelled": {
+      "title": "Booking cancelled",
+      "body": "Your {service} booking for {when} was cancelled by GharCare. Booking ID {code}."
+    },
+    "offer_sent": {
+      "title": "New job nearby",
+      "body": "{service} · {distance} away · {when}. Answer within {seconds} seconds."
+    },
+    "job_assigned": {
+      "title": "Job confirmed",
+      "body": "{service} · {when} · {area}. Booking ID {code}."
+    },
+    "job_removed": {
+      "title": "Job removed",
+      "body": "Booking {code} ({when}) is no longer on your list."
+    },
+    "job_rescheduled": {
+      "title": "Job moved",
+      "body": "Booking {code} is now on {when}."
+    },
+    "estimate_approved": {
+      "title": "Estimate approved",
+      "body": "The customer approved {amount} for {code}. Go ahead with the repair."
+    },
+    "estimate_rejected": {
+      "title": "Estimate rejected",
+      "body": "The customer rejected the estimate for {code}. Collect the inspection fee of {amount}."
+    },
+    "job_cancelled": {
+      "title": "Job cancelled",
+      "body": "Booking {code} ({when}) was cancelled. You don't need to go."
+    },
+    "set_offline": {
+      "title": "You were set offline",
+      "body": "Your app stopped sending its location. Open the app to go online again."
+    },
+    "booking_needs_staff": {
+      "title": "Booking needs staff",
+      "body": "{code} · {service} · {when}: no technician for {minutes} min."
+    },
+    "otp_locked": {
+      "title": "Start code locked",
+      "body": "{code}: the technician entered a wrong start code {attempts} times. Call the customer and the technician."
+    }
   }
 }

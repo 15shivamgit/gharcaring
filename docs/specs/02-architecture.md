@@ -178,10 +178,13 @@ Details: `07-module-live-tracking.md`.
 ### 6.4 Notifications
 ```
 Service function writes a booking_events row and, in the same transaction, one notifications row
-  per recipient (push_status = pending; it is also the in-app notification centre's row, 03 §3)
-  → after commit, in the same request: lib/push sends each pending row to the recipient's
-    push_subscriptions (RFC 8291/8292, 05 §5) → the service worker shows the notification
-Retry: Hostinger cron → /api/cron/send-pending-push re-sends pending / failed rows (P6-T03); 404/410 deletes the subscription
+  per recipient (push_status = pending; it is also the in-app notification centre's row, 03 §3;
+  who gets what: 06 §13)
+  → after commit (withTxRetry runs the afterCommit hooks): Next's after() sends each row once the
+    response has gone, to the recipient's push_subscriptions (RFC 8291/8292, 05 §5)
+    → the service worker shows the notification
+Retry: Hostinger cron → /api/cron/send-pending-push (every 5 min) re-sends pending / failed rows;
+  404/410 deletes the subscription (P6-T03)
 ```
 
 ### 6.4b Website CMS publish (ADR-022)

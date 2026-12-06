@@ -5,8 +5,8 @@ import { alertUnassignedBookings } from "@/lib/services/alerts";
 /**
  * Hostinger cron, every 5 minutes (03-data-model §7, P4-T10): bookings waiting for staff —
  * pending for more than 10 minutes, or dispatch gave up — get one staff-only `unassigned_alert`
- * event (the push to admins comes with P6-T03). `x-cron-secret` required. Answers `{ alerted }`;
- * safe to run twice.
+ * event and a notification to every admin (P6-T03). `x-cron-secret` required. Answers
+ * `{ alerted }`; safe to run twice.
  */
 export async function GET(request: Request) {
   const denied = cronGuard(request);

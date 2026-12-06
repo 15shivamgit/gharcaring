@@ -68,6 +68,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 > The **complete admin information architecture, dashboard wireframes, staff roles and website CMS screens** are in `09-module-admin-console.md`. The table below lists only the core operational screens.
 
 Also added on 2026-12-02:
+- `/admin` — dashboard; at the bottom, **Alerts on this device** (P6-T03): the Notifications switch, for pushes when a booking needs staff or a start code gets locked (09 §4)
 - `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
 - `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14, P3-T14)
 - `/admin/partners/in-house/new` and `/admin/stores` — in-house technicians and stores (ADR-028, P3-T15)

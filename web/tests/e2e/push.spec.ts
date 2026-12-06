@@ -4,14 +4,19 @@ import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers
 /*
  * P6-T02: turning notifications on and off saves and removes this phone's push subscription,
  * for the right app. Headless Chromium can't reach a real push service, so PushManager is stubbed
- * (a fake FCM endpoint kept in localStorage); the service worker, the permission (granted here)
- * and the server side are real. Real phones: docs/guides/06-testing.md §5.
+ * (a fake FCM endpoint kept in localStorage). The permission is stubbed as granted too: CI's
+ * bundled headless Chromium answers "denied" even after grantPermissions (the installed Chrome
+ * used locally doesn't). The service worker and the server side are real. Real phones:
+ * docs/guides/06-testing.md §5.
  */
 
 test.skip(({ isMobile }) => !isMobile, "the customer and partner apps on phones");
 
 async function stubPush(page: Page) {
   await page.addInitScript(() => {
+    // As if the person tapped Allow.
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => "granted" });
+    Notification.requestPermission = async () => "granted";
     const KEY = "e2e-push-endpoint";
     const make = (endpoint: string) => ({
       endpoint,

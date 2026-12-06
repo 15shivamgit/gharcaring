@@ -3,6 +3,7 @@ import { and, between, count, eq, exists, gt, gte, inArray, isNotNull, lt, lte, 
 import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
+import { notifyBookingEvent } from "./notify";
 import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, type Booking } from "@/lib/db/schema";
 import type { ActorType } from "@/lib/db/schema/enums";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
@@ -217,7 +218,15 @@ async function round(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date, e
   });
   await tx.update(bookings).set({ dispatchAttempts: attempt, dispatchRetryAt: null }).where(eq(bookings.id, booking.id));
   await event(tx, booking.id, "offer_sent", { offerId, mechanicId: best.mechanicId, distanceM, score: Math.round(best.score * 1000) / 1000, attempt });
-  // The mechanic's push comes with P6-T03; the partner app polls for offers (P4-T08).
+  // The push wakes the phone (06 §13); the partner app also polls for offers while open (P4-T08).
+  await notifyBookingEvent(tx, {
+    bookingId: booking.id,
+    event: "offer_sent",
+    actor: "system",
+    payload: { mechanicId: best.mechanicId, distanceM },
+    extra: { seconds: cfg.timeoutSeconds },
+    now,
+  });
   return { outcome: "offered", offerId, mechanicId: best.mechanicId };
 }
 
@@ -345,6 +354,7 @@ export async function respondOffer(actor: Actor, offerId: unknown, accept: unkno
         .set({ status: "assigned", mechanicId: actor.userId, assignedAt: now, dispatchRetryAt: null })
         .where(eq(bookings.id, booking.id));
       await event(tx, booking.id, "assigned", { mechanicId: actor.userId, offerId }, me, { from: "pending", to: "assigned" });
+      await notifyBookingEvent(tx, { bookingId: booking.id, event: "assigned", actor: "mechanic", now });
       return { bookingId: booking.id, status: "assigned" };
     }),
   );

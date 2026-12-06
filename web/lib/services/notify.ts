@@ -1,0 +1,336 @@
+import "server-only";
+import { after } from "next/server";
+import { and, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { afterCommit } from "@/lib/db/retry";
+import { bookings, notifications, profiles, pushSubscriptions, serviceCategories, type NotificationParams } from "@/lib/db/schema";
+import type { ActorType } from "@/lib/db/schema/enums";
+import { MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
+import type { Locale } from "@/lib/i18n/config";
+import { loadMessages } from "@/lib/i18n/messages";
+import {
+  bodyKey,
+  formatDistance,
+  isNotificationType,
+  noticePath,
+  noticeText,
+  noticeTopic,
+  noticeTtlSeconds,
+  noticeUrgency,
+  titleKey,
+  type NotificationType,
+} from "@/lib/notifications/catalog";
+import { mayNotify, noticesFor, type Recipient } from "@/lib/notifications/rules";
+import { pushMessage } from "@/lib/push/message";
+import { sendPush, type PushResult } from "@/lib/push/send";
+import { readVapidKeys, type VapidKeys } from "@/lib/push/vapid";
+import { siteUrl } from "./push";
+
+/*
+ * Notifications and their push (P6-T03; 06 §13, 05 §5, 03 §3). The `notifications` table is the
+ * outbox: services insert the rows inside the transaction that writes the event, and the push goes
+ * after commit (`afterCommit` → Next's `after()`, or inline outside a request). The cron
+ * `send-pending-push` retries what failed or never went.
+ */
+
+export type NotificationDraft = { userId: string; type: NotificationType; params?: NotificationParams; bookingId?: string | null };
+
+/** Retry window: younger rows are still being sent inline; older ones are past any TTL. */
+export const RETRY_GRACE_MS = 60_000;
+export const RETRY_MAX_AGE_MS = 12 * 60 * 60_000;
+/** A failed try waits this long before the next one. */
+export const RETRY_GAP_MS = 2 * 60_000;
+export const MAX_PUSH_ATTEMPTS = 5;
+const RETRY_BATCH = 200;
+const RETRY_CHUNK = 20;
+const RETRY_BUDGET_MS = 60_000;
+
+/** Inserts the rows inside the caller's transaction; their push goes once it has committed. */
+export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], now = new Date()): Promise<string[]> {
+  if (drafts.length === 0) return [];
+  const rows = drafts.map((d) => ({
+    id: uuidv7(),
+    userId: d.userId,
+    type: d.type,
+    titleKey: titleKey(d.type),
+    bodyKey: bodyKey(d.type),
+    params: d.params ?? {},
+    bookingId: d.bookingId ?? null,
+    createdAt: now,
+  }));
+  await tx.insert(notifications).values(rows);
+  const ids = rows.map((r) => r.id);
+  afterCommit(() => pushSoon(ids));
+  return ids;
+}
+
+/** In a request: once the response has gone (Next `after`). Elsewhere (scripts, tests): now. */
+async function pushSoon(ids: string[]): Promise<void> {
+  try {
+    after(() => sendNotificationPushes(ids));
+    return;
+  } catch {
+    // outside a request scope
+  }
+  await sendNotificationPushes(ids);
+}
+
+export type BookingEventNotice = {
+  bookingId: string;
+  /** The `booking_events.event` just written. */
+  event: string;
+  actor: ActorType;
+  /** The event's payload: offered / previous mechanic, amounts, distance, minutes, attempts. */
+  payload?: Record<string, unknown> | null;
+  /** More values for the text (the offer's seconds). */
+  extra?: NotificationParams;
+  now?: Date;
+};
+
+const str = (value: unknown) => (typeof value === "string" ? value : null);
+const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * The rows for a booking event (rules: lib/notifications/rules.ts), inside the event's
+ * transaction, after its own changes (so "assigned" names the new technician).
+ */
+export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise<string[]> {
+  if (!mayNotify(e.event, e.actor)) return [];
+  const payload = e.payload ?? {};
+  const [b] = await tx
+    .select({
+      id: bookings.id,
+      code: bookings.code,
+      customerId: bookings.customerId,
+      mechanicId: bookings.mechanicId,
+      scheduledDate: bookings.scheduledDate,
+      timeSlot: bookings.timeSlot,
+      address: bookings.addressSnapshot,
+      totalDuePaise: bookings.totalDuePaise,
+      serviceEn: serviceCategories.nameEn,
+      serviceHi: serviceCategories.nameHi,
+      mechanicName: profiles.fullName,
+    })
+    .from(bookings)
+    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .leftJoin(profiles, eq(profiles.id, bookings.mechanicId))
+    .where(eq(bookings.id, e.bookingId))
+    .limit(1);
+  if (!b) return [];
+
+  const attempts = num(payload.attempts);
+  const notices = noticesFor(e.event, { actor: e.actor, hasMechanic: b.mechanicId !== null, locked: attempts !== null && attempts >= MAX_OTP_ATTEMPTS });
+  const admins = notices.some((n) => n.to === "admins")
+    ? (await tx.select({ id: profiles.id }).from(profiles).where(and(eq(profiles.role, "admin"), isNull(profiles.deletedAt)))).map((r) => r.id)
+    : [];
+  const to = (recipient: Recipient): string[] => {
+    const one = (id: string | null) => (id ? [id] : []);
+    if (recipient === "customer") return [b.customerId];
+    if (recipient === "mechanic") return one(b.mechanicId);
+    if (recipient === "offered_mechanic") return one(str(payload.mechanicId));
+    if (recipient === "previous_mechanic") return one(str(payload.previousMechanicId));
+    return admins;
+  };
+
+  // Estimates: the estimate's total; the end of a visit: what is due.
+  const amount = e.event === "estimate_submitted" || e.event === "estimate_approved" ? num(payload.totalPaise) : b.totalDuePaise;
+  const distanceM = num(payload.distanceM);
+  const minutes = num(payload.minutesWaiting);
+  const params: NotificationParams = {
+    code: b.code,
+    service_en: b.serviceEn,
+    service_hi: b.serviceHi,
+    date: b.scheduledDate,
+    slot: b.timeSlot,
+    area: b.address.area || b.address.city,
+    ...(b.mechanicName ? { name: b.mechanicName } : {}),
+    ...(amount !== null ? { amountPaise: amount } : {}),
+    ...(distanceM !== null ? { distance: formatDistance(distanceM) } : {}),
+    ...(minutes !== null ? { minutes } : {}),
+    ...(attempts !== null ? { attempts } : {}),
+    ...e.extra,
+  };
+  const drafts = notices.flatMap((n) => to(n.to).map((userId) => ({ userId, type: n.type, params, bookingId: b.id })));
+  return queueNotifications(tx, drafts, e.now);
+}
+
+// ── Sending ──────────────────────────────────────────────────────────────────
+
+type Deps = { keys?: VapidKeys | null; fetchImpl?: typeof fetch; now?: Date };
+export type PushOutcome = { sent: number; failed: number; skipped: number };
+
+type Row = {
+  id: string;
+  userId: string;
+  type: string;
+  params: NotificationParams;
+  bookingId: string | null;
+  pushAttempts: number;
+  createdAt: Date;
+  locale: Locale;
+};
+
+function loadRows(where: SQL | undefined, limit?: number): Promise<Row[]> {
+  const q = requireDb()
+    .select({
+      id: notifications.id,
+      userId: notifications.userId,
+      type: notifications.type,
+      params: notifications.params,
+      bookingId: notifications.bookingId,
+      pushAttempts: notifications.pushAttempts,
+      createdAt: notifications.createdAt,
+      locale: profiles.preferredLocale,
+    })
+    .from(notifications)
+    .innerJoin(profiles, eq(profiles.id, notifications.userId))
+    .where(where)
+    .orderBy(notifications.createdAt);
+  return limit ? q.limit(limit) : q;
+}
+
+const unsent = inArray(notifications.pushStatus, ["pending", "failed"]);
+
+/** The push for these rows (those not sent yet), right now. Never throws. */
+export async function sendNotificationPushes(ids: string[], deps: Deps = {}): Promise<PushOutcome> {
+  if (ids.length === 0) return { sent: 0, failed: 0, skipped: 0 };
+  try {
+    return await deliver(await loadRows(and(inArray(notifications.id, ids), unsent)), deps);
+  } catch (error) {
+    console.error("[push] sending notifications failed", error instanceof Error ? error.message : error);
+    return { sent: 0, failed: 0, skipped: 0 };
+  }
+}
+
+/**
+ * Cron `send-pending-push` (every 5 min): rows still `pending` a minute after they were made, and
+ * `failed` ones whose last try is 2 min old — fewer than 5 tries, at most 12 h old; up to 200,
+ * in groups of 20, and it stops starting groups after 60 s.
+ */
+export async function retryPendingPushes(deps: Deps & { budgetMs?: number } = {}): Promise<PushOutcome> {
+  const now = deps.now ?? new Date();
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  const rows = await loadRows(
+    and(
+      unsent,
+      lt(notifications.pushAttempts, MAX_PUSH_ATTEMPTS),
+      gte(notifications.createdAt, ago(RETRY_MAX_AGE_MS)),
+      lte(notifications.createdAt, ago(RETRY_GRACE_MS)),
+      or(isNull(notifications.pushTriedAt), lt(notifications.pushTriedAt, ago(RETRY_GAP_MS))),
+    ),
+    RETRY_BATCH,
+  );
+  const total: PushOutcome = { sent: 0, failed: 0, skipped: 0 };
+  const started = Date.now();
+  for (let i = 0; i < rows.length && Date.now() - started < (deps.budgetMs ?? RETRY_BUDGET_MS); i += RETRY_CHUNK) {
+    const done = await deliver(rows.slice(i, i + RETRY_CHUNK), { ...deps, now });
+    total.sent += done.sent;
+    total.failed += done.failed;
+    total.skipped += done.skipped;
+  }
+  return total;
+}
+
+async function setStatus(ids: string[], status: "sent" | "failed" | "skipped") {
+  if (ids.length) await requireDb().update(notifications).set({ pushStatus: status }).where(inArray(notifications.id, ids));
+}
+
+/**
+ * Claims each row's try (attempts + 1, conditional on the count we read and on no try in the last
+ * 2 min, so the inline send and the cron never make the same try twice), then sends it to every
+ * subscription of its recipient.
+ * sent: one phone took it · failed: every phone failed (retry) · skipped: push off, no phone, too late.
+ */
+async function deliver(rows: Row[], { keys = readVapidKeys(), fetchImpl, now = new Date() }: Deps): Promise<PushOutcome> {
+  const db = requireDb();
+  const mine: Row[] = [];
+  for (const row of rows) {
+    const [claim] = await db
+      .update(notifications)
+      .set({ pushAttempts: sql`${notifications.pushAttempts} + 1`, pushTriedAt: now })
+      .where(
+        and(
+          eq(notifications.id, row.id),
+          eq(notifications.pushAttempts, row.pushAttempts),
+          unsent,
+          or(isNull(notifications.pushTriedAt), lt(notifications.pushTriedAt, new Date(now.getTime() - RETRY_GAP_MS))),
+        ),
+      );
+    if (claim.affectedRows === 1) mine.push(row);
+  }
+  const out: PushOutcome = { sent: 0, failed: 0, skipped: 0 };
+  if (mine.length === 0) return out;
+
+  if (!keys) {
+    await setStatus(mine.map((r) => r.id), "skipped"); // push is off here (05 §5)
+    return { ...out, skipped: mine.length };
+  }
+  const vapid = keys;
+  const skipped: string[] = [];
+  const live: { row: Row; type: NotificationType; ttl: number }[] = [];
+  for (const row of mine) {
+    if (!isNotificationType(row.type)) {
+      skipped.push(row.id);
+      continue;
+    }
+    const age = Math.max(0, Math.floor((now.getTime() - row.createdAt.getTime()) / 1000));
+    const ttl = noticeTtlSeconds(row.type, row.params) - age;
+    if (ttl <= 0) skipped.push(row.id);
+    else live.push({ row, type: row.type, ttl });
+  }
+
+  const userIds = [...new Set(live.map((l) => l.row.userId))];
+  const subs = userIds.length
+    ? await db
+        .select({ id: pushSubscriptions.id, userId: pushSubscriptions.userId, endpoint: pushSubscriptions.endpoint, p256dh: pushSubscriptions.p256dh, auth: pushSubscriptions.auth })
+        .from(pushSubscriptions)
+        .where(inArray(pushSubscriptions.userId, userIds))
+    : [];
+  const messages = { en: await loadMessages("en"), hi: await loadMessages("hi") };
+
+  const sent: string[] = [];
+  const failed: string[] = [];
+  const gone = new Set<string>();
+  const used = new Set<string>();
+  await Promise.all(
+    live.map(async ({ row, type, ttl }) => {
+      const targets = subs.filter((s) => s.userId === row.userId);
+      if (targets.length === 0) {
+        skipped.push(row.id);
+        return;
+      }
+      const text = noticeText(type, row.params, row.locale, messages[row.locale]);
+      const topic = noticeTopic(type, row.bookingId);
+      const message = pushMessage({ ...text, navigate: siteUrl(noticePath(type, row.bookingId, row.locale)), lang: row.locale, tag: topic });
+      const results = await Promise.all(
+        targets.map(async (target): Promise<PushResult> => {
+          let result: PushResult;
+          try {
+            result = await sendPush(vapid, target, message, { ttlSeconds: ttl, urgency: noticeUrgency(type), topic }, { fetchImpl, now: now.getTime() });
+          } catch (error) {
+            console.error("[push] could not build the push", type, error instanceof Error ? error.message : error);
+            result = { ok: false, gone: false, status: null };
+          }
+          if (result.ok) used.add(target.id);
+          else if (result.gone) gone.add(target.id);
+          return result;
+        }),
+      );
+      if (results.some((r) => r.ok)) sent.push(row.id);
+      else if (results.every((r) => !r.ok && r.gone)) skipped.push(row.id);
+      else failed.push(row.id);
+    }),
+  );
+
+  if (gone.size) await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, [...gone]));
+  if (used.size) await db.update(pushSubscriptions).set({ lastUsedAt: now }).where(inArray(pushSubscriptions.id, [...used]));
+  await setStatus(sent, "sent");
+  await setStatus(failed, "failed");
+  await setStatus(skipped, "skipped");
+  if (failed.length) console.error("[push] notifications not delivered, will retry", failed.length);
+  out.sent = sent.length;
+  out.failed = failed.length;
+  out.skipped = skipped.length;
+  return out;
+}

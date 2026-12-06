@@ -144,6 +144,7 @@ Menus that a role can't access are not rendered. Badges refresh with a 30 s poll
 - **Needs attention** shows pending bookings of any date that were created more than 10 min ago: the total count plus the 20 oldest. Other alert types (OTP locked, late start, applications, complaints) come with their features.
 - **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included.
 - Data: `lib/data/admin-dashboard.ts` `getAdminDashboard(actor, { now })`, staff only.
+- **Alerts on this device** (P6-T03): the profile's Notifications switch, at the bottom of the dashboard (the same `PushSettings`, saved as the main `customer` app). While it is on, every admin gets a push when a booking needs staff (`unassigned_alert`) or a start code gets locked (06 §13). A tap opens the booking; the test notification opens the dashboard.
 
 ### Mobile (ops on the phone)
 Stacked: KPI tiles in a horizontal scroll → "Needs attention" list → quick actions (New booking, Dispatch queue, Onboard partner) → activity feed. Bottom bar: Dashboard · Bookings · Dispatch · More.

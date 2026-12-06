@@ -32,11 +32,12 @@ import {
 } from "@/lib/validation/booking";
 import { nextBookingCode } from "./booking-code";
 import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
+import { notifyBookingEvent } from "./notify";
 
 /*
  * Booking writes (06-module-booking §2, §3, §7; 03-data-model §4). Each function is one
- * transaction: lock → check → write → `booking_events` row. Network calls (dispatch, SMS, push)
- * happen after commit and arrive in later phases.
+ * transaction: lock → check → write → `booking_events` row + its notifications (06 §13). Network
+ * calls (dispatch, push, later SMS) happen after commit.
  *
  * Errors (06 §10): VALIDATION, NOT_FOUND (not yours / doesn't exist), FORBIDDEN (wrong role),
  * SLOT_UNAVAILABLE, AREA_NOT_SERVICEABLE, DAILY_LIMIT_REACHED, DUPLICATE_REQUEST,
@@ -221,6 +222,7 @@ export async function insertBookingTx(
     event: "created",
     payload: args.source === "app" ? { code } : { code, source: args.source },
   });
+  await notifyBookingEvent(tx, { bookingId: id, event: "created", actor: args.actor.type, now });
   return { id, code, duplicate: false };
 }
 
@@ -268,6 +270,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
         event: "cancelled",
         payload: { reason: why, feePaise: fee },
       });
+      await notifyBookingEvent(tx, { bookingId: id, event: "cancelled", actor: by });
       if (by === "admin") {
         await writeAudit(tx, actor, {
           action: "booking.cancel",
@@ -287,7 +290,7 @@ export type RescheduledBooking = { id: string; scheduledDate: string; timeSlot: 
 
 /**
  * Owner moves the visit to another date/slot while nobody is on the way yet. An assigned
- * mechanic stays assigned (they are told after commit, Phase 6, and can drop if it doesn't suit).
+ * mechanic stays assigned (told by `job_rescheduled`, 06 §13; they can drop if it doesn't suit).
  */
 export async function rescheduleBooking(
   actor: Actor,
@@ -328,6 +331,7 @@ export async function rescheduleBooking(
           to: { date: data.scheduledDate, slot: data.timeSlot },
         },
       });
+      await notifyBookingEvent(tx, { bookingId: id, event: "rescheduled", actor: "customer", now });
       return result;
     }),
   );

@@ -120,6 +120,38 @@
 
 **Depends on:** P6-T02 · **Refs:** FR-C-22
 
+> **Built (2026-12-06) — the "Done when" is a real-device check (owner, guide 06 §5) on staging, after the VAPID keys and the new cron are set:**
+> - **Spec:**
+>   - 06 §13 (new): the rules table — who gets what for each event, the pages a tap opens, and that nobody is told about what they did themselves ("Booking confirmed" excepted).
+>   - 05 §5: outbox, sending, urgency / TTL / topic per type, retry. 03: the types and statuses, the two service functions, the `send_pending_push` cron, the stale-online job per mechanic. 02 §6.4, 07, 08 / 09 (admin alerts), guides 06 (device steps, push in tests) and 07 (cron list).
+>   - Changes to the table above:
+>     - The technician's "Payment recorded" waits for online payments (Phase 7): today the technician records the money themselves.
+>     - "Job done" asks for a rating once the rating screen exists (P6-T07).
+>     - Added `job_removed` (staff reassign / unassign → the previous technician) and `job_rescheduled` (06 §2 already said the technician is told).
+> - **Outbox** (`lib/services/notify.ts`):
+>   - `withTxRetry` now runs `afterCommit` hooks once the outermost transaction has committed (`lib/db/retry.ts`); a rolled-back try's hooks never run.
+>   - `queueNotifications` inserts the rows in the event's transaction and registers the push. In a request it goes through Next's `after()`, so a tap never waits for a push service; elsewhere it runs inline.
+>   - `notifyBookingEvent` applies the rules (`lib/notifications/rules.ts`) and fills the params: code, service in both languages, date + slot, area, the technician's name, amount, distance, minutes, attempts, the offer's seconds.
+> - **Types and text** (`lib/notifications/catalog.ts`): 17 types, each with its urgency, TTL, page and topic/tag (the booking). Strings `notifications.*` en/hi, rendered in the recipient's language when sent.
+> - **Hooked into:**
+>   - create (app and assisted), cancel, reschedule;
+>   - the dispatch offer and its accept; staff assign / reassign / unassign;
+>   - every job step (`move`) and the 5th wrong start code;
+>   - the unassigned-alert cron; the stale-online job (now one transaction per mechanic, row lock first, then the check).
+> - **Sending:**
+>   - `sendNotificationPushes` claims each try (attempts + 1, only if no try in the last 2 min), sends to all the recipient's phones, deletes 404/410 subscriptions, and sets `sent` / `failed` / `skipped`.
+>   - `retryPendingPushes` + `/api/cron/send-pending-push`. The service worker now re-alerts when a notification replaces one with the same tag (`renotify`).
+> - **Admin:** a Notifications switch at the bottom of the dashboard (`PushSettings` with an `intro`), `PushSyncGate` in the admin layout; an admin's test push opens the dashboard.
+> - **Tests:**
+>   - Unit: `lib/notifications/*.test.ts` (57; every type's text in both languages has no empty placeholder), added to the 100% coverage gate.
+>   - `tests/db/310-notify.test.ts` (13): each rule through the real services; a push after commit, decrypted like a phone (Hindi, job page, headers); gone / no phone / no keys; two phones; sending twice; the cron's timing, TTL and try limit. `pnpm test:db` now runs with push off.
+>   - E2E: `m2-job-loop.spec.ts` checks the 8 rows of the loop and that the after-commit push ran in the production build.
+>   - Totals: unit 447 (coverage 100%), `test:db` 32 files / 297, both builds; e2e on CI's browser (bundled headless Chromium): M2, push, admin dashboard / bookings / assisted, auto-dispatch, partner offer / home / job, booking status — 29 passed.
+> - **CI fix (P6-T02's `push.spec.ts`, red on df821e2):** CI's bundled headless Chromium reports the notification permission as "denied" even after `grantPermissions` (checked locally: the shell says denied, Chrome says granted), so the card stayed hidden. The init script now stubs the permission as granted, next to the PushManager stub. Reproduced and fixed with `CI=1` locally.
+> - **Owner:**
+>   - Add the Hostinger cron `send-pending-push`, every 5 min, with the same `x-cron-secret` header as the others (guide 07).
+>   - Then do the guide 06 §5 booking-notification checks on two phones (one in Hindi) and the admin dashboard.
+
 ---
 
 ### [ ] P6-T04 · Notification centre · `S`
