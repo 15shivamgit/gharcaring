@@ -21,7 +21,8 @@ export default defineConfig({
     // P5-T06, the GPS simulator P5-T08), the push subscription check (the SSRF guard, P6-T01) and
     // Web Push itself (encryption, VAPID, sending, the service worker's handlers, the subscribe
     // flow and its cards, P6-T02), the notification types and rules (P6-T03), and the notification
-    // centre's grouping, unread badge polling, rows and "Mark all read" (P6-T04).
+    // centre's grouping, unread badge polling, rows and "Mark all read" (P6-T04), and the top
+    // navigation loader (P6-T12).
     coverage: {
       provider: "v8",
       include: [
@@ -46,6 +47,8 @@ export default defineConfig({
         "lib/hooks/use-unread-count.ts",
         "components/notifications/notification-row.tsx",
         "components/notifications/mark-all-read.tsx",
+        "lib/navigation/top-loader.ts",
+        "components/shared/top-loader.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

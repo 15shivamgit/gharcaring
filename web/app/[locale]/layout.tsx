@@ -5,6 +5,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import { ServiceWorkerProvider } from "@/components/shared/service-worker-provider";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
+import { TopLoader } from "@/components/shared/top-loader";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -54,6 +55,8 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   return (
     <html lang={locale} className={`${inter.variable} ${devanagari.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
+        {/* The loading bar for page changes, on every screen (P6-T12). */}
+        <TopLoader />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-md focus:bg-navy-700 focus:px-4 focus:py-2 focus:text-white"

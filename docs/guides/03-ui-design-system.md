@@ -131,6 +131,7 @@ shadcn/ui CSS variables (`--primary`, `--accent`, `--destructive`…) map to the
 | `Toast` | Sonner, top on mobile, 3 s, with an action (Undo/Retry) when useful |
 | `EmptyState` | Small illustration + one line + action |
 | `Skeleton` | Same size as the real content (prevents CLS) |
+| `TopLoader` | (P6-T12) A 3 px orange-500 bar across the top of every screen (root layout) while a page change is on its way: it starts when an internal link is tapped, appears only if the change takes more than 150 ms, creeps towards 90 %, then fills and fades when the new page is shown (or after back/forward). Not for new tabs, downloads, `/api/` links, other sites, `#` jumps or the page you are on; gives up after 10 s. Decorative (`aria-hidden`); with reduced motion it doesn't animate |
 | `MapView` / `LocationPicker` / `TrackingMap` | Lazy (`next/dynamic`, `ssr:false`), fixed-height container reserved to avoid CLS |
 | `CountdownRing` | Offer timer (SVG) |
 | `LanguageToggle` | "हिं / EN" segmented control |

@@ -251,3 +251,20 @@
 - [ ] A correct code + phone shows status; a wrong phone shows a generic error; the rate limit works (test)
 
 **Depends on:** P6-T10 · **Refs:** FR-C-27
+
+---
+
+### [x] P6-T12 · Top navigation loader · `S`
+Owner request (2026-12-06): a loading bar at the top of every screen, so a slow page change visibly does something.
+**Steps:**
+- `TopLoader` in the root layout (guides/03 §6): internal link taps start it, the new page finishing (history push/replace, back/forward) completes it. No new dependency.
+
+**Done when:**
+- [x] It shows on slow page changes in the website, customer, partner and admin apps, and not on instant ones, new tabs, downloads or other sites
+
+> **Built (2026-12-06):**
+> - `components/shared/top-loader.tsx` in the root layout (`app/[locale]/layout.tsx`), so every screen has it. A click listener in the capture phase (Next's `<Link>` cancels the default before it bubbles) starts it for plain left clicks on links to another page of this site; the router's `history.pushState` / `replaceState` (wrapped, then passed on) and back/forward finish it.
+> - `lib/navigation/top-loader.ts`: which clicks count (no new tabs, downloads, `/api/`, other sites, tel:/mailto:, `#` jumps, the page you are on, modifier keys) and the bar itself — hidden for changes under 150 ms, creeps to at most 90 %, fills and fades in 250 ms, gives up after 10 s. 3 px orange-500, `aria-hidden`, no animation with reduced motion. No new dependency.
+> - **Tests:** unit `top-loader.test.ts` + `top-loader.test.tsx` (in the 100% coverage gate); e2e `top-loader.spec.ts` holds the router's `_rsc` requests back so the change is slow: the bar shows, the service page opens, the bar goes.
+> - **Totals:** lint, typecheck, i18n, unit 500 (coverage 100%), both builds; e2e on CI's browser: top loader, smoke, booking flow, notifications, my bookings, login, admin dashboard, partner job — 55 passed.
+> - Why the site felt slow (2026-12-06): the local `pnpm dev` server was answering 500 on every route (needs a restart), and dev mode compiles each page on first visit. The production build of the same code answered in 0.2–0.4 s on a first visit and ~15 ms after.
