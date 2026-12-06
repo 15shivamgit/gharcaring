@@ -508,6 +508,7 @@ No WebSockets on Hostinger. Clients poll route handlers that apply the §3a rule
 | `booking:{id}` | The same `GET` also returns the booking `status`; other booking screens re-fetch every ~15–30 s. Push/SMS notifications are unchanged | Booking's customer, mechanic, staff |
 | `mechanic:{id}:offers` | Partner app polls `GET /api/partner/offers` every ~10 s while online and visible (P4-T08). The route first runs `advanceOwnOverdueOffers`, then answers `{ offer }`: the live offer (fields as §3a, plus `remainingMs` so the phone's clock doesn't matter) or `null`. Accept / Reject go through `respondOffer` (server action). No session → 401, not a mechanic → 403, more than 20 a minute → 429; `private, no-store`. A push for each new offer comes with P6-T03 | That mechanic |
 | `admin:ops` | Admin dashboard polls every ~15 s | Staff (`dashboard.view`) |
+| — (unread badge, P6-T04) | The customer and partner apps `GET /api/notifications/unread` → `{ unread }` (all own unread notifications) when they open, every 60 s while visible and when they come back into view. `POST /api/notifications/read` `{ ids? }` marks own notifications read — the given ids (up to 100; others' are skipped), or all of them without `ids` — and answers `{ unread }`; a tap on a notification and "Mark all read" use it. No session → 401, bad body → 400, > 30 a minute (each route) → 429; `private, no-store` | Any signed-in user, own rows |
 
 Expect ~10 s lag (fine for a technician driving across town).
 

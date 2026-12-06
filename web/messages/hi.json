@@ -115,8 +115,6 @@
     "homeTitle": "नमस्ते!",
     "bookingsTitle": "मेरी बुकिंग",
     "bookingsEmpty": "आपकी बुकिंग यहाँ दिखेंगी।",
-    "alertsTitle": "सूचनाएँ",
-    "alertsEmpty": "अभी कोई सूचना नहीं है।",
     "greeting": "नमस्ते, {name}!",
     "addressLabel": "सर्विस का पता",
     "addAddress": "अपना पता जोड़ें",
@@ -1642,6 +1640,17 @@
     "testFailed": "टेस्ट नहीं भेजा जा सका। कृपया बाद में कोशिश करें।",
     "testTitle": "नोटिफ़िकेशन चालू हैं",
     "testBody": "यह GharCare की ओर से टेस्ट है। आपकी अपडेट ऐसे ही आएँगी।"
+  },
+  "alerts": {
+    "title": "सूचनाएँ",
+    "today": "आज",
+    "yesterday": "कल",
+    "markAllRead": "सब पढ़ा हुआ करें",
+    "unread": "नई",
+    "unreadCount": "{count} नई",
+    "emptyTitle": "अभी कोई सूचना नहीं है",
+    "emptyCustomer": "आपकी बुकिंग से जुड़ी हर ख़बर यहाँ दिखेगी।",
+    "emptyPartner": "नए काम और आपके कामों में हुए बदलाव यहाँ दिखेंगे।"
   },
   "notifications": {
     "yourTechnician": "आपके टेक्नीशियन",

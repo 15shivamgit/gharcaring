@@ -1,13 +1,16 @@
-import { Bell } from "lucide-react";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { EmptyState } from "@/components/shared/empty-state";
+import type { Metadata } from "next";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { requireRole } from "@/lib/auth/guards";
+import { NotificationCentre } from "@/components/notifications/notification-centre";
 
-export default async function NotificationsPage() {
+export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{t.app.alertsTitle}</h1>
-      <EmptyState icon={Bell} title={t.common.comingSoon} body={t.app.alertsEmpty} />
-    </div>
-  );
+  return { title: t.alerts.title };
+}
+
+/** Alerts (P6-T04, FR-A-08, 08 §1.3): the customer's notifications. */
+export default async function NotificationsPage() {
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const session = await requireRole("customer", locale);
+  return <NotificationCentre actor={session.actor} locale={locale} t={t} emptyBody={t.alerts.emptyCustomer} />;
 }

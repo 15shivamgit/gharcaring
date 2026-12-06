@@ -13,6 +13,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { fmt } from "@/lib/i18n/format";
+import { badgeText } from "@/lib/notifications/centre";
+import { useUnreadCount } from "@/lib/hooks/use-unread-count";
 
 const ICONS = {
   home: House,
@@ -30,6 +33,10 @@ export type BottomNavItem = {
   exact?: boolean;
   /** Other path prefixes that belong to this tab (e.g. addresses under Profile). */
   also?: string[];
+  /**
+   * Shows the unread notifications badge (P6-T04); the text read out with it, e.g. "{count} unread".
+   */
+  badge?: string;
 };
 
 type NavProps = { items: BottomNavItem[]; label: string };
@@ -38,6 +45,7 @@ type NavProps = { items: BottomNavItem[]; label: string };
  * Mobile bottom navigation (64 px, icon + label, safe-area aware).
  * The active tab comes from the path, which is request data on routes with unknown params, so
  * it sits inside <Suspense> (cacheComponents); the prerendered fallback has no active tab.
+ * A tab with `badge` (Alerts) shows the unread count, polled while the app is visible (P6-T04).
  */
 export function BottomNav(props: NavProps) {
   return (
@@ -67,6 +75,8 @@ function isActive(item: BottomNavItem, pathname: string): boolean {
 }
 
 function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
+  const unread = useUnreadCount(items.some((item) => item.badge));
+  const badge = unread === null ? null : badgeText(unread);
   return (
     <nav
       aria-label={label}
@@ -81,13 +91,26 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                // With a badge the name says the count too ("Alerts, 3 unread"): one label, read the same everywhere.
+                aria-label={item.badge && badge ? `${item.label}, ${fmt(item.badge, { count: unread ?? 0 })}` : undefined}
                 className={cn(
                   "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:flex-row md:gap-2 md:rounded-[10px] md:px-4 md:py-2 md:text-sm",
                   active ? "text-navy-700" : "text-ink-muted hover:text-navy-700",
                   active && "md:bg-navy-50",
                 )}
               >
-                <Icon aria-hidden="true" className={cn("size-6 md:size-5", active && "stroke-[2.4]")} />
+                <span className="relative">
+                  <Icon aria-hidden="true" className={cn("size-6 md:size-5", active && "stroke-[2.4]")} />
+                  {item.badge && badge ? (
+                    <span
+                      aria-hidden="true"
+                      data-testid="unread-badge"
+                      className="absolute -top-1.5 left-3.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs leading-none font-bold text-white ring-2 ring-surface"
+                    >
+                      {badge}
+                    </span>
+                  ) : null}
+                </span>
                 {item.label}
               </Link>
             </li>

@@ -20,7 +20,8 @@ export default defineConfig({
     // P5-T02, the partner app's journey card P5-T03, the ETA maths P5-T05, the customer's live card
     // P5-T06, the GPS simulator P5-T08), the push subscription check (the SSRF guard, P6-T01) and
     // Web Push itself (encryption, VAPID, sending, the service worker's handlers, the subscribe
-    // flow and its cards, P6-T02), and the notification types and rules (P6-T03).
+    // flow and its cards, P6-T02), the notification types and rules (P6-T03), and the notification
+    // centre's grouping, unread badge polling, rows and "Mark all read" (P6-T04).
     coverage: {
       provider: "v8",
       include: [
@@ -42,6 +43,9 @@ export default defineConfig({
         "components/push/push-settings.tsx",
         "components/push/push-sync.tsx",
         "lib/notifications/*.ts",
+        "lib/hooks/use-unread-count.ts",
+        "components/notifications/notification-row.tsx",
+        "components/notifications/mark-all-read.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

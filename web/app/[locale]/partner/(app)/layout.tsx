@@ -11,8 +11,8 @@ import { partnerInstallText } from "@/lib/mechanics/install";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
 
 /**
- * The working partner app: Home · Jobs · Earnings · Profile (approved partners, P3-T04; no Earnings
- * for in-house technicians, P3-T15). While online it sends the last-known location (P4-T06)
+ * The working partner app: Home · Jobs · Alerts · Earnings · Profile (approved partners, P3-T04;
+ * no Earnings for in-house technicians, P3-T15). While online it sends the last-known location (P4-T06)
  * and shows incoming job offers (P4-T08).
  */
 export default async function PartnerAppLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export default async function PartnerAppLayout({ children }: { children: React.R
     <>
       <AppTopBar homeHref={base} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} partner />
       <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
-        <PartnerNav base={base} t={t.nav} />
+        <PartnerNav base={base} t={t.nav} unreadCount={t.alerts.unreadCount} />
       </div>
       {/* While online: last-known location every minute, and a note if location is blocked (P4-T06). */}
       <PartnerLocation t={t.partner.location} />

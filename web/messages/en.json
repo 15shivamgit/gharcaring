@@ -115,8 +115,6 @@
     "homeTitle": "Hello!",
     "bookingsTitle": "My bookings",
     "bookingsEmpty": "Your bookings will appear here.",
-    "alertsTitle": "Alerts",
-    "alertsEmpty": "No notifications yet.",
     "greeting": "Namaste, {name}!",
     "addressLabel": "Service address",
     "addAddress": "Add your address",
@@ -1642,6 +1640,17 @@
     "testFailed": "Couldn't send the test. Please try again later.",
     "testTitle": "Notifications are on",
     "testBody": "This is a test from GharCare. Your updates will arrive like this."
+  },
+  "alerts": {
+    "title": "Alerts",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "markAllRead": "Mark all read",
+    "unread": "Unread",
+    "unreadCount": "{count} unread",
+    "emptyTitle": "No notifications yet",
+    "emptyCustomer": "Updates about your bookings will show up here.",
+    "emptyPartner": "New jobs and changes to your jobs will show up here."
   },
   "notifications": {
     "yourTechnician": "Your technician",

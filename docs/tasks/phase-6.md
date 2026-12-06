@@ -154,12 +154,20 @@
 
 ---
 
-### [ ] P6-T04 · Notification centre · `S`
+### [x] P6-T04 · Notification centre · `S`
 **Steps:**
 - `/app/notifications` and a partner equivalent: list (grouped by day), unread dot, tap → deep link, "Mark all read". Badge count on the bottom-nav Alerts icon (60 s poll while visible).
 
 **Done when:**
-- [ ] Unread counts are correct; empty state exists
+- [x] Unread counts are correct; empty state exists
+
+> **Built (2026-12-06):**
+> - **Specs:** 08 §1.3 (`/app/notifications`, the badge) and §1.4 (the partner nav is now Home · Jobs · **Alerts** · Earnings · Profile, `/partner/notifications`); 03 §5 (the two routes); 06 §13 (the centre shows the text in the page's language).
+> - **Pages:** `/app/notifications` and `/partner/notifications` share `components/notifications/notification-centre.tsx`: the newest 50, grouped by India day (Today · Yesterday · "Thu, 4 Dec", `lib/notifications/centre.ts`), title + text + time, unread ones tinted with a dot. A tap opens the page from 06 §13 and marks it read without waiting (`keepalive`); **Mark all read** marks every unread one and reloads the list. Empty state with a bell. Strings `alerts.*` en/hi (the old placeholder keys `app.alertsTitle` / `alertsEmpty` are gone).
+> - **Badge:** `BottomNav` items take `badge` (the read-out text); the tab shows 1–9 / "9+" and is named e.g. "Alerts, 3 unread". `useUnreadCount` asks `GET /api/notifications/unread` on open, every 60 s while visible and at once on return, pauses while hidden, stops on 401. Marking read (`POST /api/notifications/read`, `{ ids }` or `{}` for all) answers the new count and announces it (a window event), so the badge changes at once. Both routes: own rows only, 30 a minute, `private, no-store`.
+> - **Tests:** unit — `centre`, `client`, `use-unread-count` (fake timers), `notification-row`, `mark-all-read`, `bottom-nav`; the new code is in the 100% coverage gate. E2E `notifications.spec.ts`: a customer's empty state → "Booking confirmed" plus yesterday's copy → badge 2 → Today / Yesterday groups → a tap opens the booking, badge 1 → Mark all read → badge gone, nothing unread in MySQL; a partner's Alerts tab, empty state, a "set offline" notice opening Home.
+> - **Totals:** lint, typecheck, i18n (1410 keys), unit 481 (coverage 100%), `test:db` 32 files / 297, both builds; e2e on CI's browser: notifications (×2 runs), in-house technician, first-time, partner app / home, push, customer home — all passed.
+> - Also recorded in 05 §4: the Ola Maps key test (2026-12-06) — the domain-restricted key works from a whitelisted origin, server calls need OAuth or an unrestricted key (P4-T02).
 
 **Depends on:** P6-T03 · **Refs:** FR-A-08
 

@@ -223,7 +223,7 @@ Each code has a key in `messages/{hi,en}.json` under `errors.*`.
 
 The service that writes a booking event also inserts one `notifications` row per recipient, in the same transaction (`notifyBookingEvent` / `queueNotifications`, `lib/services/notify.ts`; rules in `lib/notifications/rules.ts`). The push goes after commit (05 §5). The row is also the in-app notification (P6-T04).
 
-Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from the row's `params` in the recipient's `preferred_locale` when it is sent (and when it is shown). Nobody gets a push about something they did themselves; "Booking confirmed" is the one exception (it is the booking's first entry in the notification centre).
+Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from the row's `params` in the recipient's `preferred_locale` when it is sent, and in the page's language when it is shown in the notification centre (P6-T04, 08 §1.3). Nobody gets a push about something they did themselves; "Booking confirmed" is the one exception (it is the booking's first entry in the notification centre).
 
 | Event (who did it) | Customer | Technician | Admins |
 |---|---|---|---|
