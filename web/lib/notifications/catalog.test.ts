@@ -63,6 +63,19 @@ describe("notification texts", () => {
     expect(noticeText("journey_started", {}, "en", en).body).toBe("Your technician is on the way. Follow them in the app.");
   });
 
+  it("reminders (P6-T05): {slot} is the slot's label, in the reader's language, with or without a date", () => {
+    expect(noticeText("visit_reminder", FULL, "en", en)).toEqual({
+      title: `Technician visit today, ${en.slots["12_15"]}`,
+      body: `Ravi Kumar will come between ${en.slots["12_15"]} for your AC Repair booking. Booking ID GC2612-00042.`,
+    });
+    expect(noticeText("job_reminder", { service_hi: "एसी रिपेयर", area: "Ward 12", slot: "09_12", code: "GC1" }, "hi", hi).body).toBe(
+      `एसी रिपेयर · Ward 12 · ${hi.slots["09_12"]}। निकलते समय ऐप में “सफ़र शुरू करें” दबाएँ। बुकिंग ID GC1।`,
+    );
+    expect(noticeText("job_not_started", FULL, "en", en).body).toBe(
+      `GC2612-00042 · AC Repair · ${en.slots["12_15"]}: 14 min into the slot and Ravi Kumar hasn't started the journey. Call the technician.`,
+    );
+  });
+
   it("keys and known types", () => {
     expect(titleKey("offer_sent")).toBe("notifications.offer_sent.title");
     expect(bodyKey("offer_sent")).toBe("notifications.offer_sent.body");
@@ -84,12 +97,13 @@ describe("push settings per type", () => {
     expect(noticeTtlSeconds("offer_sent", { seconds: "90" })).toBe(OFFER_FALLBACK_TTL_S);
     expect(noticeTtlSeconds("technician_arrived", {})).toBe(SHORT_TTL_S);
     expect(noticeTtlSeconds("set_offline", {})).toBe(SHORT_TTL_S);
+    for (const type of ["visit_reminder", "job_reminder", "job_not_started"] as const) expect(noticeTtlSeconds(type, {})).toBe(SHORT_TTL_S);
     expect(noticeTtlSeconds("booking_assigned", {})).toBe(LONG_TTL_S);
   });
 
   it("urgency", () => {
-    expect(["offer_sent", "journey_started", "technician_arrived", "booking_needs_staff", "otp_locked"].map((t) => noticeUrgency(t as never))).toEqual(Array(5).fill("high"));
-    expect(noticeUrgency("job_completed")).toBe("normal");
+    expect(["offer_sent", "journey_started", "technician_arrived", "booking_needs_staff", "otp_locked", "job_not_started"].map((t) => noticeUrgency(t as never))).toEqual(Array(6).fill("high"));
+    expect(["job_completed", "visit_reminder", "job_reminder"].map((t) => noticeUrgency(t as never))).toEqual(Array(3).fill("normal"));
   });
 
   it("the page a tap opens", () => {
@@ -102,6 +116,9 @@ describe("push settings per type", () => {
     expect(noticePath("job_removed", BOOKING, "en")).toBe("/en/partner/jobs");
     expect(noticePath("offer_sent", BOOKING, "en")).toBe("/en/partner");
     expect(noticePath("set_offline", null, "hi")).toBe("/hi/partner");
+    expect(noticePath("visit_reminder", BOOKING, "en")).toBe(`/en/app/bookings/${BOOKING}`);
+    expect(noticePath("job_reminder", BOOKING, "hi")).toBe(`/hi/partner/jobs/${BOOKING}`);
+    expect(noticePath("job_not_started", BOOKING, "en")).toBe(`/en/admin/bookings/${BOOKING}`);
   });
 
   it("topic and tag: the booking, else the type", () => {

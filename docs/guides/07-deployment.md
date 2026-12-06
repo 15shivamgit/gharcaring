@@ -30,7 +30,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 
 ### Cron jobs (hPanel → Advanced → Cron Jobs)
 - Each job calls `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`.
-- Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `dispatch` (every minute or the minimum allowed, P4-T07), `unassigned-alert` (every 5 min, P4-T10), `dispatch-future` (daily at 02:30 UTC = 8:00 IST, P4-T10), `purge-location-data` (daily, P5-T01; more retention purges join it later), `send-pending-push` (every 5 min, P6-T03), `db-backup` (weekly), others as tasks add them. The full list with intervals is in 03-data-model §7.
+- Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `dispatch` (every minute or the minimum allowed, P4-T07), `unassigned-alert` (every 5 min, P4-T10), `dispatch-future` (daily at 02:30 UTC = 8:00 IST, P4-T10), `purge-location-data` (daily, P5-T01; more retention purges join it later), `send-pending-push` (every 5 min, P6-T03), `booking-reminders` (every 5 min, P6-T05), `db-backup` (weekly), others as tasks add them. The full list with intervals is in 03-data-model §7.
 - Each run must finish well within **120 s**; jobs work in small batches. Minimum interval is **(P0-T13)**.
 
 ### DNS & domain
@@ -77,6 +77,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 | Plan limits (CPU, RAM, processes, entry processes, 503s) | hPanel resource usage | Weekly review; act at 80% (ADR-030 Supabase triggers) |
 | DB size (3 GB limit), slow queries | hPanel / `information_schema` query in an admin report | Monthly review; alert at 2.4 GB |
 | Unassigned bookings > 10 min | In-app admin alert + push to ops (from the `unassigned-alert` cron) | Ops phone |
+| Technician not on the way 30 min into the slot | Push to admins + dashboard activity (from the `booking-reminders` cron) | Ops phone |
 | Uptime | Free uptime monitor (e.g. Better Stack / UptimeRobot) on `/api/health` | Ops phone |
 
 ## 7. Backups & data safety

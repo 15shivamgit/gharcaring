@@ -181,7 +181,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
     - `sent` if at least one phone accepted it; 404/410 deletes that subscription. No subscription left → `skipped`; every phone failed → `failed`. No VAPID keys → `skipped`.
   - **Per type** (`lib/notifications/catalog.ts`):
     - Urgency `high` for offers, on the way, arrived and the admin alerts.
-    - TTL: the offer's own seconds for offers; 1 h for on the way, arrived, the admin alerts and set offline; 12 h for the rest. A retry sends only the time left.
+    - TTL: the offer's own seconds for offers; 1 h for on the way, arrived, the admin alerts, set offline and the slot reminders (P6-T05); 12 h for the rest. A retry sends only the time left.
     - `Topic` = the booking, so a phone that was offline gets only the latest message about it.
     - The notification `tag` = the booking too: a newer one replaces the older on screen and still alerts (`renotify`).
   - **Retry:** Hostinger cron `/api/cron/send-pending-push`, every 5 min (03 §7).

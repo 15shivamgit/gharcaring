@@ -94,6 +94,13 @@ test("the dashboard says why a booking waits and links to it; the alert jobs nee
     expect(future.status()).toBe(200);
     expect(await future.json()).toEqual({ restarted: expect.any(Number) });
 
+    // The booking-reminders job (P6-T05; its timing is tested in tests/db/320-reminders).
+    expect((await request.get("/api/cron/booking-reminders")).status()).toBe(401);
+    const reminders = await request.get("/api/cron/booking-reminders", { headers: { "x-cron-secret": CRON_SECRET } });
+    expect(reminders.status()).toBe(200);
+    expect(reminders.headers()["cache-control"]).toContain("no-store");
+    expect(await reminders.json()).toEqual({ reminded: expect.any(Number), alerted: expect.any(Number) });
+
     await loginWithTestOtp(page, DEMO_ADMIN);
     await expect(page).toHaveURL(/\/en\/admin$/);
     const item = page.getByTestId("stale-booking").filter({ hasText: code });

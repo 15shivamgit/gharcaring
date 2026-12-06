@@ -530,6 +530,8 @@
         "dispatch_exhausted": "Auto-assign gave up — assign manually",
         "unassigned_alert": "Waiting for staff — alert raised",
         "dispatch_restarted": "Dispatch restarted (daily retry)",
+        "slot_reminder": "Reminders sent to customer and technician",
+        "not_started_alert": "Not on the way 30 min into the slot — alert raised",
         "note": "Note",
         "status": "Status: {status}",
         "other": "Updated"
@@ -1682,6 +1684,10 @@
       "title": "Booking cancelled",
       "body": "Your {service} booking for {when} was cancelled by GharCare. Booking ID {code}."
     },
+    "visit_reminder": {
+      "title": "Technician visit today, {slot}",
+      "body": "{name} will come between {slot} for your {service} booking. Booking ID {code}."
+    },
     "offer_sent": {
       "title": "New job nearby",
       "body": "{service} · {distance} away · {when}. Answer within {seconds} seconds."
@@ -1714,6 +1720,10 @@
       "title": "You were set offline",
       "body": "Your app stopped sending its location. Open the app to go online again."
     },
+    "job_reminder": {
+      "title": "Job today, {slot}",
+      "body": "{service} · {area} · {slot}. Tap “Start journey” in the app when you leave. Booking ID {code}."
+    },
     "booking_needs_staff": {
       "title": "Booking needs staff",
       "body": "{code} · {service} · {when}: no technician for {minutes} min."
@@ -1721,6 +1731,10 @@
     "otp_locked": {
       "title": "Start code locked",
       "body": "{code}: the technician entered a wrong start code {attempts} times. Call the customer and the technician."
+    },
+    "job_not_started": {
+      "title": "Technician hasn't started",
+      "body": "{code} · {service} · {slot}: {minutes} min into the slot and {name} hasn't started the journey. Call the technician."
     }
   }
 }

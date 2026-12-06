@@ -242,6 +242,8 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `completed` (the technician records the payment) | `job_completed` "Job done" | — | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
 | `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
+| `slot_reminder` (cron `booking-reminders`, 03 §7: an hour before an `assigned` booking's slot) | `visit_reminder` "Technician visit today, {slot}" | the assigned one: `job_reminder` "Job today, {slot}" | — |
+| `not_started_alert` (same cron: 30 min into the slot, the journey not started) | — | — | every admin: `job_not_started` "Technician hasn't started" |
 | `unassigned_alert` (cron, 03 §7) | — | — | every admin: `booking_needs_staff` |
 | `otp_failed` that locks the code (5th wrong try) | — | — | every admin: `otp_locked` |
 | set offline by `stale-online-mechanics` (no booking event) | — | `set_offline` "You were set offline — open the app to go online again" | — |

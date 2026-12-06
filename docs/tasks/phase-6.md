@@ -173,14 +173,36 @@
 
 ---
 
-### [ ] P6-T05 · Reminders · `S`
+### [x] P6-T05 · Reminders · `S`
 **Steps:**
 - Hostinger cron → `/api/cron/booking-reminders` (every 5 min or the minimum interval): 60 min before slot start → customer ("Technician will come between 12–3") and mechanic ("Job at 12–3 in Ward 12"); 30 min after slot start with no journey started → admin alert.
 
 **Done when:**
-- [ ] Reminders fire once (idempotent via an event marker)
+- [x] Reminders fire once (idempotent via an event marker)
 
 **Depends on:** P6-T03 · **Refs:** 03-data-model §7
+
+> **Built (2026-12-06):**
+> - **Specs:**
+>   - 03 §7: the `booking_reminders` row, now every 5 min with the rules. 03 §4: the service row. 03 §3: two new staff-only events.
+>   - 06 §13: two rows. 05 §5: the reminders' TTL.
+>   - 09 §4: late start is a push plus an activity entry for now; Recent activity skips the reminder marker.
+>   - Guide 07: the cron list and the monitoring table. Guide 06: the device check and the coverage entries (the top loader's entry from P6-T12 was missing too).
+> - **When** (`lib/bookings/reminders.ts`, pure): `reminderSlot(now)` is the slot of today (India time) starting within the hour; `notStartedSlot(now)` is the slot 30 min or more in that hasn't ended. Slots start at least 2 h apart, so at most one of each is due.
+> - **Cron** `/api/cron/booking-reminders` → `sendBookingReminders` (`lib/services/reminders.ts`), for `assigned` bookings in the due slot:
+>   - **Reminder:** a `slot_reminder` event; the customer gets `visit_reminder` ("Technician visit today, 12 – 3 PM"), the technician gets `job_reminder` ("Job today, 12 – 3 PM", with service, area and code). Skipped for a booking assigned within that hour, because its assignment message has just said the same.
+>   - **Not started:** a `not_started_alert` event (`minutesLate`); every admin gets `job_not_started` (urgent).
+>   - **Once:** the marker is per booking, day and slot (payload `date`, `slot`), checked in the list query and again under the booking's row lock. Two runs at once send one, and a rescheduled booking is due again for its new slot.
+>   - Up to 200 of each per run. Answers `{ reminded, alerted }`.
+> - **Text:** `{slot}` in notification text is now the slot's label in the reader's language. Strings `notifications.visit_reminder` / `job_reminder` / `job_not_started` and the admin timeline labels, in en and hi (1418 keys).
+> - **Who sees the events:** both are in `INTERNAL_EVENTS` (staff only). The dashboard's Recent activity leaves out `slot_reminder` (one per booking a day) but shows the alert.
+> - **Tests:**
+>   - Unit: `reminders.test.ts` (the windows, added to the 100% coverage gate), plus rules and catalog cases.
+>   - `tests/db/320-reminders.test.ts` (6): one marker and two notifications, unchanged by later runs; not for other slots or days, before the hour, a started journey, no technician, assigned within the hour, or after the slot started; a reschedule; three runs at once; the alert with its minutes, once, not after the slot; hidden from the customer; the dashboard.
+>   - E2E: `admin-settings.spec.ts` checks the route needs the secret and answers `no-store` JSON.
+> - **Totals:** lint, typecheck, i18n; unit 529 (coverage 100%); `test:db` 33 files / 303; both builds. E2E on CI's browser: admin settings / dashboard / bookings, notifications, M2 job loop, booking status — 20 passed (10 are the usual "run once" skips).
+> - **Owner:** add the Hostinger cron `booking-reminders`, every 5 min, with the same `x-cron-secret` header (guide 07). Then do the guide 06 §5 reminder check.
+> - **Later:** a "Not started" row in the dashboard's Needs attention list, together with OTP locked (09 §4).
 
 ---
 

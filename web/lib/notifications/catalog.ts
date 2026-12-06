@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   "estimate_ready",
   "job_completed",
   "booking_cancelled",
+  "visit_reminder",
   // technician
   "offer_sent",
   "job_assigned",
@@ -30,9 +31,11 @@ export const NOTIFICATION_TYPES = [
   "estimate_rejected",
   "job_cancelled",
   "set_offline",
+  "job_reminder",
   // admins
   "booking_needs_staff",
   "otp_locked",
+  "job_not_started",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -54,6 +57,7 @@ const SPECS: Record<NotificationType, Spec> = {
   estimate_ready: { audience: "customer", ttl: "long" },
   job_completed: { audience: "customer", ttl: "long" },
   booking_cancelled: { audience: "customer", ttl: "long" },
+  visit_reminder: { audience: "customer", ttl: "short" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
   job_assigned: { audience: "mechanic", ttl: "long" },
   job_removed: { audience: "mechanic", ttl: "long", page: "jobs" }, // no longer theirs to open
@@ -62,8 +66,10 @@ const SPECS: Record<NotificationType, Spec> = {
   estimate_rejected: { audience: "mechanic", ttl: "long" },
   job_cancelled: { audience: "mechanic", ttl: "long" },
   set_offline: { audience: "mechanic", ttl: "short", page: "home" },
+  job_reminder: { audience: "mechanic", ttl: "short" },
   booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
   otp_locked: { audience: "admin", urgent: true, ttl: "short" },
+  job_not_started: { audience: "admin", urgent: true, ttl: "short" },
 };
 
 export const SHORT_TTL_S = 60 * 60;
@@ -111,8 +117,8 @@ export type NoticeText = { title: string; body: string };
 
 /**
  * The text in `locale`. `{x}` takes `x_<locale>` when the params have names in both languages
- * (the service), else `x`. `{when}` (date + slot) and `{amount}` (paise) are formatted here, and a
- * technician without a name on file is "your technician".
+ * (the service), else `x`. `{slot}` (its label), `{when}` (date + slot) and `{amount}` (paise) are
+ * formatted here, and a technician without a name on file is "your technician".
  */
 export function noticeText(
   type: NotificationType,
@@ -126,9 +132,10 @@ export function noticeText(
     if (!local) values[key] = value;
     else if (local[2] === locale || !(`${local[1]}_${locale}` in params)) values[local[1]!] = value;
   }
-  if (typeof params.date === "string" && typeof params.slot === "string") {
+  if (typeof params.slot === "string") {
     const slot = m.slots[params.slot as TimeSlot] ?? params.slot;
-    values.when = `${formatDayIST(params.date, locale)}, ${slot}`;
+    values.slot = slot;
+    if (typeof params.date === "string") values.when = `${formatDayIST(params.date, locale)}, ${slot}`;
   }
   if (typeof params.amountPaise === "number") values.amount = formatINR(params.amountPaise, locale);
   const t = m.notifications[type];

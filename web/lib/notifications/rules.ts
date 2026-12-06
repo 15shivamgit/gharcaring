@@ -51,6 +51,10 @@ export function noticesFor(event: string, facts: EventFacts): Notice[] {
       return [customer("job_completed")];
     case "cancelled":
       return [...(facts.actor === "customer" ? [] : [customer("booking_cancelled")]), ...(facts.hasMechanic ? [mechanic("job_cancelled")] : [])];
+    case "slot_reminder":
+      return facts.hasMechanic ? [customer("visit_reminder"), mechanic("job_reminder")] : [];
+    case "not_started_alert":
+      return [{ to: "admins", type: "job_not_started" }];
     case "unassigned_alert":
       return [{ to: "admins", type: "booking_needs_staff" }];
     case "otp_failed":

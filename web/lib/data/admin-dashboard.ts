@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq, ne } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingEvents, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
@@ -17,7 +17,8 @@ import { getSetting } from "./settings";
  *   Attention   — bookings that need staff (lib/bookings/attention.ts: pending for more than
  *                 10 minutes, or dispatch gave up): the total, and the 20 oldest with the reason
  *                 (P4-T10); and partner applications waiting for review (P3-T05).
- *   Activity    — the latest booking events across all bookings (internal ones included).
+ *   Activity    — the latest booking events across all bookings (internal ones included), but
+ *                 not the reminder marker: one per booking a day (P6-T05).
  */
 
 export { STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
@@ -72,6 +73,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
       })
       .from(bookingEvents)
       .innerJoin(bookings, eq(bookings.id, bookingEvents.bookingId))
+      .where(ne(bookingEvents.event, "slot_reminder"))
       .orderBy(desc(bookingEvents.id))
       .limit(LIST_LIMIT),
     db.select({ n: count() }).from(mechanics).where(eq(mechanics.status, "pending_review")),

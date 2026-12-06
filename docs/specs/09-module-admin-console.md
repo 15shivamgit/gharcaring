@@ -141,10 +141,10 @@ Menus that a role can't access are not rendered. Badges refresh with a 30 s poll
 
 ### Dashboard v1 (P2-T09): what the numbers mean
 - **KPI tiles** count bookings **scheduled for today** (IST): total, pending, in progress (`assigned` … `in_repair`), completed, cancelled. Revenue shows "—" until payments (Phase 7). Trend vs last week, city filter and the other widgets come later.
-- **Needs attention** shows pending bookings of any date that were created more than 10 min ago: the total count plus the 20 oldest. Other alert types (OTP locked, late start, applications, complaints) come with their features.
-- **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included.
+- **Needs attention** shows pending bookings of any date that were created more than 10 min ago: the total count plus the 20 oldest. Other alert types (OTP locked, late start, applications, complaints) come with their features. Late start (P6-T05) is for now a push to admins plus its "Not started" entry in Recent activity.
+- **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included, except the reminder marker `slot_reminder` (one per booking a day; it shows in the booking's timeline).
 - Data: `lib/data/admin-dashboard.ts` `getAdminDashboard(actor, { now })`, staff only.
-- **Alerts on this device** (P6-T03): the profile's Notifications switch, at the bottom of the dashboard (the same `PushSettings`, saved as the main `customer` app). While it is on, every admin gets a push when a booking needs staff (`unassigned_alert`) or a start code gets locked (06 §13). A tap opens the booking; the test notification opens the dashboard.
+- **Alerts on this device** (P6-T03): the profile's Notifications switch, at the bottom of the dashboard (the same `PushSettings`, saved as the main `customer` app). While it is on, every admin gets a push when a booking needs staff (`unassigned_alert`), a start code gets locked, or a technician hasn't started 30 min into the slot (`not_started_alert`, P6-T05) (06 §13). A tap opens the booking; the test notification opens the dashboard.
 
 ### Mobile (ops on the phone)
 Stacked: KPI tiles in a horizontal scroll → "Needs attention" list → quick actions (New booking, Dispatch queue, Onboard partner) → activity feed. Bottom bar: Dashboard · Bookings · Dispatch · More.
