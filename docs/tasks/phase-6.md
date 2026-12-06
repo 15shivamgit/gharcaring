@@ -206,14 +206,52 @@
 
 ---
 
-### [ ] P6-T06 · Reviews data & service · `S`
+### [x] P6-T06 · Reviews data & service · `S`
 **Steps:**
 - Migration `reviews`; service `submitReview` (customer of a completed booking, once, within 30 days) that updates `mechanics.rating_avg/count` in the same transaction; admin `is_hidden` moderation (recomputes the aggregate). `test:db`.
 
 **Done when:**
-- [ ] Rating aggregates update correctly; duplicates are rejected
+- [x] Rating aggregates update correctly; duplicates are rejected
 
 **Depends on:** P3-T07 · **Refs:** 03-data-model reviews
+
+> **Built (2026-12-06):**
+> - **Specs:**
+>   - 06 §14 (new): who may review and when, the tags per rating, the errors, how the rating is computed, moderation.
+>   - 03: the `reviews` table written out, its access row, the two service rows, `reviewed` in the internal events.
+>   - 06 §10: two error codes.
+>   - **Decided (P6-T07 asked):** hidden reviews are left out of `rating_avg` / `rating_count`, and only staff and the author see them.
+> - **Migration** `0019_reviews` (`lib/db/schema/reviews.ts`):
+>   - Primary key = the booking, so one review per booking.
+>   - FKs RESTRICT to bookings, profiles and mechanics.
+>   - `CHECK (rating BETWEEN 1 AND 5)`, written without the table name so MariaDB takes it too.
+>   - `comment` varchar(500); index `(mechanic_id, created_at)`.
+> - **Rules** `lib/reviews/rules.ts` (pure):
+>   - 30-day window from `completed_at`.
+>   - Tags: 4–5★ `punctual · polite · skilled · clean_work · fair_price`; 1–3★ `late · rude · poor_work · messy · overpriced`.
+>   - `reviewBlock` says why a booking can't be reviewed (for the P6-T07 card).
+>   - `roundedMean`: total stars ÷ reviews to one decimal, half up, in whole numbers, so it is exact (3.75 → 3.8, 1.05 → 1.1).
+> - **Input** `lib/validation/review.ts`:
+>   - Whole stars 1–5.
+>   - Up to 5 tags, no repeats, only the rating's set.
+>   - Comment trimmed, ≤ 500, empty → none.
+>   - Hide reason ≤ 200.
+> - **Services** `lib/services/reviews.ts`:
+>   - `submitReview`: the booking's customer only (else `NOT_FOUND`; other roles `FORBIDDEN`); `completed` (else `NOT_ALLOWED`); not reviewed (`ALREADY_REVIEWED`); within 30 days (`REVIEW_WINDOW_CLOSED`). Locks booking → technician. Writes the review, the recomputed rating and the staff-only event `reviewed`.
+>   - `setReviewHidden`: staff only. Locks booking → review → technician. Hides or shows the review, recomputes the rating, writes audit `review.hide` / `review.unhide` with the reason. No change → nothing written.
+>   - The rating is always recomputed from SUM/COUNT of the visible rows, never incremented.
+> - **Errors and labels:** `ALREADY_REVIEWED` and `REVIEW_WINDOW_CLOSED` with en/hi messages; admin timeline label "Customer rated the technician" (1421 keys). `deleteTestUsers` also deletes reviews.
+> - **Tests:**
+>   - Unit: `lib/reviews/rules.test.ts` and `lib/validation/review.test.ts`, both added to the 100% coverage gate.
+>   - `tests/db/330-reviews.test.ts` (6):
+>     - Four reviews give 4.0 → 4.5 → 4.3 → 3.8.
+>     - Duplicates are refused, one after another and two at once (one wins, the other gets `ALREADY_REVIEWED`).
+>     - Who, status, the 30-day edge and bad input; nothing is written on refusal.
+>     - The database refuses 6★ by itself.
+>     - Hide / again / show / hide all, with the averages and one audit row per change.
+>     - Staff only, and not found.
+> - **Totals:** lint, typecheck, i18n; unit 544 (coverage 100%); `test:db` 34 files / 309; both builds. E2E on CI's browser (no screen yet): smoke, M2 job loop, admin dashboard / bookings — 27 passed (5 are the usual "run once" skips).
+> - **Owner:** run `pnpm db:migrate` on staging/prod (adds `0019`).
 
 ---
 

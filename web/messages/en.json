@@ -532,6 +532,7 @@
         "dispatch_restarted": "Dispatch restarted (daily retry)",
         "slot_reminder": "Reminders sent to customer and technician",
         "not_started_alert": "Not on the way 30 min into the slot — alert raised",
+        "reviewed": "Customer rated the technician",
         "note": "Note",
         "status": "Status: {status}",
         "other": "Updated"
@@ -1397,7 +1398,9 @@
     "NOT_A_MECHANIC": "This number belongs to a customer or staff account. Use the technician's own number.",
     "ALREADY_TECHNICIAN": "This number already has a technician account. Find them in the partners list.",
     "OFFER_NO_LONGER_AVAILABLE": "This job is no longer available — it went to someone else or the time ran out.",
-    "SETTINGS_CHANGED": "Someone changed these settings meanwhile. Reload to see the latest values."
+    "SETTINGS_CHANGED": "Someone changed these settings meanwhile. Reload to see the latest values.",
+    "ALREADY_REVIEWED": "You have already rated this visit.",
+    "REVIEW_WINDOW_CLOSED": "Ratings can be given up to 30 days after the visit. This one is older."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

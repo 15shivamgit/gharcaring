@@ -20,6 +20,7 @@ import {
   payments,
   profiles,
   pushSubscriptions,
+  reviews,
   user,
   verification,
 } from "@/lib/db/schema";
@@ -81,6 +82,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .delete(bookingOffers)
     .where(bookingIds.length ? or(inArray(bookingOffers.bookingId, bookingIds), inArray(bookingOffers.mechanicId, ids)) : inArray(bookingOffers.mechanicId, ids));
   if (bookingIds.length) {
+    await db.delete(reviews).where(inArray(reviews.bookingId, bookingIds));
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));
     await db.delete(bookingLiveLocation).where(inArray(bookingLiveLocation.bookingId, bookingIds));
     await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));

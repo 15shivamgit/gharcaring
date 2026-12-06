@@ -302,7 +302,7 @@ At most one `offered` row per booking: **unique index on `open_booking_id`** (NU
 | payload | json | |
 | created_at | datetime(3) | |
 
-Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `offer_withdrawn`, `dispatch_no_candidates`, `otp_failed`, `flagged`, `dispatch_exhausted`, `unassigned_alert`, `dispatch_restarted`, `slot_reminder`, `not_started_alert`.
+Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `offer_withdrawn`, `dispatch_no_candidates`, `otp_failed`, `flagged`, `dispatch_exhausted`, `unassigned_alert`, `dispatch_restarted`, `slot_reminder`, `not_started_alert`, `reviewed`.
 
 ### `booking_photos`
 `id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
@@ -339,8 +339,21 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `captured` row for the cash or UPI-direct money the mechanic collected.
 
 ### `reviews`
-`booking_id char(36) PK`, `customer_id`, `mechanic_id`, `rating tinyint unsigned CHECK (rating BETWEEN 1 AND 5)`, `tags json`, `comment text`, `is_hidden boolean` (admin moderation).
-`submitReview` (and hide/unhide moderation) recompute `mechanics.rating_avg/rating_count` in the same transaction — this replaces the trigger. (CHECK is enforced on MySQL 8.0.16+ and MariaDB.)
+One per booking: the customer's rating of the technician (P6-T06, rules in 06 §14).
+
+| Column | Type | Notes |
+|---|---|---|
+| booking_id | char(36) PK → bookings | One review per booking |
+| customer_id | char(36) → profiles | The booking's customer, who wrote it |
+| mechanic_id | char(36) → mechanics | The booking's technician, who is rated |
+| rating | tinyint unsigned | `CHECK (rating BETWEEN 1 AND 5)` (enforced on MySQL 8.0.16+ and MariaDB) |
+| tags | json | Array of tag keys from 06 §14; `[]` when none |
+| comment | varchar(500) null | Trimmed; null when empty |
+| is_hidden | boolean default false | Staff moderation: hidden reviews don't count and only staff and their author see them |
+| created_at / updated_at | datetime(3) | |
+
+Index `(mechanic_id, created_at)` (the technician's list and the rating recompute). FKs RESTRICT.
+`submitReview` and `setReviewHidden` recompute `mechanics.rating_avg/rating_count` from the visible rows in the same transaction — this replaces the trigger.
 
 ### `mechanic_ledger` (Phase 7)
 `id`, `mechanic_id`, `booking_id null`, `entry_type ledger_entry` (`job_earning` | `commission` | `payout` | `adjustment`), `amount_paise int` (+/−), `note`, `created_at`. Balance = sum.
@@ -438,6 +451,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `booking_offers` | Mechanic: own offers. The partner app reads only the live one (`getOpenOfferForMechanic`, P4-T08): service, area and city (not the exact address), distance, date + slot, inspection fee and time left. Never the customer's name, phone or exact address before accepting. Staff (`booking.view`) | Service functions only |
 | `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |
 | `booking_photos` / `estimates` / `payments` | Booking parties + staff (`booking.view`; payments also `payment.view`) | Photos: booking's customer/mechanic. Estimates/payments: services only |
+| `reviews` | Its author (the booking's customer). The rated technician: their visible reviews (not hidden), without the customer's phone. Staff (`partner.view`): all. Nobody else in v1 (no public reviews) | `submitReview` (the booking's customer) and `setReviewHidden` (staff) only (06 §14) |
 | `notifications` / `push_subscriptions` | Own (`lib/data/notifications.ts`) | Own: mark read; subscribe / unsubscribe. New notifications: `notifyBookingEvent` / `queueNotifications` (`lib/services/notify.ts`) only, inside the transaction that writes the booking event (06 §13). The push sender and its cron update the `push_*` columns and delete gone subscriptions |
 | `analytics_events` | Staff (`reports.view`) | `/api/events` only |
 | `admin_audit_log` | Staff (`audit.view`) | Insert inside admin services only |
@@ -484,7 +498,8 @@ Common rules for every function:
 | `respondEstimate(estimateId, approve, reason?)` | customer | Owner; booking `estimate_sent`; estimate `pending` (a superseded one → `INVALID_TRANSITION`); reason ≤ 500 chars | booking → estimate | Approve: → in_repair, `approved_estimate_paise`, `total_due_paise` = fee + estimate + cancellation fee. Reject: → completed, `completed_at`, `total_due_paise` = fee (+ cancellation fee), mechanic `jobs_completed`+1. Estimate status + `responded_at`, event `estimate_approved` / `estimate_rejected` (+ reason) |
 | `completeJob(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `in_repair`; method `cash`/`upi_direct` (`VALIDATION`); amount = `total_due_paise` (`PAYMENT_MISMATCH`); `paidTo` `mechanic` (default) or `company` — `company` only with `upi_direct` and only while `company_upi_id` is set (`VALIDATION`). In-house technicians take no UPI to their own account: `upi_direct` + `mechanic` → `VALIDATION` (P3-T15) | booking → mechanic | in_repair → completed, `completed_at`, `payment_status` = paid, `payments` row (`captured`, `collected_by`, `paid_to`), `jobs_completed`+1, event `completed` |
 | `recordPayment(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `completed` (else `INVALID_TRANSITION`); `payment_status` unpaid (else `NOT_ALLOWED`); method, amount and `paidTo` as `completeJob` | booking | `payments` row, `payment_status` = paid, event `payment_recorded` (no status change) |
-| `submitReview(bookingId, rating, tags, comment)` | customer | Owner; booking `completed`; no review yet | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event |
+| `submitReview(bookingId, { rating, tags, comment })` — `lib/services/reviews.ts` (P6-T06) | customer | Owner (else `NOT_FOUND`); booking `completed` (else `NOT_ALLOWED`); within 30 days of `completed_at` (else `REVIEW_WINDOW_CLOSED`); no review yet (else `ALREADY_REVIEWED`); input per 06 §14 | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event `reviewed` (staff only, payload `rating`) |
+| `setReviewHidden(bookingId, hidden, reason?)` — same file (P6-T06) | admin | The review exists (else `NOT_FOUND`); no change → nothing written | booking → review → mechanic | `reviews.is_hidden`, recomputed `rating_avg`/`rating_count`, audit `review.hide` / `review.unhide` (payload `reason`, `rating`) |
 | `updateMechanicProfile(input)` — `lib/services/mechanics.ts` | mechanic | Own row; status `draft`/`rejected` (the application is frozen while `pending_review`; edits after approval come with the partner profile screen). Input is a strict allow-list: `fullName`, `experienceYears`, `bio`, `baseCity` (a live service area), `serviceRadiusKm` (3–20), `languages`, `idKind`, `upiId`, bank name / account number (→ last 4 only) / IFSC. `status`, ratings, `employment_type`, `store_id` are refused (`VALIDATION`). Changing `idKind` from one kind to another deletes the `id_front`/`id_back` documents, because they show the other ID (P3-T03); their files are removed after commit | mechanic | `mechanics` (+ `profiles.full_name`, `mechanic_documents`) |
 | `setMechanicSkills(categoryIds)` | mechanic | Status `draft`/`rejected`; 1–20 active categories | mechanic | Replaces `mechanic_skills` |
 | `uploadMechanicDocument(docType, bytes)` / `removeMechanicDocument(docType)` | mechanic | Status `draft`/`rejected`. WebP/JPEG (from the bytes) ≤ 400 KB (compressed in the browser). Remove: `certificate` only | mechanic | `files` (kind `mechanic_doc`, `mechanic-docs/{id}/{file id}.webp`) + `mechanic_documents` (status `pending`); the replaced file row is deleted and its file removed after commit |

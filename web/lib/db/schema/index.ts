@@ -11,3 +11,4 @@ export * from "./bookings";
 export * from "./analytics";
 export * from "./audit";
 export * from "./notifications";
+export * from "./reviews";

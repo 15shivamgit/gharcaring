@@ -176,7 +176,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -256,3 +256,28 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
   - technician → the job (`/{locale}/partner/jobs/{id}`); `offer_sent` and `set_offline` → the partner home; `job_removed` → My jobs (the job is no longer theirs);
   - admins → the booking (`/{locale}/admin/bookings/{id}`).
 - Admins are `profiles.role = 'admin'` and not deleted. They turn alerts on from the dashboard (09 §4).
+
+## 14. Reviews — P6-T06 (FR-C-19, FR-M-15)
+
+`submitReview` / `setReviewHidden` in `lib/services/reviews.ts`; the rules (window, tags) in `lib/reviews/rules.ts`, the input check in `lib/validation/review.ts`. Screens: P6-T07.
+
+- **Who and when:** the booking's customer, once, when the booking is `completed` (a rejected estimate counts: the visit happened; warranty re-visits too), within **30 days** of `completed_at`. A review can't be changed afterwards.
+- **Input:**
+  - `rating`: whole stars, 1–5.
+  - `tags` (optional, at most 5, no repeats), from the set for the rating:
+    - 4–5★: `punctual`, `polite`, `skilled`, `clean_work`, `fair_price`;
+    - 1–3★: `late`, `rude`, `poor_work`, `messy`, `overpriced`.
+  - `comment` (optional): up to 500 characters, trimmed; empty means none.
+- **Errors:** not the customer's booking → `NOT_FOUND`; not completed → `NOT_ALLOWED`; reviewed already → `ALREADY_REVIEWED`; more than 30 days after completion → `REVIEW_WINDOW_CLOSED`; bad input → `VALIDATION`.
+- **Writes**, in one transaction (locks: booking → mechanic):
+  - the review;
+  - the technician's rating, recomputed;
+  - the staff-only event `reviewed` (payload `rating`).
+- **The rating:**
+  - `rating_avg` = the mean of the technician's visible (not hidden) reviews, rounded to one decimal (half up); `rating_count` = how many there are; `0` / `0` with none.
+  - It is recomputed from the rows every time, never incremented, so it can't drift.
+  - Dispatch uses it (§4: 4.0 until 5 reviews); the customer sees it on the technician card (FR-C-12).
+- **Moderation** (`setReviewHidden`, staff):
+  - Hide or show a review, with an optional reason (up to 200 characters).
+  - A hidden review doesn't count in `rating_avg` / `rating_count` and is shown only to staff and to the customer who wrote it.
+  - Each change writes an audit row (`review.hide` / `review.unhide`); hiding a hidden review changes nothing.

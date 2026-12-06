@@ -46,6 +46,9 @@ export const errorCodes = [
   "OFFER_NO_LONGER_AVAILABLE",
   // Admin settings (P4-T10)
   "SETTINGS_CHANGED",
+  // Reviews (P6-T06, 06 §14)
+  "ALREADY_REVIEWED",
+  "REVIEW_WINDOW_CLOSED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
