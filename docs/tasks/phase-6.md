@@ -255,16 +255,46 @@
 
 ---
 
-### [ ] P6-T07 · Rating UI · `M`
+### [x] P6-T07 · Rating UI · `M`
 **Steps:**
 - `/app/bookings/[id]/review`: 5 stars (big touch targets), tags (Punctual, Polite, Skilled, Clean work, Fair price / negatives for ≤ 3★), comment.
 - Prompted after completion (push + a card on home).
 - The mechanic card shows rating + count. Partner "My reviews" screen. Admin can hide reviews.
 
 **Done when:**
-- [ ] The full review loop works; hidden reviews are excluded from averages (decide and document)
+- [x] The full review loop works; hidden reviews are excluded from averages (decide and document)
 
 **Depends on:** P6-T06 · **Refs:** FR-C-19, FR-M-15
+
+> **Built (2026-12-06):**
+> - **Specs:**
+>   - 08: the rate page written out, the booking detail's rating card, the home "How was your visit?" card, the partner profile's Ratings & reviews row and the new `/partner/profile/reviews`, the admin partner page's reviews with Hide / Show.
+>   - 06 §13: `job_completed` is now "Job done — how was it?" and its tap opens the rate page. 06 §14 lists the screens and the reads.
+>   - **Decided and documented (06 §14, from P6-T06):** a hidden review does not count in `rating_avg` / `rating_count`; only staff and its author see it. Hiding or showing recomputes the rating at once.
+> - **Reads** `lib/data/reviews.ts` (server-only):
+>   - The customer's own review (hidden or not).
+>   - The home card's visit: the latest booking completed in the last 7 days with no review.
+>   - The technician's visible reviews: average, count, how many of each star, the latest 50, never who wrote them.
+>   - Staff: a technician's latest 20, hidden ones included, the customer's phone masked.
+> - **Actions** `lib/actions/reviews.ts`: send a review (customer); hide / show (staff, then the page refreshes).
+> - **Customer:**
+>   - `/app/bookings/[id]/review`:
+>     - The stars are a radio group of 48 px targets, each labelled "4 of 5 stars · Good"; the word shows as you choose.
+>     - The tags follow the stars: what went well for 4–5★, what went wrong for 1–3★; switching between the two sets clears them.
+>     - Comment with a counter (500). "Choose 1 to 5 stars first" if none.
+>     - After sending it opens the booking with "Thank you for rating!". Rated already, too late or not completed shows why instead of the form.
+>   - Booking detail: "Rate your technician" once completed, then "Your rating" (with a note when staff hid it). The technician card shows the new average.
+>   - Home: "How was your visit?" with Rate now / Not now. Not now is remembered on the phone per booking.
+>   - The "Job done" push opens the rate page.
+> - **Technician:** Profile → "Ratings & reviews" (average and count) → My reviews: summary, bars 5★ → 1★, the latest reviews with service and date.
+> - **Staff:** the partner page lists the latest reviews: stars, tags, comment, customer, booking code. Each has Hide (a sheet, optional reason) or Show; a hidden one has a "Hidden" badge.
+> - **CI fix (P6-T06's `050-bookings`, red on 61acf5b):** "admin sees the booking but not the OTP" looked for the digits `4821` anywhere in the JSON; a random uuid can contain them. It now looks for the value `"4821"` and for no `otp` / `startOtp` field (and the technician's check does the same).
+> - **Tests:**
+>   - Unit: `components/reviews/*.test.tsx` (16): stars, the form (tag sets, one send, errors, offline), the home card (Not now kept, server render), Hide / Show. Added to the 100% coverage gate with the review rules. `catalog.test.ts`: the Job done tap.
+>   - `tests/db/330-reviews.test.ts` (+4 reads): own review, the home card's visit, the technician's list and stars without hidden ones, staff list with the masked phone.
+>   - E2E `reviews.spec.ts`: a completed booking → the home card → 2★ shows what went wrong, 4★ what went well → send → thanks, the rating on the booking and the technician card (4.0 · 1) → the technician's My reviews (no customer name) → staff hide (rating gone for the technician and the customer, "hidden" note) → show (back to 4.0), with the two audit rows.
+> - **Totals:** lint, typecheck, i18n (1481 keys); unit 560 (coverage 100%); `test:db` 34 files / 313; both builds. E2E on CI's browser: reviews, notifications, M2 job loop, admin partners, customer home, booking status, partner app, smoke, my bookings — 43 passed (11 are the usual "run once" skips).
+> - **Owner:** after deploying, check guide 06 §5 on a phone: the "Job done — how was it?" push opens the rate page; rate in Hindi and English.
 
 ---
 

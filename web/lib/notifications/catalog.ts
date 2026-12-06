@@ -45,8 +45,8 @@ type Spec = {
   urgent?: true;
   /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
   ttl: "offer" | "short" | "long";
-  /** A technician page other than the job itself. */
-  page?: "home" | "jobs";
+  /** A page other than the booking / job itself: the technician's home or job list, the customer's rate page. */
+  page?: "home" | "jobs" | "review";
 };
 
 const SPECS: Record<NotificationType, Spec> = {
@@ -55,7 +55,7 @@ const SPECS: Record<NotificationType, Spec> = {
   journey_started: { audience: "customer", urgent: true, ttl: "short" },
   technician_arrived: { audience: "customer", urgent: true, ttl: "short" },
   estimate_ready: { audience: "customer", ttl: "long" },
-  job_completed: { audience: "customer", ttl: "long" },
+  job_completed: { audience: "customer", ttl: "long", page: "review" }, // asks for a rating (P6-T07)
   booking_cancelled: { audience: "customer", ttl: "long" },
   visit_reminder: { audience: "customer", ttl: "short" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
@@ -98,7 +98,10 @@ export function noticeUrgency(type: NotificationType): "high" | "normal" {
 /** The page a tap opens (a path; the sender makes it absolute). */
 export function noticePath(type: NotificationType, bookingId: string | null, locale: Locale): string {
   const { audience, page } = SPECS[type];
-  if (audience === "customer") return bookingId ? `/${locale}/app/bookings/${bookingId}` : `/${locale}/app`;
+  if (audience === "customer") {
+    if (!bookingId) return `/${locale}/app`;
+    return page === "review" ? `/${locale}/app/bookings/${bookingId}/review` : `/${locale}/app/bookings/${bookingId}`;
+  }
   if (audience === "admin") return bookingId ? `/${locale}/admin/bookings/${bookingId}` : `/${locale}/admin`;
   if (page === "jobs") return `/${locale}/partner/jobs`;
   if (page === "home" || !bookingId) return `/${locale}/partner`;

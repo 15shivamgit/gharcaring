@@ -5,6 +5,8 @@ import type { Messages } from "@/lib/i18n/dictionaries";
 import { requireRole } from "@/lib/auth/guards";
 import { getDefaultAddress } from "@/lib/data/addresses";
 import { getActiveBookingForCustomer } from "@/lib/data/bookings";
+import { getRatePrompt } from "@/lib/data/reviews";
+import { fmt } from "@/lib/i18n/format";
 import { getCatalog } from "@/lib/catalog/cached";
 import { featuredServices } from "@/lib/catalog/model";
 import { ServiceGrid, ServiceGridSkeleton } from "@/components/marketing/service-grid";
@@ -12,11 +14,15 @@ import { FeaturedServices } from "@/components/customer/featured-services";
 import { ActiveBookingCard } from "@/components/customer/active-booking-card";
 import { HomeHeader, HomeHeaderSkeleton } from "@/components/customer/home-header";
 import { PushCard } from "@/components/push/push-card";
+import { RatePromptCard } from "@/components/reviews/rate-prompt-card";
 import { vapidPublicKey } from "@/lib/push/vapid";
 
 type Props = { t: Messages; locale: Locale };
 
-/** Customer home (P2-T04, FR-C-01/24): greeting, address chip, open booking, featured + all services. */
+/**
+ * Customer home (P2-T04, FR-C-01/24): greeting, address chip, open booking, "How was your visit?"
+ * for a recent unrated visit (P6-T07), featured + all services.
+ */
 export default async function CustomerHomePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
@@ -26,6 +32,9 @@ export default async function CustomerHomePage() {
       </Suspense>
       <Suspense fallback={null}>
         <ActiveBooking t={t} locale={locale} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <RatePrompt t={t} locale={locale} />
       </Suspense>
       <Suspense
         fallback={
@@ -58,6 +67,23 @@ async function ActiveBooking({ t, locale }: Props) {
       {/* After the first booking: updates even with the app closed (P6-T02). */}
       {publicKey ? <PushCard publicKey={publicKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
     </>
+  );
+}
+
+async function RatePrompt({ t, locale }: Props) {
+  const session = await requireRole("customer", locale);
+  const visit = await getRatePrompt(session.actor);
+  if (!visit) return null;
+  const service = locale === "hi" ? visit.category.nameHi : visit.category.nameEn;
+  return (
+    <RatePromptCard
+      bookingId={visit.bookingId}
+      title={t.reviews.cardTitle}
+      body={visit.mechanicName ? fmt(t.reviews.cardBody, { name: visit.mechanicName, service }) : fmt(t.reviews.cardBodyNoName, { service })}
+      rateHref={`/${locale}/app/bookings/${visit.bookingId}/review`}
+      rateLabel={t.reviews.rateNow}
+      notNowLabel={t.reviews.notNow}
+    />
   );
 }
 

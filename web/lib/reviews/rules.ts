@@ -8,6 +8,8 @@ import type { BookingStatus } from "@/lib/db/schema/enums";
 /** A completed booking can be reviewed for this long after `completed_at`. */
 export const REVIEW_WINDOW_DAYS = 30;
 export const REVIEW_WINDOW_MS = REVIEW_WINDOW_DAYS * 24 * 60 * 60_000;
+/** The home card asks about visits completed this recently (the rate page itself takes 30 days). */
+export const RATE_PROMPT_DAYS = 7;
 export const REVIEW_COMMENT_MAX = 500;
 export const REVIEW_MAX_TAGS = 5;
 export const HIDE_REASON_MAX = 200;

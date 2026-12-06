@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CheckCircle2, LifeBuoy, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, LifeBuoy, MapPin, Star } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { getBookingForCustomer } from "@/lib/data/bookings";
 import { getJourneyLocation } from "@/lib/data/tracking";
+import { getOwnReview } from "@/lib/data/reviews";
+import { reviewBlock } from "@/lib/reviews/rules";
 import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
@@ -31,6 +33,8 @@ import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
 import { HelpSheet } from "@/components/support/help-sheet";
+import { ReviewSummary } from "@/components/reviews/review-summary";
+import { buttonVariants } from "@/components/ui/button";
 import { helpSheetProps } from "@/lib/support/help-props";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -55,6 +59,7 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08). While the
  * technician is on the way or has arrived, the live tracking card (P5-T06) polls the live location
  * instead — its answer carries the status — so the page still makes one request every ~10 s.
+ * Once completed: Rate your technician, or the rating given (P6-T07, 06 §14).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
@@ -64,10 +69,12 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("late_cancel_fee_paise"),
     getSetting("slots_enabled"),
   ]);
-  const [help, live] = await Promise.all([
+  const [help, live, review] = await Promise.all([
     helpSheetProps(locale, booking.code),
     isLiveStatus(booking.status) ? getJourneyLocation(session.actor, booking.id) : null,
+    booking.status === "completed" ? getOwnReview(session.actor, booking.id) : null,
   ]);
+  const canRate = booking.status === "completed" && reviewBlock(booking, { reviewed: review !== null }) === null;
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
   const tb = t.bookings;
@@ -117,6 +124,35 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <StatusChip status={booking.status} label={t.status[booking.status]} />
         </span>
       </header>
+
+      {query.rated === "1" ? (
+        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          {t.reviews.thanks}
+        </p>
+      ) : null}
+      {review ? (
+        <section aria-labelledby="booking-rating" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="booking-rating">
+          <h2 id="booking-rating" className="text-sm font-semibold">
+            {t.reviews.yours}
+          </h2>
+          <ReviewSummary rating={review.rating} tags={review.tags} comment={review.comment} t={t.reviews} />
+          {review.isHidden ? <p className="text-xs text-ink-muted">{t.reviews.hiddenNote}</p> : null}
+        </section>
+      ) : canRate ? (
+        <section aria-labelledby="rate-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) bg-orange-50 p-4" data-testid="rate-card">
+          <Star aria-hidden="true" className="size-6 shrink-0 fill-orange-500 text-orange-500" />
+          <div className="min-w-0 flex-1">
+            <h2 id="rate-title" className="font-semibold">
+              {t.reviews.rateTechnician}
+            </h2>
+            <p className="text-sm text-ink-muted">{t.reviews.rateTechnicianBody}</p>
+          </div>
+          <Link href={`/${locale}/app/bookings/${booking.id}/review`} className={buttonVariants({ variant: "cta", size: "sm" })}>
+            {t.reviews.rateNow}
+          </Link>
+        </section>
+      ) : null}
 
       {/* On the way / arrived: ETA, staleness, the arrival banner (07 §4); remounted per status. The map joins with the maps layer. */}
       {live ? (

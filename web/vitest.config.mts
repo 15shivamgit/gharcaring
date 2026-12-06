@@ -22,8 +22,8 @@ export default defineConfig({
     // Web Push itself (encryption, VAPID, sending, the service worker's handlers, the subscribe
     // flow and its cards, P6-T02), the notification types and rules (P6-T03), and the notification
     // centre's grouping, unread badge polling, rows and "Mark all read" (P6-T04), the booking
-    // reminders' timing (P6-T05), the review rules, input and rating maths (P6-T06), and the top
-    // navigation loader (P6-T12).
+    // reminders' timing (P6-T05), the review rules, input and rating maths (P6-T06), the rating
+    // screens' components (P6-T07), and the top navigation loader (P6-T12).
     coverage: {
       provider: "v8",
       include: [
@@ -48,6 +48,7 @@ export default defineConfig({
         "lib/bookings/reminders.ts",
         "lib/reviews/*.ts",
         "lib/validation/review.ts",
+        "components/reviews/*.tsx",
         "lib/hooks/use-unread-count.ts",
         "components/notifications/notification-row.tsx",
         "components/notifications/mark-all-read.tsx",

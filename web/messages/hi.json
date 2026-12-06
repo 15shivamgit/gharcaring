@@ -475,7 +475,16 @@
       "laterEn": "You can change this later in Profile",
       "hintHi": "Hindi",
       "hintEn": "अंग्रेज़ी"
-    }
+    },
+    "reviewsTitle": "मेरे रिव्यू",
+    "reviewsLink": "रेटिंग और रिव्यू",
+    "reviewsSummary": "{count} रेटिंग से ★ {avg}",
+    "reviewsNone": "अभी कोई रेटिंग नहीं",
+    "reviewsEmpty": "हर काम के बाद ग्राहक आपको रेटिंग दे सकते हैं। उनकी रेटिंग यहाँ दिखेगी।",
+    "reviewsStars": "{n}★",
+    "reviewsStarsAria": "{n} स्टार: {count}",
+    "reviewsLatest": "नए रिव्यू",
+    "reviewsBack": "प्रोफ़ाइल"
   },
   "admin": {
     "title": "एडमिन",
@@ -861,8 +870,18 @@
       "ratingsTitle": "रेटिंग",
       "ratingsSummary": "{count} रेटिंग से ★ {avg}",
       "ratingsNone": "अभी कोई रेटिंग नहीं।",
+      "reviewsTitle": "रिव्यू",
+      "reviewsEmpty": "अभी कोई रिव्यू नहीं।",
+      "reviewHidden": "छिपा हुआ",
+      "reviewHide": "छिपाएँ",
+      "reviewShow": "दिखाएँ",
+      "reviewHideTitle": "यह रिव्यू छिपाएँ?",
+      "reviewHideBody": "यह रेटिंग में नहीं गिना जाएगा और सिर्फ़ स्टाफ़ और लिखने वाले ग्राहक को दिखेगा।",
+      "reviewHideReason": "कारण (ज़रूरी नहीं)",
+      "reviewHideConfirm": "रिव्यू छिपाएँ",
+      "reviewDoneHidden": "रिव्यू छिपा दिया — रेटिंग अपडेट हो गई।",
+      "reviewDoneShown": "रिव्यू फिर से दिख रहा है — रेटिंग अपडेट हो गई।",
       "jobsCompleted": "{n} काम पूरे",
-      "reviewsLater": "रिव्यू शुरू होने पर ग्राहकों के रिव्यू यहाँ दिखेंगे।",
       "auditTitle": "इतिहास",
       "auditEmpty": "स्टाफ़ ने अभी कुछ नहीं बदला।",
       "auditActions": {
@@ -1680,8 +1699,8 @@
       "body": "{name} ने {service} के रिपेयर का एस्टिमेट भेजा है। ऐप में मंज़ूर या नामंज़ूर करें।"
     },
     "job_completed": {
-      "title": "काम पूरा हुआ",
-      "body": "आपकी {service} बुकिंग पूरी हो गई। GharCare चुनने के लिए धन्यवाद!"
+      "title": "काम पूरा हुआ — कैसा रहा?",
+      "body": "आपकी {service} बुकिंग पूरी हो गई। {name} को रेटिंग देने के लिए टैप करें — बस कुछ सेकंड लगेंगे।"
     },
     "booking_cancelled": {
       "title": "बुकिंग रद्द हुई",
@@ -1739,5 +1758,52 @@
       "title": "टेक्नीशियन अभी निकले नहीं",
       "body": "{code} · {service} · {slot}: स्लॉट शुरू हुए {minutes} मिनट हो गए, पर {name} ने सफ़र शुरू नहीं किया। टेक्नीशियन को कॉल करें।"
     }
+  },
+  "reviews": {
+    "title": "टेक्नीशियन को रेटिंग दें",
+    "intro": "{service} के लिए {name} की विज़िट कैसी रही?",
+    "introNoName": "{service} की विज़िट कैसी रही?",
+    "starsLabel": "आपकी रेटिंग",
+    "starAria": "5 में से {n} स्टार · {word}",
+    "words": {
+      "1": "बहुत खराब",
+      "2": "खराब",
+      "3": "ठीक-ठाक",
+      "4": "अच्छा",
+      "5": "बहुत बढ़िया"
+    },
+    "tagsGood": "क्या अच्छा लगा?",
+    "tagsBad": "क्या गलत हुआ?",
+    "tagsHint": "जो सही लगें, चुनें (ज़रूरी नहीं)।",
+    "tags": {
+      "punctual": "समय पर आए",
+      "polite": "विनम्र",
+      "skilled": "काम में माहिर",
+      "clean_work": "साफ़-सुथरा काम",
+      "fair_price": "सही दाम",
+      "late": "देर से आए",
+      "rude": "बदतमीज़ी",
+      "poor_work": "काम खराब",
+      "messy": "गंदगी छोड़ी",
+      "overpriced": "बहुत महँगा"
+    },
+    "comment": "कुछ और बताना है? (ज़रूरी नहीं)",
+    "commentHint": "विज़िट के बारे में बताएँ",
+    "commentCount": "{n} / {max}",
+    "submit": "रेटिंग भेजें",
+    "pickStars": "पहले 1 से 5 स्टार चुनें।",
+    "thanks": "रेटिंग देने के लिए धन्यवाद! इससे दूसरे ग्राहकों और टेक्नीशियन को मदद मिलती है।",
+    "yours": "आपकी रेटिंग",
+    "hiddenNote": "GharCare ने यह रेटिंग छिपा दी है, इसलिए यह टेक्नीशियन की रेटिंग में नहीं गिनी जाती।",
+    "closed": "रेटिंग विज़िट के 30 दिन तक ही दी जा सकती है।",
+    "notYet": "काम पूरा होने के बाद आप टेक्नीशियन को रेटिंग दे सकते हैं।",
+    "rateNow": "अभी रेटिंग दें",
+    "rateTechnician": "टेक्नीशियन को रेटिंग दें",
+    "rateTechnicianBody": "बताएँ विज़िट कैसी रही — बस कुछ सेकंड लगेंगे।",
+    "cardTitle": "आपकी विज़िट कैसी रही?",
+    "cardBody": "{service} के लिए {name} को रेटिंग दें।",
+    "cardBodyNoName": "अपनी {service} विज़िट को रेटिंग दें।",
+    "notNow": "अभी नहीं",
+    "backToBooking": "बुकिंग पर वापस"
   }
 }

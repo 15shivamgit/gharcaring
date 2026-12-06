@@ -475,7 +475,16 @@
       "laterEn": "You can change this later in Profile",
       "hintHi": "Hindi",
       "hintEn": "अंग्रेज़ी"
-    }
+    },
+    "reviewsTitle": "My reviews",
+    "reviewsLink": "Ratings & reviews",
+    "reviewsSummary": "★ {avg} from {count} ratings",
+    "reviewsNone": "No ratings yet",
+    "reviewsEmpty": "Customers can rate you after each job. Their ratings will show here.",
+    "reviewsStars": "{n}★",
+    "reviewsStarsAria": "{n} stars: {count}",
+    "reviewsLatest": "Latest reviews",
+    "reviewsBack": "Profile"
   },
   "admin": {
     "title": "Admin",
@@ -861,8 +870,18 @@
       "ratingsTitle": "Ratings",
       "ratingsSummary": "★ {avg} from {count} ratings",
       "ratingsNone": "No ratings yet.",
+      "reviewsTitle": "Reviews",
+      "reviewsEmpty": "No reviews yet.",
+      "reviewHidden": "Hidden",
+      "reviewHide": "Hide",
+      "reviewShow": "Show",
+      "reviewHideTitle": "Hide this review?",
+      "reviewHideBody": "It stops counting in the rating and only staff and the customer who wrote it will see it.",
+      "reviewHideReason": "Reason (optional)",
+      "reviewHideConfirm": "Hide review",
+      "reviewDoneHidden": "Review hidden — the rating is updated.",
+      "reviewDoneShown": "Review shown again — the rating is updated.",
       "jobsCompleted": "{n} jobs completed",
-      "reviewsLater": "Customer reviews will show here once reviews are live.",
       "auditTitle": "History",
       "auditEmpty": "No staff actions yet.",
       "auditActions": {
@@ -1680,8 +1699,8 @@
       "body": "{name} sent the repair estimate for {service}. Approve or reject it in the app."
     },
     "job_completed": {
-      "title": "Job done",
-      "body": "Your {service} booking is complete. Thank you for choosing GharCare!"
+      "title": "Job done — how was it?",
+      "body": "Your {service} booking is complete. Tap to rate {name} — it takes a few seconds."
     },
     "booking_cancelled": {
       "title": "Booking cancelled",
@@ -1739,5 +1758,52 @@
       "title": "Technician hasn't started",
       "body": "{code} · {service} · {slot}: {minutes} min into the slot and {name} hasn't started the journey. Call the technician."
     }
+  },
+  "reviews": {
+    "title": "Rate your technician",
+    "intro": "How was {name}'s visit for {service}?",
+    "introNoName": "How was the visit for {service}?",
+    "starsLabel": "Your rating",
+    "starAria": "{n} of 5 stars · {word}",
+    "words": {
+      "1": "Very bad",
+      "2": "Bad",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Excellent"
+    },
+    "tagsGood": "What went well?",
+    "tagsBad": "What went wrong?",
+    "tagsHint": "Pick any that fit (optional).",
+    "tags": {
+      "punctual": "Punctual",
+      "polite": "Polite",
+      "skilled": "Skilled",
+      "clean_work": "Clean work",
+      "fair_price": "Fair price",
+      "late": "Late",
+      "rude": "Rude",
+      "poor_work": "Poor work",
+      "messy": "Left a mess",
+      "overpriced": "Too expensive"
+    },
+    "comment": "Anything else? (optional)",
+    "commentHint": "Tell us about the visit",
+    "commentCount": "{n} / {max}",
+    "submit": "Submit rating",
+    "pickStars": "Choose 1 to 5 stars first.",
+    "thanks": "Thank you for rating! It helps other customers and the technician.",
+    "yours": "Your rating",
+    "hiddenNote": "GharCare has hidden this rating, so it doesn't count in the technician's rating.",
+    "closed": "Ratings can be given up to 30 days after the visit.",
+    "notYet": "You can rate the technician once the job is done.",
+    "rateNow": "Rate now",
+    "rateTechnician": "Rate your technician",
+    "rateTechnicianBody": "Tell us how the visit went — it takes a few seconds.",
+    "cardTitle": "How was your visit?",
+    "cardBody": "Rate {name} for {service}.",
+    "cardBodyNoName": "Rate your {service} visit.",
+    "notNow": "Not now",
+    "backToBooking": "Back to booking"
   }
 }

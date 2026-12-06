@@ -117,6 +117,8 @@ describe("push settings per type", () => {
     expect(noticePath("offer_sent", BOOKING, "en")).toBe("/en/partner");
     expect(noticePath("set_offline", null, "hi")).toBe("/hi/partner");
     expect(noticePath("visit_reminder", BOOKING, "en")).toBe(`/en/app/bookings/${BOOKING}`);
+    expect(noticePath("job_completed", BOOKING, "hi")).toBe(`/hi/app/bookings/${BOOKING}/review`);
+    expect(noticePath("job_completed", null, "en")).toBe("/en/app");
     expect(noticePath("job_reminder", BOOKING, "hi")).toBe(`/hi/partner/jobs/${BOOKING}`);
     expect(noticePath("job_not_started", BOOKING, "en")).toBe(`/en/admin/bookings/${BOOKING}`);
   });

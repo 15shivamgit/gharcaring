@@ -239,7 +239,7 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `estimate_submitted` | `estimate_ready` "Estimate ₹X — please review" | — | — |
 | `estimate_approved` | — | `estimate_approved` "Customer approved ₹X" | — |
 | `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
-| `completed` (the technician records the payment) | `job_completed` "Job done" | — | — |
+| `completed` (the technician records the payment) | `job_completed` "Job done — how was it?" (a tap opens the rate page) | — | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
 | `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
 | `slot_reminder` (cron `booking-reminders`, 03 §7: an hour before an `assigned` booking's slot) | `visit_reminder` "Technician visit today, {slot}" | the assigned one: `job_reminder` "Job today, {slot}" | — |
@@ -250,16 +250,15 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 
 - No notification: offer rejected / expired / withdrawn, the other dispatch events, notes, photos, `otp_verified` (the customer is there), `estimate_revised` (a new estimate follows) and `payment_recorded` (the technician records it).
 - "Payment recorded" for the technician waits for online payments (Phase 7), when someone other than the technician records the money.
-- "Job done" asks for a rating once the rating screen exists (P6-T07).
 - A tap opens:
-  - customer → the booking (`/{locale}/app/bookings/{id}`);
+  - customer → the booking (`/{locale}/app/bookings/{id}`); `job_completed` → its rate page (`…/{id}/review`, P6-T07);
   - technician → the job (`/{locale}/partner/jobs/{id}`); `offer_sent` and `set_offline` → the partner home; `job_removed` → My jobs (the job is no longer theirs);
   - admins → the booking (`/{locale}/admin/bookings/{id}`).
 - Admins are `profiles.role = 'admin'` and not deleted. They turn alerts on from the dashboard (09 §4).
 
 ## 14. Reviews — P6-T06 (FR-C-19, FR-M-15)
 
-`submitReview` / `setReviewHidden` in `lib/services/reviews.ts`; the rules (window, tags) in `lib/reviews/rules.ts`, the input check in `lib/validation/review.ts`. Screens: P6-T07.
+`submitReview` / `setReviewHidden` in `lib/services/reviews.ts`; the rules (window, tags) in `lib/reviews/rules.ts`, the input check in `lib/validation/review.ts`; reads in `lib/data/reviews.ts`. Screens (P6-T07, 08): the rate page, the rating card on the booking, the home card and the "Job done" push for the customer; `/partner/profile/reviews`; the reviews list with Hide / Show on the staff partner page.
 
 - **Who and when:** the booking's customer, once, when the booking is `completed` (a rejected estimate counts: the visit happened; warranty re-visits too), within **30 days** of `completed_at`. A review can't be changed afterwards.
 - **Input:**

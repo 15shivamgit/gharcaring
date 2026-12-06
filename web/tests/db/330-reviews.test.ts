@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { adminAuditLog, bookingEvents, bookings, mechanics, reviews } from "@/lib/db/schema";
+import { adminAuditLog, bookingEvents, bookings, mechanics, profiles, reviews } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
 import { getBookingForCustomer } from "@/lib/data/bookings";
 import { setReviewHidden, submitReview } from "@/lib/services/reviews";
-import { REVIEW_WINDOW_MS } from "@/lib/reviews/rules";
+import { getOwnRating, getOwnReview, getOwnReviews, getRatePrompt, listReviewsForAdmin } from "@/lib/data/reviews";
+import { RATE_PROMPT_DAYS, REVIEW_WINDOW_MS } from "@/lib/reviews/rules";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
@@ -191,5 +192,79 @@ describe("setReviewHidden", () => {
     await refused(setReviewHidden(admin, id, "yes"), "VALIDATION");
     await refused(setReviewHidden(admin, id, true, "x".repeat(201)), "VALIDATION");
     expect(await ratingOf(m.userId)).toEqual({ avg: 4, count: 1 });
+  });
+});
+
+// P6-T07: the reads behind the rating screens (03 §3a `reviews`).
+describe("review reads", () => {
+  const DAY_MS = 24 * 60 * 60_000;
+
+  it("the author reads their own review (hidden too); nobody else's", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    expect(await getOwnReview(c, id)).toBeNull();
+    await submitReview(c, id, { rating: 2, tags: ["late"], comment: "Late" }, { now: NOW });
+    await setReviewHidden(admin, id, true);
+    expect(await getOwnReview(c, id)).toMatchObject({ rating: 2, tags: ["late"], comment: "Late", isHidden: true });
+    expect(await getOwnReview(other, id)).toBeNull();
+    await refused(getOwnReview(m, id), "FORBIDDEN");
+  });
+
+  it("the home prompt: the latest visit completed in the last 7 days without a review", async () => {
+    const fresh = await createTestUser("customer");
+    users.push(fresh.userId);
+    const m = await technician();
+    await db.update(profiles).set({ fullName: "Ravi Kumar" }).where(eq(profiles.id, m.userId));
+    expect(await getRatePrompt(fresh, { now: NOW })).toBeNull();
+
+    await booking(m.userId, { customer: fresh, completedAt: new Date(NOW.getTime() - (RATE_PROMPT_DAYS + 1) * DAY_MS) }); // too old for the card
+    await booking(m.userId, { customer: fresh, status: "in_repair" });
+    expect(await getRatePrompt(fresh, { now: NOW })).toBeNull();
+
+    const older = await booking(m.userId, { customer: fresh, completedAt: new Date(NOW.getTime() - 3 * DAY_MS) });
+    const newer = await booking(m.userId, { customer: fresh, completedAt: new Date(NOW.getTime() - 1 * DAY_MS) });
+    expect(await getRatePrompt(fresh, { now: NOW })).toMatchObject({ bookingId: newer, mechanicName: "Ravi Kumar", category: { nameEn: "AC Repair" } });
+    await submitReview(fresh, newer, { rating: 5 }, { now: NOW });
+    expect((await getRatePrompt(fresh, { now: NOW }))!.bookingId).toBe(older);
+    await submitReview(fresh, older, { rating: 4 }, { now: NOW });
+    expect(await getRatePrompt(fresh, { now: NOW })).toBeNull();
+    await refused(getRatePrompt(m), "FORBIDDEN");
+  });
+
+  it("the technician: own visible reviews with the star counts, never who wrote them; hidden ones left out", async () => {
+    const m = await technician();
+    const someoneElse = await technician();
+    expect(await getOwnReviews(m)).toEqual({ ratingAvg: 0, ratingCount: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, reviews: [] });
+    const a = await booking(m.userId);
+    const b = await booking(m.userId);
+    const hidden = await booking(m.userId);
+    await submitReview(c, a, { rating: 5, tags: ["skilled"], comment: "Great" }, { now: new Date(NOW.getTime() - 2000) });
+    await submitReview(c, b, { rating: 3 }, { now: new Date(NOW.getTime() - 1000) });
+    await submitReview(c, hidden, { rating: 1, comment: "abuse" }, { now: NOW });
+    await submitReview(c, await booking(someoneElse.userId), { rating: 1 }, { now: NOW });
+    await setReviewHidden(admin, hidden, true);
+
+    const mine = await getOwnReviews(m);
+    expect(mine).toMatchObject({ ratingAvg: 4, ratingCount: 2, stars: { 1: 0, 2: 0, 3: 1, 4: 0, 5: 1 } });
+    expect(mine.reviews.map((r) => r.bookingId)).toEqual([b, a]); // newest first
+    expect(mine.reviews[1]).toEqual({ bookingId: a, rating: 5, tags: ["skilled"], comment: "Great", createdAt: expect.any(Date), category: { nameEn: "AC Repair", nameHi: expect.any(String) } });
+    expect(Object.keys(mine.reviews[0]!)).not.toContain("customerId");
+    expect(await getOwnRating(m)).toEqual({ ratingAvg: 4, ratingCount: 2 });
+    await refused(getOwnReviews(c), "FORBIDDEN");
+    await refused(getOwnRating(admin), "FORBIDDEN");
+  });
+
+  it("staff: every review of a technician, hidden ones marked, the customer's number masked", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    await submitReview(c, id, { rating: 1, tags: ["rude"] }, { now: NOW });
+    await setReviewHidden(admin, id, true);
+    const list = await listReviewsForAdmin(admin, m.userId);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ bookingId: id, rating: 1, tags: ["rude"], isHidden: true, code: expect.stringMatching(/^V/) });
+    expect(list[0]!.customerPhone).not.toBe((c as { phone?: string }).phone);
+    expect(list[0]!.customerPhone).toMatch(/[x•*X]/);
+    await refused(listReviewsForAdmin(c, m.userId), "FORBIDDEN");
+    await refused(listReviewsForAdmin(m, m.userId), "FORBIDDEN");
   });
 });

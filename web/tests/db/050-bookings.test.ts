@@ -37,6 +37,8 @@ let admin: Actor;
 let categoryId: string;
 let bookingId: string;
 const OTP = "4821";
+/** The OTP as a JSON value: the bare digits can turn up inside a random uuid (hex), which is not a leak. */
+const OTP_VALUE = `"${OTP}"`;
 
 async function expectCode(promise: Promise<unknown>, code: AppError["code"]) {
   await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof AppError && e.code === code);
@@ -151,7 +153,7 @@ describe("mechanic", () => {
     expect(b.addressSnapshot.line1).toBe("House 12, Ward 5");
     expect(b.events.map((e) => e.event)).toEqual(["created", "assigned"]);
     const json = JSON.stringify(b);
-    expect(json).not.toContain(OTP);
+    expect(json).not.toContain(OTP_VALUE);
     expect(json).not.toMatch(/"(otp|startOtp)"/);
     expect((await listAssignedBookings(fixer)).map((x) => x.id)).toContain(bookingId);
   });
@@ -189,7 +191,9 @@ describe("staff", () => {
     const b = await getBookingForAdmin(admin, bookingId);
     expect(b.events.map((e) => e.event)).toContain("note");
     expect(b.flags).toEqual(["location_mismatch"]);
-    expect(JSON.stringify(b)).not.toContain(OTP);
+    const json = JSON.stringify(b);
+    expect(json).not.toContain(OTP_VALUE);
+    expect(json).not.toMatch(/"(otp|startOtp)"/);
   });
 
   it("non-staff can't use admin reads", async () => {

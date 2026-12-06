@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { getPartnerForAdmin } from "@/lib/data/mechanics";
 import { listBookingsForAdmin } from "@/lib/data/bookings";
 import { listAuditForTarget, type AuditView } from "@/lib/data/audit";
+import { listReviewsForAdmin } from "@/lib/data/reviews";
 import { documentTypes, type DocumentType } from "@/lib/db/schema/enums";
 import { requiredDocuments } from "@/lib/mechanics/application";
 import { isAppError } from "@/lib/errors";
@@ -18,6 +19,8 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { PartnerStatusChip } from "@/components/admin/partner-status-chip";
 import { PartnerDocuments, type PartnerDocumentItem } from "@/components/admin/partner-documents";
 import { PartnerActions } from "@/components/admin/partner-actions";
+import { ReviewSummary } from "@/components/reviews/review-summary";
+import { ReviewModeration } from "@/components/reviews/review-moderation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -30,7 +33,8 @@ type AuditPayload = { reason?: string | null; rejectDocs?: string[] };
 
 /**
  * Staff partner detail (P3-T05, FR-D-04, 08-screens §1.5): profile, skills, documents with a
- * viewer, the actions for the current status, latest jobs, rating and the audit history.
+ * viewer, the actions for the current status, latest jobs, rating, the latest reviews with Hide /
+ * Show (P6-T07) and the audit history.
  * After assisted onboarding (P3-T14, `?onboarded=1`) it says what to tell the mechanic; a number
  * that already had an application lands here with `?existing=1`. A new in-house technician
  * (P3-T15, `?added=1`) gets the same note; in-house pages show the store instead of payout.
@@ -45,9 +49,10 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  const [jobs, audit] = await Promise.all([
+  const [jobs, audit, reviewList] = await Promise.all([
     listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }),
     listAuditForTarget(session.actor, "mechanics", partner.id),
+    listReviewsForAdmin(session.actor, partner.id),
   ]);
   const p = t.admin.pt;
   const name = partner.fullName ?? partner.phone;
@@ -277,7 +282,34 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
               {partner.ratingCount > 0 ? fmt(p.ratingsSummary, { avg: partner.ratingAvg.toFixed(1), count: partner.ratingCount }) : p.ratingsNone}
             </p>
             <p className="text-sm">{fmt(p.jobsCompleted, { n: partner.jobsCompleted })}</p>
-            <p className="text-xs text-ink-muted">{p.reviewsLater}</p>
+          </section>
+
+          <section aria-labelledby="partner-reviews" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <h2 id="partner-reviews" className="font-semibold">
+              {p.reviewsTitle}
+            </h2>
+            {reviewList.length === 0 ? (
+              <p className="text-sm text-ink-muted">{p.reviewsEmpty}</p>
+            ) : (
+              <ul className="space-y-4" data-testid="admin-reviews">
+                {reviewList.map((r) => (
+                  <li key={r.bookingId} className="space-y-2 border-l-2 border-border pl-3" data-testid="admin-review" data-hidden={r.isHidden}>
+                    {r.isHidden ? <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{p.reviewHidden}</span> : null}
+                    <ReviewSummary rating={r.rating} tags={r.tags} comment={r.comment} t={t.reviews} />
+                    <p className="text-xs text-ink-muted">
+                      {r.customerName ?? r.customerPhone}
+                      {" · "}
+                      <Link href={`/${locale}/admin/bookings/${r.bookingId}`} className="font-medium text-navy-700 tabular-nums hover:underline">
+                        {r.code}
+                      </Link>
+                      {" · "}
+                      {locale === "hi" ? r.category.nameHi : r.category.nameEn} · {formatDateIST(r.createdAt, locale)}
+                    </p>
+                    <ReviewModeration bookingId={r.bookingId} hidden={r.isHidden} t={p} te={t.errors} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section aria-labelledby="partner-audit" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
