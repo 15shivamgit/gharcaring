@@ -333,3 +333,19 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ❌ Shared-plan limits apply: processes, RAM, 3 GB database.
   - ❌ Backups depend on Hostinger. We add our own weekly export via cron (P0-T13 confirms the backup policy).
 - **Supersedes:** ADR-003, ADR-004, ADR-013, ADR-027; parts of ADR-005 and ADR-007. ADR-022's CMS tables now live in MySQL.
+
+## ADR-031 — Offline bookings: a small copy on the phone, not TanStack Query; the service worker never caches private pages
+- **Status:** Accepted · 2026-12-06 (P6-T08; changes 02 §1 "Client data" and §8)
+- **Context:**
+  - 02 §8 planned TanStack Query to keep the last bookings in IndexedDB. But My bookings, the booking detail and the home card are Server Components (ADR-002), so TanStack Query would mean moving those reads into client fetches and adding three packages to every customer screen, only to keep one list on the phone.
+  - Checked in P6-T08 with a production build: Serwist's `defaultCache` was caching **every** same-origin GET for 24 h — the HTML and RSC of `/app`, `/partner`, `/admin` and `/api/*` (including `/api/files`). Offline, the phone showed the last customer page with its start code, and a different user on the same phone could have seen it too. Signing out did not clear it. That broke 02 §8 ("app data is not cached by the SW").
+- **Decision:**
+  1. **The service worker never caches private pages or APIs.** It goes network-only for `/api/*` and for the pages under `/{locale}/app`, `/partner`, `/admin`, `/login` and `/track`. When the network is down, a page request falls back to the precached `/offline` page. When the worker activates, it deletes any private entries an older worker cached.
+  2. **What the customer sees offline is an explicit copy on the phone.** Home, My bookings and the booking detail save the bookings they show in `localStorage`, next to the start codes (P3-T11). Each saved booking has the service, code, status, date and slot; the detail adds the address and the technician's name and number when the page shows them. At most 20 bookings are kept, each for up to 30 days, and signing out clears them. The `/offline` page shows the active bookings with their start codes and the recent ones, and says when they were saved.
+  3. **Connectivity comes from Next's `useOffline`** (`experimental.useOffline` is already on). Booking and job actions are disabled while offline, and the global banner says why. When the connection comes back, the page refreshes, and the offline page reloads the page that was asked for.
+  4. **The partner app keeps nothing on the phone.** A job holds the customer's address and number, and those stay on the server.
+- **Consequences:**
+  - ✅ No new dependency and a few KB of client code, built the same way as the start codes.
+  - ✅ Nothing private stays in the service worker's caches, and signing out clears what the app kept.
+  - ❌ Offline, the customer sees a summary, not the full booking page (no timeline, estimate or photos).
+  - ❌ If a later screen needs client-side caching, TanStack Query (02 §1) is still the choice for that.

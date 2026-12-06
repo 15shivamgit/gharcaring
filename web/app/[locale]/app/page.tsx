@@ -15,13 +15,16 @@ import { ActiveBookingCard } from "@/components/customer/active-booking-card";
 import { HomeHeader, HomeHeaderSkeleton } from "@/components/customer/home-header";
 import { PushCard } from "@/components/push/push-card";
 import { RatePromptCard } from "@/components/reviews/rate-prompt-card";
+import { RememberBookings } from "@/components/offline/remember-bookings";
+import { snapshotOf } from "@/lib/offline/bookings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 
 type Props = { t: Messages; locale: Locale };
 
 /**
  * Customer home (P2-T04, FR-C-01/24): greeting, address chip, open booking, "How was your visit?"
- * for a recent unrated visit (P6-T07), featured + all services.
+ * for a recent unrated visit (P6-T07), featured + all services. The open booking is kept on the
+ * phone for the offline page (P6-T08).
  */
 export default async function CustomerHomePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -59,10 +62,13 @@ async function Header({ t, locale }: Props) {
 async function ActiveBooking({ t, locale }: Props) {
   const session = await requireRole("customer", locale);
   const booking = await getActiveBookingForCustomer(session.actor);
-  if (!booking) return null;
+  // No open booking means none is active: the phone's copy can drop its active ones.
+  const remember = <RememberBookings owner={session.actor.userId} bookings={booking ? [snapshotOf(booking)] : []} complete={!booking} />;
+  if (!booking) return remember;
   const publicKey = vapidPublicKey();
   return (
     <>
+      {remember}
       <ActiveBookingCard booking={booking} t={t} locale={locale} />
       {/* After the first booking: updates even with the app closed (P6-T02). */}
       {publicKey ? <PushCard publicKey={publicKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}

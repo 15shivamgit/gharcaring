@@ -14,7 +14,7 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/[city]/[service]` | City landing (Phase 8) | Local SEO copy, JSON-LD, "Book in {city}" |
 | `/about`, `/contact`, `/privacy`, `/terms`, `/refund-policy`, `/partner-terms` | Static pages | |
 | `/become-a-partner` | Partner landing | Benefits, earnings example, "Register" CTA → login as mechanic |
-| `/offline` | Offline fallback | Illustration, "Internet nahi hai", retry |
+| `/offline` | Offline fallback | Illustration, "Internet nahi hai", **Try again** (reloads the page that was asked for; on `/offline` itself it opens the home page). Once the connection is back it reloads by itself. Below it, what the customer app kept on this phone (P6-T08, ADR-031): **Active bookings** — service, status, booking code, date + slot, address, technician with Call (when the booking page showed the number) and the start code; then **Recent bookings** (service, date, status; up to 5); then "Saved on this phone {time}. It may have changed." Start codes with no saved booking are shown as before (P3-T11). Nothing when nothing is kept |
 | `/track` | Track booking (no login) | Booking code + phone → status, slot, technician first name, ETA band (FR-C-27) |
 | `/contact` | Contact | Contact form (→ leads), call/WhatsApp buttons, support hours, grievance officer. **Our stores** (P3-T15): each active store's name, address, opening hours, phone and a "Directions" link (Google Maps, when the store has a location); the section is left out while there is no active store |
 | *(global)* | Site chrome | Announcement bar, header menu, footer menus + business/grievance block, **floating WhatsApp button**, consent banner (only if tracking tags are set), popups — all admin-controlled (`09 §7.6`) |
@@ -237,7 +237,7 @@ Target: **under 60 seconds** from Step 1 to Confirm, for a returning customer wi
 - No technician found → ops calls the customer.
 - Wrong OTP × 5 → locked → mechanic calls support → admin force-start.
 - Customer rejects estimate → completes with inspection fee only.
-- Offline → the offline page shows the start code saved when the booking detail last loaded (P3-T11). Actions disabled with a message.
+- Offline → a page that can't load shows the offline page: the bookings and start code saved on the phone (P3-T11, P6-T08). On an open screen, the global banner says "You are offline", booking and job actions are disabled, and the page refreshes once the connection is back.
 
 ### Live updates (ADR-030)
 There are no WebSockets on our hosting. Open screens poll while visible (status ~10–15 s, tracking ~10 s, admin badges 30 s) and pause when the tab is hidden; push notifications cover closed screens. A small "Updated 10 s ago" hint is shown where freshness matters (tracking, dispatch queue).

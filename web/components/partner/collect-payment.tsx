@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { Banknote, CheckCircle2, Loader2, Smartphone, Wallet } from "lucide-react";
 import type { PaymentPayee } from "@/lib/db/schema/enums";
 import type { Messages } from "@/lib/i18n/messages";
@@ -56,6 +57,7 @@ export function CollectPayment({
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [problem, setProblem] = useState<ErrorKey | null>(null);
@@ -98,7 +100,7 @@ export function CollectPayment({
 
   return (
     <>
-      <Button variant="cta" size="lg" block disabled={!hydrated} onClick={() => setOpen(true)} data-testid="job-action">
+      <Button variant="cta" size="lg" block disabled={!hydrated || noNetwork} onClick={() => setOpen(true)} data-testid="job-action">
         <CheckCircle2 aria-hidden="true" />
         {mode === "complete" ? t.completeJob : t.recordPayment}
       </Button>
@@ -143,7 +145,7 @@ export function CollectPayment({
           </p>
         ) : null}
         {problem ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
-        <Button variant="success" size="lg" block disabled={!hydrated || !choice || pending} onClick={confirm} data-testid="collect-confirm">
+        <Button variant="success" size="lg" block disabled={!hydrated || !choice || pending || noNetwork} onClick={confirm} data-testid="collect-confirm">
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CheckCircle2 aria-hidden="true" />}
           {pending ? t.saving : fmt(t.confirm, { amount })}
         </Button>

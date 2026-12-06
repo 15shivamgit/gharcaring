@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { useOffline } from "next/offline";
 import { Loader2, Phone } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -35,6 +36,7 @@ export function StartCodeSheet({
   te: Messages["errors"];
 }) {
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const [digits, setDigits] = useState<string[]>(EMPTY);
   const [problem, setProblem] = useState<keyof Messages["errors"] | null>(null);
   const [pending, startTransition] = useTransition();
@@ -147,7 +149,7 @@ export function StartCodeSheet({
             {triesLeft === 1 ? t.oneTryLeft : fmt(t.triesLeft, { n: triesLeft })}
           </p>
           {problem ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
-          <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || code.length !== 4}>
+          <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || noNetwork || code.length !== 4}>
             {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             {pending ? t.checking : t.codeSubmit}
           </Button>

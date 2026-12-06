@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { KeyRound, Loader2, MapPinCheck, Navigation, Phone } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -75,6 +76,7 @@ export function JobActionBar({
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const [open, setOpen] = useState(startOpen);
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -158,7 +160,7 @@ export function JobActionBar({
       {status === "assigned" ? (
         <>
           {!open ? <p className="text-sm font-medium text-ink-muted">{startsLabel}</p> : null}
-          <Button variant="cta" size="lg" block disabled={!hydrated || busy || !open} onClick={startJourney} data-testid="job-action">
+          <Button variant="cta" size="lg" block disabled={!hydrated || busy || !open || noNetwork} onClick={startJourney} data-testid="job-action">
             {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Navigation aria-hidden="true" />}
             {locating ? t.locating : pending ? t.saving : t.startJourney}
           </Button>
@@ -166,7 +168,7 @@ export function JobActionBar({
       ) : null}
 
       {status === "on_the_way" ? (
-        <Button variant="cta" size="lg" block disabled={!hydrated || busy} onClick={arrived} data-testid="job-action">
+        <Button variant="cta" size="lg" block disabled={!hydrated || busy || noNetwork} onClick={arrived} data-testid="job-action">
           {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <MapPinCheck aria-hidden="true" />}
           {locating ? t.locating : pending ? t.saving : t.arrived}
         </Button>
@@ -187,7 +189,7 @@ export function JobActionBar({
       ) : null}
 
       {status === "arrived" && !locked ? (
-        <Button variant="cta" size="lg" block disabled={!hydrated} onClick={() => setSheet("code")} data-testid="job-action">
+        <Button variant="cta" size="lg" block disabled={!hydrated || noNetwork} onClick={() => setSheet("code")} data-testid="job-action">
           <KeyRound aria-hidden="true" />
           {t.enterCode}
         </Button>
@@ -226,7 +228,7 @@ export function JobActionBar({
             {fmt(t.farBody, { distance: formatDistance(farBy, locale) })}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button variant="cta" block disabled={pending} onClick={() => send(() => markArrivedAction(bookingId, farFix.current))}>
+            <Button variant="cta" block disabled={pending || noNetwork} onClick={() => send(() => markArrivedAction(bookingId, farFix.current))}>
               {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
               {t.farConfirm}
             </Button>

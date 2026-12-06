@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { Check, Loader2, Star } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -24,6 +25,7 @@ type Problem = keyof Messages["errors"] | "pickStars";
 export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; doneHref: string; t: Messages["reviews"]; te: Messages["errors"] }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const offline = useOffline(); // P6-T08: sending needs the network
   const id = useId();
   const [rating, setRating] = useState(0);
   const [tags, setTags] = useState<ReviewTag[]>([]);
@@ -133,7 +135,7 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
       </div>
 
       {problem ? <FormMessage tone="error">{problem === "pickStars" ? t.pickStars : te[problem]}</FormMessage> : null}
-      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending}>
+      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || offline}>
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {t.submit}
       </Button>

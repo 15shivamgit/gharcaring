@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useOffline } from "next/offline";
 import type { Messages } from "@/lib/i18n/messages";
 import { setOnlineAction } from "@/lib/actions/partner-app";
 import { announceOnline, onOnlineChange } from "@/lib/partner/online-event";
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils/cn";
  */
 export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages["partner"]["home"]; te: Messages["errors"] }) {
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const hintId = useId();
   const [isOnline, setIsOnline] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function OnlineToggle({ initial, t, te }: { initial: boolean; t: Messages
         aria-label={t.switchLabel}
         aria-describedby={hintId}
         aria-busy={saving}
-        disabled={!hydrated}
+        disabled={!hydrated || noNetwork}
         onClick={toggle}
         data-testid="online-toggle"
         className={cn(

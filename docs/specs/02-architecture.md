@@ -8,7 +8,7 @@
 | Styling | **Tailwind CSS v4** + **shadcn/ui** (Radix primitives, copied into the repo) | Zero-runtime CSS, consistent design tokens, accessible components |
 | Icons | **lucide-react** (tree-shaken) | Light, consistent line icons |
 | Forms & validation | **react-hook-form + zod** | Same zod schema validates on client and server |
-| Client data | **TanStack Query** (only in interactive client screens that need client caching / offline persistence) | Caching, retries, optimistic updates, offline persistence. Simple status polling uses a tiny poller + `router.refresh()` instead (P2-T08) |
+| Client data | **TanStack Query** (only in interactive client screens that need client caching) | Caching, retries, optimistic updates. Simple status polling uses a tiny poller + `router.refresh()` instead (P2-T08). Offline bookings are a small copy kept on the phone, not TanStack Query (ADR-031) |
 | i18n | **next-intl** (`hi`, `en`) | Server-side translations, no hydration cost |
 | PWA | Next.js `app/manifest.ts` + **Serwist** (`@serwist/turbopack`) service worker | Offline shell, caching, install, web push |
 | Database | **MySQL** on the same Hostinger plan, via **Drizzle ORM + `mysql2`** (server only, `web/lib/db/`) | One plan, one bill. Business rules in TypeScript service functions (`lib/services/*`), permission checks in the data-access layer (`lib/data/*`) — ADR-030 |
@@ -229,9 +229,9 @@ Secrets live in the Hostinger app's environment settings (hPanel), never in git.
 | Marketing pages | Static generation + CDN. Stale-while-revalidate in the SW |
 | Service catalog (categories, fees, rate cards) | Server cache: `getCatalog()` in `lib/catalog/cached.ts` (`"use cache"`, profile `catalog` in `next.config.ts`: re-read from MySQL at most hourly, tag `catalog`). Feeds the marketing home, service pages, footer, sitemap and `/app`. Admin catalog edits call `revalidateCatalog()` (P2-T11). With no `DATABASE_URL` (CI build job) it serves the seed catalog |
 | Map tiles | Runtime cache-first, max 300 entries, 7 days |
-| App data (pages, route handlers) | Not cached by the SW. TanStack Query persists the last bookings list to IndexedDB for offline viewing. Exception, the **start code** (P3-T11): the booking detail keeps the code it shows in `localStorage` (cleared when the page no longer shows it, after 15 days, and on sign-out), and the offline page shows it |
-| Mutations while offline | Blocked, with a clear message ("Internet nahi hai — booking ke liye online aayein"). No background sync in v1 |
-| Offline navigation | Fallback to `/offline` page |
+| App data (pages, route handlers) | **Never cached by the SW** (ADR-031): network-only for `/api/*` and the pages under `/{locale}/app`, `/partner`, `/admin`, `/login`, `/track`; a new worker deletes any such entries an older one cached (`lib/offline/sw-cache.ts`). Instead the customer app keeps a small copy on the phone in `localStorage` (`lib/offline/bookings.ts`, P6-T08): home, My bookings and the booking detail save the bookings they show (service, code, status, date + slot; the detail adds the address and the technician's name and number while the page shows them). Up to 20 bookings, each for 30 days, cleared on sign-out. The **start code** (P3-T11) is kept the same way (cleared when the page no longer shows it, after 15 days, and on sign-out). The offline page shows both. The partner app keeps nothing (a job holds the customer's details) |
+| Mutations while offline | Blocked: booking and job actions are disabled while Next's `useOffline()` says offline, and the global banner says actions wait for the connection (P6-T08). Other forms rely on `experimental.useOffline`: the request waits and is sent once the connection is back. No background sync in v1 |
+| Offline navigation | A page that can't load falls back to the precached `/offline` page (in the URL's language). It shows the bookings and start codes kept on the phone, and reloads the page that was asked for once the connection is back. Inside the app, a link tapped offline waits (`experimental.useOffline`). When the connection comes back, the open page refreshes |
 
 ## 9. Capacity & hosting limits (Hostinger Business, ADR-030)
 

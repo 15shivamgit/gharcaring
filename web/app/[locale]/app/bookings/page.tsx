@@ -7,6 +7,8 @@ import { listOwnBookings, type BookingTab } from "@/lib/data/bookings";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ButtonLink } from "@/components/shared/button-link";
 import { BookingCard } from "@/components/booking/booking-card";
+import { RememberBookings } from "@/components/offline/remember-bookings";
+import { snapshotOf } from "@/lib/offline/bookings";
 import { cn } from "@/lib/utils/cn";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,6 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * My bookings (P2-T07, FR-C-11): Active / Past tabs as links (`?tab=past`), 20 per page, newest
  * first; "Older bookings" follows the cursor (`?cursor=<last id>`). Works without JavaScript.
+ * The bookings shown are kept on the phone for the offline page (P6-T08); the Active tab's only
+ * page is all the active ones.
  */
 export default async function BookingsPage({ searchParams }: PageProps<"/[locale]/app/bookings">) {
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
@@ -31,6 +35,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/[locale
 
   return (
     <div className="space-y-4">
+      <RememberBookings owner={session.actor.userId} bookings={items.map((b) => snapshotOf(b))} complete={tab === "active" && !cursor && !nextCursor} />
       <h1 className="text-2xl font-bold">{t.app.bookingsTitle}</h1>
 
       <nav aria-label={tb.tabsLabel} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1">

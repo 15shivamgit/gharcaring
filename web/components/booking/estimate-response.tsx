@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -33,6 +34,7 @@ export function EstimateResponse({
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const offline = useOffline(); // P6-T08: answering needs the network
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<ErrorKey | null>(null);
@@ -67,7 +69,7 @@ export function EstimateResponse({
       <p className="text-sm text-ink-muted">{t.intro}</p>
       {problem && !open ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button variant="success" size="lg" block disabled={!hydrated || pending} onClick={() => answer(true)}>
+        <Button variant="success" size="lg" block disabled={!hydrated || pending || offline} onClick={() => answer(true)}>
           {pending && choice === "approve" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CheckCircle2 aria-hidden="true" />}
           {t.approve}
         </Button>
@@ -75,7 +77,7 @@ export function EstimateResponse({
           variant="outline"
           size="lg"
           block
-          disabled={!hydrated || pending}
+          disabled={!hydrated || pending || offline}
           onClick={() => {
             setProblem(null);
             setOpen(true);
@@ -103,7 +105,7 @@ export function EstimateResponse({
           />
         </div>
         {problem && open ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
-        <Button variant="danger" block disabled={!hydrated || pending} onClick={() => answer(false)}>
+        <Button variant="danger" block disabled={!hydrated || pending || offline} onClick={() => answer(false)}>
           {pending && choice === "reject" ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {t.rejectConfirm}
         </Button>

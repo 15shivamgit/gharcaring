@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { CalendarClock, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import type { TimeSlot } from "@/lib/db/schema/enums";
 import type { Messages } from "@/lib/i18n/messages";
@@ -42,6 +43,8 @@ export function BookingActions({
   te: Messages["errors"];
 }) {
   const router = useRouter();
+  // Offline: nothing to send, so nothing to start (P6-T08); the global banner says why.
+  const offline = useOffline();
   const [open, setOpen] = useState<"cancel" | "reschedule" | null>(null);
   const [done, setDone] = useState<"cancelled" | "rescheduled" | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -116,13 +119,13 @@ export function BookingActions({
       {reschedule || cancel ? (
         <div className="flex flex-col gap-2 sm:flex-row">
           {reschedule ? (
-            <Button variant="outline" block onClick={() => show("reschedule")}>
+            <Button variant="outline" block onClick={() => show("reschedule")} disabled={offline}>
               <CalendarClock aria-hidden="true" />
               {t.reschedule}
             </Button>
           ) : null}
           {cancel ? (
-            <Button variant="ghost" block onClick={() => show("cancel")} className="text-red-600 hover:bg-red-50">
+            <Button variant="ghost" block onClick={() => show("cancel")} disabled={offline} className="text-red-600 hover:bg-red-50">
               <XCircle aria-hidden="true" />
               {t.cancel}
             </Button>
@@ -146,7 +149,7 @@ export function BookingActions({
           </fieldset>
           {problem && open === "cancel" ? <FormMessage tone="error">{problemText}</FormMessage> : null}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button variant="danger" block onClick={confirmCancel} disabled={pending} aria-busy={pending}>
+            <Button variant="danger" block onClick={confirmCancel} disabled={pending || offline} aria-busy={pending}>
               {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
               {pending ? t.cancelling : cancel.fee ? fmt(t.cancelConfirmFee, { fee: cancel.fee }) : t.cancelConfirm}
             </Button>
@@ -179,7 +182,7 @@ export function BookingActions({
             />
           </div>
           {problem && open === "reschedule" ? <FormMessage tone="error">{problemText}</FormMessage> : null}
-          <Button variant="primary" block onClick={saveReschedule} disabled={pending} aria-busy={pending}>
+          <Button variant="primary" block onClick={saveReschedule} disabled={pending || offline} aria-busy={pending}>
             {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             {pending ? t.rescheduleSaving : t.rescheduleSave}
           </Button>

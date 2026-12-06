@@ -9,6 +9,8 @@ const actions = vi.hoisted(() => ({ submitReviewAction: vi.fn(async (..._args: u
 vi.mock("@/lib/actions/reviews", () => actions);
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const net = vi.hoisted(() => ({ offline: false }));
+vi.mock("next/offline", () => ({ useOffline: () => net.offline }));
 
 const t = en.reviews;
 const star = (n: number) => screen.getByRole("radio", { name: new RegExp(`^${n} of 5 stars`) });
@@ -18,6 +20,7 @@ const form = () => render(<ReviewForm bookingId="b1" doneHref="/en/app/bookings/
 
 beforeEach(() => {
   vi.clearAllMocks();
+  net.offline = false;
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
 });
 
@@ -79,6 +82,16 @@ describe("ReviewForm", () => {
     expect(screen.getByText(en.errors.generic)).toBeInTheDocument();
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("offline (P6-T08): Submit is disabled until the connection is back", () => {
+    net.offline = true;
+    const { rerender } = form();
+    fireEvent.click(star(5));
+    expect(screen.getByRole("button", { name: t.submit })).toBeDisabled();
+    net.offline = false;
+    rerender(<ReviewForm bookingId="b1" doneHref="/en/app/bookings/b1" t={t} te={en.errors} />);
+    expect(screen.getByRole("button", { name: t.submit })).toBeEnabled();
   });
 
   it("a failed request: generic, or offline; a second tap while sending sends nothing more", async () => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { AlertTriangle, Loader2, Plus, Send, Trash2 } from "lucide-react";
 import type { EstimateItem, RateCardItem } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
@@ -58,6 +59,7 @@ export function EstimateBuilder({
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const label = (r: RateCardItem) => (locale === "hi" ? r.hi : r.en);
   const [rows, setRows] = useState<Row[]>(() =>
     (previous?.items ?? []).map((item, i) => {
@@ -309,7 +311,7 @@ export function EstimateBuilder({
           </div>
         </dl>
         {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-        <Button variant="cta" size="lg" block disabled={!hydrated || pending} onClick={send}>
+        <Button variant="cta" size="lg" block disabled={!hydrated || pending || noNetwork} onClick={send}>
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {pending ? t.sending : t.send}
         </Button>

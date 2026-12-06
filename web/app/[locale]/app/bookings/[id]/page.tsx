@@ -24,6 +24,8 @@ import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { MechanicCard } from "@/components/booking/mechanic-card";
 import { OtpDisplay } from "@/components/booking/otp-display";
 import { StartCodeMemory } from "@/components/booking/start-code-memory";
+import { RememberBookings } from "@/components/offline/remember-bookings";
+import { snapshotOf } from "@/lib/offline/bookings";
 import { BookingActions } from "@/components/booking/booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { JourneyLive } from "@/components/booking/journey-live";
@@ -59,7 +61,9 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08). While the
  * technician is on the way or has arrived, the live tracking card (P5-T06) polls the live location
  * instead — its answer carries the status — so the page still makes one request every ~10 s.
- * Once completed: Rate your technician, or the rating given (P6-T07, 06 §14).
+ * Once completed: Rate your technician, or the rating given (P6-T07, 06 §14). What the offline page
+ * needs — status, when, address, the technician and their number while shown — is kept on the
+ * phone (P6-T08, ADR-031).
  */
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
@@ -90,6 +94,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     : null;
   const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
   const pushKey = isFinal(booking.status) ? null : vapidPublicKey();
+  const address = `${a.line1}, ${a.area}, ${a.city} ${a.pincode}`;
+  const snapshot = snapshotOf(booking, { address, mechanicName: booking.mechanic?.fullName ?? null, mechanicPhone: booking.mechanicPhone ?? null });
 
   return (
     <div className="space-y-5">
@@ -179,6 +185,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       {/* Only returned while assigned / on the way / arrived and unused (06 §5); kept on the phone for the offline page (06 §9). */}
       {booking.startOtp ? <OtpDisplay code={booking.startOtp} title={tb.otpTitle} help={tb.otpHelp} /> : null}
       <StartCodeMemory bookingId={booking.id} bookingCode={booking.code} service={name} code={booking.startOtp} />
+      <RememberBookings owner={session.actor.userId} bookings={[snapshot]} />
 
       {booking.estimate ? (
         <div className="space-y-3">
@@ -233,9 +240,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy-700" />
           <div>
             <dt className="text-ink-muted">{t.book.summaryAddress}</dt>
-            <dd className="font-medium">
-              {a.line1}, {a.area}, {a.city} {a.pincode}
-            </dd>
+            <dd className="font-medium">{address}</dd>
           </div>
         </div>
         <div>

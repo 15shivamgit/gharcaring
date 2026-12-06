@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { CalendarCheck, Loader2 } from "lucide-react";
 import { addressSummary } from "@/lib/address/display";
 import type { TimeSlot } from "@/lib/db/schema/enums";
@@ -44,6 +45,7 @@ export function SlotStep(props: Props) {
 
 function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel }: Props) {
   const router = useRouter();
+  const offline = useOffline(); // P6-T08: booking needs the network
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
   const address = addresses.find((a) => a.id === draft.addressId);
   const stepOneDone = draft.issues.length > 0 || draft.note.trim().length >= 3;
@@ -165,7 +167,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
             ) : null}
           </FormMessage>
         ) : null}
-        <Button type="button" variant="cta" block size="lg" onClick={confirm} disabled={pending} aria-busy={pending}>
+        <Button type="button" variant="cta" block size="lg" onClick={confirm} disabled={pending || offline} aria-busy={pending}>
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CalendarCheck aria-hidden="true" />}
           {pending ? t.confirming : t.confirm}
         </Button>

@@ -53,11 +53,11 @@ test("technician card with Call and the start code; the code goes once the job s
     await expect(c.getByTestId("start-otp")).toHaveText(code!.otp);
     await expect(c.getByText("Share this code with the technician when they arrive.")).toBeVisible();
 
-    // Kept on the phone: the offline page shows it.
+    // Kept on the phone: the offline page shows it on the booking's card (P6-T08).
     await expect.poll(() => savedCodes(c)).toContain(code!.otp);
     await c.goto("/en/offline");
-    const offline = c.getByTestId("offline-start-codes");
-    await expect(offline).toContainText(`AC Repair · Booking ${booking!.code}`);
+    const offline = c.getByTestId("offline-booking");
+    await expect(offline).toContainText(`Booking ID: ${booking!.code}`);
     await expect(offline.getByTestId("start-otp")).toHaveText(code!.otp);
 
     // The job has started (the partner entered the code): the code is gone, here and offline; Call stays.
@@ -70,7 +70,8 @@ test("technician card with Call and the start code; the code goes once the job s
     await expect.poll(() => savedCodes(c)).toBeNull();
     await c.goto("/en/offline");
     await expect(c.getByRole("heading", { name: "You are offline" })).toBeVisible();
-    await expect(c.getByTestId("offline-start-codes")).toHaveCount(0);
+    await expect(c.getByTestId("offline-booking")).toContainText("Inspecting");
+    await expect(c.getByTestId("start-otp")).toHaveCount(0);
 
     // Completed more than 24 h ago: the card stays, the number doesn't.
     await set("status = 'completed', completed_at = UTC_TIMESTAMP(3) - INTERVAL 25 HOUR, payment_status = 'paid'");

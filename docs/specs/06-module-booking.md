@@ -169,7 +169,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 | Mechanic goes offline while assigned | Booking stays assigned. If the mechanic doesn't start the journey within 30 min of slot start → admin alert |
 | Mechanic's GPS off / denied | Partner app blocks "Start journey" until location permission is on (with a how-to guide) |
 | Two mechanics accept at the same time | Row lock: the first wins, the second gets "Job already taken" |
-| Customer app offline while mechanic arrives | The start code is still visible: the booking detail saves it on the phone when it loads, and the offline page shows it (P3-T11, 02 §8) |
+| Customer app offline while mechanic arrives | The start code is still visible: the booking detail saves it on the phone when it loads, and the offline page shows it (P3-T11, 02 §8). Opening the app in airplane mode shows the offline page with the active booking (service, code, status, date + slot, address, technician and Call) and its start code, plus the recent bookings, as last saved (P6-T08, ADR-031). Booking actions are disabled until the connection is back |
 | Duplicate booking (double tap) | Client disables the button + server idempotency key (`client_request_id` unique per customer). Same key within 10 min → the first booking is returned; after that → `DUPLICATE_REQUEST` (the wizard makes a new key per attempt) |
 | Wrong OTP 5 times | Locked → support flow (§5) |
 | Payment dispute | Booking flagged → complaint (Phase 8) |

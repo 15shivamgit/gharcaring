@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/lib/actions/auth";
 import { clearStartCodes } from "@/lib/booking/start-codes";
+import { clearSavedBookings } from "@/lib/offline/bookings";
 import { PUSH_CHANGE_EVENT, currentPushEndpoint, pushOwner } from "@/lib/push/client";
 import { Button, type ButtonProps } from "@/components/ui/button";
 
 /**
  * Sign out (P1-T05). A plain form post: works without JavaScript, ends on the home page. With
- * JavaScript it first clears the start codes kept on this phone (P3-T11) and sends this phone's
- * push endpoint, so the server removes the subscription (P6-T02).
+ * JavaScript it first clears the start codes and bookings kept on this phone (P3-T11, P6-T08)
+ * and sends this phone's push endpoint, so the server removes the subscription (P6-T02).
  */
 export function SignOutButton({
   locale,
@@ -46,6 +47,7 @@ export function SignOutButton({
       action={signOutAction}
       onSubmit={() => {
         clearStartCodes();
+        clearSavedBookings();
         pushOwner.clear();
       }}
     >

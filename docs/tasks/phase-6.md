@@ -298,15 +298,47 @@
 
 ---
 
-### [ ] P6-T08 · Offline experience upgrade · `S`
+### [x] P6-T08 · Offline experience upgrade · `S`
 **Steps:**
 - TanStack Query persistence (IndexedDB) for my bookings + booking detail (including the OTP for active bookings).
 - Global offline banner; actions disabled with a clear message; auto-refetch on reconnect.
 
 **Done when:**
-- [ ] In airplane mode the customer can open the app and see the active booking + OTP
+- [x] In airplane mode the customer can open the app and see the active booking + OTP
 
 **Depends on:** P2-T07 · **Refs:** FR-A-07, 02-architecture §8
+
+> **Built (2026-12-06):**
+> - **Found first (production build):** Serwist's `defaultCache` cached every same-origin GET for 24 h, including the HTML/RSC of `/app`, `/partner`, `/admin` and `/api/*` (`/api/files` too).
+>   - Offline, `/en/app` opened the last customer page ("Namaste, Ravi!") and the booking page with its start code, straight from that cache.
+>   - Signing out did not clear it, and anyone using the phone could see it. That broke 02 §8 ("app data is not cached by the SW").
+> - **Decided — ADR-031** (changes 02 §1 and §8): no TanStack Query (the pages are Server Components; it would have meant client fetches and three packages for one list). Instead, a small copy on the phone, built like the start codes (P3-T11), and a service worker that never caches private pages.
+> - **Specs:** ADR-031; 02 §1 (Client data), §8 (app data, mutations offline, offline navigation); 06 §9 (customer app offline); 08 `/offline` row and F5; guide 06 (coverage, device checks).
+> - **Service worker** (`app/sw.ts`, `lib/offline/sw-cache.ts`):
+>   - Network-only for `/api/*` and the pages under `/{locale}/app`, `/partner`, `/admin`, `/login`, `/track`; offline, a page falls back to the precached `/offline` in the URL's language.
+>   - On activate it deletes the private entries an older worker left in `pages`, `pages-rsc`, `pages-rsc-prefetch`, `others` and `apis`.
+> - **The copy on the phone** (`lib/offline/bookings.ts`, `localStorage`):
+>   - Home (the open booking), My bookings (what the tab shows) and the booking detail save service, code, status, date + slot. The detail adds the address and the technician's name and number while it shows them.
+>   - A list keeps the detail saved earlier; a finished booking keeps none. When the page shows all active bookings (Active tab's only page; home with no open booking), a saved active booking not among them is dropped.
+>   - Up to 20 bookings, each for 30 days. A different customer signing in replaces it and the start codes; signing out clears both.
+>   - `RememberBookings` (renders nothing) does the saving after the page loads.
+> - **Offline page:** "Try again" reloads the page that was asked for (the service worker shows this page in its place; the URL stays). Once the connection is back it reloads by itself; on `/offline` itself it opens the home page. Below it, `OfflineBookings` lists:
+>   - **Active bookings**, soonest first: service, status, booking ID, date + slot, address, the technician with Call, and the start code;
+>   - start codes with no saved booking, as before;
+>   - **Recent bookings** (latest 5 finished);
+>   - "Saved on this phone {time}. It may have changed since."
+>   - The body text now says the page reloads itself, since old pages are no longer kept.
+> - **Actions while offline** (Next's `useOffline`; `experimental.useOffline` was already on):
+>   - Disabled: Cancel / Reschedule and their confirms, Approve / Reject estimate, Confirm booking, Submit rating; partner Online switch, offer Accept / Decline, Start journey / Arrived / Enter code / start-code submit, Send estimate, Revise estimate, Collect payment.
+>   - The global banner ("You are offline. Some actions are paused until you reconnect.") is the message. When the connection comes back it refreshes the open page.
+>   - Other forms (profile, addresses, onboarding, admin) keep Next's behaviour: the request waits and is sent once the connection is back.
+> - **Not done, on purpose:** the partner app keeps nothing on the phone (a job holds the customer's address and number).
+> - **Tests:**
+>   - Unit: `lib/offline/bookings.test.ts`, `lib/offline/sw-cache.test.ts`, `components/offline/*.test.tsx` (the offline list, saving, Try again), `components/shared/offline-banner.test.tsx`, and an offline case in the rating form's test. All are in the 100% coverage gate.
+>   - E2E `offline.spec.ts` (phone): assigned booking opened once → network off on the booking page (banner, Cancel / Reschedule disabled) → `/en/app` in airplane mode shows the booking, address, Call and start code with the URL kept → the same in Hindi → back online the asked-for page loads by itself → no private entry in the service worker's caches → sign-out clears the copy.
+>   - `customer-technician.spec.ts`: the offline checks now read the booking's card.
+> - **Totals:** lint, typecheck, i18n (1484 keys); unit 587 (coverage 100%); `test:db` 34 files / 313; both builds. E2E on CI's browser: offline, customer technician, booking status, my bookings, customer home, smoke, booking flow, reviews, profile, journey tracker, push, M2 job loop, partner job / offer / home / estimate / payment / app, auto-dispatch, booking step 1, notifications — 82 passed (27 are the usual "run once" skips).
+> - **Owner:** after deploying, do guide 06 §5 "Offline" on a real phone (airplane mode from the home-screen icon). The first visit after the deploy installs the new service worker, which also clears what the old one cached.
 
 ---
 

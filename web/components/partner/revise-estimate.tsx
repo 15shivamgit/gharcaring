@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { Loader2, PencilLine } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -20,6 +21,7 @@ type ErrorKey = keyof Messages["errors"];
 export function ReviseEstimate({ bookingId, locale, t, te }: { bookingId: string; locale: Locale; t: Messages["partner"]["job"]; te: Messages["errors"] }) {
   const router = useRouter();
   const hydrated = useHydrated();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<ErrorKey | null>(null);
   const [pending, startTransition] = useTransition();
@@ -48,7 +50,7 @@ export function ReviseEstimate({ bookingId, locale, t, te }: { bookingId: string
 
   return (
     <>
-      <Button variant="outline" block disabled={!hydrated} onClick={() => setOpen(true)} data-testid="revise-estimate">
+      <Button variant="outline" block disabled={!hydrated || noNetwork} onClick={() => setOpen(true)} data-testid="revise-estimate">
         <PencilLine aria-hidden="true" />
         {t.revise}
       </Button>
@@ -56,7 +58,7 @@ export function ReviseEstimate({ bookingId, locale, t, te }: { bookingId: string
         <p className="text-sm">{t.reviseBody}</p>
         {problem ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
-          <Button variant="cta" block disabled={pending} onClick={revise}>
+          <Button variant="cta" block disabled={pending || noNetwork} onClick={revise}>
             {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             {t.reviseConfirm}
           </Button>

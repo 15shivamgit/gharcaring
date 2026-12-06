@@ -1134,10 +1134,13 @@
   },
   "offline": {
     "title": "You are offline",
-    "body": "Please check your internet connection. Pages you opened before are still available.",
+    "body": "Please check your internet connection. This page reloads by itself when you're back online.",
     "banner": "You are offline. Some actions are paused until you reconnect.",
     "startCodeFor": "{service} · Booking {code}",
-    "startCodeSaved": "Saved on this phone when you last opened the booking."
+    "startCodeSaved": "Saved on this phone when you last opened the booking.",
+    "activeTitle": "Active bookings",
+    "recentTitle": "Recent bookings",
+    "savedAt": "Saved on this phone {time}. It may have changed since."
   },
   "install": {
     "title": "Install GharCare",

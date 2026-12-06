@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useOffline } from "next/offline";
 import { Clock, IndianRupee, MapPin } from "lucide-react";
 import type { OfferView } from "@/lib/data/offers";
 import type { Locale } from "@/lib/i18n/config";
@@ -82,6 +83,7 @@ function reducer(state: State, action: Action): State {
  */
 export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolean; locale: Locale; t: OfferAlertText }) {
   const router = useRouter();
+  const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const detailsId = useId();
@@ -254,10 +256,10 @@ export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolea
               </Button>
             ) : state.phase === "expired" ? null : (
               <div className="grid grid-cols-[1fr_2fr] gap-3">
-                <Button variant="outline" size="lg" disabled={state.phase !== "open"} onClick={() => void answer(false)}>
+                <Button variant="outline" size="lg" disabled={state.phase !== "open" || noNetwork} onClick={() => void answer(false)}>
                   {o.reject}
                 </Button>
-                <Button variant="success" size="lg" disabled={state.phase !== "open"} aria-busy={state.phase === "sending"} onClick={() => void answer(true)}>
+                <Button variant="success" size="lg" disabled={state.phase !== "open" || noNetwork} aria-busy={state.phase === "sending"} onClick={() => void answer(true)}>
                   {state.phase === "sending" ? o.accepting : o.accept}
                 </Button>
               </div>
