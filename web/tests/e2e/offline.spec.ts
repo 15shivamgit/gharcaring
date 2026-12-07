@@ -11,6 +11,18 @@ import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers
 
 test.skip(({ isMobile }) => !isMobile, "a phone in airplane mode; run once");
 
+/**
+ * Typing an address while offline, as a fresh tab. Not page.goto on the open tab: Next's router
+ * there may have a request waiting for the network, and when the page unloads it gives up and
+ * loads that request's URL in full instead, which races the goto (CI run 47849216937).
+ */
+async function openInNewTab(open: Page, url: string) {
+  const tab = await open.context().newPage();
+  await open.close();
+  await tab.goto(url);
+  return tab;
+}
+
 const kept = (page: Page) => page.evaluate(() => localStorage.getItem("gc-saved-bookings"));
 
 /** Runtime cache entries for APIs or signed-in pages (the precache holds only the offline page and static files). */
@@ -51,30 +63,30 @@ test("airplane mode: the active booking and its start code; actions wait; nothin
   await expect(page.getByRole("button", { name: "Reschedule" })).toBeDisabled();
 
   // Opening the app in airplane mode: the offline page, with the active booking and its code.
-  await page.goto("/en/app");
-  await expect(page).toHaveURL(/\/en\/app$/);
-  await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
-  const card = page.getByTestId("offline-booking");
+  let app = await openInNewTab(page, "/en/app");
+  await expect(app).toHaveURL(/\/en\/app$/);
+  await expect(app.getByRole("heading", { name: "You are offline" })).toBeVisible();
+  const card = app.getByTestId("offline-booking");
   await expect(card).toContainText(`Booking ID: ${booking!.code}`);
   await expect(card).toContainText("Assigned");
   await expect(card).toContainText("Ward 12, Near Durga Mandir, Vishnupur");
   await expect(card.getByRole("link", { name: "Call Raju Sharma" })).toHaveAttribute("href", /^tel:\+91\d{10}$/);
   await expect(card.getByTestId("start-otp")).toHaveText(start!.otp);
-  await expect(page.getByText(/^Saved on this phone .+\. It may have changed since\.$/)).toBeVisible();
+  await expect(app.getByText(/^Saved on this phone .+\. It may have changed since\.$/)).toBeVisible();
 
   // The same in Hindi.
-  await page.goto("/hi/app/bookings");
-  await expect(page.getByRole("heading", { name: "आप ऑफ़लाइन हैं" })).toBeVisible();
-  await expect(page.getByTestId("offline-booking")).toContainText(`बुकिंग ID: ${booking!.code}`);
+  app = await openInNewTab(app, "/hi/app/bookings");
+  await expect(app.getByRole("heading", { name: "आप ऑफ़लाइन हैं" })).toBeVisible();
+  await expect(app.getByTestId("offline-booking")).toContainText(`बुकिंग ID: ${booking!.code}`);
 
   // Back online: the page asked for loads by itself; the service worker kept nothing private.
   await context.setOffline(false);
-  await expect(page.getByRole("heading", { name: "My bookings" }).or(page.getByRole("heading", { name: "मेरी बुकिंग" }))).toBeVisible();
-  expect(await privateCached(page)).toEqual([]);
+  await expect(app.getByRole("heading", { name: "My bookings" }).or(app.getByRole("heading", { name: "मेरी बुकिंग" }))).toBeVisible();
+  expect(await privateCached(app)).toEqual([]);
 
   // Signing out clears the phone's copy.
-  await page.goto("/en/app/profile");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).not.toHaveURL(/\/app/);
-  expect(await kept(page)).toBeNull();
+  await app.goto("/en/app/profile");
+  await app.getByRole("button", { name: "Sign out" }).click();
+  await expect(app).not.toHaveURL(/\/app/);
+  expect(await kept(app)).toBeNull();
 });
