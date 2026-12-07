@@ -11,6 +11,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { savePreferredLocaleAction } from "@/lib/actions/profile";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminCommand } from "@/components/admin/admin-command";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -49,6 +50,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
           </details>
           <span className="hidden font-semibold text-ink-muted lg:block">{t.admin.title}</span>
           <div className="flex items-center gap-2">
+            {/* Search, Ctrl/⌘+K and shortcuts (AC-T02); reads the session, so it streams in. */}
+            <Suspense fallback={null}>
+              <AdminCommand t={t} locale={locale} />
+            </Suspense>
             <LanguageToggle current={locale} label={t.language.label} remember persist={savePreferredLocaleAction} />
             <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" />
           </div>

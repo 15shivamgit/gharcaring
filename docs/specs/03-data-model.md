@@ -595,7 +595,7 @@ Staff roles (`staff_members`, `role_permissions`), customer CRM fields (`profile
 
 Admin checks use `hasPermission(actor, perm, city)` (`web/lib/auth/permissions.ts`) instead of a plain "is admin" check (AC-T01, 09 §2).
 - `staff_members` (migration 0021): `user_id` PK → profiles, `staff_role`, `cities` JSON array (empty = all), `is_active`, `invited_by` → profiles (null), timestamps.
-- `role_permissions`: (`staff_role`, `permission`) PK, seeded by the same migration from the code matrix.
+- `role_permissions`: (`staff_role`, `permission`) PK, seeded by the same migration from the code matrix. A new permission comes with its own migration (0022 adds `booking.export`, AC-T02).
 - Every profile with `role = 'admin'` at migration time became a `super_admin`.
 
 ## 9. Seed data (local/staging)

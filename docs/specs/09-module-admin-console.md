@@ -39,6 +39,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `dashboard.view` | ✅ | ✅ | ✅ | ✅ (own cities, limited) | ✅ | ✅ (content stats) |
 | `booking.view` / `booking.create_assisted` / `booking.assign` / `booking.cancel` | ✅ | ✅ | ✅ | — | view | — |
 | `booking.override` (force-start, approve estimate on behalf) | ✅ | ✅ | — | — | — | — |
+| `booking.export` (bookings CSV, AC-T02) | ✅ | ✅ | — | — | ✅ | — |
 | `customer.view` / `customer.note` | ✅ | ✅ | ✅ | — | view | — |
 | `customer.block` | ✅ | ✅ | — | — | — | — |
 | `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
@@ -82,7 +83,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
   - **Staff alerts** (notifications `to: admins`, such as `booking_needs_staff`) go only to active staff with `booking.view` for the booking's city.
   - **`field_can_approve`** (setting, default off): when on, a field agent may approve an application in their cities. They still can't reject, suspend or reinstate.
 - **MFA (TOTP) is required for every staff account** (Better Auth two-factor plugin; Phase 8, P8-T04).
-- **PII masking:** in lists, `ops_agent` and `field_agent` see phone numbers masked (`98•••••210`). "Reveal" shows the full number and writes a `pii_revealed` audit entry.
+- **PII masking:** in lists (and the command palette), `ops_agent` and `field_agent` see phone numbers masked (`98•••••210`). "Show" reveals the full number and writes a `pii.reveal` audit entry. Revealing needs the record's view permission, in its city (`booking.view` for a booking's customer). Other roles see full numbers. An export masks the same way (AC-T02).
 
 ## 3. Information architecture (sidebar)
 
@@ -193,7 +194,7 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
 
 | Pattern | Spec |
 |---|---|
-| **DataTable** | TanStack Table (headless) + shadcn styling; **server-side** pagination/sort/filter; column chooser; sticky header; row click → detail; **saved views** ("My city · Pending today"); CSV export (permission-checked, audit-logged) |
+| **DataTable** | Server-rendered table (no table library, ADR-033); **server-side** pagination/sort/filter through the URL; column chooser; sticky header; row click → detail; **saved views** ("My city · Pending today"); CSV export (permission-checked, audit-logged) |
 | **Filters** | Chips at the top (status, city, date range, service, source). Shareable through the URL query |
 | **Global search** | Ctrl/⌘+K command palette: booking code, phone (last 4+ digits), customer/partner name, and pages ("go to Payouts") |
 | **Detail view** | Full page for bookings, customers and partners (tabs). Side drawer for quick edits (service, banner, FAQ) |
@@ -203,6 +204,35 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
 | **Forms** | Same components as the app; en/hi fields side by side ("English" · "हिंदी" tabs); character counters; inline validation |
 | **Shortcuts** | `g d` dashboard, `g b` bookings, `n` new booking, `/` focus search, `?` shortcut help |
 | **States** | Skeletons, empty states with the next action, error with retry, permission-denied state |
+
+**How the kit is built (AC-T02, ADR-033).** Everything is in `web/components/admin/kit/`:
+
+- **`DataTable`** (server):
+  - Columns are `{ key, header, cell, sort?, align?, locked? }`.
+  - Sortable headers are links. The URL carries `sort` and `dir`; the bookings list sorts by `newest` (default), `when` or `amount`.
+  - The header sticks while the table scrolls.
+  - The whole row opens the detail: the link column's link is stretched over the row. Buttons in a row stay clickable above it.
+  - **`Pagination`** shows "1–25 of 140" with previous / next links.
+- **`ColumnChooser`** (client): show / hide columns. It is saved per table in `localStorage`, and hiding is done with a small style rule, so the server HTML stays the same.
+- **`FilterChips`** (server): one chip per active filter, each with a remove link, plus "Clear all".
+- **`SavedViews`** (client): saves the current filters under a name, per table, in `localStorage`. At most 20 views; v1 has no sharing.
+- **`ExportMenu`** (client): calls the list's export server action with the on-screen filters and downloads the file.
+  - Builders live in `web/lib/export/<resource>.ts`.
+  - Capped at 10,000 rows. When the cap is hit, staff are told to narrow the filters.
+  - Each export writes a `<resource>.export` audit row with the filters and the row count.
+- **`CommandPalette`** (client, Ctrl/⌘+K, or the Search button in the header):
+  - **Pages:** the sidebar pages this role can open.
+  - **Bookings:** by code (`booking.view`, city-scoped).
+  - **Customers:** by name or by the last 4+ digits of the phone (`customer.view`; city-scoped staff see only customers with a booking in their cities). A customer opens the bookings list filtered to them (`?customer=<id>`) until the Customers module (AC-T05).
+  - **Partners:** by name or the last 4+ digits of the phone (`partner.view`, base city scoped).
+  - Phone numbers are masked by role (§2).
+- **Shortcuts:**
+  - `g d` dashboard, `g b` bookings, `n` new booking (with `booking.create_assisted`), `/` focus the page's search box (or open the palette), `?` the shortcut list.
+  - Shortcuts are ignored while typing in a field.
+- **`ConfirmWithReason`** (client): the destructive-action dialog with a required reason. The booking cancel uses it.
+- **`UndoToast`** (client): "Done · Undo" for 8 seconds, for reversible actions (first real use with the CMS).
+- **`PiiReveal`** (client): a masked phone with "Show" (§2). It is used in the bookings list.
+- **`EnHiFields`** (client): one field with "English" · "हिंदी" tabs. Both inputs stay in the form, a tab shows a warning when its language is empty while the other is filled, and there is a character counter when the field has a limit. First real use with the CMS forms.
 
 ## 6. Operational modules
 
@@ -308,7 +338,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
 - **Subscribers:** marketing opt-ins (WhatsApp / SMS / email) with consent timestamp and source; unsubscribe; export (permission + audit). Used later by broadcasts and campaigns.
 
 ### 6.7c Exports framework — *AC-T02*
-- Every list screen has an **Export** menu (CSV / XLSX / PDF) that **reuses the on-screen filters**.
+- Every list screen has an **Export** menu that **reuses the on-screen filters**. CSV now; XLSX and PDF come with the finance views (AC-T15, ADR-033).
 - Capped at 10,000 rows; larger exports are emailed as a file later.
 - Permission-gated (`*.export`), audit-logged, and personal data is masked unless the role has reveal rights.
 - One builder per resource (`lib/export/<resource>.ts`) — pattern taken from Kratavo `services/exports.ts`.

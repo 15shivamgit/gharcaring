@@ -26,6 +26,7 @@ import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
 import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
+import type { AdminBookingSort } from "@/lib/admin/booking-filters";
 import { getMechanicPublic } from "./mechanics";
 import { getSetting } from "./settings";
 
@@ -521,6 +522,10 @@ export type AdminBookingFilters = {
   q?: string;
   /** One technician's jobs (partner detail, P3-T05). */
   mechanicId?: string;
+  /** One customer's bookings (the command palette, AC-T02). */
+  customerId?: string;
+  sort?: AdminBookingSort;
+  dir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 };
@@ -536,14 +541,10 @@ function searchFilter(q: string): SQL | undefined {
   return code ? like(bookings.code, `%${code}%`) : undefined;
 }
 
-/** Staff bookings table (P2-T10): filters, search, newest first, page-numbered with a total. */
-export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
-  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
+/** The filters shared by the table and its export, city scope included. */
+function adminBookingWhere(actor: Actor, filters: AdminBookingFilters): SQL | undefined {
   const scope = cityScope(actor);
-  const { status, city, categoryId, source, dateFrom, dateTo, q, mechanicId } = filters;
-  const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
-  const page = Math.max(Math.floor(filters.page ?? 1), 1);
-
+  const { status, city, categoryId, source, dateFrom, dateTo, q, mechanicId, customerId } = filters;
   const where: SQL[] = [];
   if (status) where.push(eq(bookings.status, status));
   if (city) where.push(eq(bookings.city, city));
@@ -551,40 +552,65 @@ export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFi
   if (categoryId && UUID.test(categoryId)) where.push(eq(bookings.categoryId, categoryId));
   if (source) where.push(eq(bookings.source, source));
   if (mechanicId && UUID.test(mechanicId)) where.push(eq(bookings.mechanicId, mechanicId));
+  if (customerId && UUID.test(customerId)) where.push(eq(bookings.customerId, customerId));
   if (dateFrom && ISO_DAY.test(dateFrom)) where.push(gte(bookings.scheduledDate, dateFrom));
   if (dateTo && ISO_DAY.test(dateTo)) where.push(lte(bookings.scheduledDate, dateTo));
   const search = q?.trim() ? searchFilter(q) : undefined;
   if (search) where.push(search);
-  const condition = where.length ? and(...where) : undefined;
+  return where.length ? and(...where) : undefined;
+}
 
-  const db = requireDb();
+function adminBookingOrder({ sort, dir }: AdminBookingFilters): SQL[] {
+  const by = dir === "asc" ? asc : desc;
+  if (sort === "when") return [by(bookings.scheduledDate), by(bookings.timeSlot), by(bookings.id)];
+  if (sort === "amount") return [by(bookings.totalDuePaise), by(bookings.id)];
+  return [by(bookings.id)]; // uuidv7: newest first
+}
+
+function adminBookingRows(condition: SQL | undefined, filters: AdminBookingFilters) {
+  return requireDb()
+    .select({
+      ...listColumns,
+      city: bookings.city,
+      source: bookings.source,
+      customerId: bookings.customerId,
+      customerName: profiles.fullName,
+      customerPhone: profiles.phone,
+      mechanicId: bookings.mechanicId,
+      mechanicName: mechanicProfile.fullName,
+    })
+    .from(bookings)
+    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .innerJoin(profiles, eq(profiles.id, bookings.customerId))
+    .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
+    .where(condition)
+    .orderBy(...adminBookingOrder(filters));
+}
+
+/** Staff bookings table (P2-T10, AC-T02): filters, search, sort, page-numbered with a total. */
+export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
+  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
+  const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
+  const page = Math.max(Math.floor(filters.page ?? 1), 1);
+  const condition = adminBookingWhere(actor, filters);
+
   const [items, [totalRow]] = await Promise.all([
-    db
-      .select({
-        ...listColumns,
-        city: bookings.city,
-        source: bookings.source,
-        customerId: bookings.customerId,
-        customerName: profiles.fullName,
-        customerPhone: profiles.phone,
-        mechanicId: bookings.mechanicId,
-        mechanicName: mechanicProfile.fullName,
-      })
-      .from(bookings)
-      .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
-      .innerJoin(profiles, eq(profiles.id, bookings.customerId))
-      .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
-      .where(condition)
-      .orderBy(desc(bookings.id))
+    adminBookingRows(condition, filters)
       .limit(pageSize)
       .offset((page - 1) * pageSize),
-    db
+    requireDb()
       .select({ n: count() })
       .from(bookings)
       .innerJoin(profiles, eq(profiles.id, bookings.customerId))
       .where(condition),
   ]);
   return { items, total: Number(totalRow?.n ?? 0), page, pageSize };
+}
+
+/** The table's rows for an export (AC-T02): same filters and order, up to `limit` rows. */
+export async function listBookingsForExport(actor: Actor, filters: AdminBookingFilters, limit: number) {
+  if (!hasPermission(actor, "booking.export")) throw new AppError("FORBIDDEN");
+  return adminBookingRows(adminBookingWhere(actor, filters), filters).limit(limit);
 }
 
 export type AdminBookingRow = Awaited<ReturnType<typeof listBookingsForAdmin>>["items"][number];

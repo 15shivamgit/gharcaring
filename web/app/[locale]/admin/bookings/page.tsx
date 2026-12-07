@@ -2,84 +2,147 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { fmt } from "@/lib/i18n/format";
 import { requirePermission } from "@/lib/auth/guards";
+import { hasPermission, seesFullPhones } from "@/lib/auth/permissions";
 import { Can } from "@/components/admin/can";
 import { maskPhone } from "@/lib/auth/phone";
-import { listBookingCitiesForAdmin, listBookingsForAdmin, type AdminBookingFilters } from "@/lib/data/bookings";
+import { listBookingCitiesForAdmin, listBookingsForAdmin, type AdminBookingRow } from "@/lib/data/bookings";
 import { listAllCategories } from "@/lib/data/catalog";
-import { bookingSources, bookingStatuses, type BookingSource, type BookingStatus } from "@/lib/db/schema/enums";
+import { bookingFilters, bookingQuery, queryHref, type BookingQueryKey } from "@/lib/admin/booking-filters";
+import { exportBookingsAction } from "@/lib/actions/admin-exports";
+import { revealBookingPhoneAction } from "@/lib/actions/admin-pii";
+import { bookingSources, bookingStatuses } from "@/lib/db/schema/enums";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { StatusChip } from "@/components/shared/status-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DataTable, Pagination, type Column } from "@/components/admin/kit/data-table";
+import { FilterChips, type FilterChip } from "@/components/admin/kit/filter-chips";
+import { ColumnChooser } from "@/components/admin/kit/column-chooser";
+import { SavedViews } from "@/components/admin/kit/saved-views";
+import { ExportMenu } from "@/components/admin/kit/export-menu";
+import { PiiReveal } from "@/components/admin/kit/pii-reveal";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
   return { title: `${t.admin.bk.title} · ${t.admin.title}` };
 }
 
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 const inputClass =
   "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
 
 /**
- * Staff bookings table (P2-T10, 09-module-admin-console §6.1). Filters are a plain GET form, so the
- * URL is shareable and it works without JavaScript; 25 rows per page, newest first.
+ * Staff bookings table (P2-T10, rebuilt on the admin kit in AC-T02; 09 §5, §6.1). Everything is in
+ * the URL: the GET filter form, chips, header sorting, saved views and the export all read it.
+ * 25 rows per page, newest first by default.
  */
 export default async function AdminBookingsPage({ searchParams }: PageProps<"/[locale]/admin/bookings">) {
-  const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
+  const [raw, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
   const session = await requirePermission("booking.view", locale);
-  const status = one(query.status);
-  const source = one(query.source);
-  const filters: AdminBookingFilters = {
-    status: bookingStatuses.includes(status as BookingStatus) ? (status as BookingStatus) : undefined,
-    city: one(query.city) || undefined,
-    categoryId: one(query.service) || undefined,
-    source: bookingSources.includes(source as BookingSource) ? (source as BookingSource) : undefined,
-    dateFrom: one(query.from) || undefined,
-    dateTo: one(query.to) || undefined,
-    q: one(query.q) || undefined,
-    page: Number(one(query.page)) || 1,
-  };
+  const actor = session.actor;
+  const query = bookingQuery(raw);
+  const filters = bookingFilters(query, Number(raw.page) || 1);
   const [{ items, total, page, pageSize }, cities, categories] = await Promise.all([
-    listBookingsForAdmin(session.actor, filters),
-    listBookingCitiesForAdmin(session.actor),
-    listAllCategories(session.actor),
+    listBookingsForAdmin(actor, filters),
+    listBookingCitiesForAdmin(actor),
+    listAllCategories(actor),
   ]);
   const b = t.admin.bk;
+  const k = t.admin.kit;
   const base = `/${locale}/admin/bookings`;
+  const fullPhones = seesFullPhones(actor);
+  const href = (changes: Partial<Record<BookingQueryKey | "page", string | undefined>>) => queryHref(base, query, changes);
 
-  const pageHref = (n: number) => {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries({ status, city: filters.city, service: filters.categoryId, source: filters.source, from: filters.dateFrom, to: filters.dateTo, q: filters.q })) {
-      if (value) params.set(key, value);
-    }
-    if (n > 1) params.set("page", String(n));
-    const qs = params.toString();
-    return qs ? `${base}?${qs}` : base;
+  // One chip per active filter (the sort is not a filter).
+  const category = categories.find((c) => c.id === query.service);
+  const chipValues: Partial<Record<BookingQueryKey, [string, string | undefined]>> = {
+    q: [b.search, query.q],
+    status: [b.status, filters.status && t.status[filters.status]],
+    city: [b.city, query.city],
+    service: [b.service, category ? (locale === "hi" ? category.nameHi : category.nameEn) : query.service],
+    source: [b.source, filters.source && b.sources[filters.source]],
+    from: [b.from, query.from && formatDayIST(query.from, locale)],
+    to: [b.to, query.to && formatDayIST(query.to, locale)],
+    customer: [b.customerChip, query.customer && (items[0]?.customerId === query.customer ? (items[0].customerName ?? maskPhone(items[0].customerPhone)) : "—")],
   };
-  const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const last = Math.min(page * pageSize, total);
+  const chips: FilterChip[] = Object.entries(chipValues).flatMap(([key, [label, value] = ["", undefined]]) =>
+    value ? [{ key, label, value, removeHref: href({ [key]: undefined }) }] : [],
+  );
+  const sortKey = filters.sort ?? "newest";
+  const sortDir = filters.dir ?? "desc";
+  const viewQuery = queryHref("", query).replace(/^\?/, "");
+
+  const columns: Column<AdminBookingRow>[] = [
+    { key: "code", header: b.colCode, cell: (r) => r.code, sort: "newest", locked: true },
+    {
+      key: "customer",
+      header: b.colCustomer,
+      cell: (r) => (
+        <>
+          <span className="block font-medium">{r.customerName ?? "—"}</span>
+          {fullPhones ? (
+            <span className="text-xs text-ink-muted tabular-nums">{r.customerPhone}</span>
+          ) : (
+            <PiiReveal masked={maskPhone(r.customerPhone)} target={r.id} action={revealBookingPhoneAction} labels={k} />
+          )}
+        </>
+      ),
+    },
+    {
+      key: "service",
+      header: b.colService,
+      cell: (r) => (
+        <>
+          <span className="block">{locale === "hi" ? r.category.nameHi : r.category.nameEn}</span>
+          <span className="text-xs text-ink-muted">{r.city}</span>
+        </>
+      ),
+    },
+    {
+      key: "when",
+      header: b.colWhen,
+      sort: "when",
+      className: "whitespace-nowrap",
+      cell: (r) => (
+        <>
+          <span className="block">{formatDayIST(r.scheduledDate, locale)}</span>
+          <span className="text-xs text-ink-muted">{t.slots[r.timeSlot]}</span>
+        </>
+      ),
+    },
+    { key: "status", header: b.colStatus, cell: (r) => <StatusChip status={r.status} label={t.status[r.status]} /> },
+    {
+      key: "mechanic",
+      header: b.colMechanic,
+      cell: (r) => (r.mechanicId ? (r.mechanicName ?? "—") : <span className="text-ink-subtle">{b.unassigned}</span>),
+    },
+    { key: "source", header: b.colSource, cell: (r) => b.sources[r.source] },
+    { key: "amount", header: b.colAmount, sort: "amount", align: "right", cell: (r) => formatINR(r.totalDuePaise, locale) },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-bold">{b.title}</h1>
-        <Can permission="booking.create_assisted">
-          <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
-            <Plus aria-hidden="true" />
-            {b.newBooking}
-          </Link>
-        </Can>
+        <div className="flex flex-wrap items-start gap-2">
+          {hasPermission(actor, "booking.export") ? <ExportMenu action={exportBookingsAction} query={query} labels={k} /> : null}
+          <Can permission="booking.create_assisted">
+            <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+              <Plus aria-hidden="true" />
+              {b.newBooking}
+            </Link>
+          </Can>
+        </div>
       </div>
 
       <form method="get" action={base} aria-label={b.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+        {/* Kept through the form: the sort and a customer picked in the command palette. */}
+        {(["customer", "sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{b.search}</span>
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-subtle" />
-            <input type="search" name="q" defaultValue={filters.q} placeholder={b.searchPlaceholder} className={`${inputClass} pl-10`} />
+            <input type="search" name="q" defaultValue={query.q} placeholder={b.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>
         <label className="space-y-1 text-sm font-medium">
@@ -95,7 +158,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </label>
         <label className="space-y-1 text-sm font-medium">
           <span>{b.city}</span>
-          <select name="city" defaultValue={filters.city ?? ""} className={inputClass}>
+          <select name="city" defaultValue={query.city ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
             {cities.map((c) => (
               <option key={c} value={c}>
@@ -106,7 +169,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </label>
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{b.service}</span>
-          <select name="service" defaultValue={filters.categoryId ?? ""} className={inputClass}>
+          <select name="service" defaultValue={query.service ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
@@ -128,11 +191,11 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </label>
         <label className="space-y-1 text-sm font-medium">
           <span>{b.from}</span>
-          <input type="date" name="from" defaultValue={filters.dateFrom} className={inputClass} />
+          <input type="date" name="from" defaultValue={query.from} className={inputClass} />
         </label>
         <label className="space-y-1 text-sm font-medium">
           <span>{b.to}</span>
-          <input type="date" name="to" defaultValue={filters.dateTo} className={inputClass} />
+          <input type="date" name="to" defaultValue={query.to} className={inputClass} />
         </label>
         <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3 lg:justify-end">
           <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
@@ -142,75 +205,32 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </div>
       </form>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips chips={chips} clearHref={base} labels={k} />
+        <div className="ml-auto flex flex-wrap gap-2">
+          <SavedViews tableId="bookings" base={base} query={viewQuery} labels={k} />
+          <ColumnChooser tableId="bookings" columns={columns.filter((c) => !c.locked).map((c) => ({ key: c.key, label: c.header }))} labels={k} />
+        </div>
+      </div>
+
       {items.length === 0 ? (
         <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{b.empty}</p>
       ) : (
-        <div className="overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
-          <table className="w-full min-w-240 text-left text-sm" data-testid="admin-bookings">
-            <thead className="border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-              <tr>
-                <th scope="col" className="px-4 py-3">{b.colCode}</th>
-                <th scope="col" className="px-4 py-3">{b.colCustomer}</th>
-                <th scope="col" className="px-4 py-3">{b.colService}</th>
-                <th scope="col" className="px-4 py-3">{b.colWhen}</th>
-                <th scope="col" className="px-4 py-3">{b.colStatus}</th>
-                <th scope="col" className="px-4 py-3">{b.colMechanic}</th>
-                <th scope="col" className="px-4 py-3">{b.colSource}</th>
-                <th scope="col" className="px-4 py-3 text-right">{b.colAmount}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {items.map((r) => (
-                <tr key={r.id} className="hover:bg-navy-50/60">
-                  <td className="px-4 py-3">
-                    <Link href={`${base}/${r.id}`} className="font-semibold text-navy-700 tabular-nums hover:underline">
-                      {r.code}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="block font-medium">{r.customerName ?? "—"}</span>
-                    <span className="text-xs text-ink-muted tabular-nums">{maskPhone(r.customerPhone)}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="block">{locale === "hi" ? r.category.nameHi : r.category.nameEn}</span>
-                    <span className="text-xs text-ink-muted">{r.city}</span>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="block">{formatDayIST(r.scheduledDate, locale)}</span>
-                    <span className="text-xs text-ink-muted">{t.slots[r.timeSlot]}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusChip status={r.status} label={t.status[r.status]} />
-                  </td>
-                  <td className="px-4 py-3">{r.mechanicId ? (r.mechanicName ?? "—") : <span className="text-ink-subtle">{b.unassigned}</span>}</td>
-                  <td className="px-4 py-3">{b.sources[r.source]}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatINR(r.totalDuePaise, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          id="bookings"
+          label={b.title}
+          columns={columns}
+          rows={items}
+          rowKey={(r) => r.id}
+          rowHref={(r) => `${base}/${r.id}`}
+          sort={{ key: sortKey, dir: sortDir }}
+          sortHref={(key, dir) => href({ sort: key === "newest" && dir === "desc" ? undefined : key, dir: key === "newest" && dir === "desc" ? undefined : dir, page: undefined })}
+          labels={k}
+          testId="admin-bookings"
+        />
       )}
 
-      {total > 0 ? (
-        <nav className="flex items-center justify-between gap-3 text-sm" aria-label={b.title}>
-          <span className="text-ink-muted" data-testid="admin-bookings-count">
-            {fmt(b.showing, { from: first, to: last, total })}
-          </span>
-          <span className="flex gap-4 font-semibold">
-            {page > 1 ? (
-              <Link href={pageHref(page - 1)} className="text-navy-700 hover:underline">
-                ← {b.prev}
-              </Link>
-            ) : null}
-            {last < total ? (
-              <Link href={pageHref(page + 1)} className="text-navy-700 hover:underline">
-                {b.next} →
-              </Link>
-            ) : null}
-          </span>
-        </nav>
-      ) : null}
+      <Pagination page={page} pageSize={pageSize} total={total} href={(n) => href({ page: String(n) })} label={b.title} labels={b} testId="admin-bookings-count" />
     </div>
   );
 }

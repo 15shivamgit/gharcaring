@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { staffRoles, type StaffRole } from "@/lib/db/schema/enums";
 import type { Actor } from "./actor";
-import { canApprovePartner, cityScope, hasPermission, isStaff, PERMISSIONS, ROLE_PERMISSIONS, staffOf } from "./permissions";
+import { canApprovePartner, cityScope, hasPermission, isStaff, PERMISSIONS, ROLE_PERMISSIONS, seesFullPhones, staffOf } from "./permissions";
 
 // AC-T01 (ADR-021, 09 §2): the permission matrix and the checks every admin function makes.
 
@@ -46,6 +46,19 @@ describe("the matrix (09 §2)", () => {
     expect(f).toEqual(expect.arrayContaining(["booking.view", "payment.view", "payment.refund", "payout.manage"]));
     expect(f).not.toContain("booking.cancel");
     expect(f).not.toContain("booking.assign");
+  });
+
+  it("bookings export (AC-T02): owner, ops manager and finance — not the desk or the field", () => {
+    const exporters = staffRoles.filter((role) => ROLE_PERMISSIONS[role].includes("booking.export"));
+    expect(exporters).toEqual(["super_admin", "ops_manager", "finance"]);
+  });
+});
+
+describe("seesFullPhones (09 §2 PII masking)", () => {
+  it("ops agents and field agents see numbers masked; other staff in full; non-staff never", () => {
+    expect(staffRoles.filter((role) => !seesFullPhones(staff(role)))).toEqual(["ops_agent", "field_agent"]);
+    expect(seesFullPhones({ userId: "c", role: "customer" })).toBe(false);
+    expect(seesFullPhones(null)).toBe(false);
   });
 });
 

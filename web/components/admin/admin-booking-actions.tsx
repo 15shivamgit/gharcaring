@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/auth/form-message";
+import { ConfirmWithReason } from "@/components/admin/kit/confirm-with-reason";
 import { cn } from "@/lib/utils/cn";
 
 type SheetName = "assign" | "unassign" | "cancel" | null;
@@ -232,31 +233,21 @@ export function AdminBookingActions({
       ) : null}
 
       {can.cancel ? (
-        <Sheet open={open === "cancel"} onClose={() => setOpen(null)} title={t.cancelTitle} closeLabel={t.close}>
-          <p className="text-sm text-ink-muted">{t.cancelBody}</p>
-          <label htmlFor="cancel-reason" className="block text-sm font-semibold">
-            {t.reasonRequired}
-          </label>
-          <textarea id="cancel-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={textareaClass} />
-          {errorIn("cancel")}
-          <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button
-              variant="danger"
-              block
-              disabled={pending}
-              aria-busy={pending}
-              onClick={() => {
-                if (!reason.trim()) return setProblem("reasonNeeded");
-                submit(() => adminCancelAction(bookingId, reason), "doneCancelled");
-              }}
-            >
-              {pending ? t.saving : t.cancelConfirm}
-            </Button>
-            <Button variant="outline" block onClick={() => setOpen(null)} disabled={pending}>
-              {t.keep}
-            </Button>
-          </div>
-        </Sheet>
+        <ConfirmWithReason
+          open={open === "cancel"}
+          onClose={() => setOpen(null)}
+          onConfirm={(why) => submit(() => adminCancelAction(bookingId, why), "doneCancelled")}
+          title={t.cancelTitle}
+          body={t.cancelBody}
+          reasonLabel={t.reasonRequired}
+          reasonNeeded={t.reasonNeeded}
+          confirmLabel={t.cancelConfirm}
+          keepLabel={t.keep}
+          pendingLabel={t.saving}
+          closeLabel={t.close}
+          pending={pending}
+          error={errorIn("cancel")}
+        />
       ) : null}
     </section>
   );

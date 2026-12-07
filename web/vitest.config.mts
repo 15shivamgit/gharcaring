@@ -72,6 +72,12 @@ export default defineConfig({
         "lib/auth/admin-action.ts",
         "components/admin/admin-nav.tsx",
         "components/admin/can.tsx",
+        // Admin UI kit (AC-T02): the table, chips, chooser, views, export, palette, dialogs; the
+        // URL filters, the localStorage hook and the CSV writer.
+        "components/admin/kit/*.tsx",
+        "components/admin/admin-command.tsx",
+        "lib/admin/*.ts",
+        "lib/export/*.ts",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

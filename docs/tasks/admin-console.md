@@ -69,17 +69,59 @@
 
 ---
 
-### [ ] AC-T02 · Admin UI kit · `M` · Schedule with: **Phase 2**
+### [x] AC-T02 · Admin UI kit · `M` · Schedule with: **Phase 2**
 **Steps:**
-- `components/admin/DataTable` (TanStack Table, server pagination/sort/filter via search params, column chooser, sticky header, row click), `FilterChips`, `SavedViews` (stored in localStorage in v1), `ExportMenu` (CSV / XLSX / PDF, reuses on-screen filters, 10k-row cap, permission + audit, PII masked by role — pattern from Kratavo `services/exports.ts`).
+- `components/admin/DataTable` (~~TanStack Table~~ server-rendered, ADR-033; server pagination/sort/filter via search params, column chooser, sticky header, row click), `FilterChips`, `SavedViews` (stored in localStorage in v1), `ExportMenu` (CSV / XLSX / PDF, reuses on-screen filters, 10k-row cap, permission + audit, PII masked by role — pattern from Kratavo `services/exports.ts`).
 - `CommandPalette` (Ctrl/⌘+K): search bookings / customers / partners / pages.
 - `ConfirmWithReason` dialog, `UndoToast`, `PiiReveal` (masked phone + logged reveal), `EnHiFields` (tabbed bilingual inputs with a missing-language warning).
 - Keyboard shortcuts (`g d`, `g b`, `n`, `/`, `?`).
 
 **Done when:**
-- [ ] The bookings list (P2-T10) is rebuilt on the kit; Ctrl+K finds a booking by code and a customer by the last 4 phone digits
+- [x] The bookings list (P2-T10) is rebuilt on the kit; Ctrl+K finds a booking by code and a customer by the last 4 phone digits
 
 **Depends on:** AC-T01 · **Refs:** spec §5
+
+> **Built (2026-12-08). The owner chose no new packages (ADR-033):**
+> - **Decisions:**
+>   - Tables are Server Components, not TanStack. Sort, page and filters live in the URL.
+>   - Exports are CSV for now (UTF-8 BOM, formula-guarded). XLSX and PDF move to AC-T15.
+>   - New permission `booking.export` for super_admin, ops_manager and finance. Migration `0022_booking_export.sql` adds it.
+>   - Phones are masked for ops_agent and field_agent in lists, the palette and exports. "Show number" reveals one and writes a `pii.reveal` audit row.
+> - **Kit (`components/admin/kit/`):**
+>   - `DataTable` + `Pagination`: sortable header links with `aria-sort`, sticky header, the whole row opens the detail.
+>   - `FilterChips`; `ColumnChooser` and `SavedViews` (localStorage, via `lib/admin/use-stored.ts`).
+>   - `ExportMenu`; `CommandPalette`/shortcuts (`command-center.tsx`, mounted in the admin header by `components/admin/admin-command.tsx`).
+>   - `ConfirmWithReason` (the booking cancel now uses it); `UndoToast`, `PiiReveal`, `EnHiFields`.
+> - **Server:**
+>   - `lib/admin/booking-filters.ts`: one URL ↔ filters mapping for the table, chips, views and export.
+>   - `listBookingsForAdmin` gained `customerId`, and sorting by `newest` / `when` / `amount`. `listBookingsForExport` needs `booking.export`.
+>   - `lib/data/admin-search.ts`: bookings by code, customers and partners by name or the last 4+ phone digits, each by permission and city.
+>   - `lib/export/csv.ts` and `lib/export/bookings.ts`: 10,000-row cap and a `booking.export` audit row.
+>   - `lib/services/pii.ts`.
+>   - New actions `admin-search.ts`, `admin-exports.ts` and `admin-pii.ts`, all `adminAction`-wrapped.
+> - **Bookings list rebuilt on the kit:**
+>   - GET filter form (keeps `customer` and the sort); chips; saved views; column chooser.
+>   - Sortable When and Amount columns; Export CSV (by permission).
+>   - `PiiReveal` for masked roles; the search box answers `/`.
+> - **Shortcuts:** `g d`, `g b`, `n` (with `booking.create_assisted`), `/`, `?`; Ctrl/⌘+K or the header's Search button opens the palette.
+> - **Not in this task:**
+>   - Customers module (AC-T05). A customer result opens their bookings for now.
+>   - Live "3 new" counters; bulk actions.
+>   - XLSX and PDF (AC-T15).
+>   - `UndoToast` and `EnHiFields` get their first real screens with the CMS (AC-T08/AC-T09).
+> - **Tests:**
+>   - Unit: every kit component, the palette and shortcuts, `AdminCommand`, the URL filters, `useStored`, the CSV writer and the export cap. All are in the 100% coverage gate.
+>   - DB: `tests/db/370-admin-kit.test.ts`: sort and customer filter; palette search by code, last 4 digits and name, with masking, city scope and permissions; export permission, filters, guarded phone and audit row; `pii.reveal`.
+>   - E2E:
+>     - `admin-kit.spec.ts`: Ctrl+K finds a booking by code (Enter opens it) and a customer by the last 4 digits (opens their bookings).
+>     - The same spec also covers: `g b`, status chip, header sort, column hidden across a reload, saved view, CSV download, `/`, `?`.
+>     - `admin-staff-roles.spec.ts` adds: the ops agent sees a masked phone, reveals it, and has no Export.
+>   - The header search waits for hydration (`data-ready`), so a key pressed early isn't lost in tests.
+> - **Results (2026-12-08):**
+>   - Unit: 725 tests, coverage gate 100%. `test:db`: 38 files, 355 tests.
+>   - Lint, typecheck and `i18n:check` (1593 keys) are clean. Both builds pass.
+>   - E2E: every admin spec plus reviews, SMS and smoke: 45 passed, 21 skipped (mobile).
+> - **Owner:** run `pnpm db:migrate` on the server (0022 adds `booking.export`).
 
 ---
 

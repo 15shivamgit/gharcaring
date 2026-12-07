@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   "booking.assign",
   "booking.cancel",
   "booking.override",
+  "booking.export",
   "customer.view",
   "customer.note",
   "customer.block",
@@ -50,6 +51,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "dashboard.view",
     ...BOOKING_DESK,
     "booking.override",
+    "booking.export",
     "customer.view",
     "customer.note",
     "customer.block",
@@ -69,7 +71,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   ],
   ops_agent: ["dashboard.view", ...BOOKING_DESK, "customer.view", "customer.note", "partner.view", "quality.reviews_moderate", "complaint.manage", "reports.view"],
   field_agent: ["dashboard.view", "partner.view", "partner.onboard_assisted"],
-  finance: ["dashboard.view", "booking.view", "customer.view", "partner.view", "payment.view", "payment.refund", "payout.manage", "reports.view"],
+  finance: ["dashboard.view", "booking.view", "booking.export", "customer.view", "partner.view", "payment.view", "payment.refund", "payout.manage", "reports.view"],
   content_editor: ["dashboard.view", "cms.edit", "cms.publish", "comms.templates", "reports.view"],
 };
 
@@ -110,4 +112,13 @@ export function canApprovePartner(actor: Actor | null | undefined, fieldCanAppro
   if (hasPermission(actor, "partner.approve", city)) return true;
   const staff = staffOf(actor);
   return fieldCanApprove && staff?.role === "field_agent" && (city === undefined || inCityScope(staff, city));
+}
+
+/** Roles that see phone numbers masked in lists, the palette and exports, with a logged "Show" (09 §2). */
+const MASKED_PHONE_ROLES: readonly StaffRole[] = ["ops_agent", "field_agent"];
+
+/** Does this staff member see full phone numbers in lists? Non-staff never do. */
+export function seesFullPhones(actor: Actor | null | undefined): boolean {
+  const staff = staffOf(actor);
+  return staff !== null && !MASKED_PHONE_ROLES.includes(staff.role);
 }

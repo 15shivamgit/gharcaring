@@ -374,3 +374,21 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ✅ Failed SMS are retried, and staff can see and resend them.
   - ❌ The choice is made when the event is written: a push subscription saved a minute later doesn't change an SMS already queued, and a subscription that has died (404/410) only stops counting once a push to it has failed.
   - ❌ One more table and five env template ids to set (ten with Hindi).
+
+## ADR-033 — Admin tables are rendered on the server, without TanStack Table; exports are CSV until the finance views
+- **Status:** Accepted · 2026-12-08 (AC-T02; changes 09 §5 "DataTable" and §6.7c)
+- **Context:**
+  - 09 §5 planned TanStack Table for every admin list and an Export menu with CSV, XLSX and PDF.
+  - The admin lists already page, sort and filter on the server through the URL (ADR-002, ADR-030). TanStack would only re-draw rows the server already sorted, and it would add client JS to every admin page.
+  - XLSX and PDF need packages (`exceljs`, a PDF writer). The first screen that really needs them is the finance views (AC-T15: GST-ready export opened in Excel).
+  - The owner chose "no new packages" for AC-T02.
+- **Decision:**
+  1. **`DataTable` is a Server Component.** Sorting is links in the column headers (`?sort=…&dir=…`), pagination is links, filters are a GET form. All of it is in the URL, so a view can be shared and works before the page's script loads.
+  2. **Only the parts that must run in the browser are client components:** the column chooser and saved views (both in `localStorage`), the export button, the command palette and shortcuts, and the dialogs.
+  3. **Exports are CSV for now:** UTF-8 with a BOM, so Excel shows Hindi correctly. Cells that start with `=`, `+`, `-` or `@` are prefixed with `'`, so a spreadsheet never runs them as formulas. XLSX and PDF come with AC-T15.
+  4. **An export is a server action that returns the file's text,** not an `/api/admin/*` route. It goes through `adminAction` like every admin action.
+- **Consequences:**
+  - ✅ No new dependency, and the admin pages' client JS stays small.
+  - ✅ The same URL filters drive the table, the chips, saved views and the export.
+  - ❌ Sorting and column changes do a server round-trip instead of an instant client re-sort.
+  - ❌ The export is held in memory as one string, which is fine at the 10,000-row cap (a few MB).

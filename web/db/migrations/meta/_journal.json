@@ -155,6 +155,13 @@
       "when": 1796665364534,
       "tag": "0021_staff_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1796670717342,
+      "tag": "0022_booking_export",
+      "breakpoints": true
     }
   ]
 }

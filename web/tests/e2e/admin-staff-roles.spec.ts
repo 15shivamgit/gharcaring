@@ -39,7 +39,12 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
 
   // The bookings list: the Begusarai booking is there, the Patna one is not, even by its code.
   await page.goto(`/en/admin/bookings?q=${begusaraiCode}`);
-  await expect(page.getByTestId("admin-bookings").locator("tbody tr")).toHaveCount(1);
+  const row = page.getByTestId("admin-bookings").locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  // The phone is masked for the desk; "Show number" reveals it (logged). No export (AC-T02).
+  await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
+  await row.getByRole("button", { name: /^Show number/ }).click();
+  await expect(row.getByRole("link", { name: `+91${begusarai.phone}` })).toBeVisible();
   await page.goto(`/en/admin/bookings?q=${patnaCode}`);
   await expect(page.getByTestId("admin-bookings").locator("tbody tr")).toHaveCount(0);
   // Streamed pages answer 200 and then render not-found, as elsewhere in the e2e.
