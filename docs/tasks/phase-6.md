@@ -435,15 +435,56 @@
 
 ---
 
-### [ ] P6-T11 · Public "Track booking" page (no login) · `S`
+### [x] P6-T11 · Public "Track booking" page (no login) · `S`
 **Steps:**
 - `/track`: booking code + phone number → `lib/data/publicTracking.ts` `trackBooking(code, phone)` (no session; matches both code and phone). It returns only status, slot, technician first name and an ETA band ("~15–20 min"); never the address, OTP or live map.
 - Rate limit (5 tries / 15 min / IP + per code); generic error messages (don't reveal whether a code exists). Linked from SMS updates and the footer.
 
 **Done when:**
-- [ ] A correct code + phone shows status; a wrong phone shows a generic error; the rate limit works (test)
+- [x] A correct code + phone shows status; a wrong phone shows a generic error; the rate limit works (test)
 
 **Depends on:** P6-T10 · **Refs:** FR-C-27
+
+> **Done (2026-12-07):**
+> - **Spec:**
+>   - 08 `/track` row (as built);
+>   - 01 FR-C-27 (the limit is per IP **and** per booking ID, wrong tries only);
+>   - 03: §3a public read of `bookings`, `rate_limit` keys;
+>   - 07 §7 (ETA band only, never the position);
+>   - guide 06 (tests and the device check).
+> - **Changes to the steps above:**
+>   - The file is `lib/data/public-tracking.ts` (the codebase's kebab-case).
+>   - Only **wrong** tries count against the limit (a right answer gives its try back), so a customer checking again and again is never locked out.
+>   - The limit is kept in MySQL (the existing `rate_limit` table, keys `track:ip:…` / `track:code:…`) rather than in memory, so a restart or a second Node process doesn't reset it.
+> - **Lookup** (`trackBooking`):
+>   - No session. The ID is normalised (`gc2612-00042` → `GC2612-00042`) and the phone accepted as `+91…`, `0…` or with spaces. Both must match.
+>   - A wrong pair → one `NOT_FOUND`, whether or not the ID exists.
+>   - A malformed ID or phone → `VALIDATION`, not counted.
+>   - **Answer:** code, status, date, slot, the technician's first name, and an ETA band (`lib/tracking/public.ts`). The band is only while `on_the_way` with a point under 5 min old: "under 5 min" / "about 15–20 min" / "more than an hour", from the straight line to the home.
+> - **Rate limit:** each try is counted atomically and reads its own number (`LAST_INSERT_ID`, like the booking-code counter). So 12 parallel wrong tries let exactly 5 through. A sixth wrong try, and then even a right one, is refused for the rest of the 15-minute window.
+> - **Page** (`app/[locale]/(marketing)/track`):
+>   - Static page. The form is a Server Action (`lib/actions/track.ts`), so the phone number is never in a URL.
+>   - `?code=` from the SMS link fills in the ID (read in the browser under Suspense). `/track?code=…` without a locale redirects with the query kept.
+>   - **Answer card:** status chip, visit, technician, ETA, **Check again**, and a login link for the start code and details.
+>   - **Links:** the footer (Help → Track booking) and the sitemap. The service worker already never caches `/track` (ADR-031).
+> - **Tests:**
+>   - **Unit:** `lib/tracking/public.test.ts` and `components/track/track-form.test.tsx`, added to the 100% coverage gate.
+>   - **`tests/db/350-public-tracking.test.ts` (9):**
+>     - the answer holds nothing private;
+>     - phone forms;
+>     - ETA fresh / stale / no pin;
+>     - generic NOT_FOUND;
+>     - VALIDATION not counted;
+>     - per-IP limit and window end;
+>     - per-code limit across IPs;
+>     - right answers not counted;
+>     - parallel tries.
+>   - **E2E:** `track.spec.ts`: footer link, the SMS link filling the ID, wrong phone, right phone, nothing private, the phone not in the URL, Hindi.
+>   - **Totals:**
+>     - unit: 634 tests, coverage 100%;
+>     - `test:db`: 36 files / 337 tests;
+>     - both builds pass (`/en/track` is static);
+>     - e2e (track, SMS, offline, smoke, support): 20 passed, 6 skipped.
 
 ---
 

@@ -86,7 +86,7 @@ Owned by Better Auth (ADR-030 §5). Defined in `web/lib/db/schema/auth.ts` from 
 | `session` | `id`, `user_id`, `token` unique, `expires_at`, `ip_address`, `user_agent`, timestamps | Sessions in MySQL; cookie holds the token |
 | `account` | `id`, `user_id`, `account_id`, `provider_id`, … | Provider links (phone only for now) |
 | `verification` | `id`, `identifier`, `value`, `expires_at` | Holds pending phone OTPs (sent via MSG91 `sendOTP`; fixed test OTP in dev) |
-| `rate_limit` | `key`, `count`, `last_request` | Better Auth rate limiter with `storage: 'database'` — OTP send/verify limits (ADR-030 §5) |
+| `rate_limit` | `key`, `count`, `last_request` | Better Auth rate limiter with `storage: 'database'` — OTP send/verify limits (ADR-030 §5). Also the public track page's wrong tries (P6-T11): keys `track:ip:<ip>` / `track:code:<booking ID>`, `last_request` = the window's start (ms) |
 
 Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own table/columns the same way.
 
@@ -465,7 +465,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `mechanic_documents` | Own documents. Staff (`partner.view`). Files only via `/api/files/{id}` | Mechanic inserts own; staff (`partner.approve`) update status/note |
 | `mechanic_locations` | Staff (live map); dispatch service | `updateMechanicLocation` only |
 | `booking_live_location` | Booking's customer, assigned mechanic, staff (`booking.view`, city) — the point only while `on_the_way`/`arrived` (`getJourneyLocation`, P5-T01); anyone else is told "not found" | Assigned mechanic via `shareJourneyLocation`, only while `on_the_way`/`arrived` |
-| `bookings` | Customer: own. Mechanic: `mechanic_id` = them. Staff (`booking.view`, city) | **Service functions only** — no direct insert/update/delete |
+| `bookings` | Customer: own. Mechanic: `mechanic_id` = them. Staff (`booking.view`, city). **Anyone with the booking ID + the customer's phone** (`/track`, P6-T11, `lib/data/public-tracking.ts` `trackBooking`): status, day + slot, the technician's first name and an ETA band only — rate-limited | **Service functions only** — no direct insert/update/delete |
 | `booking_otps` | Booking's customer only (to show the code), while `assigned` / `on_the_way` / `arrived` and unused. The mechanic **never** reads it; they verify through `verifyStartOtp` | Service functions only |
 | `booking_offers` | Mechanic: own offers. The partner app reads only the live one (`getOpenOfferForMechanic`, P4-T08): service, area and city (not the exact address), distance, date + slot, inspection fee and time left. Never the customer's name, phone or exact address before accepting. Staff (`booking.view`) | Service functions only |
 | `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |

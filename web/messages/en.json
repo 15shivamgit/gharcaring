@@ -109,7 +109,8 @@
     "rights": "© {year} GharCare. All rights reserved.",
     "help": "Help",
     "faq": "FAQ",
-    "contact": "Contact us"
+    "contact": "Contact us",
+    "track": "Track booking"
   },
   "app": {
     "homeTitle": "Hello!",
@@ -1843,5 +1844,32 @@
     "cardBodyNoName": "Rate your {service} visit.",
     "notNow": "Not now",
     "backToBooking": "Back to booking"
+  },
+  "track": {
+    "title": "Track your booking",
+    "intro": "Enter your booking ID and the phone number you booked with. No login needed.",
+    "codeLabel": "Booking ID",
+    "codeHelp": "It's in your SMS, like GC2612-00042.",
+    "phoneLabel": "Phone number",
+    "phoneHelp": "The 10-digit number the booking was made with.",
+    "submit": "Track booking",
+    "checking": "Checking…",
+    "bookingId": "Booking ID: {code}",
+    "when": "Visit",
+    "technician": "Technician",
+    "noTechnician": "Finding the best technician…",
+    "etaSoon": "Your technician is arriving in under 5 min",
+    "etaBand": "Your technician is arriving in about {from}–{to} min",
+    "etaLong": "Your technician is more than an hour away",
+    "refresh": "Check again",
+    "loginHint": "Log in with this number for the start code and full details",
+    "errors": {
+      "NOT_FOUND": "We couldn't find a booking with this ID and phone number. Check both and try again.",
+      "RATE_LIMITED": "Too many tries. Please wait 15 minutes and try again, or call us.",
+      "INVALID_CODE": "Enter the booking ID as it is in your SMS, like GC2612-00042.",
+      "INVALID_PHONE": "Enter a 10-digit mobile number.",
+      "UNAVAILABLE": "We can't check bookings right now. Please try again in a moment.",
+      "network": "No internet connection. Check your network and try again."
+    }
   }
 }

@@ -45,6 +45,7 @@ export async function SiteFooter() {
           <h2 className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">{t.footer.help}</h2>
           <ul className="space-y-2 text-sm">
             {[
+              { href: `/${locale}/track`, label: t.footer.track },
               { href: `/${locale}/faq`, label: t.footer.faq },
               { href: `/${locale}/contact`, label: t.footer.contact },
             ].map((l) => (

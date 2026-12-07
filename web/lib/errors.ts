@@ -15,6 +15,7 @@ export const errorCodes = [
   "FILE_TOO_LARGE",
   "FILE_TYPE_NOT_ALLOWED",
   "LIMIT_REACHED",
+  "RATE_LIMITED",
   // Booking services (06-module-booking §10)
   "AREA_NOT_SERVICEABLE",
   "SLOT_UNAVAILABLE",

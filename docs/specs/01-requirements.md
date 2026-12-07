@@ -52,7 +52,7 @@ Each requirement has an ID that task files reference. Priority: **P0** = must ha
 | FR-C-23 | **Price rate card:** each service page and booking step 1 show indicative price ranges for common repairs (e.g. "Gas refill ₹1,500–2,500"), editable by admin | P0 | 2 |
 | FR-C-24 | **Seasonal featured services:** admin can feature services on the home screen (e.g. Geyser in winter, AC in summer) | P1 | 2 |
 | FR-C-25 | **Free warranty re-visit:** within the warranty period (default 30 days, Q8), the customer can request a free re-visit for the same problem from the completed booking. Admin approves; the same mechanic is preferred | P1 | 8 |
-| FR-C-27 | **Track without login:** `/track` — booking code + registered phone → shows status, slot, technician first name and ETA band only (no address, no OTP, no live map). Rate-limited (5 tries / 15 min / IP) | P1 | 6 |
+| FR-C-27 | **Track without login:** `/track` — booking code + registered phone → shows status, slot, technician first name and ETA band only (no address, no OTP, no live map). Rate-limited: 5 wrong tries / 15 min per IP and per booking ID (right answers don't count; P6-T11) | P1 | 6 |
 | FR-C-26 | **SMS status updates for phone-booked customers** (no app): booking confirmed, technician assigned (name + phone), on the way, start OTP, completed with amount. Uses DLT-approved transactional templates | P0 | 6 |
 
 ## C. Mechanic (Partner)
