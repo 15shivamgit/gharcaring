@@ -47,6 +47,7 @@ push_status      ENUM('pending','sent','failed','skipped')               -- noti
 sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
 complaint_status ENUM('open','in_progress','resolved')
 file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media')
+staff_role       ENUM('super_admin','ops_manager','ops_agent','field_agent','finance','content_editor')  -- staff_members (AC-T01)
 ```
 
 
@@ -474,6 +475,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `notifications` / `push_subscriptions` | Own (`lib/data/notifications.ts`) | Own: mark read; subscribe / unsubscribe. New notifications: `notifyBookingEvent` / `queueNotifications` (`lib/services/notify.ts`) only, inside the transaction that writes the booking event (06 §13). The push sender and its cron update the `push_*` columns and delete gone subscriptions |
 | `analytics_events` | Staff (`reports.view`) | `/api/events` only |
 | `admin_audit_log` | Staff (`audit.view`) | Insert inside admin services only |
+| `staff_members` / `role_permissions` | Own row (read by `getSession()` to build the actor). Staff (`staff.manage`) | `role_permissions`: migrations only. `staff_members`: `staff.manage` (AC-T17's Staff page); until then `pnpm db:seed --admin` |
 | `files` | By `kind`: see §6 | Upload route only |
 
 ## 4. Service functions (`web/lib/services/*`) — the only way to change important state
@@ -591,7 +593,10 @@ Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>
 
 Staff roles (`staff_members`, `role_permissions`), customer CRM fields (`profiles.tags`, `is_blocked`, `customer_notes`), partner quality actions (`mechanic_actions`), CMS (`cms_settings`, `cms_blocks`, `cms_pages`, versions, `cms_faqs`, `cms_testimonials`, `cms_banners`, `cms_city_service_content`, `media_assets`), communication (`message_templates`, `broadcasts`) and `privacy_requests` are specified in **`09-module-admin-console.md §8`**. They follow the conventions above (MySQL types, access rules in `lib/data`, `files` instead of buckets).
 
-Note: from AC-T01 onwards, admin checks use `hasPermission(perm, city)` (`web/lib/auth/`) instead of a plain "is admin" check.
+Admin checks use `hasPermission(actor, perm, city)` (`web/lib/auth/permissions.ts`) instead of a plain "is admin" check (AC-T01, 09 §2).
+- `staff_members` (migration 0021): `user_id` PK → profiles, `staff_role`, `cities` JSON array (empty = all), `is_active`, `invited_by` → profiles (null), timestamps.
+- `role_permissions`: (`staff_role`, `permission`) PK, seeded by the same migration from the code matrix.
+- Every profile with `role = 'admin'` at migration time became a `super_admin`.
 
 ## 9. Seed data (local/staging)
 

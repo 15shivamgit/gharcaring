@@ -6,7 +6,8 @@ import { withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookings, mechanicSkills, mechanics } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
@@ -35,13 +36,15 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   return parsed.data;
 }
 
+/** Assign, unassign and notes are the dispatch desk's (`booking.assign`, AC-T01). */
 function requireStaff(actor: Actor) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
 }
 
-async function lockBooking(tx: Tx, id: string) {
+/** Another city's booking answers like a missing one (09 §2). */
+async function lockBooking(tx: Tx, actor: Actor, id: string) {
   const [row] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
-  if (!row) throw new AppError("NOT_FOUND");
+  if (!row || !hasPermission(actor, "booking.assign", row.city)) throw new AppError("NOT_FOUND");
   return row;
 }
 
@@ -53,13 +56,18 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
 
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const booking = await lockBooking(tx, bookingId);
+      const booking = await lockBooking(tx, actor, bookingId);
       if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (!ASSIGNABLE.includes(booking.status)) throw new AppError("NOT_ALLOWED");
       if (booking.mechanicId === mechanicId) return { id: bookingId, status: "assigned" as const, mechanicId, changed: false };
 
-      const [mechanic] = await tx.select({ id: mechanics.id, status: mechanics.status }).from(mechanics).where(eq(mechanics.id, mechanicId)).for("update");
-      if (!mechanic) throw new AppError("NOT_FOUND");
+      const [mechanic] = await tx
+        .select({ id: mechanics.id, status: mechanics.status, baseCity: mechanics.baseCity })
+        .from(mechanics)
+        .where(eq(mechanics.id, mechanicId))
+        .for("update");
+      // Only technicians in the staff member's cities, as in the picker (AC-T01).
+      if (!mechanic || !hasPermission(actor, "booking.assign", mechanic.baseCity)) throw new AppError("NOT_FOUND");
       if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
 
       if (!overrideReason) {
@@ -112,7 +120,7 @@ export async function adminUnassign(actor: Actor, bookingId: string, reason?: st
 
   const result = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const booking = await lockBooking(tx, bookingId);
+      const booking = await lockBooking(tx, actor, bookingId);
       if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (booking.status !== "assigned") throw new AppError("NOT_ALLOWED");
 
@@ -144,7 +152,7 @@ export async function addBookingNote(actor: Actor, bookingId: string, text: unkn
   requireStaff(actor);
   const note = parse(bookingNoteInput, { text });
   await requireDb().transaction(async (tx) => {
-    await lockBooking(tx, bookingId);
+    await lockBooking(tx, actor, bookingId);
     await tx.insert(bookingEvents).values({ bookingId, actorType: "admin", actorId: actor.userId, event: "note", payload: { text: note.text } });
     await writeAudit(tx, actor, { action: "booking.note", targetTable: "bookings", targetId: bookingId, payload: { length: note.text.length } });
   });

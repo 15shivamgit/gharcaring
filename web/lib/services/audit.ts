@@ -1,7 +1,8 @@
 import "server-only";
 import type { Db, Tx } from "@/lib/db/client";
 import { adminAuditLog } from "@/lib/db/schema";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { isStaff } from "@/lib/auth/permissions";
 
 /*
  * admin_audit_log writer (03-data-model §3). Every admin service function calls this with its own
@@ -17,7 +18,7 @@ export type AuditEntry = {
 };
 
 export async function writeAudit(tx: Tx | Db, actor: Actor, entry: AuditEntry): Promise<void> {
-  if (!isAdmin(actor)) return; // only staff actions are audited
+  if (!isStaff(actor)) return; // only staff actions are audited
   await tx.insert(adminAuditLog).values({
     adminId: actor.userId,
     action: entry.action,

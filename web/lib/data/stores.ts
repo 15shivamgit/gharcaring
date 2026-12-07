@@ -1,12 +1,13 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
-import { asc, count, eq } from "drizzle-orm";
+import { asc, count, eq, inArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { mechanics, profiles, serviceAreas, stores, type Store } from "@/lib/db/schema";
 import type { MechanicStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { cityScope, hasPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/audit";
 import { storeInput, type StoreData } from "@/lib/validation/stores";
 
@@ -27,10 +28,15 @@ export type AdminStoreRow = Store & { technicians: number };
 
 /** Every store with its number of in-house technicians (admin). */
 export async function listStoresForAdmin(actor: Actor): Promise<AdminStoreRow[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "areas.edit")) throw new AppError("FORBIDDEN");
+  const scope = cityScope(actor);
   const db = requireDb();
   const [rows, counts] = await Promise.all([
-    db.select().from(stores).orderBy(...ORDER),
+    db
+      .select()
+      .from(stores)
+      .where(scope ? inArray(stores.city, scope) : undefined)
+      .orderBy(...ORDER),
     db.select({ storeId: mechanics.storeId, n: count() }).from(mechanics).where(eq(mechanics.employmentType, "in_house")).groupBy(mechanics.storeId),
   ]);
   const byStore = new Map(counts.map((c) => [c.storeId, Number(c.n)]));
@@ -41,8 +47,9 @@ export type StoreTechnician = { id: string; fullName: string | null; phone: stri
 
 /** One store and its in-house technicians (admin edit page). */
 export async function getStoreForAdmin(actor: Actor, id: string): Promise<Store & { technicians: StoreTechnician[] }> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "areas.edit")) throw new AppError("FORBIDDEN");
   const store = await byId(id);
+  if (!hasPermission(actor, "areas.edit", store.city)) throw new AppError("NOT_FOUND"); // another city's (09 §2)
   const technicians = await requireDb()
     .select({ id: mechanics.id, fullName: profiles.fullName, phone: profiles.phone, status: mechanics.status, isOnline: mechanics.isOnline })
     .from(mechanics)
@@ -54,9 +61,9 @@ export async function getStoreForAdmin(actor: Actor, id: string): Promise<Store 
 
 /** Cities a store can be in: every service-area city (a store may open before the city goes live). */
 export async function listStoreCities(actor: Actor): Promise<string[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "areas.edit")) throw new AppError("FORBIDDEN");
   const rows = await requireDb().selectDistinct({ city: serviceAreas.city }).from(serviceAreas).orderBy(asc(serviceAreas.city));
-  return rows.map((r) => r.city);
+  return rows.map((r) => r.city).filter((city) => hasPermission(actor, "areas.edit", city));
 }
 
 async function byId(id: string): Promise<Store> {
@@ -78,8 +85,9 @@ async function requireAreaCity(city: string): Promise<void> {
 }
 
 export async function createStore(actor: Actor, input: unknown): Promise<Store> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "areas.edit")) throw new AppError("FORBIDDEN");
   const data = parse(input);
+  if (!hasPermission(actor, "areas.edit", data.city)) throw new AppError("FORBIDDEN");
   await requireAreaCity(data.city);
   const id = uuidv7();
   await requireDb().transaction(async (tx) => {
@@ -91,12 +99,13 @@ export async function createStore(actor: Actor, input: unknown): Promise<Store> 
 
 /** Writes only the fields that change; the audit row keeps their old and new values. */
 export async function updateStore(actor: Actor, id: string, input: unknown): Promise<Store> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "areas.edit")) throw new AppError("FORBIDDEN");
   if (!isUuid(id)) throw new AppError("NOT_FOUND");
   const data = parse(input);
   await requireDb().transaction(async (tx) => {
     const [current] = await tx.select().from(stores).where(eq(stores.id, id)).for("update");
-    if (!current) throw new AppError("NOT_FOUND");
+    if (!current || !hasPermission(actor, "areas.edit", current.city)) throw new AppError("NOT_FOUND");
+    if (!hasPermission(actor, "areas.edit", data.city)) throw new AppError("FORBIDDEN"); // can't move it out of their cities
     if (data.city !== current.city) await requireAreaCity(data.city);
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};

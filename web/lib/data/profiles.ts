@@ -5,7 +5,8 @@ import { requireDb } from "@/lib/db/client";
 import { profiles, type Profile } from "@/lib/db/schema";
 import { appLocales } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 
 /*
  * Profiles data access (03-data-model §3a): own row; staff can read all.
@@ -34,9 +35,9 @@ export async function getOwnProfile(actor: Actor): Promise<Profile> {
   return row;
 }
 
-/** Own profile, or any profile for staff. */
+/** Own profile, or any profile for staff who may see customers. */
 export async function getProfile(actor: Actor, profileId: string): Promise<Profile> {
-  if (profileId !== actor.userId && !isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (profileId !== actor.userId && !hasPermission(actor, "customer.view")) throw new AppError("FORBIDDEN");
   const [row] = await requireDb()
     .select()
     .from(profiles)
@@ -81,7 +82,7 @@ export async function listProfiles(
   actor: Actor,
   { limit = 50, offset = 0 }: { limit?: number; offset?: number } = {},
 ): Promise<Profile[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "customer.view")) throw new AppError("FORBIDDEN");
   return requireDb()
     .select()
     .from(profiles)

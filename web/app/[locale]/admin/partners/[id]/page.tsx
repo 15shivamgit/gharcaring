@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Info, Phone, Star } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
+import { canApprovePartner, hasPermission } from "@/lib/auth/permissions";
+import { getSetting } from "@/lib/data/settings";
 import { getPartnerForAdmin } from "@/lib/data/mechanics";
 import { listBookingsForAdmin } from "@/lib/data/bookings";
 import { listAuditForTarget, type AuditView } from "@/lib/data/audit";
@@ -41,7 +43,7 @@ type AuditPayload = { reason?: string | null; rejectDocs?: string[] };
  */
 export default async function AdminPartnerPage({ params, searchParams }: PageProps<"/[locale]/admin/partners/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale); // session first: keeps the build away from the DB
+  const session = await requirePermission("partner.view", locale); // session first: keeps the build away from the DB
   let partner;
   try {
     partner = await getPartnerForAdmin(session.actor, id);
@@ -49,13 +51,23 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  const [jobs, audit, reviewList] = await Promise.all([
-    listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }),
+  const [jobs, audit, reviewList, fieldCanApprove] = await Promise.all([
+    // Their jobs are bookings: only for staff who may see bookings (AC-T01).
+    hasPermission(session.actor, "booking.view") ? listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }) : null,
     listAuditForTarget(session.actor, "mechanics", partner.id),
     listReviewsForAdmin(session.actor, partner.id),
+    getSetting("field_can_approve"),
   ]);
   const p = t.admin.pt;
   const name = partner.fullName ?? partner.phone;
+  // What this staff member may do here (AC-T01); the actions and services check again.
+  const city = partner.baseCity;
+  const may = {
+    approve: canApprovePartner(session.actor, fieldCanApprove, city),
+    reject: hasPermission(session.actor, "partner.approve", city),
+    suspend: hasPermission(session.actor, "partner.suspend", city),
+    moderate: hasPermission(session.actor, "quality.reviews_moderate"),
+  };
 
   // Required documents for the chosen ID (even when missing), then anything else uploaded.
   const required = requiredDocuments(partner.idKind);
@@ -235,42 +247,44 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             </div>
           </section>
 
-          <section aria-labelledby="partner-jobs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="partner-jobs" className="font-semibold">
-                {p.jobsTitle}
-              </h2>
-              {jobs.total > 0 ? <span className="text-sm text-ink-muted">{fmt(p.jobsCount, { shown: jobs.items.length, total: jobs.total })}</span> : null}
-            </div>
-            {jobs.items.length === 0 ? (
-              <p className="text-sm text-ink-muted">{p.jobsEmpty}</p>
-            ) : (
-              <ul className="divide-y divide-border" data-testid="partner-jobs">
-                {jobs.items.map((j) => (
-                  <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                    <span className="min-w-0">
-                      <Link href={`/${locale}/admin/bookings/${j.id}`} className="font-semibold text-navy-700 tabular-nums hover:underline">
-                        {j.code}
-                      </Link>
-                      <span className="text-ink-muted">
-                        {" "}
-                        · {locale === "hi" ? j.category.nameHi : j.category.nameEn} · {formatDayIST(j.scheduledDate, locale)}
+          {jobs ? (
+            <section aria-labelledby="partner-jobs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="partner-jobs" className="font-semibold">
+                  {p.jobsTitle}
+                </h2>
+                {jobs.total > 0 ? <span className="text-sm text-ink-muted">{fmt(p.jobsCount, { shown: jobs.items.length, total: jobs.total })}</span> : null}
+              </div>
+              {jobs.items.length === 0 ? (
+                <p className="text-sm text-ink-muted">{p.jobsEmpty}</p>
+              ) : (
+                <ul className="divide-y divide-border" data-testid="partner-jobs">
+                  {jobs.items.map((j) => (
+                    <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                      <span className="min-w-0">
+                        <Link href={`/${locale}/admin/bookings/${j.id}`} className="font-semibold text-navy-700 tabular-nums hover:underline">
+                          {j.code}
+                        </Link>
+                        <span className="text-ink-muted">
+                          {" "}
+                          · {locale === "hi" ? j.category.nameHi : j.category.nameEn} · {formatDayIST(j.scheduledDate, locale)}
+                        </span>
                       </span>
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <span className="tabular-nums">{formatINR(j.totalDuePaise, locale)}</span>
-                      <StatusChip status={j.status} label={t.status[j.status]} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+                      <span className="flex items-center gap-3">
+                        <span className="tabular-nums">{formatINR(j.totalDuePaise, locale)}</span>
+                        <StatusChip status={j.status} label={t.status[j.status]} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
         </div>
 
         <div className="space-y-5">
           <div id="partner-actions" className="scroll-mt-20">
-            <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} t={p} te={t.errors} />
+            <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} may={may} t={p} te={t.errors} />
           </div>
 
           <section aria-labelledby="partner-ratings" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
@@ -305,7 +319,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
                       {" · "}
                       {locale === "hi" ? r.category.nameHi : r.category.nameEn} · {formatDateIST(r.createdAt, locale)}
                     </p>
-                    <ReviewModeration bookingId={r.bookingId} hidden={r.isHidden} t={p} te={t.errors} />
+                    {may.moderate ? <ReviewModeration bookingId={r.bookingId} hidden={r.isHidden} t={p} te={t.errors} /> : null}
                   </li>
                 ))}
               </ul>

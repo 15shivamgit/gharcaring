@@ -1,7 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/db/schema";
-import { mechanicSkills, mechanics, profiles, serviceCategories, user } from "@/lib/db/schema";
+import { mechanicSkills, mechanics, profiles, serviceCategories, staffMembers, user } from "@/lib/db/schema";
 import type { MechanicStatus, UserRole } from "@/lib/db/schema/enums";
 import { uuidv7 } from "@/lib/db/ids";
 import { placeholderEmail } from "@/lib/auth/phone";
@@ -86,6 +86,8 @@ export async function seedDemoUsers(db: SeedDb): Promise<number> {
         consentVersion: CONSENT_VERSION,
         consentAt: now,
       });
+      // The demo admin is the owner: every permission, every city (AC-T01).
+      if (demo.role === "admin") await tx.insert(staffMembers).values({ userId: id, staffRole: "super_admin", cities: [] });
       if (demo.mechanic) {
         const approved = demo.mechanic.status === "approved";
         await tx.insert(mechanics).values({

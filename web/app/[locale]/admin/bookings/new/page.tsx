@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { getCatalog } from "@/lib/catalog/cached";
 import { listActiveAreas } from "@/lib/data/areas";
 import { getSetting } from "@/lib/data/settings";
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Assisted (phone / WhatsApp / walk-in) booking by staff (P2-T14, 06-module-booking §11). */
 export default async function AdminNewBookingPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  await requireRole("admin", locale);
+  await requirePermission("booking.create_assisted", locale);
   const [services, areas, enabled] = await Promise.all([getCatalog(), listActiveAreas(), getSetting("slots_enabled")]);
   const days = labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow });
   const cities = [...new Set(areas.map((a) => a.city))].sort();

@@ -4,7 +4,17 @@ import { and, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizz
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { afterCommit } from "@/lib/db/retry";
-import { appSettings, bookings, notifications, profiles, pushSubscriptions, serviceCategories, type NotificationParams } from "@/lib/db/schema";
+import {
+  appSettings,
+  bookings,
+  notifications,
+  profiles,
+  pushSubscriptions,
+  rolePermissions,
+  serviceCategories,
+  staffMembers,
+  type NotificationParams,
+} from "@/lib/db/schema";
 import type { ActorType, BookingSource } from "@/lib/db/schema/enums";
 import { MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import type { Locale } from "@/lib/i18n/config";
@@ -104,6 +114,26 @@ export type BookingEventNotice = {
 const str = (value: unknown) => (typeof value === "string" ? value : null);
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
+/** Staff alerts go to active staff who may see this booking: `booking.view`, its city in their scope (AC-T01). */
+async function staffForBooking(tx: Tx, city: string | null): Promise<string[]> {
+  const rows = await tx
+    .select({ id: profiles.id })
+    .from(profiles)
+    .innerJoin(staffMembers, eq(staffMembers.userId, profiles.id))
+    .innerJoin(rolePermissions, and(eq(rolePermissions.staffRole, staffMembers.staffRole), eq(rolePermissions.permission, "booking.view")))
+    .where(
+      and(
+        eq(profiles.role, "admin"),
+        isNull(profiles.deletedAt),
+        eq(staffMembers.isActive, true),
+        city === null
+          ? sql`JSON_LENGTH(${staffMembers.cities}) = 0`
+          : or(sql`JSON_LENGTH(${staffMembers.cities}) = 0`, sql`JSON_CONTAINS(${staffMembers.cities}, JSON_QUOTE(${city}))`),
+      ),
+    );
+  return rows.map((r) => r.id);
+}
+
 /**
  * The rows for a booking event (rules: lib/notifications/rules.ts), inside the event's
  * transaction, after its own changes (so "assigned" names the new technician).
@@ -117,6 +147,7 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
       code: bookings.code,
       customerId: bookings.customerId,
       mechanicId: bookings.mechanicId,
+      city: bookings.city,
       source: bookings.source,
       scheduledDate: bookings.scheduledDate,
       timeSlot: bookings.timeSlot,
@@ -135,9 +166,7 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
 
   const attempts = num(payload.attempts);
   const notices = noticesFor(e.event, { actor: e.actor, hasMechanic: b.mechanicId !== null, locked: attempts !== null && attempts >= MAX_OTP_ATTEMPTS });
-  const admins = notices.some((n) => n.to === "admins")
-    ? (await tx.select({ id: profiles.id }).from(profiles).where(and(eq(profiles.role, "admin"), isNull(profiles.deletedAt)))).map((r) => r.id)
-    : [];
+  const admins = notices.some((n) => n.to === "admins") ? await staffForBooking(tx, b.city) : [];
   const to = (recipient: Recipient): string[] => {
     const one = (id: string | null) => (id ? [id] : []);
     if (recipient === "customer") return [b.customerId];

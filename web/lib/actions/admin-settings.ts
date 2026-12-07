@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { adminAction } from "@/lib/auth/admin-action";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { saveSettings, SettingsError } from "@/lib/services/settings";
 import { SETTINGS_TAG } from "@/lib/settings/cached";
@@ -14,11 +14,9 @@ import { SETTINGS_TAG } from "@/lib/settings/cached";
 
 export type SaveSettingsResult = { ok: true } | { ok: false; code: ErrorCode | "generic"; keys?: string[] };
 
-export async function saveSettingsAction(changes: unknown): Promise<SaveSettingsResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+export const saveSettingsAction = adminAction("settings.edit", async (actor, changes: unknown): Promise<SaveSettingsResult> => {
   try {
-    await saveSettings(session.actor, changes);
+    await saveSettings(actor, changes);
   } catch (error) {
     if (error instanceof SettingsError) return { ok: false, code: error.code, keys: error.keys };
     if (isAppError(error)) return { ok: false, code: error.code };
@@ -28,4 +26,4 @@ export async function saveSettingsAction(changes: unknown): Promise<SaveSettings
   updateTag(SETTINGS_TAG);
   refresh();
   return { ok: true };
-}
+});

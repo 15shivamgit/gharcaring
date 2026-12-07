@@ -8,7 +8,8 @@ import { afterCommit, withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookingOtps, bookings, profiles, smsMessages } from "@/lib/db/schema";
 import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import type { Locale } from "@/lib/i18n/config";
 import { readSmsConfig, smsReady, smsTemplateId } from "@/lib/sms/config";
 import { sendTemplate } from "@/lib/sms/msg91";
@@ -67,17 +68,17 @@ async function sendSoon(ids: string[]): Promise<void> {
  * its status now, to its customer, whatever the push / status-SMS rules say. Audit-logged.
  */
 export async function resendBookingSms(actor: Actor, bookingId: string, template: string, { now = new Date() } = {}): Promise<string> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
   if (!isUuid(bookingId)) throw new AppError("NOT_FOUND");
   if (!isSmsTemplate(template) || template === "partner_welcome") throw new AppError("VALIDATION", "template");
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const [b] = await tx
-        .select({ id: bookings.id, status: bookings.status, customerId: bookings.customerId, mechanicId: bookings.mechanicId })
+        .select({ id: bookings.id, status: bookings.status, customerId: bookings.customerId, mechanicId: bookings.mechanicId, city: bookings.city })
         .from(bookings)
         .where(eq(bookings.id, bookingId))
         .for("update");
-      if (!b) throw new AppError("NOT_FOUND");
+      if (!b || !hasPermission(actor, "booking.assign", b.city)) throw new AppError("NOT_FOUND"); // another city's booking: not found (09 §2)
       if (!resendableTemplates(b.status, b.mechanicId !== null).includes(template)) throw new AppError("NOT_ALLOWED");
       if (!smsReady(template)) throw new AppError("SMS_NOT_CONFIGURED");
       const [recent] = await tx

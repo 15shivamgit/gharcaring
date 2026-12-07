@@ -47,6 +47,8 @@ export const SETTINGS = {
   },
   // How long the partner status screen says an application review usually takes (P3-T04).
   partner_review_days: { schema: z.number().int().min(1).max(14), default: 2, group: "partners", input: "int" },
+  // Field agents may approve an application on the spot, in their cities (AC-T01, 09 §2).
+  field_can_approve: { schema: z.boolean(), default: false, group: "partners", input: "boolean" },
   // GharCare's UPI ID for "UPI to GharCare" on the complete sheet (P3-T10); empty = not offered.
   company_upi_id: { schema: z.union([z.literal(""), z.string().regex(UPI_ID)]), default: "", group: "partners", input: "text" },
   slots_enabled: {

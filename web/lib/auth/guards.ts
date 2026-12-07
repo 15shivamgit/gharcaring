@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { UserRole } from "@/lib/db/schema/enums";
 import { getSession, type AppSession } from "./session";
 import { postLoginPath } from "./next-url";
+import { hasPermission, isStaff, type Permission } from "./permissions";
 
 export type AppRole = UserRole;
 
@@ -22,6 +23,19 @@ export async function requireRole(role: AppRole, locale: string): Promise<AppSes
   if (!session) redirect(`/${locale}/login`);
   if (!isOnboarded(session) || session.profile.role !== role) {
     redirect(postLoginPath(session.profile, locale, null));
+  }
+  return session;
+}
+
+/**
+ * Admin page guard (AC-T01, 09 §2): a fully onboarded admin with `permission`. Without it, back to
+ * the dashboard with "You don't have access to that page" (every staff role has dashboard.view; an
+ * admin without an active staff row sees "No access" from the layout's AdminGate instead).
+ */
+export async function requirePermission(permission: Permission, locale: string): Promise<AppSession> {
+  const session = await requireRole("admin", locale);
+  if (!hasPermission(session.actor, permission)) {
+    redirect(permission === "dashboard.view" || !isStaff(session.actor) ? `/${locale}/admin/no-access` : `/${locale}/admin?denied=1`);
   }
   return session;
 }

@@ -1,10 +1,11 @@
 import "server-only";
-import { asc, count, desc, eq, notInArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingEvents, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { cityScope, hasPermission } from "@/lib/auth/permissions";
 import { todayIST } from "@/lib/utils/dates";
 import { attentionReason, hasOpenOffer, needsStaff } from "@/lib/bookings/attention";
 import { getSetting } from "./settings";
@@ -28,17 +29,21 @@ const IN_PROGRESS: readonly BookingStatus[] = ["assigned", "on_the_way", "arrive
 
 export type DashboardKpis = { total: number; pending: number; inProgress: number; completed: number; cancelled: number };
 
+/** The booking tiles, Needs attention and recent activity (`booking.view`, only the staff member's cities — AC-T01). */
 export async function getAdminDashboard(actor: Actor, { now = new Date() }: { now?: Date } = {}) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const today = todayIST(now);
   const maxAttempts = await getSetting("max_dispatch_attempts");
-  const stale = needsStaff(now, maxAttempts);
+  const scope = cityScope(actor);
+  const inCities = scope ? inArray(bookings.city, scope) : undefined;
+  const partnersInCities = scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined;
+  const stale = and(needsStaff(now, maxAttempts), inCities);
   const [byStatus, [staleCount], stalePending, recentEvents, [applications]] = await Promise.all([
     db
       .select({ status: bookings.status, n: count() })
       .from(bookings)
-      .where(eq(bookings.scheduledDate, today))
+      .where(and(eq(bookings.scheduledDate, today), inCities))
       .groupBy(bookings.status),
     db.select({ n: count() }).from(bookings).where(stale),
     db
@@ -73,10 +78,12 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
       })
       .from(bookingEvents)
       .innerJoin(bookings, eq(bookings.id, bookingEvents.bookingId))
-      .where(notInArray(bookingEvents.event, ["slot_reminder", "sms_sent"]))
+      .where(and(notInArray(bookingEvents.event, ["slot_reminder", "sms_sent"]), inCities))
       .orderBy(desc(bookingEvents.id))
       .limit(LIST_LIMIT),
-    db.select({ n: count() }).from(mechanics).where(eq(mechanics.status, "pending_review")),
+    hasPermission(actor, "partner.view")
+      ? db.select({ n: count() }).from(mechanics).where(and(eq(mechanics.status, "pending_review"), partnersInCities))
+      : Promise.resolve([{ n: 0 }]),
   ]);
 
   const n = (statuses: readonly BookingStatus[]) =>

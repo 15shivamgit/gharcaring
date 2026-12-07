@@ -6,7 +6,9 @@ import { withTxRetry } from "@/lib/db/retry";
 import { files, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
 import type { DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { canApprovePartner, hasPermission } from "@/lib/auth/permissions";
+import { getSetting } from "@/lib/data/settings";
 import { MECHANIC_DOC_MAX_BYTES, MECHANIC_DOC_MIMES } from "@/lib/files/limits";
 import { detectImageMime, EXTENSION } from "@/lib/files/sniff";
 import { removeStoredFile, saveFile } from "@/lib/files/storage";
@@ -35,7 +37,7 @@ import { queueSms } from "./sms";
  * `{ onBehalfOf: mechanicId }` — the same rules, plus an audit row per change.
  */
 
-type Locked = Pick<Mechanic, "id" | "status" | "idKind">;
+type Locked = Pick<Mechanic, "id" | "status" | "idKind" | "baseCity">;
 
 /** Staff acting for a mechanic (assisted onboarding, P3-T14). Absent = the mechanic themself. */
 export type OnBehalf = { onBehalfOf?: string };
@@ -52,7 +54,7 @@ function targetOf(actor: Actor, onBehalfOf: string | undefined): Target {
     requireMechanic(actor);
     return { id: actor.userId, staff: false };
   }
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN"); // until staff roles: `partner.onboard_assisted`
+  if (!hasPermission(actor, "partner.onboard_assisted")) throw new AppError("FORBIDDEN");
   if (!isUuid(onBehalfOf)) throw new AppError("NOT_FOUND");
   return { id: onBehalfOf, staff: true };
 }
@@ -64,17 +66,22 @@ async function auditAssisted(tx: Tx, actor: Actor, target: Target, payload: Reco
 
 async function lockMechanic(tx: Tx, id: string): Promise<Locked | null> {
   const [row] = await tx
-    .select({ id: mechanics.id, status: mechanics.status, idKind: mechanics.idKind })
+    .select({ id: mechanics.id, status: mechanics.status, idKind: mechanics.idKind, baseCity: mechanics.baseCity })
     .from(mechanics)
     .where(eq(mechanics.id, id))
     .for("update");
   return row ?? null;
 }
 
+/** Staff may fill in only applications in their cities (or with no city yet, AC-T01). */
+function inStaffScope(actor: Actor, target: Target, row: Locked | null): row is Locked {
+  return Boolean(row && (!target.staff || hasPermission(actor, "partner.onboard_assisted", row.baseCity)));
+}
+
 /** The target's row, locked, still editable. */
-async function lockEditable(tx: Tx, id: string): Promise<Locked> {
-  const row = await lockMechanic(tx, id);
-  if (!row) throw new AppError("NOT_FOUND");
+async function lockEditable(tx: Tx, actor: Actor, target: Target): Promise<Locked> {
+  const row = await lockMechanic(tx, target.id);
+  if (!inStaffScope(actor, target, row)) throw new AppError("NOT_FOUND");
   if (!isEditable(row.status)) throw new AppError("NOT_ALLOWED", `status ${row.status}`);
   return row;
 }
@@ -97,7 +104,7 @@ export async function updateMechanicProfile(actor: Actor, input: unknown, { onBe
 
   const removedPaths = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const locked = await lockEditable(tx, target.id);
+      const locked = await lockEditable(tx, actor, target);
       if (data.baseCity !== undefined) {
         const [area] = await tx
           .select({ city: serviceAreas.city })
@@ -105,6 +112,8 @@ export async function updateMechanicProfile(actor: Actor, input: unknown, { onBe
           .where(and(eq(serviceAreas.city, data.baseCity), eq(serviceAreas.isActive, true)))
           .limit(1);
         if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
+        // Staff can't move an application out of their cities.
+        if (target.staff && !hasPermission(actor, "partner.onboard_assisted", data.baseCity)) throw new AppError("FORBIDDEN");
       }
 
       const patch: Partial<typeof mechanics.$inferInsert> = {};
@@ -149,7 +158,7 @@ export async function setMechanicSkills(actor: Actor, categoryIds: unknown, { on
 
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockEditable(tx, target.id);
+      await lockEditable(tx, actor, target);
       const [active] = await tx
         .select({ n: count() })
         .from(serviceCategories)
@@ -192,7 +201,7 @@ export async function uploadMechanicDocument(
   try {
     const { id, oldPath } = await withTxRetry(() =>
       requireDb().transaction(async (tx) => {
-        await lockEditable(tx, target.id);
+        await lockEditable(tx, actor, target);
         // The mechanic owns their documents, also when staff took the photo.
         await tx.insert(files).values({ id: fileId, ownerId: target.id, kind: "mechanic_doc", path: relative, mime, sizeBytes: bytes.byteLength });
         await auditAssisted(tx, actor, target, { step: "documents", docType: type });
@@ -227,7 +236,7 @@ export async function removeMechanicDocument(actor: Actor, docType: unknown, { o
 
   const path = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockEditable(tx, target.id);
+      await lockEditable(tx, actor, target);
       const [doc] = await tx
         .select({ id: mechanicDocuments.id, fileId: mechanicDocuments.fileId, path: files.path })
         .from(mechanicDocuments)
@@ -249,7 +258,7 @@ export async function submitMechanicApplication(actor: Actor, { onBehalfOf }: On
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const locked = await lockMechanic(tx, target.id);
-      if (!locked) throw new AppError("NOT_FOUND");
+      if (!inStaffScope(actor, target, locked)) throw new AppError("NOT_FOUND");
       if (!isEditable(locked.status)) throw new AppError("INVALID_TRANSITION", `from ${locked.status}`);
 
       const [row] = await tx
@@ -315,13 +324,18 @@ export async function setOnline(actor: Actor, isOnline: unknown): Promise<boolea
 
 /** Approve, or reject with a reason (and optionally which documents must be uploaded again). */
 export async function reviewMechanic(actor: Actor, mechanicId: string, input: ReviewMechanicInput, { now = new Date() } = {}): Promise<MechanicStatus> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  // Approving: `partner.approve`, or a field agent while `field_can_approve` is on. Rejecting:
+  // `partner.approve` only (09 §2). Both in the partner's city.
+  const fieldCanApprove = await getSetting("field_can_approve");
+  const allowed = (city?: string | null) => (input?.approve === true ? canApprovePartner(actor, fieldCanApprove, city) : hasPermission(actor, "partner.approve", city));
+  if (!allowed()) throw new AppError("FORBIDDEN");
   const data = parse(reviewMechanicInput, input);
 
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const locked = await lockMechanic(tx, mechanicId);
-      if (!locked) throw new AppError("NOT_FOUND");
+      if (!locked || !hasPermission(actor, "partner.view", locked.baseCity)) throw new AppError("NOT_FOUND");
+      if (!allowed(locked.baseCity)) throw new AppError("FORBIDDEN");
       if (locked.status !== "pending_review") throw new AppError("INVALID_TRANSITION", `from ${locked.status}`);
 
       const status: MechanicStatus = data.approve ? "approved" : "rejected";
@@ -353,13 +367,13 @@ export async function reviewMechanic(actor: Actor, mechanicId: string, input: Re
 
 /** Suspend an approved partner (goes offline) or reinstate a suspended one. */
 export async function setMechanicStatus(actor: Actor, mechanicId: string, status: unknown, reason?: string | null): Promise<void> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "partner.suspend")) throw new AppError("FORBIDDEN");
   const data = parse(setMechanicStatusInput, { status, ...(reason ? { reason } : {}) });
 
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const locked = await lockMechanic(tx, mechanicId);
-      if (!locked) throw new AppError("NOT_FOUND");
+      if (!locked || !hasPermission(actor, "partner.suspend", locked.baseCity)) throw new AppError("NOT_FOUND");
       const from = locked.status;
       const ok = (data.status === "suspended" && from === "approved") || (data.status === "approved" && from === "suspended");
       if (!ok) throw new AppError("INVALID_TRANSITION", `${from} → ${data.status}`);

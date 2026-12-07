@@ -25,7 +25,7 @@ export default defineConfig({
     // reminders' timing (P6-T05), the review rules, input and rating maths (P6-T06), the rating
     // screens' components (P6-T07), the offline copy of bookings, the service worker's private-cache
     // rules, the offline page's parts and the offline banner (P6-T08), and the top navigation loader
-    // (P6-T12).
+    // (P6-T12), and staff roles: permissions, adminAction, the admin menus and <Can> (AC-T01).
     coverage: {
       provider: "v8",
       include: [
@@ -67,6 +67,11 @@ export default defineConfig({
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",
         "components/track/track-form.tsx",
+        // Staff roles (AC-T01): the permission checks, the action wrapper, the menus and <Can>.
+        "lib/auth/permissions.ts",
+        "lib/auth/admin-action.ts",
+        "components/admin/admin-nav.tsx",
+        "components/admin/can.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

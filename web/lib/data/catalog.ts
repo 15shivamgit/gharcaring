@@ -5,7 +5,8 @@ import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { serviceCategories, type ServiceCategory } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/audit";
 import { categoryInput, categoryUpdate } from "@/lib/validation/catalog";
 
@@ -35,9 +36,9 @@ export async function getActiveCategoryBySlug(slug: string): Promise<ServiceCate
   return row ?? null;
 }
 
-/** All categories, inactive included (admin). */
+/** Every category, hidden ones too: the services editor, and the bookings list filter (AC-T01). */
 export async function listAllCategories(actor: Actor): Promise<ServiceCategory[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "catalog.edit") && !hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
   return requireDb().select().from(serviceCategories).orderBy(...ORDER);
 }
 
@@ -49,7 +50,7 @@ async function byId(id: string): Promise<ServiceCategory> {
 
 /** One category, inactive included (admin edit form). */
 export async function getCategoryForAdmin(actor: Actor, id: string): Promise<ServiceCategory> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "catalog.edit")) throw new AppError("FORBIDDEN");
   return byId(id);
 }
 
@@ -60,7 +61,7 @@ function isDuplicateSlug(error: unknown): boolean {
 }
 
 export async function createCategory(actor: Actor, input: unknown): Promise<ServiceCategory> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "catalog.edit")) throw new AppError("FORBIDDEN");
   const parsed = categoryInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const id = uuidv7();
@@ -82,7 +83,7 @@ export async function createCategory(actor: Actor, input: unknown): Promise<Serv
  * were booked at (bookings.inspection_fee_paise is a snapshot).
  */
 export async function updateCategory(actor: Actor, id: string, input: unknown): Promise<ServiceCategory> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "catalog.edit")) throw new AppError("FORBIDDEN");
   const parsed = categoryUpdate.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   try {

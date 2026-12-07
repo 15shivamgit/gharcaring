@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { listActiveStores } from "@/lib/data/stores";
 import { getCatalog } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function AdminInHouseNewPage({ searchParams }: PageProps<"/[locale]/admin/partners/in-house/new">) {
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
-  await requireRole("admin", locale); // session first: keeps the build away from the DB
+  await requirePermission("partner.approve", locale); // session first: keeps the build away from the DB
   const [stores, catalog] = await Promise.all([listActiveStores(), getCatalog()]);
   const ih = t.admin.ih;
   const wanted = typeof query.store === "string" ? query.store : null;

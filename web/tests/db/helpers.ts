@@ -22,11 +22,13 @@ import {
   pushSubscriptions,
   smsMessages,
   reviews,
+  staffMembers,
   user,
   verification,
 } from "@/lib/db/schema";
-import type { MechanicStatus, UserRole } from "@/lib/db/schema/enums";
+import type { MechanicStatus, StaffRole, UserRole } from "@/lib/db/schema/enums";
 import type { Actor } from "@/lib/auth/actor";
+import { loadStaffAccess } from "@/lib/data/staff";
 
 /** Random valid Indian mobile in E.164 (+91 9XXXXXXXXX). */
 export function randomPhone(): string {
@@ -47,7 +49,21 @@ export async function createTestUser(role: UserRole | null = null): Promise<Acto
     phoneNumberVerified: true,
   });
   await db.insert(profiles).values({ id, phone, role });
+  // An admin is the owner unless a test asks for another staff role (createTestStaff, AC-T01).
+  if (role === "admin") {
+    await db.insert(staffMembers).values({ userId: id, staffRole: "super_admin", cities: [] });
+    return { userId: id, role, phone, staff: await loadStaffAccess(id) };
+  }
   return { userId: id, role, phone };
+}
+
+/** An admin with this staff role and city scope (empty = all), as getSession() would build them. */
+export async function createTestStaff(staffRole: StaffRole, cities: string[] = [], { active = true } = {}): Promise<Actor & { phone: string }> {
+  const u = await createTestUser(null);
+  const db = requireDb();
+  await db.update(profiles).set({ role: "admin" }).where(eq(profiles.id, u.userId));
+  await db.insert(staffMembers).values({ userId: u.userId, staffRole, cities, isActive: active });
+  return { ...u, role: "admin", staff: await loadStaffAccess(u.userId) };
 }
 
 /** A user with role mechanic + their `mechanics` row (and optional skills by category id). */
@@ -96,6 +112,8 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
+  await db.update(staffMembers).set({ invitedBy: null }).where(inArray(staffMembers.invitedBy, ids));
+  await db.delete(staffMembers).where(inArray(staffMembers.userId, ids));
   await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
   await db.delete(mechanicLocations).where(inArray(mechanicLocations.mechanicId, ids));
   await db.delete(mechanicDocuments).where(inArray(mechanicDocuments.mechanicId, ids));

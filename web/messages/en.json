@@ -496,8 +496,16 @@
     "services": "Services",
     "stores": "Stores",
     "website": "Website",
+    "communication": "Communication",
+    "staff": "Staff & roles",
     "settings": "Settings",
     "menu": "Menu",
+    "access": {
+      "denied": "You don't have access to that page.",
+      "limited": "Your work is in the menu. Pages your role can't open are not listed.",
+      "noAccessTitle": "No access",
+      "noAccessBody": "Your staff account is not active, or has no role yet. Ask the owner to set it up, then sign in again."
+    },
     "dash": {
       "todayLabel": "Today · {date}",
       "kpisLabel": "Today's numbers",
@@ -1126,6 +1134,11 @@
           "label": "Price of one SMS (₹)",
           "help": "From your MSG91 plan, e.g. 0.25. Used only for the monthly estimate on the dashboard.",
           "error": "Enter ₹0 to ₹10."
+        },
+        "field_can_approve": {
+          "label": "Field agents can approve",
+          "help": "Let field agents approve an application on the spot, in their own cities. They still can't reject or suspend.",
+          "error": "Choose on or off."
         }
       },
       "weights": {

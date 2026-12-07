@@ -54,8 +54,33 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `staff.manage` | ✅ | — | — | — | — | — |
 | `audit.view` / `privacy.requests` | ✅ | audit (own cities) | — | — | — | — |
 
-- Implementation: a `role_permissions` table seeded by migration. The server helper `hasPermission(session, perm, city?)` (in `web/lib/data/`) is called by **every admin data-access function and service function** (ADR-030). The UI hides what the role can't do, but the server is the real gate.
+- Implementation: a `role_permissions` table seeded by migration. The server helper `hasPermission(actor, perm, city?)` (in `web/lib/auth/permissions.ts`) is called by **every admin data-access function and service function** (ADR-030). The UI hides what the role can't do, but the server is the real gate.
 - **City scoping:** `staff_members.cities` (JSON array; empty = all). Lists and services filter by it.
+- **How it is built (AC-T01):**
+  - The matrix above lives in code (`web/lib/auth/permissions.ts`). Migration 0021 seeds `role_permissions` from it, and a `test:db` case checks that the table still equals the code. The same migration makes every existing admin a `super_admin`. `pnpm db:seed --admin` and the demo seed also create a `super_admin` row.
+  - `getSession()` reads the staff row and its role's permissions from MySQL once per request and puts them on the actor (`actor.staff`). Changing a role or deactivating someone therefore takes effect on their next request.
+  - An admin profile without an active staff row has no permissions. The console shows "No access" instead of any page.
+  - A city is passed to `hasPermission` whenever the record has one: the booking's `city`, the partner's `base_city`, the store's `city`.
+    - A partner with no base city yet (a draft) is in every scope.
+    - A record outside the staff member's cities answers "not found", the same as a missing one.
+  - **Pages:** `requirePermission(perm, locale)` (`lib/auth/guards.ts`). Without the permission the page sends you back to the dashboard with "You don't have access to that page". Every role has `dashboard.view`, so this can't loop.
+  - **Menus and buttons:** the sidebar shows only the menus the role can open. `<Can permission>` hides buttons the role can't use.
+  - **Server actions:** admin server actions live in `web/lib/actions/admin-*.ts`. Every export there is `adminAction(permission, handler)`, and a unit test reads these files and fails on an unwrapped export. Shared flows check in their service, for example the partner wizard's steps when staff fill them in (`partner.onboard_assisted`).
+  - **Screens the matrix doesn't name:**
+
+    | Screen or action | Permission |
+    |---|---|
+    | Stores | `areas.edit` |
+    | Booking notes; "Send SMS again" | `booking.assign` |
+    | A partner's documents and photo | `partner.view` |
+    | A caller's addresses in a phone booking | `booking.create_assisted` |
+    | Dashboard booking tiles, Needs attention, recent activity | `booking.view` (city-scoped) |
+    | SMS usage (it is a cost) | `payment.view` |
+    | All categories, hidden ones too (the bookings list's service filter) | `booking.view` or `catalog.edit` |
+    | Analytics events | `reports.view` |
+    | A record's audit history | That record's view permission (partner page: `partner.view`) |
+  - **Staff alerts** (notifications `to: admins`, such as `booking_needs_staff`) go only to active staff with `booking.view` for the booking's city.
+  - **`field_can_approve`** (setting, default off): when on, a field agent may approve an application in their cities. They still can't reject, suspend or reinstate.
 - **MFA (TOTP) is required for every staff account** (Better Auth two-factor plugin; Phase 8, P8-T04).
 - **PII masking:** in lists, `ops_agent` and `field_agent` see phone numbers masked (`98•••••210`). "Reveal" shows the full number and writes a `pii_revealed` audit entry.
 

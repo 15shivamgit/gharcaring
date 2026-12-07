@@ -5,7 +5,8 @@ import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { mechanicSkills, mechanics, profiles, serviceCategories, stores, user } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { placeholderEmail } from "@/lib/auth/phone";
 import { inHouseTechnicianInput, type InHouseTechnicianInput } from "@/lib/validation/mechanic";
 import { lockAccountByPhone } from "./assisted-onboarding";
@@ -26,7 +27,7 @@ export async function createInHouseTechnician(
   input: InHouseTechnicianInput,
   { now = new Date() } = {},
 ): Promise<{ mechanicId: string; newAccount: boolean }> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN"); // until staff roles: `partner.approve`
+  if (!hasPermission(actor, "partner.approve")) throw new AppError("FORBIDDEN");
   const parsed = inHouseTechnicianInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const data = parsed.data;
@@ -39,6 +40,7 @@ export async function createInHouseTechnician(
     requireDb().transaction(async (tx) => {
       const [store] = await tx.select({ city: stores.city, isActive: stores.isActive }).from(stores).where(eq(stores.id, data.storeId));
       if (!store?.isActive) throw new AppError("VALIDATION", "store");
+      if (!hasPermission(actor, "partner.approve", store.city)) throw new AppError("FORBIDDEN"); // a store in their cities (AC-T01)
       const [skills] = await tx
         .select({ n: count() })
         .from(serviceCategories)

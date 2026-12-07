@@ -92,3 +92,7 @@ export type PushStatus = (typeof pushStatuses)[number];
 /** `sms_messages.status` (P6-T10): the status SMS outbox, like `push_status`. */
 export const smsStatuses = ["pending", "sent", "failed", "skipped"] as const;
 export type SmsStatus = (typeof smsStatuses)[number];
+
+/** `staff_members.staff_role` (AC-T01, ADR-021): what a staff member may do (09 §2 matrix). */
+export const staffRoles = ["super_admin", "ops_manager", "ops_agent", "field_agent", "finance", "content_editor"] as const;
+export type StaffRole = (typeof staffRoles)[number];

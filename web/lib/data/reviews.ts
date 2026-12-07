@@ -3,7 +3,8 @@ import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookings, mechanics, profiles, reviews, serviceCategories } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { maskPhone } from "@/lib/auth/phone";
 import { RATE_PROMPT_DAYS } from "@/lib/reviews/rules";
 
@@ -121,7 +122,8 @@ export type AdminReviewItem = ReviewItem & { code: string; isHidden: boolean; cu
 
 /** A technician's latest reviews for staff, hidden ones included (09, 08 §1.5 partner page). */
 export async function listReviewsForAdmin(actor: Actor, mechanicId: string, { limit = ADMIN_REVIEWS_LIMIT }: { limit?: number } = {}): Promise<AdminReviewItem[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  // Shown on the partner page, which loads the partner through its city-scoped reader first.
+  if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
   const rows = await requireDb()
     .select({
       bookingId: reviews.bookingId,

@@ -5,7 +5,8 @@ import { requireDb, type Tx } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookings, mechanics, reviews } from "@/lib/db/schema";
 import { AppError, type ErrorCode } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { reviewBlock, roundedMean, type ReviewBlock, type ReviewTag } from "@/lib/reviews/rules";
 import { setReviewHiddenInput, submitReviewInput, type SubmitReviewInput } from "@/lib/validation/review";
 import { writeAudit } from "./audit";
@@ -80,12 +81,13 @@ export async function submitReview(actor: Actor, bookingId: string, input: Submi
 }
 
 export async function setReviewHidden(actor: Actor, bookingId: string, hidden: unknown, reason?: string | null): Promise<HiddenResult> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "quality.reviews_moderate")) throw new AppError("FORBIDDEN");
   const data = parse(setReviewHiddenInput, { hidden, reason });
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       // Booking → review → technician: the same lock order as submitReview.
-      await tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.id, bookingId)).for("update");
+      const [b] = await tx.select({ city: bookings.city }).from(bookings).where(eq(bookings.id, bookingId)).for("update");
+      if (!b || !hasPermission(actor, "quality.reviews_moderate", b.city)) throw new AppError("NOT_FOUND"); // another city's: not found (09 §2)
       const [review] = await tx.select().from(reviews).where(eq(reviews.bookingId, bookingId)).for("update");
       if (!review) throw new AppError("NOT_FOUND");
       if (review.isHidden === data.hidden) {

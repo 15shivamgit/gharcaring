@@ -30,12 +30,15 @@ export function PartnerActions({
   name,
   status,
   documents,
+  may,
   t,
   te,
 }: {
   mechanicId: string;
   name: string;
   status: MechanicStatus;
+  /** What this staff member's role allows here (AC-T01); the actions check again. */
+  may: { approve: boolean; reject: boolean; suspend: boolean };
   /** Uploaded documents, for "take again" on reject. */
   documents: { type: DocumentType; label: string }[];
   t: Messages["admin"]["pt"];
@@ -131,25 +134,25 @@ export function PartnerActions({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        {status === "pending_review" ? (
-          <>
-            <Button variant="success" onClick={() => show("approve")} disabled={!hydrated} block>
-              <CheckCircle2 aria-hidden="true" />
-              {t.approve}
-            </Button>
-            <Button variant="outline" onClick={() => show("reject")} disabled={!hydrated} block className="text-red-600">
-              <XCircle aria-hidden="true" />
-              {t.reject}
-            </Button>
-          </>
+        {status === "pending_review" && may.approve ? (
+          <Button variant="success" onClick={() => show("approve")} disabled={!hydrated} block>
+            <CheckCircle2 aria-hidden="true" />
+            {t.approve}
+          </Button>
         ) : null}
-        {status === "approved" ? (
+        {status === "pending_review" && may.reject ? (
+          <Button variant="outline" onClick={() => show("reject")} disabled={!hydrated} block className="text-red-600">
+            <XCircle aria-hidden="true" />
+            {t.reject}
+          </Button>
+        ) : null}
+        {status === "approved" && may.suspend ? (
           <Button variant="outline" onClick={() => show("suspend")} disabled={!hydrated} block className="text-red-600">
             <PauseCircle aria-hidden="true" />
             {t.suspend}
           </Button>
         ) : null}
-        {status === "suspended" ? (
+        {status === "suspended" && may.suspend ? (
           <Button onClick={() => show("reinstate")} disabled={!hydrated} block>
             <PlayCircle aria-hidden="true" />
             {t.reinstate}

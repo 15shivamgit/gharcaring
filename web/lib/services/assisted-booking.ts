@@ -5,7 +5,8 @@ import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { addresses, bookings, profiles, user } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { placeholderEmail } from "@/lib/auth/phone";
 import { getSetting } from "@/lib/data/settings";
 import { MAX_ADDRESSES } from "@/lib/data/addresses";
@@ -33,7 +34,7 @@ export type AssistedBooking = CreatedBooking & { customerId: string; newCustomer
 type Clock = { now?: Date };
 
 export async function adminCreateBooking(actor: Actor, input: AdminCreateBookingInput, { now = new Date() }: Clock = {}): Promise<AssistedBooking> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.create_assisted")) throw new AppError("FORBIDDEN");
   const parsed = adminCreateBookingInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const data = parsed.data;
@@ -88,6 +89,8 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
         await tx.insert(addresses).values({ ...newAddress, id: addressId, userId: customerId, isDefault: live.length === 0 });
         [address = null] = await tx.select().from(addresses).where(eq(addresses.id, addressId));
       }
+      // Only for the staff member's cities (AC-T01); the whole booking, customer included, rolls back.
+      if (address && !hasPermission(actor, "booking.create_assisted", address.city)) throw new AppError("FORBIDDEN");
 
       const booking = await insertBookingTx(tx, {
         data,

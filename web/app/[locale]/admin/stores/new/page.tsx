@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { listStoreCities } from "@/lib/data/stores";
 import { EMPTY_STORE_FORM } from "@/lib/stores/form";
 import { StoreForm } from "@/components/admin/store-form";
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Add a store (P3-T15). */
 export default async function AdminStoreNewPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("areas.edit", locale);
   const cities = await listStoreCities(session.actor);
   const s = t.admin.st;
   return (

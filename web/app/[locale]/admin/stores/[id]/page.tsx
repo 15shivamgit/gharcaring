@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Plus } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { maskPhone } from "@/lib/auth/phone";
 import { getStoreForAdmin, listStoreCities } from "@/lib/data/stores";
 import { storeToForm } from "@/lib/stores/form";
@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Edit one store and see its in-house technicians (P3-T15, 09 §6.4). */
 export default async function AdminStoreEditPage({ params, searchParams }: PageProps<"/[locale]/admin/stores/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("areas.edit", locale);
   let store;
   try {
     store = await getStoreForAdmin(session.actor, id);

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { listStoresForAdmin } from "@/lib/data/stores";
 import { hoursLines } from "@/lib/stores/hours";
 import { formatPhoneDisplay } from "@/lib/support/links";
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Staff store list (P3-T15, ADR-028, 09 §6.4): every store, inactive ones included. */
 export default async function AdminStoresPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("areas.edit", locale);
   const stores = await listStoresForAdmin(session.actor);
   const s = t.admin.st;
   const base = `/${locale}/admin/stores`;

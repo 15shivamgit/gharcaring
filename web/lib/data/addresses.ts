@@ -5,7 +5,8 @@ import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { addresses, profiles, type Address } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { addressInput } from "@/lib/validation/address";
 
 /*
@@ -35,9 +36,9 @@ export async function listOwnAddresses(actor: Actor): Promise<Address[]> {
     .orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
 }
 
-/** Staff view of a customer's addresses. */
+/** Staff view of a customer's addresses (customer page, or a phone booking for them). */
 export async function listAddressesForUser(actor: Actor, userId: string): Promise<Address[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "customer.view") && !hasPermission(actor, "booking.create_assisted")) throw new AppError("FORBIDDEN");
   return requireDb()
     .select()
     .from(addresses)
@@ -55,7 +56,7 @@ export async function getAddress(actor: Actor, id: string): Promise<Address> {
     .from(addresses)
     .where(and(eq(addresses.id, id), isNull(addresses.deletedAt)))
     .limit(1);
-  if (!row || (row.userId !== actor.userId && !isAdmin(actor))) throw new AppError("NOT_FOUND");
+  if (!row || (row.userId !== actor.userId && !hasPermission(actor, "customer.view"))) throw new AppError("NOT_FOUND");
   return row;
 }
 

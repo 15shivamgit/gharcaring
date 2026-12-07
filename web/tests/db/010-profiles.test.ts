@@ -25,14 +25,10 @@ async function expectCode(promise: Promise<unknown>, code: AppError["code"]) {
 }
 
 beforeAll(async () => {
-  for (const role of [null, null, "admin"] as const) {
-    const u = await createTestUser(role);
-    created.push(u.userId);
-  }
-  [alice, bob, admin] = created.map((id, i) => ({
-    userId: id,
-    role: i === 2 ? "admin" : null,
-  })) as [Actor, Actor, Actor];
+  const users = [];
+  for (const role of [null, null, "admin"] as const) users.push(await createTestUser(role));
+  created.push(...users.map((u) => u.userId));
+  [alice, bob, admin] = users.map(({ userId, role, staff }) => ({ userId, role, staff })) as [Actor, Actor, Actor];
 });
 
 afterAll(async () => {

@@ -1,8 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { getSession } from "@/lib/auth/session";
-import { isAdmin } from "@/lib/auth/actor";
+import { adminAction } from "@/lib/auth/admin-action";
 import { createCategory, updateCategory } from "@/lib/data/catalog";
 import { CATALOG_TAG } from "@/lib/catalog/cached";
 import { serviceForm, serviceFormToCategory } from "@/lib/validation/catalog";
@@ -17,11 +16,7 @@ import { isAppError, type ErrorCode } from "@/lib/errors";
 /** `rateKeys`: the saved rate card keys in row order, so the form can keep editing the same rows. */
 export type SaveServiceResult = { ok: true; id: string; rateKeys: string[] } | { ok: false; code: ErrorCode; fields?: string[] };
 
-export async function saveServiceAction(id: unknown, form: unknown): Promise<SaveServiceResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
-
+export const saveServiceAction = adminAction("catalog.edit", async (actor, id: unknown, form: unknown): Promise<SaveServiceResult> => {
   const parsed = serviceForm.safeParse(form);
   if (!parsed.success) {
     const fields = [...new Set(parsed.error.issues.map((i) => i.path.join(".")))];
@@ -31,10 +26,10 @@ export async function saveServiceAction(id: unknown, form: unknown): Promise<Sav
   try {
     let savedId: string;
     if (typeof id === "string" && id) {
-      savedId = (await updateCategory(session.actor, id, data)).id;
+      savedId = (await updateCategory(actor, id, data)).id;
     } else {
       if (!parsed.data.slug) return { ok: false, code: "VALIDATION", fields: ["slug"] };
-      savedId = (await createCategory(session.actor, { ...data, slug: parsed.data.slug })).id;
+      savedId = (await createCategory(actor, { ...data, slug: parsed.data.slug })).id;
     }
     updateTag(CATALOG_TAG);
     refresh();
@@ -44,4 +39,4 @@ export async function saveServiceAction(id: unknown, form: unknown): Promise<Sav
     console.error("[admin] save service failed", error);
     return { ok: false, code: "VALIDATION" };
   }
-}
+});

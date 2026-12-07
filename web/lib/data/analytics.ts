@@ -3,7 +3,8 @@ import { desc, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { analyticsEvents } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import type { AnalyticsEvent, EventPayload } from "@/lib/analytics/events";
 
 /*
@@ -21,7 +22,7 @@ export async function recordEvent(payload: EventPayload, userId: string | null):
 }
 
 export async function listRecentEvents(actor: Actor, { event, limit = 100 }: { event?: AnalyticsEvent; limit?: number } = {}) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "reports.view")) throw new AppError("FORBIDDEN");
   return requireDb()
     .select()
     .from(analyticsEvents)

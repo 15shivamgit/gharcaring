@@ -7,7 +7,7 @@
 
 ---
 
-### [ ] AC-T01 · Staff roles, permissions & city scope · `M` · Schedule with: **Phase 2** (right after P2-T09)
+### [x] AC-T01 · Staff roles, permissions & city scope · `M` · Schedule with: **Phase 2** (right after P2-T09)
 **Steps:**
 - Migrations: `staff_role` enum, `staff_members`, `role_permissions` (seed the matrix from spec §2), helper `hasPermission(session, perm, city)` in `lib/auth/permissions.ts`.
 - Refactor the admin checks in `lib/data`/`lib/services` from `isAdmin()` to `hasPermission()`; admin list queries filter by the staff member's city scope.
@@ -17,9 +17,55 @@
 - `adminAction(permission, handler)` wrapper for every admin server action/route + a **discovery test** that fails if any admin export is unwrapped (pattern from Kratavo `src/lib/admin-route.ts` + `tests/admin-endpoints.test.ts`).
 
 **Done when:**
-- [ ] An `ops_agent` for Begusarai can't see Patna bookings, edit prices or open Staff; a `content_editor` sees only Website + Communication menus
+- [x] An `ops_agent` for Begusarai can't see Patna bookings, edit prices or open Staff; a `content_editor` sees only Website + Communication menus
 
 **Depends on:** P2-T09 · **Refs:** spec §2, ADR-021
+
+> **Built (2026-12-07, after Phase 6; the owner chose to catch up the admin track before Phase 7):**
+> - **Data:**
+>   - Enum `staff_role`. Tables `staff_members` (role, cities JSON with empty = all, active, invited by) and `role_permissions`.
+>   - Migration `0021_staff_roles.sql` seeds the matrix from `lib/auth/permissions.ts` (79 rows) and makes every existing admin a `super_admin`.
+>   - `pnpm db:seed --admin` and the demo admin get a `super_admin` row.
+>   - New setting `field_can_approve` (off).
+> - **Checks:**
+>   - `getSession()` reads the staff row and the role's permissions once per request (`lib/data/staff.ts`) into `actor.staff`.
+>   - `hasPermission(actor, perm, city?)`, `cityScope`, `isStaff` and `canApprovePartner` live in `lib/auth/permissions.ts`. `isAdmin()` is gone.
+>   - Every admin data and service function checks its permission. A record with a city (booking city, partner base city, store city) is checked against the scope, and outside it answers "not found".
+>   - Lists filter by the scope: bookings and their cities filter, partners and their tab counts, assignable technicians, stores, and the dashboard's tiles, Needs attention, activity and applications count.
+>   - Staff alerts go only to staff with `booking.view` for the booking's city.
+>   - Files: a partner's documents need `partner.view`, booking photos `booking.view`, both in the city.
+>   - Screens the matrix doesn't name are listed in spec §2.
+> - **Actions:**
+>   - Every export of `lib/actions/admin-*.ts` is `adminAction(permission, handler)` (`lib/auth/admin-action.ts`). Review hiding moved to `admin-reviews.ts`.
+>   - `lib/actions/admin-actions.test.ts` reads those files and fails on an unwrapped export or an unknown permission.
+> - **Pages:**
+>   - `requirePermission(perm, locale)` (`lib/auth/guards.ts`) guards every admin page. Without the permission it goes to `/admin?denied=1`, which shows "You don't have access to that page".
+>   - An admin with no active staff row goes to `/admin/no-access`.
+>   - The sidebar (`components/admin/admin-nav.tsx`) shows only the role's menus. "Communication" and "Staff & roles" were added as coming soon.
+>   - `<Can permission city>` hides buttons: New booking, Onboard partner, Add in-house technician.
+>   - The booking page shows assign, cancel, notes and SMS by permission and city.
+>   - The partner page shows approve, reject, suspend and Hide review by permission. A field agent sees Approve only while `field_can_approve` is on. Jobs are shown only with `booking.view`.
+>   - The dashboard shows the booking parts only with `booking.view` and the SMS cost only with `payment.view`. Other roles get a short pointer until AC-T03.
+>   - The bookings list's service filter reads all categories with `booking.view` as well as `catalog.edit`. The e2e found the list crashing for an ops agent without this.
+> - **Not in this task:**
+>   - Staff management UI (AC-T17). Until then, roles are set in MySQL (guide 07).
+>   - MFA (P8-T04).
+>   - PII masking for `ops_agent` / `field_agent` (with `PiiReveal`, AC-T02).
+> - **Tests:**
+>   - Unit: `lib/auth/permissions.test.ts` (matrix rules, city scope, field approval), `admin-action.test.ts`, the discovery test, `components/admin/admin-nav.test.tsx` (menus per role, `<Can>`). All are in the 100% coverage gate.
+>   - DB: `tests/db/360-staff-permissions.test.ts`:
+>     - the table equals the code; staff access is null when inactive;
+>     - the Begusarai ops agent: Patna bookings, partners, cancel, assign and notes all refused; no prices, settings, stores or approval;
+>     - a content editor and finance limited to their permissions; a deactivated member can do nothing;
+>     - field approval behind the flag;
+>     - staff alerts by city.
+>   - `100-admin` checks the seed admin is a `super_admin`.
+>   - E2E: `admin-staff-roles.spec.ts`: the ops agent's menus, Patna booking not found and settings / services / stores denied; the content editor's three menus; No access for a deactivated admin.
+> - **Results (2026-12-08):**
+>   - Unit: 663 tests, 100% coverage on the gated files. `test:db`: 37 files, 348 tests.
+>   - Lint, typecheck and `i18n:check` (1544 keys) are clean. Both builds pass (with and without `DATABASE_URL`).
+>   - E2E: staff roles 3/3. The other admin specs, plus reviews, SMS and smoke, all pass with the `super_admin` demo admin.
+> - **Owner:** run `pnpm db:migrate` on the server (0021). Every existing admin becomes `super_admin`. Other roles are set in phpMyAdmin (guide 07) until AC-T17.
 
 ---
 

@@ -1,8 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import { adminAction } from "@/lib/auth/admin-action";
 import { cancelBooking } from "@/lib/services/bookings";
 import { addBookingNote, adminAssign, adminUnassign } from "@/lib/services/admin-bookings";
 import { resendBookingSms } from "@/lib/services/sms";
@@ -12,18 +11,16 @@ import { findCallerByPhone, type CallerLookup } from "@/lib/data/admin-customers
 import { indianMobile, type AdminCreateBookingInput } from "@/lib/validation/booking";
 
 /*
- * Staff booking actions (P2-T10). The services re-check the role and every rule; these only turn
- * the result into `{ ok }` / `{ ok: false, code }` and refresh the page on success.
+ * Staff booking actions (P2-T10). adminAction checks the permission (AC-T01); the services check
+ * it again with the booking's city, plus every rule. These only turn the result into `{ ok }` /
+ * `{ ok: false, code }` and refresh the page on success.
  */
 
 export type AdminActionResult = { ok: true } | { ok: false; code: ErrorCode };
 
-async function run(work: (actor: Actor) => Promise<unknown>): Promise<AdminActionResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
+async function run(work: () => Promise<unknown>): Promise<AdminActionResult> {
   try {
-    await work(session.actor);
+    await work();
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code };
     console.error("[admin] booking action failed", error);
@@ -35,53 +32,45 @@ async function run(work: (actor: Actor) => Promise<unknown>): Promise<AdminActio
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-export async function adminAssignAction(bookingId: unknown, mechanicId: unknown, overrideReason: unknown) {
-  return run((actor) => adminAssign(actor, str(bookingId), { mechanicId: str(mechanicId), overrideReason: str(overrideReason) || null }));
-}
+export const adminAssignAction = adminAction("booking.assign", (actor, bookingId: unknown, mechanicId: unknown, overrideReason: unknown) =>
+  run(() => adminAssign(actor, str(bookingId), { mechanicId: str(mechanicId), overrideReason: str(overrideReason) || null })),
+);
 
-export async function adminUnassignAction(bookingId: unknown, reason: unknown) {
-  return run((actor) => adminUnassign(actor, str(bookingId), str(reason) || null));
-}
+export const adminUnassignAction = adminAction("booking.assign", (actor, bookingId: unknown, reason: unknown) =>
+  run(() => adminUnassign(actor, str(bookingId), str(reason) || null)),
+);
 
-export async function adminCancelAction(bookingId: unknown, reason: unknown) {
-  return run((actor) => cancelBooking(actor, str(bookingId), str(reason) || null));
-}
+export const adminCancelAction = adminAction("booking.cancel", (actor, bookingId: unknown, reason: unknown) =>
+  run(() => cancelBooking(actor, str(bookingId), str(reason) || null)),
+);
 
-export async function adminNoteAction(bookingId: unknown, text: unknown) {
-  return run((actor) => addBookingNote(actor, str(bookingId), str(text)));
-}
+export const adminNoteAction = adminAction("booking.assign", (actor, bookingId: unknown, text: unknown) => run(() => addBookingNote(actor, str(bookingId), str(text))));
 
 /** "Send SMS again" (P6-T10). */
-export async function adminResendSmsAction(bookingId: unknown, template: unknown) {
-  return run((actor) => resendBookingSms(actor, str(bookingId), str(template)));
-}
+export const adminResendSmsAction = adminAction("booking.assign", (actor, bookingId: unknown, template: unknown) =>
+  run(() => resendBookingSms(actor, str(bookingId), str(template))),
+);
 
 /* ─── Assisted booking (P2-T14) ───────────────────────────────────────────────────────────── */
 
 export type LookupCallerResult = { ok: true; caller: CallerLookup } | { ok: false; code: ErrorCode };
 
 /** Step 1 of /admin/bookings/new: who is this number? */
-export async function lookupCallerAction(phone: unknown): Promise<LookupCallerResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
+export const lookupCallerAction = adminAction("booking.create_assisted", async (actor, phone: unknown): Promise<LookupCallerResult> => {
   const parsed = indianMobile.safeParse(str(phone));
   if (!parsed.success) return { ok: false, code: "VALIDATION" };
-  return { ok: true, caller: await findCallerByPhone(session.actor, parsed.data) };
-}
+  return { ok: true, caller: await findCallerByPhone(actor, parsed.data) };
+});
 
 export type AssistedBookingResult = { ok: true; id: string; code: string; newCustomer: boolean } | { ok: false; code: ErrorCode };
 
-export async function createAssistedBookingAction(input: unknown): Promise<AssistedBookingResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
+export const createAssistedBookingAction = adminAction("booking.create_assisted", async (actor, input: unknown): Promise<AssistedBookingResult> => {
   try {
-    const booking = await adminCreateBooking(session.actor, input as AdminCreateBookingInput);
+    const booking = await adminCreateBooking(actor, input as AdminCreateBookingInput);
     return { ok: true, id: booking.id, code: booking.code, newCustomer: booking.newCustomer };
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code };
     console.error("[admin] assisted booking failed", error);
     return { ok: false, code: "VALIDATION" };
   }
-}
+});

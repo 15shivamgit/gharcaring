@@ -4,7 +4,8 @@ import { requireDb } from "@/lib/db/client";
 import { addresses, bookings, profiles, serviceCategories, user, type Address } from "@/lib/db/schema";
 import type { BookingStatus, TimeSlot, UserRole } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 
 /*
  * Staff lookup of a caller by phone (P2-T14, 06 §11 step 1): who they are, their saved addresses
@@ -29,7 +30,7 @@ export type CallerLookup =
     };
 
 export async function findCallerByPhone(actor: Actor, phone: string): Promise<CallerLookup> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.create_assisted")) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const [row] = await db
     .select({

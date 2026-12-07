@@ -79,6 +79,7 @@ Also added on 2026-12-02:
 - `/admin/website/*` — CMS
 - `/admin/reports/*` — insights
 - `/admin/staff` — staff & roles
+- Menus by staff role (AC-T01, 09 §2): the sidebar lists only what the role can open (a content editor sees Dashboard, Website and Communication). A page the role can't open sends them back to the dashboard with "You don't have access to that page". An admin without an active staff row sees "No access".
 
 Customer- and partner-side additions:
 - Rate card on service pages and booking step 1 (FR-C-23)

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/db/schema";
-import { adminAuditLog, profiles, user } from "@/lib/db/schema";
+import { adminAuditLog, profiles, staffMembers, user } from "@/lib/db/schema";
 import { uuidv7 } from "@/lib/db/ids";
 import { isIndianMobileE164, placeholderEmail } from "@/lib/auth/phone";
 
@@ -11,8 +11,8 @@ import { isIndianMobileE164, placeholderEmail } from "@/lib/auth/phone";
  * ops-run command is the only way in. Consent is left empty on purpose: at first login the
  * person goes through the normal name + consent step and gives it themselves.
  *
- *   new number          → user + profile with role admin
- *   existing customer   → promoted to admin
+ *   new number          → user + profile with role admin, staff role super_admin (AC-T01)
+ *   existing customer   → promoted to admin, staff role super_admin
  *   existing admin      → nothing to do
  *   existing mechanic   → refused (use another number)
  */
@@ -58,6 +58,8 @@ export async function seedAdmin(db: SeedDb, phoneInput: string, name?: string | 
       }
       result = "promoted";
     }
+    // The first admin is the owner: every permission, every city (AC-T01, 09 §2).
+    await tx.insert(staffMembers).values({ userId: id, staffRole: "super_admin", cities: [] }).onDuplicateKeyUpdate({ set: { userId: id } });
     await tx.insert(adminAuditLog).values({
       adminId: id,
       action: "admin.grant",

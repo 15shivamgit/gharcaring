@@ -45,6 +45,16 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
    - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
    - First deploy only: `pnpm db:seed` (idempotent — inserts the catalog, areas and default settings if missing; existing rows are never changed). Confirm the draft rate-card prices with the owner first.
    - First deploy only: create the admin with `pnpm db:seed --admin 98765xxxxx --name "Owner Name"` (the owner's own mobile number). It is the only way to get an admin; the app never lets anyone choose that role. The admin logs in with that number by OTP and accepts the privacy notice once. Re-running it is safe (`Admin exists`). A customer number is promoted; a technician number is refused.
+   - Staff roles (AC-T01, 09 §2): this admin is a `super_admin`, with every permission in every city. Migration 0021 made every admin that already existed a `super_admin` too.
+     - Until the Staff page exists (AC-T17), give someone else a narrower role in phpMyAdmin.
+     - First they log in once as a customer, so they have a profile. Then run:
+       ```sql
+       UPDATE profiles SET role = 'admin' WHERE phone = '+919876543210';
+       INSERT INTO staff_members (user_id, staff_role, cities)
+         SELECT id, 'ops_agent', JSON_ARRAY('Begusarai') FROM profiles WHERE phone = '+919876543210';
+       ```
+     - The roles are `ops_manager`, `ops_agent`, `field_agent`, `finance` and `content_editor`. `JSON_ARRAY()` with no cities means every city.
+     - To turn someone off: `UPDATE staff_members SET is_active = 0 WHERE user_id = …`. This takes effect on their next page load.
    - Set the support number once it is known (PARKING-LOT Q6): `pnpm db:seed --set support_phone=+9198765xxxxx`. Add `--set support_whatsapp=+91…` only if WhatsApp uses a different number. Until a number is set, the help sheet offers only the FAQ and the website's WhatsApp button stays hidden. The site picks the new value up within an hour, or straight away after a restart.
 3. Smoke-test staging (checklist §5).
 4. Promote to production: fast-forward `production` to the tested `main` commit (prod DB migrated first).

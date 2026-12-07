@@ -20,7 +20,8 @@ import {
 } from "@/lib/db/schema";
 import type { BookingSource, BookingStatus, EstimateStatus, PaymentMethod, PaymentPayee, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { cityScope, hasPermission } from "@/lib/auth/permissions";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
 import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
@@ -316,12 +317,13 @@ export async function getBookingStatus(actor: Actor, id: string): Promise<Bookin
       customerId: bookings.customerId,
       mechanicId: bookings.mechanicId,
       mechanicName: profiles.fullName,
+      city: bookings.city,
     })
     .from(bookings)
     .leftJoin(profiles, eq(profiles.id, bookings.mechanicId))
     .where(eq(bookings.id, id))
     .limit(1);
-  const allowed = row && (row.customerId === actor.userId || row.mechanicId === actor.userId || isAdmin(actor));
+  const allowed = row && (row.customerId === actor.userId || row.mechanicId === actor.userId || hasPermission(actor, "booking.view", row.city));
   if (!row || !allowed) throw new AppError("NOT_FOUND");
   return {
     status: row.status,
@@ -536,7 +538,8 @@ function searchFilter(q: string): SQL | undefined {
 
 /** Staff bookings table (P2-T10): filters, search, newest first, page-numbered with a total. */
 export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFilters = {}) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
+  const scope = cityScope(actor);
   const { status, city, categoryId, source, dateFrom, dateTo, q, mechanicId } = filters;
   const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PAGE_SIZE, 1), 200);
   const page = Math.max(Math.floor(filters.page ?? 1), 1);
@@ -544,6 +547,7 @@ export async function listBookingsForAdmin(actor: Actor, filters: AdminBookingFi
   const where: SQL[] = [];
   if (status) where.push(eq(bookings.status, status));
   if (city) where.push(eq(bookings.city, city));
+  if (scope) where.push(inArray(bookings.city, scope)); // staff city scope (AC-T01)
   if (categoryId && UUID.test(categoryId)) where.push(eq(bookings.categoryId, categoryId));
   if (source) where.push(eq(bookings.source, source));
   if (mechanicId && UUID.test(mechanicId)) where.push(eq(bookings.mechanicId, mechanicId));
@@ -587,8 +591,13 @@ export type AdminBookingRow = Awaited<ReturnType<typeof listBookingsForAdmin>>["
 
 /** Cities that have bookings, for the filter dropdown. */
 export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
-  const rows = await requireDb().selectDistinct({ city: bookings.city }).from(bookings).orderBy(asc(bookings.city));
+  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
+  const scope = cityScope(actor);
+  const rows = await requireDb()
+    .selectDistinct({ city: bookings.city })
+    .from(bookings)
+    .where(scope ? inArray(bookings.city, scope) : undefined)
+    .orderBy(asc(bookings.city));
   return rows.map((r) => r.city).filter((c): c is string => Boolean(c));
 }
 
@@ -598,14 +607,14 @@ export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]>
  * in-house technicians while `dispatch_prefer_in_house` is on (ADR-028, P3-T15), then name.
  */
 export async function listAssignableMechanics(actor: Actor, bookingId: string) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const [booking] = await db
     .select({ categoryId: bookings.categoryId, scheduledDate: bookings.scheduledDate, timeSlot: bookings.timeSlot, city: bookings.city })
     .from(bookings)
     .where(eq(bookings.id, bookingId))
     .limit(1);
-  if (!booking) throw new AppError("NOT_FOUND");
+  if (!booking || !hasPermission(actor, "booking.assign", booking.city)) throw new AppError("NOT_FOUND");
 
   const [rows, skilled, busy, preferInHouse] = await Promise.all([
     db
@@ -619,7 +628,7 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
       })
       .from(mechanics)
       .innerJoin(profiles, eq(profiles.id, mechanics.id))
-      .where(eq(mechanics.status, "approved")),
+      .where(and(eq(mechanics.status, "approved"), scopedMechanics(actor))),
     db.select({ id: mechanicSkills.mechanicId }).from(mechanicSkills).where(eq(mechanicSkills.categoryId, booking.categoryId)),
     db
       .select({ id: bookings.mechanicId })
@@ -650,9 +659,15 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
 
 export type AssignableMechanic = Awaited<ReturnType<typeof listAssignableMechanics>>[number];
 
+/** Technicians in the staff member's cities (or with no city yet); undefined = no limit (AC-T01). */
+function scopedMechanics(actor: Actor): SQL | undefined {
+  const scope = cityScope(actor);
+  return scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined;
+}
+
 /** Full booking for the admin console: everything except the start OTP. */
 export async function getBookingForAdmin(actor: Actor, id: string) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
   const [row] = await requireDb()
     .select({
       booking: bookings,
@@ -664,7 +679,8 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     .innerJoin(profiles, eq(profiles.id, bookings.customerId))
     .where(eq(bookings.id, id))
     .limit(1);
-  if (!row) throw new AppError("NOT_FOUND");
+  // Another city's booking answers like a missing one (09 §2).
+  if (!row || !hasPermission(actor, "booking.view", row.booking.city)) throw new AppError("NOT_FOUND");
   const events = (await eventsFor(id, true)) as BookingEvent[];
   return {
     ...row.booking,

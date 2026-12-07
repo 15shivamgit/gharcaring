@@ -6,7 +6,8 @@ import { ensureProfile } from "@/lib/data/profiles";
 import type { Profile } from "@/lib/db/schema";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { getAuth } from "./config";
-import { isAdmin as actorIsAdmin, type Actor } from "./actor";
+import { loadStaffAccess } from "@/lib/data/staff";
+import type { Actor } from "./actor";
 
 export type AppSession = {
   userId: string;
@@ -27,12 +28,14 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
 
   // The sign-up hook normally creates the profile; this covers a hook that failed midway.
   const profile = await ensureProfile(result.user.id, phone);
+  // Staff: role, cities and permissions, re-read every request (AC-T01, 09 §2).
+  const staff = profile.role === "admin" ? await loadStaffAccess(result.user.id) : null;
   return {
     userId: result.user.id,
     sessionId: result.session.id,
     phone,
     profile,
-    actor: { userId: result.user.id, role: profile.role },
+    actor: { userId: result.user.id, role: profile.role, staff },
   };
 });
 
@@ -47,6 +50,3 @@ export function currentRole(current: AppSession | null) {
   return current?.profile.role ?? null;
 }
 
-export function isAdmin(current: AppSession | null): boolean {
-  return current ? actorIsAdmin(current.actor) : false;
-}

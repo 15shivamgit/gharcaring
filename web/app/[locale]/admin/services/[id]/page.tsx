@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { getCategoryForAdmin } from "@/lib/data/catalog";
 import { categoryToServiceForm } from "@/lib/validation/catalog";
 import { isAppError } from "@/lib/errors";
@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Edit one service (P2-T11, 09 §6.4). */
 export default async function AdminServiceEditPage({ params, searchParams }: PageProps<"/[locale]/admin/services/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("catalog.edit", locale);
   let service;
   try {
     service = await getCategoryForAdmin(session.actor, id);

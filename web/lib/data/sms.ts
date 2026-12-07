@@ -3,7 +3,8 @@ import { and, count, eq, gte, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { smsMessages } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getSetting } from "./settings";
 
 /*
@@ -19,7 +20,7 @@ const IST_OFFSET_MS = 330 * 60_000;
 
 /** The last `months` months, this one first, each with its count (0 when none). */
 export async function getSmsUsage(actor: Actor, { now = new Date(), months = SMS_USAGE_MONTHS } = {}): Promise<{ months: SmsMonth[]; pricePaise: number }> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "payment.view")) throw new AppError("FORBIDDEN");
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
   const list: string[] = [];
   for (let i = 0; i < months; i++) list.push(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - i, 1)).toISOString().slice(0, 7));

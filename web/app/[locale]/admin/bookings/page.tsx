@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
+import { Can } from "@/components/admin/can";
 import { maskPhone } from "@/lib/auth/phone";
 import { listBookingCitiesForAdmin, listBookingsForAdmin, type AdminBookingFilters } from "@/lib/data/bookings";
 import { listAllCategories } from "@/lib/data/catalog";
@@ -28,7 +29,7 @@ const inputClass =
  */
 export default async function AdminBookingsPage({ searchParams }: PageProps<"/[locale]/admin/bookings">) {
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("booking.view", locale);
   const status = one(query.status);
   const source = one(query.source);
   const filters: AdminBookingFilters = {
@@ -65,10 +66,12 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
     <div className="mx-auto max-w-7xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{b.title}</h1>
-        <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
-          <Plus aria-hidden="true" />
-          {b.newBooking}
-        </Link>
+        <Can permission="booking.create_assisted">
+          <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+            <Plus aria-hidden="true" />
+            {b.newBooking}
+          </Link>
+        </Can>
       </div>
 
       <form method="get" action={base} aria-label={b.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">

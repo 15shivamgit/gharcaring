@@ -1,9 +1,7 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { getSession } from "@/lib/auth/session";
-import { isAdmin } from "@/lib/auth/actor";
-import { setReviewHidden, submitReview } from "@/lib/services/reviews";
+import { submitReview } from "@/lib/services/reviews";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 
 /*
@@ -31,16 +29,3 @@ export async function submitReviewAction(bookingId: unknown, input: unknown): Pr
   }
 }
 
-/** Staff: hide (optional reason) or show a review; the page refreshes with the new rating. */
-export async function setReviewHiddenAction(bookingId: unknown, hidden: unknown, reason?: unknown): Promise<ReviewActionResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
-  try {
-    await setReviewHidden(session.actor, typeof bookingId === "string" ? bookingId : "", hidden, typeof reason === "string" ? reason : null);
-  } catch (error) {
-    return failed(error, "moderation");
-  }
-  refresh();
-  return { ok: true };
-}

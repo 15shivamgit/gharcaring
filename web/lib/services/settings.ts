@@ -4,7 +4,8 @@ import { requireDb } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
 import { appSettings, serviceCategories } from "@/lib/db/schema";
 import { AppError, type ErrorCode } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/audit";
 import { SETTINGS, isSettingKey, resolveSetting, type SettingKey, type Settings } from "@/lib/settings/registry";
 import { getAllSettings } from "@/lib/data/settings";
@@ -66,7 +67,7 @@ async function crossFieldProblems(merged: Settings, changed: Set<SettingKey>): P
 }
 
 export async function saveSettings(actor: Actor, input: unknown): Promise<{ saved: SettingKey[] }> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");
   const changes = parseChanges(input);
 
   const values = new Map<SettingKey, unknown>();

@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { appSettings } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/audit";
 import {
   SETTINGS,
@@ -36,7 +37,7 @@ export async function getAllSettings(): Promise<Settings> {
 
 /** The values the admin Settings page starts from (P4-T10): every key, stored or default. */
 export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");
   return getAllSettings();
 }
 
@@ -45,7 +46,7 @@ export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
  * cache: updateTag(SETTINGS_TAG) from lib/settings/cached.ts (AC-T07's Settings page will).
  */
 export async function setSetting(actor: Actor, key: string, value: unknown): Promise<void> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");
   if (!isSettingKey(key)) throw new AppError("VALIDATION", `Unknown setting ${key}`);
   const parsed = SETTINGS[key].schema.safeParse(value);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);

@@ -7,6 +7,7 @@ import { createAddress } from "@/lib/data/addresses";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
 import { setSetting } from "@/lib/data/settings";
 import { getAdminDashboard } from "@/lib/data/admin-dashboard";
+import { loadStaffAccess } from "@/lib/data/staff";
 import { cancelBooking, createBooking } from "@/lib/services/bookings";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -162,6 +163,8 @@ describe("seedAdmin (pnpm db:seed --admin)", () => {
     expect(row).toMatchObject({ role: "admin", fullName: "Ops Lead", consentAt: null });
     const [grant] = await db.select().from(adminAuditLog).where(and(eq(adminAuditLog.adminId, row!.id), eq(adminAuditLog.action, "admin.grant")));
     expect(grant!.payload).toEqual({ via: "seed", previousRole: null });
+    // The owner: super admin for every city (AC-T01).
+    expect(await loadStaffAccess(row!.id)).toMatchObject({ role: "super_admin", cities: [] });
     expect(await seedAdmin(db, phone)).toBe("exists");
   });
 
@@ -170,6 +173,7 @@ describe("seedAdmin (pnpm db:seed --admin)", () => {
     created.push(c.userId);
     expect(await seedAdmin(db, c.phone)).toBe("promoted");
     expect((await profileOf(c.phone))!.role).toBe("admin");
+    expect((await loadStaffAccess(c.userId))?.role).toBe("super_admin");
 
     const m = await createTestMechanic("approved", []);
     created.push(m.userId);

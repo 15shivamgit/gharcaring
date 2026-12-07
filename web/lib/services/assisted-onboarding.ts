@@ -5,7 +5,8 @@ import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { mechanics, profiles, user } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { placeholderEmail } from "@/lib/auth/phone";
 import { isEditable } from "@/lib/mechanics/application";
 import { startAssistedOnboardingInput, type StartAssistedOnboardingInput } from "@/lib/validation/mechanic";
@@ -48,7 +49,7 @@ export async function lockAccountByPhone(tx: Tx, phone: string) {
 }
 
 export async function startAssistedOnboarding(actor: Actor, input: StartAssistedOnboardingInput, { now = new Date() } = {}): Promise<AssistedOnboarding> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN"); // until staff roles: `partner.onboard_assisted`
+  if (!hasPermission(actor, "partner.onboard_assisted")) throw new AppError("FORBIDDEN");
   const parsed = startAssistedOnboardingInput.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.message);
   const data = parsed.data;

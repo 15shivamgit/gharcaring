@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
+import { Can } from "@/components/admin/can";
 import { maskPhone } from "@/lib/auth/phone";
 import { ADMIN_PARTNER_TABS, listPartnersForAdmin, type AdminPartnerRow, type AdminPartnerTab } from "@/lib/data/mechanics";
 import { employmentTypes, type EmploymentType } from "@/lib/db/schema/enums";
@@ -36,7 +37,7 @@ const TAB_PARAM: Record<AdminPartnerTab, string> = {
  */
 export default async function AdminPartnersPage({ searchParams }: PageProps<"/[locale]/admin/partners">) {
   const [query, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("partner.view", locale);
   const tabParam = one(query.tab);
   const status = ADMIN_PARTNER_TABS.find((s) => TAB_PARAM[s] === tabParam) ?? "pending_review";
   const q = one(query.q)?.trim() || undefined;
@@ -92,14 +93,18 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <div className="flex flex-wrap gap-2">
-          <Link href={`${base}/in-house/new`} className={buttonVariants({ size: "sm", variant: "outline" })}>
-            <Plus aria-hidden="true" />
-            {p.addInHouse}
-          </Link>
-          <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
-            <Plus aria-hidden="true" />
-            {t.admin.ob.title}
-          </Link>
+          <Can permission="partner.approve">
+            <Link href={`${base}/in-house/new`} className={buttonVariants({ size: "sm", variant: "outline" })}>
+              <Plus aria-hidden="true" />
+              {p.addInHouse}
+            </Link>
+          </Can>
+          <Can permission="partner.onboard_assisted">
+            <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
+              <Plus aria-hidden="true" />
+              {t.admin.ob.title}
+            </Link>
+          </Can>
         </div>
       </div>
 

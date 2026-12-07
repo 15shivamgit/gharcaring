@@ -18,7 +18,8 @@ import {
 } from "@/lib/db/schema";
 import type { ActorType, BookingSource, BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission, isStaff } from "@/lib/auth/permissions";
 import { getSetting } from "@/lib/data/settings";
 import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
@@ -231,8 +232,8 @@ export async function insertBookingTx(
 export type CancelledBooking = { id: string; status: "cancelled"; cancellationFeePaise: number; totalDuePaise: number };
 
 export async function cancelBooking(actor: Actor, id: string, reason?: string | null): Promise<CancelledBooking> {
-  const by: ActorType | null = isAdmin(actor) ? "admin" : actor.role === "customer" ? "customer" : null;
-  if (!by) throw new AppError("FORBIDDEN");
+  const by: ActorType | null = isStaff(actor) ? "admin" : actor.role === "customer" ? "customer" : null;
+  if (!by || (by === "admin" && !hasPermission(actor, "booking.cancel"))) throw new AppError("FORBIDDEN");
   const { reason: why } = parse(cancelBookingInput, { reason });
   if (by === "admin" && !why) throw new AppError("VALIDATION", "reason required");
   const lateFee = await getSetting("late_cancel_fee_paise");
@@ -241,6 +242,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
     requireDb().transaction(async (tx) => {
       const booking = await lockBooking(tx, id);
       if (!booking || (by === "customer" && booking.customerId !== actor.userId)) throw new AppError("NOT_FOUND");
+      if (by === "admin" && !hasPermission(actor, "booking.cancel", booking.city)) throw new AppError("NOT_FOUND"); // another city's (09 §2)
       if (isFinal(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (!canCancel(booking.status, by)) throw new AppError("NOT_ALLOWED");
 

@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, like, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, like, or, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, stores, type Mechanic } from "@/lib/db/schema";
 import type { DocumentStatus, DocumentType, EmploymentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { applicationMissing, type MissingItem } from "@/lib/mechanics/application";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { cityScope, hasPermission } from "@/lib/auth/permissions";
 
 /*
  * Mechanics (03-data-model §3a): a mechanic reads their own row; staff read all. Customers see
@@ -102,10 +103,17 @@ export async function getOwnMechanicStatus(actor: Actor): Promise<{ status: Mech
   return row;
 }
 
+/** Technicians in the staff member's cities, or with no city yet (AC-T01); undefined = all. */
+function inScope(actor: Actor): SQL | undefined {
+  const scope = cityScope(actor);
+  return scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined;
+}
+
 export async function getMechanicForAdmin(actor: Actor, id: string): Promise<MechanicWithSkills> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
   const [row] = await withProfile(eq(mechanics.id, id), 1);
-  if (!row) throw new AppError("NOT_FOUND");
+  // Another city's technician answers like a missing one (09 §2).
+  if (!row || !hasPermission(actor, "partner.view", row.baseCity)) throw new AppError("NOT_FOUND");
   return row;
 }
 
@@ -114,8 +122,8 @@ export async function listMechanicsForAdmin(
   actor: Actor,
   { status }: { status?: MechanicStatus } = {},
 ): Promise<MechanicWithSkills[]> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
-  return withProfile(status ? eq(mechanics.status, status) : undefined);
+  if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
+  return withProfile(and(status ? eq(mechanics.status, status) : undefined, inScope(actor)));
 }
 
 export type MechanicDocumentView = {
@@ -127,9 +135,13 @@ export type MechanicDocumentView = {
   updatedAt: Date;
 };
 
-/** A mechanic's documents — the mechanic themself, or staff. */
+/** A mechanic's documents — the mechanic themself, or staff who may see them (in their cities). */
 export async function listMechanicDocuments(actor: Actor, mechanicId: string): Promise<MechanicDocumentView[]> {
-  if (actor.userId !== mechanicId && !isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (actor.userId !== mechanicId) {
+    if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
+    const [m] = await requireDb().select({ baseCity: mechanics.baseCity }).from(mechanics).where(eq(mechanics.id, mechanicId)).limit(1);
+    if (!m || !hasPermission(actor, "partner.view", m.baseCity)) throw new AppError("NOT_FOUND");
+  }
   return requireDb()
     .select({
       docType: mechanicDocuments.docType,
@@ -153,7 +165,7 @@ export async function getOwnApplication(actor: Actor): Promise<OwnApplication> {
 
 /** A mechanic's application for staff filling it in for them (assisted onboarding, P3-T14). */
 export async function getApplicationForAdmin(actor: Actor, id: string): Promise<OwnApplication> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "partner.onboard_assisted")) throw new AppError("FORBIDDEN");
   if (!UUID.test(id)) throw new AppError("NOT_FOUND");
   return withMissing(actor, await getMechanicForAdmin(actor, id));
 }
@@ -201,12 +213,12 @@ export type AdminPartnerFilters = { status: AdminPartnerTab; type?: EmploymentTy
  * queue — oldest submission first; the other tabs show the most recently changed first.
  */
 export async function listPartnersForAdmin(actor: Actor, filters: AdminPartnerFilters) {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
   const { status } = filters;
   const pageSize = Math.min(Math.max(filters.pageSize ?? ADMIN_PARTNER_PAGE_SIZE, 1), 100);
   const page = Math.max(Math.floor(filters.page ?? 1), 1);
   const search = filters.q?.trim() ? partnerSearch(filters.q) : undefined;
-  const ofType = filters.type ? eq(mechanics.employmentType, filters.type) : undefined;
+  const ofType = and(filters.type ? eq(mechanics.employmentType, filters.type) : undefined, inScope(actor));
   const condition = and(eq(mechanics.status, status), ofType, search);
   const order = status === "pending_review" ? [asc(mechanics.submittedAt), asc(mechanics.id)] : [desc(mechanics.updatedAt), desc(mechanics.id)];
 
@@ -262,7 +274,7 @@ export type AdminPartnerDetail = MechanicWithSkills & {
 
 /** One partner for the staff detail page: profile, skills, documents and who reviewed them. */
 export async function getPartnerForAdmin(actor: Actor, id: string): Promise<AdminPartnerDetail> {
-  if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+  if (!hasPermission(actor, "partner.view")) throw new AppError("FORBIDDEN");
   if (!UUID.test(id)) throw new AppError("NOT_FOUND");
   const mechanic = await getMechanicForAdmin(actor, id);
   const staffName = async (staffId: string | null) => {

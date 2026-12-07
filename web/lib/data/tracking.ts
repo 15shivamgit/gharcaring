@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingLiveLocation, bookings } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isLiveStatus, type JourneyLocation } from "@/lib/tracking/live";
 
 /*
@@ -22,6 +23,7 @@ export async function getJourneyLocation(actor: Actor, bookingId: string, { now 
       status: bookings.status,
       customerId: bookings.customerId,
       mechanicId: bookings.mechanicId,
+      city: bookings.city,
       lat: bookingLiveLocation.lat,
       lng: bookingLiveLocation.lng,
       heading: bookingLiveLocation.heading,
@@ -33,7 +35,7 @@ export async function getJourneyLocation(actor: Actor, bookingId: string, { now 
     .leftJoin(bookingLiveLocation, eq(bookingLiveLocation.bookingId, bookings.id))
     .where(eq(bookings.id, bookingId))
     .limit(1);
-  const allowed = row && (row.customerId === actor.userId || row.mechanicId === actor.userId || isAdmin(actor));
+  const allowed = row && (row.customerId === actor.userId || row.mechanicId === actor.userId || hasPermission(actor, "booking.view", row.city));
   if (!row || !allowed) throw new AppError("NOT_FOUND");
 
   const serverTime = now.toISOString();

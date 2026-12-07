@@ -7,7 +7,8 @@ import { AppError } from "@/lib/errors";
 import { AVATAR_MAX_BYTES, AVATAR_MIMES } from "@/lib/files/limits";
 import { detectImageMime, EXTENSION } from "@/lib/files/sniff";
 import { removeStoredFile, saveFile } from "@/lib/files/storage";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
 import { isEditable } from "@/lib/mechanics/application";
 import { writeAudit } from "./audit";
 
@@ -24,7 +25,7 @@ import { writeAudit } from "./audit";
  */
 export async function setAvatar(actor: Actor, bytes: Uint8Array, { onBehalfOf }: { onBehalfOf?: string } = {}): Promise<StoredFile> {
   if (onBehalfOf !== undefined) {
-    if (!isAdmin(actor)) throw new AppError("FORBIDDEN");
+    if (!hasPermission(actor, "partner.onboard_assisted")) throw new AppError("FORBIDDEN");
     if (!isUuid(onBehalfOf)) throw new AppError("NOT_FOUND");
   }
   const userId = onBehalfOf ?? actor.userId;
@@ -49,8 +50,8 @@ export async function setAvatar(actor: Actor, bytes: Uint8Array, { onBehalfOf }:
         .for("update");
       if (!profile) throw new AppError("NOT_FOUND");
       if (onBehalfOf !== undefined) {
-        const [mechanic] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, userId)).for("update");
-        if (!mechanic) throw new AppError("NOT_FOUND");
+        const [mechanic] = await tx.select({ status: mechanics.status, baseCity: mechanics.baseCity }).from(mechanics).where(eq(mechanics.id, userId)).for("update");
+        if (!mechanic || !hasPermission(actor, "partner.onboard_assisted", mechanic.baseCity)) throw new AppError("NOT_FOUND");
         if (!isEditable(mechanic.status)) throw new AppError("NOT_ALLOWED", `status ${mechanic.status}`);
         await writeAudit(tx, actor, { action: "mechanic.assisted_edit", targetTable: "mechanics", targetId: userId, payload: { step: "profile", fields: ["avatar"] } });
       }

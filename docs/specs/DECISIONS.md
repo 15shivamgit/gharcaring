@@ -171,6 +171,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - Every admin RLS policy and RPC checks `has_permission(perm, city)`. The UI hides what isn't allowed.
   - MFA is required for all staff.
 - **Consequences:** Safer operations as the team grows. Slightly more complex policies, covered by pgTAP tests per role.
+- **Update (AC-T01, MySQL — ADR-030):** there is no RLS. The check is `hasPermission(actor, perm, city)` in every admin data and service function. The permissions come from `role_permissions`, read with the staff row by `getSession()`. The tests are `test:db` cases per role. Details are in 09 §2.
 
 ## ADR-022 — Built-in structured CMS (in Supabase) instead of a headless CMS
 - **Context:** The owner wants to update the website (home page, banners, FAQs, testimonials, legal pages, SEO, contact details) from the admin dashboard, in English and Hindi, without code.

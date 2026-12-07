@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { OnboardPartnerForm } from "@/components/admin/onboard-partner-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Assisted partner onboarding, on a phone during a visit (P3-T14, FR-D-14, 08-screens §1.5). */
 export default async function AdminOnboardPartnerPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  await requireRole("admin", locale);
+  await requirePermission("partner.onboard_assisted", locale);
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <Link href={`/${locale}/admin/partners`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { EMPTY_SERVICE_FORM } from "@/lib/validation/catalog";
 import { ServiceForm } from "@/components/admin/service-form";
 
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Add a service (P2-T11). It starts hidden, so it can be filled in before customers see it. */
 export default async function AdminServiceNewPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  await requireRole("admin", locale);
+  await requirePermission("catalog.edit", locale);
   const s = t.admin.svc;
   return (
     <div className="mx-auto max-w-5xl space-y-5">

@@ -1,8 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { getSession } from "@/lib/auth/session";
-import { isAdmin } from "@/lib/auth/actor";
+import { adminAction } from "@/lib/auth/admin-action";
 import { createStore, updateStore } from "@/lib/data/stores";
 import { STORES_TAG } from "@/lib/stores/cached";
 import { storeInput } from "@/lib/validation/stores";
@@ -16,18 +15,14 @@ import { isAppError, type ErrorCode } from "@/lib/errors";
 
 export type SaveStoreResult = { ok: true; id: string } | { ok: false; code: ErrorCode; fields?: string[] };
 
-export async function saveStoreAction(id: unknown, form: unknown): Promise<SaveStoreResult> {
-  const session = await getSession();
-  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
-  if (!isAdmin(session.actor)) return { ok: false, code: "FORBIDDEN" };
-
+export const saveStoreAction = adminAction("areas.edit", async (actor, id: unknown, form: unknown): Promise<SaveStoreResult> => {
   const parsed = storeInput.safeParse(form);
   if (!parsed.success) {
     const fields = [...new Set(parsed.error.issues.map((i) => i.path.join(".")))];
     return { ok: false, code: "VALIDATION", fields };
   }
   try {
-    const store = typeof id === "string" && id ? await updateStore(session.actor, id, form) : await createStore(session.actor, form);
+    const store = typeof id === "string" && id ? await updateStore(actor, id, form) : await createStore(actor, form);
     updateTag(STORES_TAG);
     refresh();
     return { ok: true, id: store.id };
@@ -36,4 +31,4 @@ export async function saveStoreAction(id: unknown, form: unknown): Promise<SaveS
     console.error("[admin] save store failed", error);
     return { ok: false, code: "VALIDATION" };
   }
-}
+});

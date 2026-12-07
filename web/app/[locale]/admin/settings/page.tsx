@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { getSettingsForAdmin } from "@/lib/data/settings";
 import { SettingsForm } from "@/components/admin/settings-form";
 
@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** App settings (P4-T10, 08 `/admin/settings`): every registry key, grouped, with validation. */
 export default async function AdminSettingsPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("settings.edit", locale);
   const loaded = await getSettingsForAdmin(session.actor);
   const s = t.admin.set;
 

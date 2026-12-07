@@ -1,10 +1,11 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookingPhotos, bookings, files, type StoredFile } from "@/lib/db/schema";
+import { bookingPhotos, bookings, files, mechanics, type StoredFile } from "@/lib/db/schema";
 import type { FileKind } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
-import { isAdmin, type Actor } from "@/lib/auth/actor";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission, isStaff } from "@/lib/auth/permissions";
 
 /*
  * Read rules per file kind (03-data-model §6). `GET /api/files/{id}` is the only way to read
@@ -37,22 +38,31 @@ export async function getFileForRead(actor: Actor | null, id: string): Promise<S
   throw new AppError(actor ? "FORBIDDEN" : "UNAUTHENTICATED");
 }
 
-/** Owner or staff (all private kinds). */
+/** Public kinds, or the owner. Staff need canReadFile (permission + the record's city). */
 export function canRead(actor: Actor | null, file: Pick<StoredFile, "kind" | "ownerId">): boolean {
   if (isPublicKind(file.kind)) return true;
-  if (!actor) return false;
-  return file.ownerId === actor.userId || isAdmin(actor);
+  return Boolean(actor && file.ownerId === actor.userId);
 }
 
-/** canRead, plus booking photos for both booking parties (customer and assigned mechanic). */
+/**
+ * canRead, plus booking photos for both booking parties (customer and assigned mechanic), and for
+ * staff (AC-T01): a partner's documents with `partner.view`, booking photos with `booking.view`,
+ * each only in their cities.
+ */
 export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "id" | "kind" | "ownerId">): Promise<boolean> {
   if (canRead(actor, file)) return true;
-  if (!actor || file.kind !== "booking_photo") return false;
+  if (!actor) return false;
+  if (file.kind === "mechanic_doc") {
+    if (!isStaff(actor) || !file.ownerId) return false;
+    const [m] = await requireDb().select({ baseCity: mechanics.baseCity }).from(mechanics).where(eq(mechanics.id, file.ownerId)).limit(1);
+    return hasPermission(actor, "partner.view", m?.baseCity ?? null);
+  }
+  if (file.kind !== "booking_photo") return false;
   const [row] = await requireDb()
-    .select({ customerId: bookings.customerId, mechanicId: bookings.mechanicId })
+    .select({ customerId: bookings.customerId, mechanicId: bookings.mechanicId, city: bookings.city })
     .from(bookingPhotos)
     .innerJoin(bookings, eq(bookings.id, bookingPhotos.bookingId))
     .where(and(eq(bookingPhotos.fileId, file.id)))
     .limit(1);
-  return Boolean(row && (row.customerId === actor.userId || row.mechanicId === actor.userId));
+  return Boolean(row && (row.customerId === actor.userId || row.mechanicId === actor.userId || hasPermission(actor, "booking.view", row.city)));
 }

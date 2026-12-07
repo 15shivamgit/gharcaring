@@ -3,7 +3,7 @@
 import { useId, useRef, useState, useTransition } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
-import { setReviewHiddenAction } from "@/lib/actions/reviews";
+import { setReviewHiddenAction } from "@/lib/actions/admin-reviews";
 import { HIDE_REASON_MAX } from "@/lib/reviews/rules";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";

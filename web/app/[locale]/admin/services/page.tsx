@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
 import { listAllCategories } from "@/lib/data/catalog";
 import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Staff service list (P2-T11, 09 §6.4): every service, hidden ones included, in display order. */
 export default async function AdminServicesPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("catalog.edit", locale);
   const services = await listAllCategories(session.actor);
   const s = t.admin.svc;
   const base = `/${locale}/admin/services`;

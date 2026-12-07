@@ -6,7 +6,7 @@ import { ReviewModeration } from "./review-moderation";
 // P6-T07: staff Hide (with an optional reason) / Show on a review.
 
 const actions = vi.hoisted(() => ({ setReviewHiddenAction: vi.fn(async (..._args: unknown[]) => ({ ok: true }) as { ok: true } | { ok: false; code: string }) }));
-vi.mock("@/lib/actions/reviews", () => actions);
+vi.mock("@/lib/actions/admin-reviews", () => actions);
 
 // jsdom has no modal dialogs; the browser behaviour itself is covered by Playwright.
 beforeAll(() => {

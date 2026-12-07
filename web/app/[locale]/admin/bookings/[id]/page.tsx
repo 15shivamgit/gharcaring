@@ -6,7 +6,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/config";
-import { requireRole } from "@/lib/auth/guards";
+import { requirePermission } from "@/lib/auth/guards";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
 import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import type { BookingEvent } from "@/lib/db/schema";
@@ -55,7 +56,7 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
 /** Staff booking detail (P2-T10, 09 §6.1 Overview): full timeline incl. internal events, parties, actions. */
 export default async function AdminBookingDetailPage({ params }: PageProps<"/[locale]/admin/bookings/[id]">) {
   const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
-  const session = await requireRole("admin", locale);
+  const session = await requirePermission("booking.view", locale);
   let booking;
   try {
     booking = await getBookingForAdmin(session.actor, id);
@@ -64,10 +65,12 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
     throw error;
   }
   const status: BookingStatus = booking.status;
+  // The dispatch desk (assign, notes, SMS) and cancelling, by staff role and city (AC-T01).
+  const desk = hasPermission(session.actor, "booking.assign", booking.city);
   const can = {
-    assign: status === "pending" || status === "assigned",
-    unassign: status === "assigned",
-    cancel: canCancel(status, "admin"),
+    assign: desk && (status === "pending" || status === "assigned"),
+    unassign: desk && status === "assigned",
+    cancel: canCancel(status, "admin") && hasPermission(session.actor, "booking.cancel", booking.city),
   };
   const mechanics: AssignableMechanic[] = can.assign ? await listAssignableMechanics(session.actor, id) : [];
   const b = t.admin.bk;
@@ -149,14 +152,19 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         </div>
 
         <div className="space-y-5">
-          <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
-          <BookingSms
-            bookingId={booking.id}
-            templates={resendableTemplates(status, booking.mechanicId !== null)}
-            ready={SMS_TEMPLATES.filter((x) => smsReady(x))}
-            t={t.admin.sms}
-            te={t.errors}
-          />
+          {/* Every role with booking.cancel also has booking.assign (09 §2), so the desk covers both. */}
+          {desk ? (
+            <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
+          ) : null}
+          {desk ? (
+            <BookingSms
+              bookingId={booking.id}
+              templates={resendableTemplates(status, booking.mechanicId !== null)}
+              ready={SMS_TEMPLATES.filter((x) => smsReady(x))}
+              t={t.admin.sms}
+              te={t.errors}
+            />
+          ) : null}
 
           <dl className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
             <div>
