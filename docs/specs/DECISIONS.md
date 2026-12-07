@@ -349,3 +349,27 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ✅ Nothing private stays in the service worker's caches, and signing out clears what the app kept.
   - ❌ Offline, the customer sees a summary, not the full booking page (no timeline, estimate or photos).
   - ❌ If a later screen needs client-side caching, TanStack Query (02 §1) is still the choice for that.
+
+## ADR-032 — Status SMS: one channel per event, decided when it is written; its own outbox table; the start code rides on the assignment SMS
+- **Status:** Accepted · 2026-12-07 (P6-T10; 05 §3.1)
+- **Context:**
+  - FR-C-26 asks for SMS updates for customers without the app, and P6-T10 says never to send both an SMS and a push for the same event (cost).
+  - The task listed six DLT templates, one of them a separate start-code SMS, and logging each SMS in `booking_events`.
+  - Two things don't fit `booking_events` alone: the partner welcome is about no booking, and an SMS that failed needs a retry.
+- **Decision:**
+  1. **One channel per event.** The SMS replaces the push for the customer when:
+     - the booking came by phone / WhatsApp / walk-in, or
+     - the customer has no push subscription on the customer app.
+
+     This is decided inside the event's transaction. The notification row stays (the in-app list), with `push_status = skipped`. If the template isn't set up, or staff turned status SMS off, the push goes as before.
+  2. **`sms_messages` is the outbox and the log**, like `notifications` for push:
+     - The row goes in with the event, the SMS goes after commit, and the same 5-minute cron retries (3 tries).
+     - Each sent SMS also writes the staff-only event `sms_sent`, so the booking timeline shows it.
+     - The monthly count comes from this table.
+  3. **The start code goes in the assignment SMS:** one SMS instead of two, and it arrives before the visit. So there are four booking templates plus the partner welcome; the warranty one comes with P8-T13.
+  4. **Variables are filled from the booking when the SMS is sent** (technician, code, amount), so nothing secret is copied into the outbox, and a staff resend always carries current values.
+- **Consequences:**
+  - ✅ About ₹1 per phone booking (4 SMS). Nobody gets two messages for one event. A missing template never silences an update.
+  - ✅ Failed SMS are retried, and staff can see and resend them.
+  - ❌ The choice is made when the event is written: a push subscription saved a minute later doesn't change an SMS already queued, and a subscription that has died (404/410) only stops counting once a push to it has failed.
+  - ❌ One more table and five env template ids to set (ten with Hindi).

@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, desc, eq, ne } from "drizzle-orm";
+import { asc, count, desc, eq, notInArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { bookingEvents, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
@@ -73,7 +73,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
       })
       .from(bookingEvents)
       .innerJoin(bookings, eq(bookings.id, bookingEvents.bookingId))
-      .where(ne(bookingEvents.event, "slot_reminder"))
+      .where(notInArray(bookingEvents.event, ["slot_reminder", "sms_sent"]))
       .orderBy(desc(bookingEvents.id))
       .limit(LIST_LIMIT),
     db.select({ n: count() }).from(mechanics).where(eq(mechanics.status, "pending_review")),

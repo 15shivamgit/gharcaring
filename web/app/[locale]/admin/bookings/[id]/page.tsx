@@ -17,6 +17,9 @@ import { formatINR } from "@/lib/utils/money";
 import { StatusChip } from "@/components/shared/status-chip";
 import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
+import { BookingSms } from "@/components/admin/booking-sms";
+import { smsReady } from "@/lib/sms/config";
+import { isSmsTemplate, resendableTemplates, SMS_TEMPLATES } from "@/lib/sms/templates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -30,6 +33,7 @@ type Payload = {
   mechanicId?: string;
   to?: { date?: string; slot?: string };
   feePaise?: number;
+  template?: string;
 };
 
 /** One line of extra detail per event: who got assigned, why, the note text… */
@@ -44,6 +48,7 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
   if (p.overrideReason) out.push(fmt(b.override, { reason: p.overrideReason }));
   if (p.reason) out.push(fmt(b.reason, { reason: p.reason }));
   if (e.event === "cancelled" && p.feePaise) out.push(`${b.cancellationFee}: ${formatINR(p.feePaise, locale)}`);
+  if (e.event === "sms_sent" && p.template && isSmsTemplate(p.template)) out.push(t.admin.sms.templates[p.template]);
   return out;
 }
 
@@ -145,6 +150,13 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
 
         <div className="space-y-5">
           <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
+          <BookingSms
+            bookingId={booking.id}
+            templates={resendableTemplates(status, booking.mechanicId !== null)}
+            ready={SMS_TEMPLATES.filter((x) => smsReady(x))}
+            t={t.admin.sms}
+            te={t.errors}
+          />
 
           <dl className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
             <div>

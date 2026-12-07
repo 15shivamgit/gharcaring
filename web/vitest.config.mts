@@ -59,6 +59,11 @@ export default defineConfig({
         "components/notifications/mark-all-read.tsx",
         "lib/navigation/top-loader.ts",
         "components/shared/top-loader.tsx",
+        // Status SMS (P6-T10): the rules, MSG91 settings and request; the resend panel.
+        "lib/sms/templates.ts",
+        "lib/sms/config.ts",
+        "lib/sms/msg91.ts",
+        "components/admin/booking-sms.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { isAdmin, type Actor } from "@/lib/auth/actor";
 import { cancelBooking } from "@/lib/services/bookings";
 import { addBookingNote, adminAssign, adminUnassign } from "@/lib/services/admin-bookings";
+import { resendBookingSms } from "@/lib/services/sms";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { adminCreateBooking } from "@/lib/services/assisted-booking";
 import { findCallerByPhone, type CallerLookup } from "@/lib/data/admin-customers";
@@ -48,6 +49,11 @@ export async function adminCancelAction(bookingId: unknown, reason: unknown) {
 
 export async function adminNoteAction(bookingId: unknown, text: unknown) {
   return run((actor) => addBookingNote(actor, str(bookingId), str(text)));
+}
+
+/** "Send SMS again" (P6-T10). */
+export async function adminResendSmsAction(bookingId: unknown, template: unknown) {
+  return run((actor) => resendBookingSms(actor, str(bookingId), str(template)));
 }
 
 /* ─── Assisted booking (P2-T14) ───────────────────────────────────────────────────────────── */

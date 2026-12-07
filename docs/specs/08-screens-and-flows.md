@@ -70,7 +70,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 > The **complete admin information architecture, dashboard wireframes, staff roles and website CMS screens** are in `09-module-admin-console.md`. The table below lists only the core operational screens.
 
 Also added on 2026-12-02:
-- `/admin` — dashboard; at the bottom, **Alerts on this device** (P6-T03): the Notifications switch, for pushes when a booking needs staff or a start code gets locked (09 §4)
+- `/admin` — dashboard; **SMS sent** per month with the estimated cost (P6-T10); at the bottom, **Alerts on this device** (P6-T03): the Notifications switch, for pushes when a booking needs staff or a start code gets locked (09 §4)
 - `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
 - `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14, P3-T14)
 - `/admin/partners/in-house/new` and `/admin/stores` — in-house technicians and stores (ADR-028, P3-T15)
@@ -89,7 +89,7 @@ Customer- and partner-side additions:
 |---|---|
 | `/admin` | Dashboard: KPI tiles (today's bookings, unassigned, in progress, completed, revenue), alerts list, recent activity. **Needs attention** (P4-T10): pending bookings created more than 10 min ago or that dispatch gave up on, oldest first. Each links to the booking and says why — "Nobody accepted — assign by hand" (dispatch gave up), "No map pin — assign by hand", "Offering to a technician (attempt n of max)" or "No technician free nearby yet (attempt n of max)". The page refreshes itself every 15 s while visible (03 §5 `admin:ops`) |
 | `/admin/bookings` | Table with filters, search, status chips, quick assign |
-| `/admin/bookings/[id]` | Detail: timeline, parties, estimate, payments, actions (assign, cancel, note, force-start) |
+| `/admin/bookings/[id]` | Detail: timeline (with "SMS sent"), parties, estimate, payments, actions (assign, cancel, note, force-start), **SMS to the customer** (P6-T10: pick a message that fits the status → Send SMS again; or "SMS isn't set up") |
 | `/admin/partners` | Tabs with counts: Applications (`pending_review`, oldest `submitted_at` first) / Approved / Rejected / Suspended. Search by name or mobile (last 4+ digits); 25 rows a page. Columns: partner (masked mobile), city, skills, rating, jobs done, and per tab: waiting time / online now / rejected on / suspended on (P3-T05). Draft registrations are not listed. A type filter All / Partners / In-house (`?type=partner|in_house`, kept across tabs and search) and an "In-house" chip on in-house rows; header buttons "Onboard partner" and "Add in-house technician" (P3-T15) |
 | `/admin/partners/new` | Assisted onboarding on a phone (P3-T14): mobile number, name, "I explained the privacy notice and they agreed" → Start. A number with a submitted or approved application opens that partner's page instead |
 | `/admin/partners/new/[id]/…` | The partner wizard's four steps and review (the same components), saved for the mechanic, under a banner "Registering <name> · <mobile> for them". The photo step uses the back camera. Submit → the partner page with "Application submitted": approve now, and what to tell the mechanic (log in with this number in the partner app) |

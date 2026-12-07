@@ -141,6 +141,13 @@
       "when": 1796570277587,
       "tag": "0019_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1796653601939,
+      "tag": "0020_sms_messages",
+      "breakpoints": true
     }
   ]
 }

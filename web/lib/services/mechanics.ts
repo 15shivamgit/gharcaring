@@ -19,7 +19,9 @@ import {
   setMechanicStatusInput,
   type ReviewMechanicInput,
 } from "@/lib/validation/mechanic";
+import { smsReady } from "@/lib/sms/config";
 import { writeAudit } from "./audit";
+import { queueSms } from "./sms";
 
 /*
  * Technician onboarding and partner status (P3-T01, 03-data-model §4, FR-M-01…05, FR-D-04/05).
@@ -276,7 +278,10 @@ export async function submitMechanicApplication(actor: Actor, { onBehalfOf }: On
         .set({ status: "pending_review", submittedAt: new Date(), rejectionReason: null })
         .where(eq(mechanics.id, target.id));
       await auditAssisted(tx, actor, target, {}, "mechanic.assisted_submit");
-      // Admin notification after commit arrives with notifications (Phase 6).
+      // Staff submitted it for the first time: "Welcome — log in with this number" (P6-T10).
+      if (onBehalfOf !== undefined && locked.status === "draft" && smsReady("partner_welcome")) {
+        await queueSms(tx, [{ userId: target.id, template: "partner_welcome" }]);
+      }
     }),
   );
 }

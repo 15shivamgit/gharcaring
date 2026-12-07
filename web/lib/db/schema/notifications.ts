@@ -1,6 +1,6 @@
 import { datetime, index, json, mysqlEnum, mysqlTable, tinyint, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { pushApps, pushStatuses } from "./enums";
+import { pushApps, pushStatuses, smsStatuses } from "./enums";
 import { profiles } from "./profiles";
 import { bookings } from "./bookings";
 
@@ -66,3 +66,36 @@ export const pushSubscriptions = mysqlTable(
 );
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+
+/**
+ * Status SMS (P6-T10, 05 §3.1, 03-data-model §3): the outbox and the log. A service inserts the row
+ * in the transaction that writes the booking event (or submits an assisted partner application);
+ * the SMS goes after commit, and the cron `send-pending-push` retries. The text is never stored:
+ * it is the DLT template, filled from the booking when it is sent.
+ */
+export const smsMessages = mysqlTable(
+  "sms_messages",
+  {
+    id: uuidColumn("id").primaryKey(),
+    userId: uuidColumn("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    bookingId: uuidColumn("booking_id").references(() => bookings.id, { onDelete: "restrict" }),
+    template: asciiVarchar("template", { length: 40 }).notNull(),
+    status: mysqlEnum("status", smsStatuses).notNull().default("pending"),
+    attempts: tinyint("attempts", { unsigned: true }).notNull().default(0),
+    triedAt: dt("tried_at"),
+    sentAt: dt("sent_at"),
+    // MSG91's request id, to look a message up in their logs.
+    providerRef: asciiVarchar("provider_ref", { length: 64 }),
+    // Why the last try failed or was skipped (a short code, never the message).
+    error: asciiVarchar("error", { length: 100 }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sms_messages_status_created_idx").on(t.status, t.createdAt),
+    index("sms_messages_booking_created_idx").on(t.bookingId, t.createdAt),
+  ],
+);
+
+export type SmsMessage = typeof smsMessages.$inferSelect;

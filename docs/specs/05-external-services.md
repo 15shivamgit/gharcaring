@@ -19,7 +19,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 | Error monitoring | Sentry | Phase 0 | Free developer tier | Free / Team plan as needed |
 | Real-user performance | Next.js `useReportWebVitals` → first-party events (sampled) | Phase 0 | Free | Free |
 | Page-view analytics | First-party events table (`analytics_events`, ADR-018) | Phase 0 | Free | Free |
-| Status SMS (phone-booked customers) | MSG91 transactional templates (DLT) | Phase 6 | — | Per SMS — watch the monthly count |
+| Status SMS (customers push can't reach) | MSG91 transactional templates (DLT), §3.1 | Phase 6 | Off locally (no key) | Per SMS — the admin dashboard counts them per month |
 | Domain | Any registrar (`.in` / `.com`) | Phase 0 | — | ~₹800–1,500 / year |
 | *Later:* managed backend | Supabase (only when an ADR-030 trigger is hit) | — | — | **Pro ~$25 / month** (≈ ₹2,100) — ₹0 during the pilot |
 
@@ -66,6 +66,62 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **Docs:**
   - [Better Auth phone-number plugin](https://www.better-auth.com/docs/plugins/phone-number)
   - [MSG91 docs](https://docs.msg91.com/)
+
+### 3.1 Status SMS (P6-T10, FR-C-26, ADR-032)
+
+- **Who gets one:** the booking's customer, **instead of** the push (never both), when push can't reach them:
+  - the booking came by phone, WhatsApp or at the counter (`source ≠ app`), **or**
+  - they have no push subscription on the customer app.
+
+  This is decided when the event is written (`notifyBookingEvent`). The notification row still goes in, so the in-app list is complete, but with `push_status = skipped`. It only applies while the setting `sms_status_updates_enabled` is on and the template is set up on the server. Otherwise the push goes as before, so a missing template never leaves the customer with nothing.
+- **Templates** (owner registers them on DLT as **transactional** and adds them in MSG91, with these variable names):
+
+  | Template (`MSG91_TEMPLATE_…`) | Sent for | Variables | Suggested English text |
+  |---|---|---|---|
+  | `BOOKING_CONFIRMED` | `booking_created` | `code`, `date` ("8 Dec"), `slot` ("12-3 PM"), `link` | `GharCare: Booking {#var#} confirmed for {#var#}, {#var#}. Track: {#url#}` |
+  | `TECHNICIAN_ASSIGNED` | `booking_assigned` (also reassigned) | `code`, `name`, `phone` (10 digits), `otp` | `GharCare: {#var#} ({#var#}) will service booking {#var#}. Share start code {#var#} only when the technician arrives.` |
+  | `ON_THE_WAY` | `journey_started` | `code`, `name` | `GharCare: {#var#} is on the way for booking {#var#}.` |
+  | `JOB_COMPLETED` | `job_completed` | `code`, `amount` ("1,250") | `GharCare: Booking {#var#} done. Amount: Rs. {#var#}. Thank you!` |
+  | `PARTNER_WELCOME` | staff submit an assisted partner application (first time, P3-T14) | `link` | `Welcome to GharCare Partner. Log in with this number: {#url#}` |
+
+  - **The start code goes in the assignment SMS.** That is one SMS, not two, and it arrives before the visit (06 §11). It has no separate template.
+  - **No SMS for:**
+    - the estimate (staff call and approve on the customer's behalf, 06 §11);
+    - "arrived" (the technician is at the door);
+    - reminders;
+    - cancellations (staff cancel on a call; a customer who cancels knows).
+
+    The warranty re-visit SMS comes with P8-T13.
+  - **Hindi (optional):** `MSG91_TEMPLATE_<KEY>_HI`, used for customers whose language is Hindi. Without it they get the English one.
+  - **Variable values:**
+    - Always plain ASCII ("Rs.", "-" instead of "₹" and "–"), so an English SMS stays one 160-character credit. A Hindi template is Unicode: 70 characters per credit.
+    - DLT allows 30 characters per `{#var#}`. Names are cut to fit, and a name with no Latin letters becomes "Technician".
+    - `link` is the track page with the code filled in (`/track?code=…`, P6-T11), so it needs a `{#url#}` on a whitelisted domain.
+- **API (`lib/sms/msg91.ts`):**
+  - `POST https://control.msg91.com/api/v5/flow` with header `authkey`.
+  - Body: `{ template_id, short_url: "0", recipients: [{ mobiles: "91XXXXXXXXXX", <variables> }] }`.
+  - Success is a 2xx with `type: "success"`. Its `message` is MSG91's request id, kept as `provider_ref`.
+  - Timeout 10 s. The variables are never logged.
+  - Check the body against the sample in the MSG91 dashboard once the account exists.
+- **Env (server only, read at request time):**
+  - `MSG91_AUTH_KEY` (shared with the login OTP).
+  - `MSG91_TEMPLATE_<KEY>`, plus optional `…_HI`: MSG91's template ids.
+  - No key means SMS is off; no id means that template is off.
+- **Outbox and retry (`lib/services/sms.ts`):**
+  - A `sms_messages` row goes in inside the event's transaction, and the SMS goes after commit.
+  - The cron `send-pending-push` also retries:
+    - rows still `pending` after 1 min, and `failed` ones whose last try was 2+ min ago;
+    - fewer than 3 tries, at most 12 h old.
+  - When a row is tried, it is skipped if:
+    - "on the way" is older than 30 min;
+    - the booking was cancelled meanwhile;
+    - SMS or the template is off.
+  - Each sent SMS also writes the staff-only booking event `sms_sent` (payload `template`, `smsId`). Neither the text nor the code is ever stored.
+- **Staff:**
+  - **Send SMS again** on the booking page (09 §6.1).
+  - **Status SMS on/off** and the **price of one SMS** in Settings → SMS.
+  - **SMS sent per month** with the estimated cost on the dashboard (09 §4).
+- **Cost:** about 4 SMS per phone booking (confirmed, assigned + code, on the way, done) ≈ ₹1 at ~₹0.25 each. MSG91's bill is exact.
 
 ## 4. Maps — Ola Maps (primary) + Google Maps (fallback)
 

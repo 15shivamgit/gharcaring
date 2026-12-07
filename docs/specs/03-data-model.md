@@ -44,6 +44,7 @@ photo_kind       ENUM('problem','before','after')
 ledger_entry     ENUM('job_earning','commission','payout','adjustment')
 push_app         ENUM('customer','partner')
 push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
+sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
 complaint_status ENUM('open','in_progress','resolved')
 file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media')
 ```
@@ -302,7 +303,7 @@ At most one `offered` row per booking: **unique index on `open_booking_id`** (NU
 | payload | json | |
 | created_at | datetime(3) | |
 
-Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `offer_withdrawn`, `dispatch_no_candidates`, `otp_failed`, `flagged`, `dispatch_exhausted`, `unassigned_alert`, `dispatch_restarted`, `slot_reminder`, `not_started_alert`, `reviewed`.
+Inserted only inside service-function transactions. Nothing updates or deletes rows. Events hidden from the booking's customer and mechanic (staff only) are listed in `INTERNAL_EVENTS` (`lib/data/bookings.ts`): `note`, `offer_sent`, `offer_rejected`, `offer_expired`, `offer_withdrawn`, `dispatch_no_candidates`, `otp_failed`, `flagged`, `dispatch_exhausted`, `unassigned_alert`, `dispatch_restarted`, `slot_reminder`, `not_started_alert`, `reviewed`, `sms_sent`.
 
 ### `booking_photos`
 `id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
@@ -392,9 +393,27 @@ The services that write a `booking_events` row insert the recipients' rows **in 
 
 Index `(user_id, updated_at)`. At most **10** per user: saving an 11th drops the least recently saved (bounds the sends per notification).
 
+### `sms_messages` (P6-T10)
+The status SMS outbox and log (05 §3.1). The text is never stored: it is the DLT template, filled from the booking when it is sent.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | UUID v7 |
+| user_id | char(36) → profiles | The recipient (their phone and language are read when it is sent) |
+| booking_id | char(36) null → bookings | Null for the partner welcome |
+| template | varchar(40) ascii | `booking_confirmed`, `technician_assigned`, `on_the_way`, `job_completed`, `partner_welcome` |
+| status | sms_status, default `pending` | `pending` · `sent` (MSG91 took it) · `failed` (retry) · `skipped` (SMS or template off, too late, booking cancelled, values missing) |
+| attempts | tinyint unsigned, default 0 | The cron stops at 3 |
+| tried_at / sent_at | datetime(3) null | |
+| provider_ref | varchar(64) ascii null | MSG91's request id |
+| error | varchar(100) ascii null | Why the last try failed or was skipped (`http_503`, `network`, `too_late`…) |
+| created_at | datetime(3) | |
+
+Indexes `(status, created_at)` (the retry cron) and `(booking_id, created_at)` (a booking's SMS; staff resend guard). Inserted in the transaction that writes the event (`queueSms`); each sent one also writes the staff-only event `sms_sent`.
+
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `dispatch_score_weights: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 }` (06 §4 score; P4-T07), `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `dispatch_score_weights: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 }` (06 §4 score; P4-T07), `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `sms_status_updates_enabled: true` (status SMS to customers push can't reach, P6-T10), `sms_price_paise: 25` (one SMS, for the dashboard's monthly estimate), `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
 Public pages read the support contact, late-cancel fee and warranty days through `lib/settings/cached.ts` (cache tag `settings`, ≤ 1 h). Whoever changes them in the app expires that tag. Staff edit every key on `/admin/settings` (P4-T10, `saveSettings`); `pnpm db:seed --set key=value` still writes a value from the command line.
 
 ### `analytics_events` (ADR-018)
@@ -561,7 +580,7 @@ Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>
 | `stale_online_mechanics` | `/api/cron/stale-online-mechanics` | 5 min | `setStaleMechanicsOffline`: set `is_online = false` if no location update (and no going online) in 20 min; each one gets "You were set offline" (`set_offline`, P6-T03); delete last-known rows of mechanics offline for 24 h. Answers `{ setOffline, cleared }` (P4-T06) |
 | `booking_reminders` | `/api/cron/booking-reminders` | 5 min | `sendBookingReminders` (P6-T05), for `assigned` bookings of today's slots (India time):<br>• **Reminder**, from 60 min before the slot starts until it starts: one staff-only `slot_reminder` event, and the customer and the technician are told (`visit_reminder`, `job_reminder`). Not for a booking assigned within that hour: its assignment message has just said the same.<br>• **Not started**, from 30 min into the slot until it ends, the journey still not started: one staff-only `not_started_alert` event, and every admin is told (`job_not_started`).<br>Each marker is per booking, day and slot (payload `date`, `slot`), so a rescheduled booking is due again. Answers `{ reminded, alerted }` |
 | `unassigned_alert` | `/api/cron/unassigned-alert` | 5 min | `alertUnassignedBookings` (P4-T10): bookings that need staff — `pending` and created more than 10 min ago, or dispatch gave up — get one staff-only `unassigned_alert` event; the admin dashboard lists them live with the reason. Each alert also notifies every admin (`booking_needs_staff`, P6-T03). Answers `{ alerted }` |
-| `send_pending_push` | `/api/cron/send-pending-push` | 5 min | `retryPendingPushes` (P6-T03): re-sends notification pushes that are `pending` or `failed` (1 min – 12 h old, fewer than 5 tries, not tried in the last 2 min; 200 per run, stops after 60 s). Past its TTL → `skipped`. Answers `{ sent, failed, skipped }` |
+| `send_pending_push` | `/api/cron/send-pending-push` | 5 min | `retryPendingPushes` (P6-T03): re-sends notification pushes that are `pending` or `failed` (1 min – 12 h old, fewer than 5 tries, not tried in the last 2 min; 200 per run, stops after 60 s). Past its TTL → `skipped`. Answers `{ sent, failed, skipped }`. Also retries status SMS (P6-T10): `pending` after 1 min or `failed` 2+ min ago, fewer than 3 tries, at most 12 h old; answers `{ …push, sms: { sent, failed, skipped } }` |
 | `dispatch_future` | `/api/cron/dispatch-future` | daily 02:30 UTC (8:00 IST) | `restartFutureDispatch` (P4-T10): pending pinned bookings for today or later that dispatch gave up on start a new cycle. Answers `{ restarted }` |
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | `purgeLiveLocations` (P5-T01): delete any `booking_live_location` row whose booking is no longer `on_the_way`/`arrived`. Answers `{ purged }`. Later, before any data is a year old: null the distance-from-pin values in `booking_events` older than 1 year (guides/05 §6) |
 | `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | Profiles with `deleted_at` older than 30 days → anonymise |

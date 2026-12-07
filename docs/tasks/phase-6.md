@@ -362,6 +362,77 @@
 
 **Depends on:** P6-T03, P2-T14 · **Refs:** FR-C-26, ADR-019
 
+> **Built (2026-12-07). The "Done when" is a staging check by the owner (guide 06 §5), once the DLT templates are approved and their MSG91 ids are in the env:**
+> - **Spec:**
+>   - 05 §3.1 (new): who gets an SMS, the template table (suggested DLT text and variable names), the API, env, retry and cost.
+>   - ADR-032:
+>     - One channel per event, decided when the event is written.
+>     - `sms_messages` as the outbox and log.
+>     - The start code goes in the assignment SMS, not a sixth template.
+>   - Also updated:
+>     - 06 §11 and §13;
+>     - 03: `sms_messages`, `sms_status`, `sms_sent` (internal), the cron row, the settings;
+>     - 09 §4 / §6.1 / §6.8 and 08 (admin rows);
+>     - guides 01 (env), 06 (SMS in tests, device steps) and 07 (env);
+>     - `.env.example`.
+> - **Changes to the steps above:**
+>   - Five templates, not six:
+>     - booking confirmed (with the track link);
+>     - technician assigned, with the name, number **and start code**;
+>     - on the way;
+>     - job done (with the amount);
+>     - partner welcome.
+>   - The warranty re-visit SMS moves to P8-T13, which builds re-visits.
+>   - Each SMS is logged in `sms_messages`, and also as the `sms_sent` booking event (template and row id, no text). The partner welcome has no booking, and failed SMS need retries, so the event alone wasn't enough.
+>   - **Costs:** a monthly table on the admin dashboard (SMS sent × the new `sms_price_paise` setting). There is no separate admin report page yet.
+> - **Rules** (`lib/sms/templates.ts`, `notifyBookingEvent`):
+>   - The customer gets the SMS **instead of** the push when the booking's `source ≠ app`, or they have no customer-app push subscription.
+>   - It only applies while `sms_status_updates_enabled` is on (new setting, Settings → SMS) and the template is set up. Otherwise the push goes as before.
+>   - The notification row stays, with `push_status = skipped`.
+> - **Sending** (`lib/sms/msg91.ts`, `lib/services/sms.ts`):
+>   - MSG91 Flow API (`POST control.msg91.com/api/v5/flow`, header `authkey`). The body format came from MSG91's docs pages through a search, because the docs site renders client-side. The owner should compare it with the dashboard's sample.
+>   - **Env:** `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_<KEY>` (optional `_HI`), read at request time.
+>   - **Variables:** filled from the booking when sent, in plain ASCII, ≤ 30 characters.
+>   - **When:** after commit (`afterCommit` → `after()`).
+>   - **Retry:** the `send-pending-push` cron also retries SMS (pending 1 min / failed 2 min, < 3 tries, ≤ 12 h). It skips "on the way" after 30 min and cancelled bookings.
+>   - **Partner welcome:** sent when staff submit an assisted application for the first time (`submitMechanicApplication` with `onBehalfOf`, from draft).
+> - **Staff:**
+>   - **Booking page:** an "SMS to the customer" panel (`components/admin/booking-sms.tsx`). Staff pick a message that fits the status and press Send SMS again (`resendBookingSms`). It is audit-logged (`booking.sms_resend`), refused within a minute of the same one (`SMS_RECENTLY_SENT`), and says when SMS isn't set up.
+>   - **Timeline:** shows "SMS sent" with the template.
+>   - **Dashboard:** an "SMS sent" table for 6 months (India time) with the estimated cost (`lib/data/sms.ts`). `sms_sent` is left out of Recent activity.
+> - **Migration:** `0020_sms_messages`.
+> - **Tests:**
+>   - **Unit:** `lib/sms/*.test.ts` (rules, formatting, config, MSG91 request and errors) and `booking-sms.test.tsx`, all added to the 100% coverage gate.
+>   - **`tests/db/340-sms.test.ts` (15):**
+>     - a phone booking through the real services (assigned with the code, on the way, done; no push; events without text);
+>     - booking confirmed with the link;
+>     - the Hindi template;
+>     - app customers with and without push;
+>     - WhatsApp bookings with push;
+>     - setting off and template missing (push as before);
+>     - steps with no SMS;
+>     - failure → retry → 3-try limit;
+>     - a crash after commit → the cron sends once;
+>     - too late, cancelled, not configured, unknown template, missing values;
+>     - staff resend rules and audit;
+>     - the monthly count across the India month boundary.
+>   - **Partner welcome:** checked in `220-assisted-onboarding.test.ts`.
+>   - **`pnpm test:db`:** runs with SMS off.
+>   - **E2E:** `sms.spec.ts`: the timeline entry, the "not set up" panel, the dashboard count matching MySQL, Settings → SMS.
+>   - **Totals:**
+>     - unit: 619 tests, coverage 100%;
+>     - `test:db`: 35 files / 328 tests;
+>     - both builds pass (the first no-DB build failed only on fetching Google Fonts, and passed on rerun);
+>     - e2e (SMS, admin dashboard / bookings / settings / assisted booking / onboarding, M2, notifications): 20 passed, 11 skipped. One flaky: `admin-onboard-partner`'s customer-number test timed out closing a browser context under local load, and passed on retry.
+> - **Owner:**
+>   1. Register the five DLT transactional templates (text and variables in 05 §3.1; `{#url#}` for links on the whitelisted domain).
+>   2. Add them in MSG91 with those variable names.
+>   3. Put the ids in hPanel env (`MSG91_TEMPLATE_…`, Hindi optional) with `MSG91_AUTH_KEY`.
+>   4. Set Settings → SMS → price.
+>   5. Run `pnpm db:migrate` (0020) on staging/prod.
+>   6. Do the guide 06 §5 "Status SMS" checks.
+>   - The track link opens `/track`, which P6-T11 builds next.
+
 ---
 
 ### [ ] P6-T11 · Public "Track booking" page (no login) · `S`

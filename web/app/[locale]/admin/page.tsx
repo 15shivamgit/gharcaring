@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils/cn";
 import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
+import { getSmsUsage } from "@/lib/data/sms";
+import { formatINR } from "@/lib/utils/money";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -44,7 +46,11 @@ export default async function AdminDashboardPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("admin", locale);
   const now = new Date();
-  const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = await getAdminDashboard(session.actor, { now });
+  const [{ today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts }, sms] = await Promise.all([
+    getAdminDashboard(session.actor, { now }),
+    getSmsUsage(session.actor, { now }),
+  ]);
+  const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
   const pushKey = vapidPublicKey();
 
@@ -165,6 +171,38 @@ export default async function AdminDashboardPage() {
           )}
         </section>
       </div>
+
+      {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
+      <section aria-labelledby="sms-usage-title" className="max-w-xl space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="sms-usage">
+        <h2 id="sms-usage-title" className="font-semibold">
+          {t.admin.sms.usageTitle}
+        </h2>
+        <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale) })}</p>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-ink-muted">
+              <th scope="col" className="py-1 font-medium">
+                {t.admin.sms.month}
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                {t.admin.sms.count}
+              </th>
+              <th scope="col" className="py-1 text-right font-medium">
+                {t.admin.sms.cost}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {sms.months.map((m) => (
+              <tr key={m.month} data-month={m.month}>
+                <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
+                <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
+                <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
       {pushKey ? (

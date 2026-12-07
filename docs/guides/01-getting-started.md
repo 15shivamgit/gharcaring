@@ -42,6 +42,7 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `AUTH_RATE_LIMIT` | Server only | `off` disables Better Auth's rate limiter in a production build (Playwright only; never on staging/production) |
 | `CRON_SECRET` | Header checked by `/api/cron/<job>` (Hostinger cron) | random 32+ chars |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | **Server only** — Better Auth `sendOTP` (Phase 1) | MSG91 dashboard; not needed locally (test OTP) |
+| `MSG91_TEMPLATE_BOOKING_CONFIRMED`, `…_TECHNICIAN_ASSIGNED`, `…_ON_THE_WAY`, `…_JOB_COMPLETED`, `…_PARTNER_WELCOME` (each optionally `…_HI`) | **Server only** — status SMS (P6-T10, 05 §3.1) | MSG91's template ids for the DLT-approved templates. Unset → that SMS is off and the push goes instead. Leave empty locally: no SMS is sent without `MSG91_AUTH_KEY` |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7) | Razorpay dashboard (test mode locally) |
 | `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | Monitoring | Sentry project |
 

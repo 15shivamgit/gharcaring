@@ -193,7 +193,7 @@ Customer calls/WhatsApps support
 ```
 
 - **Customer without a smartphone:**
-  - SMS updates go out at every key step (FR-C-26), and the start OTP comes by SMS once the booking is assigned.
+  - SMS updates go out at every key step (FR-C-26), and the start OTP comes by SMS once the booking is assigned (in the assignment SMS; P6-T10, 05 §3.1).
   - Estimate approval: the admin calls the customer and approves on their behalf (audit-logged, §6).
 - **Consent:** the admin reads a short consent script on the call ("Hum aapka naam, number aur address booking ke liye save karenge…"). The admin ticks "Consent taken verbally"; this is stored with the admin id and time.
 - Assisted bookings skip the customer's 5-per-day limit, but are capped at 50 per admin per day (abuse guard).
@@ -255,6 +255,12 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
   - technician → the job (`/{locale}/partner/jobs/{id}`); `offer_sent` and `set_offline` → the partner home; `job_removed` → My jobs (the job is no longer theirs);
   - admins → the booking (`/{locale}/admin/bookings/{id}`).
 - Admins are `profiles.role = 'admin'` and not deleted. They turn alerts on from the dashboard (09 §4).
+- **SMS instead of the push (P6-T10, 05 §3.1):**
+  - Applies to these customer notifications: `booking_created`, `booking_assigned` (with the start code), `journey_started` and `job_completed`.
+  - Who gets the SMS: customers of a phone / WhatsApp / walk-in booking, and customers with no push subscription on the customer app.
+  - Each event gets one or the other, never both.
+  - The notification row still goes in, with `push_status = skipped`.
+  - Staff can send any of them again from the booking page.
 
 ## 14. Reviews — P6-T06 (FR-C-19, FR-M-15)
 

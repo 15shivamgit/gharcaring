@@ -20,6 +20,7 @@ import {
   payments,
   profiles,
   pushSubscriptions,
+  smsMessages,
   reviews,
   user,
   verification,
@@ -63,7 +64,7 @@ export async function createTestMechanic(
 
 /**
  * Removes test users and everything that points at them, children first
- * (notifications → bookings → audit rows → mechanics → addresses/files → profiles → user; every FK
+ * (notifications, SMS → bookings → audit rows → mechanics → addresses/files → profiles → user; every FK
  * is RESTRICT).
  */
 export async function deleteTestUsers(ids: string[]): Promise<void> {
@@ -77,6 +78,9 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   await db
     .delete(notifications)
     .where(bookingIds.length ? or(inArray(notifications.userId, ids), inArray(notifications.bookingId, bookingIds)) : inArray(notifications.userId, ids));
+  await db
+    .delete(smsMessages)
+    .where(bookingIds.length ? or(inArray(smsMessages.userId, ids), inArray(smsMessages.bookingId, bookingIds)) : inArray(smsMessages.userId, ids));
   await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.userId, ids));
   await db
     .delete(bookingOffers)

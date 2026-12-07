@@ -10,7 +10,7 @@ import { UPI_ID } from "@/lib/validation/mechanic";
  * and hints are in messages/*.json (`admin.settings.keys.<key>`), like every UI string.
  */
 
-export const SETTING_GROUPS = ["dispatch", "bookings", "contact", "partners"] as const;
+export const SETTING_GROUPS = ["dispatch", "bookings", "contact", "partners", "sms"] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText";
 
@@ -55,6 +55,10 @@ export const SETTINGS = {
     group: "bookings",
     input: "slots",
   },
+  // Status SMS for customers push can't reach (P6-T10, FR-C-26). Staff resends and the partner welcome still go.
+  sms_status_updates_enabled: { schema: z.boolean(), default: true, group: "sms", input: "boolean" },
+  // What one SMS costs (MSG91 quote), for the dashboard's monthly estimate. 25 paise = ₹0.25.
+  sms_price_paise: { schema: z.number().int().min(0).max(1000), default: 25, group: "sms", input: "money" },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; group: SettingGroup; input: SettingInput }>;
 
 export type SettingKey = keyof typeof SETTINGS;

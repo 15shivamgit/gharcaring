@@ -88,3 +88,7 @@ export type PushApp = (typeof pushApps)[number];
 /** `notifications.push_status`: the push copy's outbox state (P6-T03 sends and retries). */
 export const pushStatuses = ["pending", "sent", "failed", "skipped"] as const;
 export type PushStatus = (typeof pushStatuses)[number];
+
+/** `sms_messages.status` (P6-T10): the status SMS outbox, like `push_status`. */
+export const smsStatuses = ["pending", "sent", "failed", "skipped"] as const;
+export type SmsStatus = (typeof smsStatuses)[number];

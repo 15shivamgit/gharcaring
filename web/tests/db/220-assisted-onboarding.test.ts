@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
-import { adminAuditLog, files, mechanics, profiles, session, user } from "@/lib/db/schema";
+import { adminAuditLog, files, mechanics, profiles, session, smsMessages, user } from "@/lib/db/schema";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
 import { canReadFile } from "@/lib/data/files";
 import { getApplicationForAdmin, getPartnerForAdmin } from "@/lib/data/mechanics";
@@ -173,8 +173,22 @@ describe("the wizard on their behalf (onBehalfOf)", () => {
     for (const f of owned) expect(await canReadFile(technician, f)).toBe(true);
     expect((await profileOf(mechanicId)).avatarFileId).toBe(owned.find((f) => f.kind === "avatar")!.id);
 
-    await submitMechanicApplication(admin, forThem);
+    // P6-T10: staff submitting sends "Welcome — log in with this number" (MSG91 faked).
+    vi.stubEnv("MSG91_AUTH_KEY", "test-key");
+    vi.stubEnv("MSG91_TEMPLATE_PARTNER_WELCOME", "tpl_welcome");
+    const msg91 = vi.fn(async (..._args: unknown[]) => Response.json({ type: "success", message: "req-1" }));
+    vi.stubGlobal("fetch", msg91);
+    try {
+      await submitMechanicApplication(admin, forThem);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
     expect(await mechanicOf(mechanicId)).toMatchObject({ status: "pending_review", submittedAt: expect.any(Date) });
+    const [welcome] = await db.select().from(smsMessages).where(eq(smsMessages.userId, mechanicId));
+    expect(welcome).toMatchObject({ template: "partner_welcome", bookingId: null, status: "sent", providerRef: "req-1" });
+    const sent = JSON.parse((msg91.mock.calls[0]![1] as RequestInit).body as string);
+    expect(sent).toMatchObject({ template_id: "tpl_welcome", recipients: [{ mobiles: (await profileOf(mechanicId)).phone.slice(1), link: expect.stringMatching(/\/(en|hi)\/partner$/) }] });
 
     const audit = await auditOf(mechanicId);
     expect(audit.every((a) => a.adminId === admin.userId)).toBe(true);

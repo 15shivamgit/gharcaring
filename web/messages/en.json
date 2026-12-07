@@ -544,7 +544,8 @@
         "reviewed": "Customer rated the technician",
         "note": "Note",
         "status": "Status: {status}",
-        "other": "Updated"
+        "other": "Updated",
+        "sms_sent": "SMS sent"
       },
       "actors": {
         "customer": "customer",
@@ -1041,7 +1042,8 @@
         "dispatch": "Dispatch",
         "bookings": "Bookings & fees",
         "contact": "Contact",
-        "partners": "Partners & payments"
+        "partners": "Partners & payments",
+        "sms": "SMS"
       },
       "keys": {
         "offer_timeout_seconds": {
@@ -1113,6 +1115,16 @@
           "label": "GharCare UPI ID",
           "help": "For \"UPI to GharCare\" when a technician collects payment. Empty = not offered.",
           "error": "Enter a UPI ID like gharcare@okaxis, or leave empty."
+        },
+        "sms_status_updates_enabled": {
+          "label": "Status SMS to customers",
+          "help": "Booking confirmed, technician assigned with the start code, on the way and job done — only for customers who booked by phone or have no app notifications. Off: the push still goes where it can.",
+          "error": "Choose on or off."
+        },
+        "sms_price_paise": {
+          "label": "Price of one SMS (₹)",
+          "help": "From your MSG91 plan, e.g. 0.25. Used only for the monthly estimate on the dashboard.",
+          "error": "Enter ₹0 to ₹10."
         }
       },
       "weights": {
@@ -1130,6 +1142,27 @@
       "checkFields": "Check the highlighted settings.",
       "changed": "Someone changed these settings after you opened this page: {list}. Nothing was saved. Reload to see the latest values.",
       "reload": "Reload"
+    },
+    "sms": {
+      "title": "SMS to the customer",
+      "hint": "Sends the message again to the customer's phone, filled from the booking as it is now. It shows in the timeline once sent.",
+      "notReady": "SMS isn't set up on this server yet (MSG91 key and template IDs).",
+      "pick": "Message",
+      "send": "Send SMS again",
+      "sending": "Sending…",
+      "queued": "SMS on its way. It shows in the timeline as \"SMS sent\".",
+      "templates": {
+        "booking_confirmed": "Booking confirmed + track link",
+        "technician_assigned": "Technician assigned + start code",
+        "on_the_way": "Technician on the way",
+        "job_completed": "Job done + amount",
+        "partner_welcome": "Partner welcome"
+      },
+      "usageTitle": "SMS sent",
+      "usageHint": "Status SMS and partner welcomes, by month (India time). Cost is an estimate at {price} per SMS; MSG91's bill is exact (long or Hindi messages use more than one credit).",
+      "month": "Month",
+      "count": "SMS",
+      "cost": "About"
     }
   },
   "offline": {
@@ -1422,7 +1455,9 @@
     "OFFER_NO_LONGER_AVAILABLE": "This job is no longer available — it went to someone else or the time ran out.",
     "SETTINGS_CHANGED": "Someone changed these settings meanwhile. Reload to see the latest values.",
     "ALREADY_REVIEWED": "You have already rated this visit.",
-    "REVIEW_WINDOW_CLOSED": "Ratings can be given up to 30 days after the visit. This one is older."
+    "REVIEW_WINDOW_CLOSED": "Ratings can be given up to 30 days after the visit. This one is older.",
+    "SMS_NOT_CONFIGURED": "SMS isn't set up yet. Ask the owner to add the MSG91 key and template IDs.",
+    "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

@@ -142,7 +142,8 @@ Menus that a role can't access are not rendered. Badges refresh with a 30 s poll
 ### Dashboard v1 (P2-T09): what the numbers mean
 - **KPI tiles** count bookings **scheduled for today** (IST): total, pending, in progress (`assigned` … `in_repair`), completed, cancelled. Revenue shows "—" until payments (Phase 7). Trend vs last week, city filter and the other widgets come later.
 - **Needs attention** shows pending bookings of any date that were created more than 10 min ago: the total count plus the 20 oldest. Other alert types (OTP locked, late start, applications, complaints) come with their features. Late start (P6-T05) is for now a push to admins plus its "Not started" entry in Recent activity.
-- **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included, except the reminder marker `slot_reminder` (one per booking a day; it shows in the booking's timeline).
+- **Recent activity** lists the latest 20 `booking_events` across all bookings, internal events included, except the reminder marker `slot_reminder` (one per booking a day) and `sms_sent` (P6-T10); both show in the booking's timeline.
+- **SMS sent** (P6-T10): a table of the last 6 months (India time), with the SMS sent and the cost at the `sms_price_paise` setting. It counts status SMS and partner welcomes. The figure is an estimate: MSG91's bill is exact, because a long or Hindi SMS uses more than one credit (`lib/data/sms.ts` `getSmsUsage`).
 - Data: `lib/data/admin-dashboard.ts` `getAdminDashboard(actor, { now })`, staff only.
 - **Alerts on this device** (P6-T03): the profile's Notifications switch, at the bottom of the dashboard (the same `PushSettings`, saved as the main `customer` app). While it is on, every admin gets a push when a booking needs staff (`unassigned_alert`), a start code gets locked, or a technician hasn't started 30 min into the slot (`not_started_alert`, P6-T05) (06 §13). A tap opens the booking; the test notification opens the dashboard.
 
@@ -193,6 +194,15 @@ Existing phase tasks are referenced; new work is in the AC track.
 - Actions: assign / reassign / unassign, cancel (reason), reschedule, add note, resend SMS, force-start (override), approve estimate on behalf (override, with call confirmation), refund (finance), approve warranty re-visit.
 - **New booking (phone/WhatsApp)** — 06-module-booking §11.
 - **v1 (P2-T10, built):** list with filters (status, city, service, date range), search by code / mobile and 25-row pages; detail = the Overview content on one page (no tabs yet); actions: assign / reassign / unassign, cancel, add note. Saved views, the other tabs and the other actions come with their own tasks.
+- **SMS (P6-T10, built):**
+  - **Timeline:** the booking's timeline shows each "SMS sent" with the template's name.
+  - **SMS to the customer panel:** staff pick one of the messages that fit the status now and press **Send SMS again**:
+    - booking confirmed (any status but cancelled);
+    - technician assigned + start code (`assigned` … `arrived`);
+    - on the way (`on_the_way`);
+    - job done (`completed`).
+  - **How it goes:** it goes to the customer whatever the push / status-SMS rules say, and it is audit-logged (`booking.sms_resend`).
+  - **Refused:** the same SMS again within a minute (`SMS_RECENTLY_SENT`); SMS not set up (`SMS_NOT_CONFIGURED`), in which case the panel says so instead.
 - **Dispatch queue (AC-T04):** three columns — *Unassigned* (age timer, "Offer to…" quick pick with nearest mechanics + distance), *Offers in progress* (countdown, who), *At risk* (assigned but no journey started 30 min after slot start).
 
 ### 6.2 Customers (CRM-lite) — *AC-T05*
@@ -290,7 +300,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
   | `partner_signups_enabled` | Pause partner registration |
   | `maintenance_mode` | Public banner + bookings disabled, with a message en/hi |
   | `field_can_approve` | Field agents can approve partners on the spot |
-  | `sms_status_updates_enabled` | Turn off status SMS (FR-C-26) |
+  | `sms_status_updates_enabled` | Turn off status SMS (FR-C-26). Built in P6-T10 under Settings → SMS, with `sms_price_paise` (the dashboard's estimate) |
 
 - **Audit log viewer:** filter by staff member, action, target, date. Read-only. CSV export (super_admin).
 - **Privacy requests (DPDP):** queue of data export / deletion / correction requests, with SLA timer, actions and a completion record.

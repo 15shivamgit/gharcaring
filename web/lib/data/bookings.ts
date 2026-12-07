@@ -56,6 +56,7 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "slot_reminder",
   "not_started_alert",
   "reviewed",
+  "sms_sent",
 ];
 
 /** The start OTP goes to the customer once a technician is assigned, until it is used (06 §5). */

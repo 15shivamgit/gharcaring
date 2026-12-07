@@ -4,8 +4,8 @@ import { and, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizz
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { afterCommit } from "@/lib/db/retry";
-import { bookings, notifications, profiles, pushSubscriptions, serviceCategories, type NotificationParams } from "@/lib/db/schema";
-import type { ActorType } from "@/lib/db/schema/enums";
+import { appSettings, bookings, notifications, profiles, pushSubscriptions, serviceCategories, type NotificationParams } from "@/lib/db/schema";
+import type { ActorType, BookingSource } from "@/lib/db/schema/enums";
 import { MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { loadMessages } from "@/lib/i18n/messages";
@@ -25,7 +25,11 @@ import { mayNotify, noticesFor, type Recipient } from "@/lib/notifications/rules
 import { pushMessage } from "@/lib/push/message";
 import { sendPush, type PushResult } from "@/lib/push/send";
 import { readVapidKeys, type VapidKeys } from "@/lib/push/vapid";
+import { resolveSetting } from "@/lib/settings/registry";
+import { smsReady } from "@/lib/sms/config";
+import { smsTemplateFor, wantsSms, type SmsTemplate } from "@/lib/sms/templates";
 import { siteUrl } from "./push";
+import { queueSms, type SmsDraft } from "./sms";
 
 /*
  * Notifications and their push (P6-T03; 06 §13, 05 §5, 03 §3). The `notifications` table is the
@@ -34,7 +38,14 @@ import { siteUrl } from "./push";
  * `send-pending-push` retries what failed or never went.
  */
 
-export type NotificationDraft = { userId: string; type: NotificationType; params?: NotificationParams; bookingId?: string | null };
+export type NotificationDraft = {
+  userId: string;
+  type: NotificationType;
+  params?: NotificationParams;
+  bookingId?: string | null;
+  /** False: an SMS goes instead (P6-T10), so the row is only the in-app notification. */
+  push?: boolean;
+};
 
 /** Retry window: younger rows are still being sent inline; older ones are past any TTL. */
 export const RETRY_GRACE_MS = 60_000;
@@ -57,11 +68,13 @@ export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], no
     bodyKey: bodyKey(d.type),
     params: d.params ?? {},
     bookingId: d.bookingId ?? null,
+    ...(d.push === false ? { pushStatus: "skipped" as const } : {}),
     createdAt: now,
   }));
   await tx.insert(notifications).values(rows);
   const ids = rows.map((r) => r.id);
-  afterCommit(() => pushSoon(ids));
+  const push = rows.filter((_, i) => drafts[i]!.push !== false).map((r) => r.id);
+  if (push.length) afterCommit(() => pushSoon(push));
   return ids;
 }
 
@@ -104,6 +117,7 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
       code: bookings.code,
       customerId: bookings.customerId,
       mechanicId: bookings.mechanicId,
+      source: bookings.source,
       scheduledDate: bookings.scheduledDate,
       timeSlot: bookings.timeSlot,
       address: bookings.addressSnapshot,
@@ -151,8 +165,30 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
     ...(attempts !== null ? { attempts } : {}),
     ...e.extra,
   };
-  const drafts = notices.flatMap((n) => to(n.to).map((userId) => ({ userId, type: n.type, params, bookingId: b.id })));
-  return queueNotifications(tx, drafts, e.now);
+  const drafts: NotificationDraft[] = notices.flatMap((n) => to(n.to).map((userId) => ({ userId, type: n.type, params, bookingId: b.id })));
+
+  // Status SMS instead of the push for customers push can't reach (P6-T10, 05 §3.1).
+  const sms: SmsDraft[] = [];
+  for (const draft of drafts) {
+    const template = draft.userId === b.customerId ? smsTemplateFor(draft.type) : null;
+    if (!template || !(await customerWantsSms(tx, b.customerId, b.source, template))) continue;
+    draft.push = false;
+    sms.push({ userId: b.customerId, template, bookingId: b.id });
+  }
+  const ids = await queueNotifications(tx, drafts, e.now);
+  await queueSms(tx, sms, e.now);
+  return ids;
+}
+
+async function customerWantsSms(tx: Tx, customerId: string, source: BookingSource, template: SmsTemplate): Promise<boolean> {
+  if (!smsReady(template)) return false;
+  const [setting] = await tx.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, "sms_status_updates_enabled")).limit(1);
+  const [sub] = await tx
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.userId, customerId), eq(pushSubscriptions.app, "customer")))
+    .limit(1);
+  return wantsSms({ source, hasPush: sub !== undefined, enabled: resolveSetting("sms_status_updates_enabled", setting?.value), ready: true });
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────────
