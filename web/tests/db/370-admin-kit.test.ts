@@ -97,7 +97,8 @@ describe("bookings table: sort and customer filter", () => {
     expect(await ids("when", "asc")).toEqual([patna.id, early.id, late.id]); // same day: 09–12 before 15–18
     expect(await ids("when", "desc")).toEqual([late.id, early.id, patna.id]);
     expect(await ids("amount", "desc")).toEqual([early.id, patna.id, late.id]);
-    expect((await listBookingsForAdmin(owner, { customerId: "not-a-uuid", pageSize: 1 })).total).toBeGreaterThan(3);
+    // A malformed customer id is ignored (not "matches nothing"); the other filters still apply.
+    expect((await listBookingsForAdmin(owner, { customerId: "not-a-uuid", q: patna.code })).items.map((b) => b.id)).toEqual([patna.id]);
     // City scope still applies.
     expect((await listBookingsForAdmin(opsBegusarai, { customerId: customer.userId })).items.map((b) => b.id)).toEqual([early.id, late.id]);
   });
