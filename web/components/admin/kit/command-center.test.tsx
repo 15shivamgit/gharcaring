@@ -113,7 +113,7 @@ describe("the palette", () => {
     fireEvent.mouseMove(sunita);
     expect(sunita).toHaveAttribute("aria-selected", "true");
     fireEvent.click(sunita);
-    expect(nav.push).toHaveBeenCalledWith("/en/admin/bookings?customer=c1");
+    expect(nav.push).toHaveBeenCalledWith("/en/admin/customers/c1");
   });
 
   it("pages filter by name; nothing found; Enter with nothing does nothing", async () => {

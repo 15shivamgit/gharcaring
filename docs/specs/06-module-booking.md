@@ -36,7 +36,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 
 | From | To | Function | Who | Guards / side effects |
 |---|---|---|---|---|
-| — | pending | `createBooking` | customer | Address inside active area; date/slot per §3 (today..+14 days, same-day slot must end ≥ 2 h from now, slot enabled); ≤ 5 self-made bookings per IST day (cancelled ones count); fee snapshot; OTP generated; dispatch started |
+| — | pending | `createBooking` | customer | Address inside active area; date/slot per §3 (today..+14 days, same-day slot must end ≥ 2 h from now, slot enabled); ≤ 5 self-made bookings per IST day (cancelled ones count); the customer isn't blocked by staff (`CUSTOMER_BLOCKED`, AC-T05; also for `adminCreateBooking`); fee snapshot; OTP generated; dispatch started |
 | pending | assigned | `respondOffer(accept)` | mechanic | Offer still `offered` and not expired; mechanic approved + online + has skill + no other active job overlapping the slot; `SELECT … FOR UPDATE` on booking |
 | pending | assigned | `adminAssign` | admin | Mechanic approved; skill + no other active booking in the same date/slot (`MECHANIC_NO_SKILL` / `MECHANIC_BUSY`). Staff can override those two with a reason (kept in the event + audit). Reassign while `assigned` swaps the mechanic (event `reassigned`) |
 | assigned | pending | `adminUnassign` / mechanic "can't make it" | admin / mechanic | Mechanic drop counts against their reliability; dispatch restarts |
@@ -176,7 +176,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 

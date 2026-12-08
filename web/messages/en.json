@@ -785,7 +785,8 @@
       "doneExisting": "Added to {phone}'s bookings.",
       "smsStatus": "SMS to customer: not sent — SMS updates are switched on later (P6-T10). Tell them the booking code on the call.",
       "open": "Open booking",
-      "another": "New booking"
+      "another": "New booking",
+      "customerBlocked": "This customer is blocked and can't book. Open their profile to see why or to unblock them."
     },
     "pt": {
       "title": "Partners",
@@ -1211,7 +1212,7 @@
       "typeMore": "Type 2 or more characters to search bookings and people.",
       "searching": "Searching…",
       "searchFailed": "Search failed. Try again.",
-      "customerBookings": "Open their bookings",
+      "customerBookings": "Open their profile",
       "shortcutsTitle": "Keyboard shortcuts",
       "shortcuts": {
         "palette": "Open the search",
@@ -1230,6 +1231,120 @@
       "hindi": "हिंदी",
       "missingLanguage": "{language} text is missing.",
       "counter": "{count}/{max}"
+    },
+    "cu": {
+      "title": "Customers",
+      "filtersLabel": "Filter customers",
+      "search": "Search",
+      "searchPlaceholder": "Name, mobile or its last 4 digits",
+      "tag": "Tag",
+      "status": "Status",
+      "any": "Any",
+      "statuses": {
+        "active": "Active",
+        "blocked": "Blocked"
+      },
+      "apply": "Apply",
+      "clear": "Clear",
+      "colName": "Customer",
+      "colPhone": "Mobile",
+      "colCity": "City",
+      "colBookings": "Bookings",
+      "colLastBooking": "Last booking",
+      "colLtv": "Lifetime value",
+      "colRating": "Rating given",
+      "colTags": "Tags",
+      "colStatus": "Status",
+      "joined": "Since {date}",
+      "empty": "No customers match these filters.",
+      "tagLabels": {
+        "vip": "VIP",
+        "corporate": "Corporate",
+        "frequent_canceller": "Frequent canceller"
+      },
+      "back": "All customers",
+      "tabsLabel": "Customer sections",
+      "tabs": {
+        "overview": "Overview",
+        "bookings": "Bookings",
+        "addresses": "Addresses",
+        "payments": "Payments",
+        "notes": "Notes"
+      },
+      "ltv": "Lifetime value",
+      "bookings": "Bookings",
+      "completed": "Completed",
+      "cancelledByThem": "Cancelled by them",
+      "rating": "Average rating given",
+      "ratingValue": "★ {rating} ({count})",
+      "noRating": "No ratings yet",
+      "lastBooking": "Last booking",
+      "memberSince": "Customer since",
+      "language": "Language",
+      "languages": {
+        "en": "English",
+        "hi": "हिंदी"
+      },
+      "blockedBanner": "Blocked on {date} by {name}. Reason: {reason}",
+      "newBooking": "New phone booking",
+      "allBookings": "Open all {n} in the bookings list",
+      "noBookings": "No bookings yet.",
+      "noAddresses": "No saved addresses.",
+      "defaultAddress": "Default",
+      "noPayments": "No payments recorded yet.",
+      "colDate": "Date",
+      "colBooking": "Booking",
+      "colMethod": "Method",
+      "colPayStatus": "Status",
+      "colAmount": "Amount",
+      "methods": {
+        "cash": "Cash",
+        "upi_direct": "UPI",
+        "razorpay": "Online"
+      },
+      "payees": {
+        "mechanic": "to the technician",
+        "company": "to GharCare"
+      },
+      "payStatuses": {
+        "created": "Started",
+        "captured": "Received",
+        "failed": "Failed",
+        "refunded": "Refunded"
+      },
+      "noteLabel": "Add an internal note",
+      "notePlaceholder": "Only staff can see this. Notes can't be edited later.",
+      "noteSave": "Save note",
+      "noteSaved": "Note saved.",
+      "noNotes": "No notes yet.",
+      "noteBy": "{name} · {when}",
+      "counter": "{count}/{max}",
+      "tagsTitle": "Tags",
+      "noTags": "No tags yet.",
+      "addTag": "New tag",
+      "tagPlaceholder": "e.g. bulk-order",
+      "tagAdd": "Add",
+      "removeTag": "Remove tag {tag}",
+      "tagInvalid": "Use letters, digits, - or _ (up to 24 characters).",
+      "tagLimit": "A customer can have up to 10 tags.",
+      "tagsSaved": "Tags saved.",
+      "suggestions": "Add",
+      "actionsTitle": "Actions",
+      "block": "Block customer",
+      "unblock": "Unblock customer",
+      "blockTitle": "Block this customer?",
+      "blockBody": "They won't be able to make new bookings, in the app or by phone. Bookings they already have are not changed.",
+      "unblockTitle": "Unblock this customer?",
+      "unblockBody": "They will be able to book again.",
+      "reasonLabel": "Reason (required)",
+      "reasonNeeded": "Write a reason of at least 5 characters.",
+      "blockConfirm": "Block",
+      "unblockConfirm": "Unblock",
+      "keep": "Keep as is",
+      "saving": "Saving…",
+      "close": "Close",
+      "blockedDone": "Customer blocked.",
+      "unblockedDone": "Customer unblocked."
     }
   },
   "offline": {
@@ -1488,7 +1603,11 @@
     "detailFee": "Inspection fee",
     "detailPhotos": "Photos",
     "detailFinding": "Finding the best technician for you…",
-    "myBookings": "My bookings"
+    "myBookings": "My bookings",
+    "blockedTitle": "You can't book right now",
+    "blockedBody": "New bookings are paused on your account. Please call our support team and we'll help you.",
+    "blockedCall": "Call support: {phone}",
+    "blockedHome": "Back to home"
   },
   "errors": {
     "AREA_NOT_SERVICEABLE": "We don't serve this area yet. We are expanding soon.",
@@ -1524,7 +1643,8 @@
     "ALREADY_REVIEWED": "You have already rated this visit.",
     "REVIEW_WINDOW_CLOSED": "Ratings can be given up to 30 days after the visit. This one is older.",
     "SMS_NOT_CONFIGURED": "SMS isn't set up yet. Ask the owner to add the MSG91 key and template IDs.",
-    "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again."
+    "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again.",
+    "CUSTOMER_BLOCKED": "This account can't make bookings right now. Please call support."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

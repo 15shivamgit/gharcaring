@@ -13,7 +13,7 @@ import { MAX_ADDRESSES } from "@/lib/data/addresses";
 import { startOfDayIST } from "@/lib/bookings/slots";
 import { addressInput } from "@/lib/validation/address";
 import { adminCreateBookingInput, type AdminCreateBookingInput } from "@/lib/validation/booking";
-import { IDEMPOTENCY_WINDOW_MS, insertBookingTx, lockCustomer, type CreatedBooking } from "./bookings";
+import { IDEMPOTENCY_WINDOW_MS, insertBookingTx, lockBookingCustomer, lockCustomer, type CreatedBooking } from "./bookings";
 import { writeAudit } from "./audit";
 import { dispatchAfterCommit } from "./dispatch";
 
@@ -57,7 +57,7 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
       if ((made?.n ?? 0) >= MAX_ASSISTED_PER_ADMIN_PER_DAY) throw new AppError("ASSISTED_LIMIT_REACHED");
 
       const { customerId, newCustomer } = await findOrCreateCustomer(tx, actor, data, now);
-      await lockCustomer(tx, customerId);
+      await lockBookingCustomer(tx, customerId);
 
       // Same request again (double click, retry): hand back the first booking.
       if (data.clientRequestId) {

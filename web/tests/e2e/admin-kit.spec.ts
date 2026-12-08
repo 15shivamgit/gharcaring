@@ -35,18 +35,24 @@ test("Ctrl+K finds a booking by code and a customer by the last 4 phone digits",
   await expect(page).toHaveURL(new RegExp(`/en/admin/bookings/${booking.id}$`));
   await expect(page.getByRole("heading", { name: code })).toBeVisible();
 
-  // A customer by the last 4 digits → their bookings.
+  // A customer by the last 4 digits → their profile (AC-T05).
   await page.getByTestId("palette-open").click();
   await palette.getByRole("combobox").fill(booking.phone.slice(-4));
   const customer = palette.getByRole("group", { name: "Customers" }).getByRole("option", { name: new RegExp(`Ravi Kumar.*${booking.phone.slice(-4)}`) }).first();
   await customer.click();
+  await expect(page).toHaveURL(new RegExp(`/en/admin/customers/${customer_id}$`));
+  // The owner sees the full number (no "Show").
+  await expect(page.getByRole("link", { name: `+91${booking.phone}` })).toBeVisible();
+  // Their bookings tab, then the bookings list filtered to them.
+  await page.getByRole("navigation", { name: "Customer sections" }).getByRole("link", { name: "Bookings" }).click();
+  await expect(page).toHaveURL(new RegExp(`/en/admin/customers/${customer_id}\\?tab=bookings$`));
+  await expect(page.getByTestId("customer-bookings").getByRole("link", { name: code })).toBeVisible();
+  await page.getByRole("link", { name: "Open all 1 in the bookings list" }).click();
   await expect(page).toHaveURL(new RegExp(`/en/admin/bookings\\?customer=${customer_id}$`));
-  const rows = page.getByTestId("admin-bookings").locator("tbody tr");
+  const rows = page.getByTestId("admin-bookings").filter({ visible: true }).locator("tbody tr");
   await expect(rows).toHaveCount(1);
   await expect(rows.getByRole("link", { name: code })).toBeVisible();
-  await expect(page.getByTestId("filter-chips")).toContainText("Customer: Ravi Kumar");
-  // The owner sees the full number (no "Show").
-  await expect(rows).toContainText(`+91${booking.phone}`);
+  await expect(page.getByTestId("filter-chips").filter({ visible: true })).toContainText("Customer: Ravi Kumar");
 });
 
 test("the kit on the bookings list: chips, columns, sort, saved view, export, shortcuts", async ({ page }) => {

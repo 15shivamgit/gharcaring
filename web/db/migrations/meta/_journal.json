@@ -162,6 +162,13 @@
       "when": 1796670717342,
       "tag": "0022_booking_export",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1796708059221,
+      "tag": "0023_customers_crm",
+      "breakpoints": true
     }
   ]
 }

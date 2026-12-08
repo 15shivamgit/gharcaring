@@ -25,7 +25,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, permission: "dashboard.view", ready: true },
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view", ready: true },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view", ready: true },
-    { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: false },
+    { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit", ready: true },
     { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit", ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: false },

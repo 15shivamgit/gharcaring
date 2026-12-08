@@ -597,6 +597,10 @@ Admin checks use `hasPermission(actor, perm, city)` (`web/lib/auth/permissions.t
 - `staff_members` (migration 0021): `user_id` PK → profiles, `staff_role`, `cities` JSON array (empty = all), `is_active`, `invited_by` → profiles (null), timestamps.
 - `role_permissions`: (`staff_role`, `permission`) PK, seeded by the same migration from the code matrix. A new permission comes with its own migration (0022 adds `booking.export`, AC-T02).
 - Every profile with `role = 'admin'` at migration time became a `super_admin`.
+- Customers (migration 0023, AC-T05):
+  - `profiles` gains `tags` JSON array (null = none), `is_blocked` (default false), `blocked_reason` varchar(500), `blocked_by` → profiles (set null) and `blocked_at`.
+  - `customer_notes`: `id`, `customer_id` → profiles (cascade), `author_id` → profiles (set null), `body` varchar(1000), `created_at`; index (customer_id, created_at).
+  - Access: staff with `customer.view` read them (city-scoped through the customer's bookings and addresses); notes and tags need `customer.note`, block / unblock `customer.block`. Only service functions write them, each with an audit row.
 
 ## 9. Seed data (local/staging)
 

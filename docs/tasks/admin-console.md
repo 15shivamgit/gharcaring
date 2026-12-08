@@ -105,7 +105,7 @@
 >   - `PiiReveal` for masked roles; the search box answers `/`.
 > - **Shortcuts:** `g d`, `g b`, `n` (with `booking.create_assisted`), `/`, `?`; Ctrl/⌘+K or the header's Search button opens the palette.
 > - **Not in this task:**
->   - Customers module (AC-T05). A customer result opens their bookings for now.
+>   - Customers module (AC-T05; since then a customer result opens their profile).
 >   - Live "3 new" counters; bulk actions.
 >   - XLSX and PDF (AC-T15).
 >   - `UndoToast` and `EnHiFields` get their first real screens with the CMS (AC-T08/AC-T09).
@@ -147,15 +147,44 @@
 
 ---
 
-### [ ] AC-T05 · Customers module (CRM-lite) · `M` · Schedule with: **Phase 3**
+### [x] AC-T05 · Customers module (CRM-lite) · `M` · Schedule with: **Phase 3**
 **Steps:**
-- Migration: `profiles.tags`, `is_blocked`, `blocked_reason`, `blocked_by`; `customer_notes`. `createBooking` rejects blocked customers (`NOT_ALLOWED`).
+- Migration: `profiles.tags`, `is_blocked`, `blocked_reason`, `blocked_by`; `customer_notes`. `createBooking` rejects blocked customers (~~`NOT_ALLOWED`~~ `CUSTOMER_BLOCKED`, so the app and the phone-booking form can say why; 06 §10).
 - `/admin/customers` list (LTV, bookings, last booking, tags) + profile tabs (overview, bookings, addresses, payments, complaints, notes, tags) + actions (block/unblock with reason, start a phone booking, privacy request).
 
 **Done when:**
-- [ ] A blocked customer can't book (`test:db` + UI message); notes and tags work; PII reveal is logged
+- [x] A blocked customer can't book (`test:db` + UI message); notes and tags work; PII reveal is logged
 
 **Depends on:** AC-T02 · **Refs:** spec §6.2
+
+> **Built (2026-12-08):**
+> - **Data:**
+>   - Migration `0023_customers_crm.sql`: `profiles.tags` (JSON), `is_blocked`, `blocked_reason`, `blocked_by`, `blocked_at`; table `customer_notes`.
+>   - `createBooking` and `adminCreateBooking` lock the customer row and refuse a blocked customer with `CUSTOMER_BLOCKED` (new error code, en + hi).
+> - **Server:**
+>   - `lib/data/admin-customers.ts`: list (search by name / phone / last 4+ digits, tag, status, 4 sorts, 25 per page), tags in use, profile, payments, notes. City scope = a booking or a saved address in the staff member's cities; outside it, NOT_FOUND.
+>   - Lifetime value = captured payments on their bookings.
+>   - `lib/services/customers.ts`: notes, tags and block / unblock, each with an audit row. `revealCustomerPhone` in `lib/services/pii.ts` (`pii.reveal`, `via: customer`).
+>   - `lib/actions/admin-customers.ts`: four `adminAction`-wrapped actions.
+>   - `lib/validation/customer.ts` (tag, note and reason rules) and `lib/admin/customer-filters.ts` (URL ↔ filters, tag labels).
+> - **Screens:**
+>   - `/admin/customers` on the kit: chips, header sort, saved views, column chooser, "Show number" for masked roles. The sidebar's Customers entry is live.
+>   - `/admin/customers/[id]`: header (phone, city, status), blocked banner, tabs Overview / Bookings / Addresses / Payments / Notes, a tags editor, Block / Unblock (`ConfirmWithReason`, 5–500 characters), "New phone booking".
+>   - `/admin/bookings/new?customer=<id>` fills in the number.
+>   - The phone-booking form says the number is blocked as soon as it is looked up.
+>   - The customer's Book wizard (all steps) shows "You can't book right now" with the support number instead.
+>   - The command palette's customer results open the profile.
+> - **Not in this task:** complaints (P8-T03) and privacy requests (AC-T16) on the profile.
+> - **Tests:**
+>   - Unit: `customer-actions` (tags, notes, block), the URL filters and tag labels, the validation rules. All are in the 100% coverage gate.
+>   - DB: `tests/db/380-customers.test.ts`: list figures, search, sorts, paging and city scope; profile, payments; tags and notes with audit; reveal audit; block / unblock with audit; a blocked customer refused by `createBooking`, `adminCreateBooking` and the caller lookup.
+>   - E2E: `admin-customers.spec.ts` (the owner tags, notes, opens a phone booking for them, blocks them, and the customer's Book page explains it; an ops agent reveals a masked number, which is logged, and has no Block). `admin-kit.spec.ts` now follows a palette customer to the profile and the filtered bookings list.
+> - **Fixed on the way:** the list's per-customer subqueries use explicit table aliases (Drizzle left `id` unqualified, which MySQL called ambiguous).
+> - **Results (2026-12-08):**
+>   - Unit: 743 tests, coverage gate 100%. `test:db`: 39 files, 361 tests.
+>   - Lint, typecheck and `i18n:check` (1697 keys) are clean. Both builds pass.
+>   - E2E: the customers, kit, staff-roles, phone-booking, admin bookings and dashboard specs, the booking wizard specs and smoke: 44 passed, 13 skipped (mobile). One mobile `booking-step1` run passed only on retry under load; it then passed 12 times out of 12 without retries.
+> - **Owner:** run `pnpm db:migrate` on the server (0023 adds the customer fields and notes).
 
 ---
 

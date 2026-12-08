@@ -1,4 +1,4 @@
-import { datetime, mysqlEnum, mysqlTable, varchar, type AnyMySqlColumn } from "drizzle-orm/mysql-core";
+import { boolean, datetime, json, mysqlEnum, mysqlTable, varchar, type AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 import { appLocales, userRoles } from "./enums";
 import { user } from "./auth";
@@ -28,6 +28,12 @@ export const profiles = mysqlTable("profiles", {
   // The customer still accepts the privacy notice in the app at first login (consent_at).
   verbalConsentAt: datetime("verbal_consent_at", { mode: "date", fsp: 3 }),
   verbalConsentBy: uuidColumn("verbal_consent_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
+  // Customers CRM-lite (AC-T05, 09 §6.2). Tags: null = none. A blocked customer can't book.
+  tags: json("tags").$type<string[]>(),
+  isBlocked: boolean("is_blocked").notNull().default(false),
+  blockedReason: varchar("blocked_reason", { length: 500 }),
+  blockedBy: uuidColumn("blocked_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
+  blockedAt: datetime("blocked_at", { mode: "date", fsp: 3 }),
   deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

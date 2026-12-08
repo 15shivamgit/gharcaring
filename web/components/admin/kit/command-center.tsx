@@ -14,7 +14,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 /*
  * The admin command palette and keyboard shortcuts (AC-T02, 09 §5).
  *   Ctrl/⌘+K   open the palette: this role's pages, plus bookings (code), customers and partners
- *              (name or last 4+ phone digits) from the server.
+ *              (name or last 4+ phone digits) from the server. A customer opens their profile.
  *   g d / g b  dashboard / bookings · n new phone booking · / the page's search box · ? this list
  * Single-key shortcuts are ignored while typing in a field or while a dialog is open.
  */
@@ -147,7 +147,7 @@ export function CommandCenter({
       group: "customers" as const,
       label: c.name ?? c.phone,
       detail: `${c.phone} · ${labels.customerBookings}`,
-      href: `/${locale}/admin/bookings?customer=${c.id}`,
+      href: `/${locale}/admin/customers/${c.id}`,
     })),
     ...(data?.partners ?? []).map((p) => ({
       id: `partner-${p.id}`,

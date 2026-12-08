@@ -66,8 +66,14 @@ function newOtp(): string {
 
 /** Serializes one customer's booking writes, so the daily limit and idempotency hold under races. */
 export async function lockCustomer(tx: Tx, userId: string) {
-  const [row] = await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, userId)).for("update");
+  const [row] = await tx.select({ id: profiles.id, isBlocked: profiles.isBlocked }).from(profiles).where(eq(profiles.id, userId)).for("update");
   if (!row) throw new AppError("NOT_FOUND");
+  return row;
+}
+
+/** Locks the customer a booking is for; staff may have blocked them (AC-T05, 09 §6.2). */
+export async function lockBookingCustomer(tx: Tx, userId: string) {
+  if ((await lockCustomer(tx, userId)).isBlocked) throw new AppError("CUSTOMER_BLOCKED");
 }
 
 async function lockBooking(tx: Tx, id: string) {
@@ -84,7 +90,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
 
   const created = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      await lockCustomer(tx, actor.userId);
+      await lockBookingCustomer(tx, actor.userId);
 
       // Same request again (double tap, retry after a timeout): hand back the first booking.
       if (data.clientRequestId) {

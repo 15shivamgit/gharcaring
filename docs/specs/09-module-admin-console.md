@@ -223,7 +223,7 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
 - **`CommandPalette`** (client, Ctrl/⌘+K, or the Search button in the header):
   - **Pages:** the sidebar pages this role can open.
   - **Bookings:** by code (`booking.view`, city-scoped).
-  - **Customers:** by name or by the last 4+ digits of the phone (`customer.view`; city-scoped staff see only customers with a booking in their cities). A customer opens the bookings list filtered to them (`?customer=<id>`) until the Customers module (AC-T05).
+  - **Customers:** by name or by the last 4+ digits of the phone (`customer.view`; city-scoped staff see only customers with a booking in their cities). A customer opens their profile (AC-T05); the profile's Bookings tab links to the bookings list filtered to them (`?customer=<id>`).
   - **Partners:** by name or the last 4+ digits of the phone (`partner.view`, base city scoped).
   - Phone numbers are masked by role (§2).
 - **Shortcuts:**
@@ -264,6 +264,35 @@ Existing phase tasks are referenced; new work is in the AC track.
 - List: name, masked phone, city, bookings count, last booking, lifetime value, rating given, tags, status.
 - Profile tabs: overview (LTV, average rating given, cancellations), bookings, addresses, payments, complaints, **notes** (internal, timestamped), **tags** (`vip`, `corporate`, `frequent_canceller`, custom).
 - Actions: **block / unblock** (a blocked customer can't create bookings; reason required), start a phone booking for them, data export / deletion (privacy requests).
+- **How it is built (AC-T05):**
+  - **List** `/admin/customers` (`customer.view`), on the AC-T02 kit:
+    - Columns: name, phone (masked by role, with Show), city, bookings, last booking, lifetime value, average rating given, tags, status.
+    - Filters: search (name, phone or its last 4+ digits), tag, status (active / blocked).
+    - Sort: newest, last booking, bookings, lifetime value.
+    - **City** is the city of the customer's latest booking, else their default address. City-scoped staff see only customers with a booking or a saved address in their cities; anyone else answers "not found".
+  - **Lifetime value** is the sum of captured payments (cash / UPI now, Razorpay from Phase 7) on their bookings.
+  - **Profile** `/admin/customers/[id]`, with tabs in the URL (`?tab=`):
+    - **Overview:** lifetime value, bookings, completed, cancelled by them, average rating given, member since, language, phone, tags, status.
+    - **Bookings:** the bookings table filtered to them.
+    - **Addresses.**
+    - **Payments:** recorded cash / UPI payments by booking.
+    - **Notes:** internal, newest first, author and time.
+    - Complaints and privacy requests join the profile with P8-T03 and AC-T16.
+  - **Tags:**
+    - Built-ins `vip`, `corporate` and `frequent_canceller` show translated labels.
+    - Custom tags are lowercase letters, digits, `-` and `_`, up to 24 characters (spaces become `-`), at most 10 per customer.
+    - Tags need `customer.note`.
+  - **Notes:** 1–1000 characters, `customer.note`. Notes can't be edited or deleted (an audit trail).
+  - **Block / unblock** (`customer.block`):
+    - The reason is required (5–500 characters) both ways.
+    - While blocked, `createBooking` and `adminCreateBooking` refuse with `CUSTOMER_BLOCKED`.
+    - The customer's Book page explains it and gives the support number.
+    - The phone-booking form says so as soon as the number is looked up.
+    - Existing bookings are not touched.
+  - **"New phone booking"** opens `/admin/bookings/new?customer=<id>` with the number filled in (needs `booking.create_assisted`).
+  - **Phone "Show"** writes `pii.reveal` (09 §2) with `via: customer`.
+  - **Audit rows:** `customer.note`, `customer.tags`, `customer.block`, `customer.unblock`.
+  - The command palette's customer results open this profile.
 
 ### 6.3 Partners & quality — *P3-T05, P3-T14, AC-T06*
 - Applications queue, approved list, suspended list, **Onboard partner** (assisted, mobile-friendly).

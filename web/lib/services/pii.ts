@@ -5,6 +5,7 @@ import { bookings, profiles } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
+import { requireCustomerInScope } from "@/lib/data/admin-customers";
 import { writeAudit } from "./audit";
 
 /*
@@ -24,4 +25,13 @@ export async function revealBookingCustomerPhone(actor: Actor, bookingId: string
   if (!row || !hasPermission(actor, "booking.view", row.city)) throw new AppError("NOT_FOUND");
   await writeAudit(db, actor, { action: "pii.reveal", targetTable: "profiles", targetId: row.customerId, payload: { field: "phone", bookingId } });
   return row.phone;
+}
+
+/** "Show" on a masked number in the customers list or profile (AC-T05): `customer.view` in scope. */
+export async function revealCustomerPhone(actor: Actor, customerId: string): Promise<string> {
+  await requireCustomerInScope(actor, customerId);
+  const db = requireDb();
+  const [row] = await db.select({ phone: profiles.phone }).from(profiles).where(eq(profiles.id, customerId)).limit(1);
+  await writeAudit(db, actor, { action: "pii.reveal", targetTable: "profiles", targetId: customerId, payload: { field: "phone", via: "customer" } });
+  return row!.phone;
 }

@@ -785,7 +785,8 @@
       "doneExisting": "{phone} की बुकिंग में जोड़ दी गई।",
       "smsStatus": "ग्राहक को SMS: नहीं भेजा गया — SMS अपडेट बाद में चालू होंगे (P6-T10)। कॉल पर ही बुकिंग कोड बता दें।",
       "open": "बुकिंग खोलें",
-      "another": "नई बुकिंग"
+      "another": "नई बुकिंग",
+      "customerBlocked": "यह ग्राहक ब्लॉक है और बुकिंग नहीं कर सकते। वजह देखने या अनब्लॉक करने के लिए उनकी प्रोफ़ाइल खोलें।"
     },
     "pt": {
       "title": "पार्टनर",
@@ -1211,7 +1212,7 @@
       "typeMore": "बुकिंग और लोगों को खोजने के लिए 2 या ज़्यादा अक्षर लिखें।",
       "searching": "खोज रहे हैं…",
       "searchFailed": "खोज नहीं हो सकी। फिर से कोशिश करें।",
-      "customerBookings": "इनकी बुकिंग खोलें",
+      "customerBookings": "उनकी प्रोफ़ाइल खोलें",
       "shortcutsTitle": "कीबोर्ड शॉर्टकट",
       "shortcuts": {
         "palette": "खोज खोलें",
@@ -1230,6 +1231,120 @@
       "hindi": "हिंदी",
       "missingLanguage": "{language} में टेक्स्ट नहीं है।",
       "counter": "{count}/{max}"
+    },
+    "cu": {
+      "title": "ग्राहक",
+      "filtersLabel": "ग्राहक फ़िल्टर करें",
+      "search": "खोजें",
+      "searchPlaceholder": "नाम, मोबाइल या उसके आख़िरी 4 अंक",
+      "tag": "टैग",
+      "status": "स्थिति",
+      "any": "कोई भी",
+      "statuses": {
+        "active": "सक्रिय",
+        "blocked": "ब्लॉक"
+      },
+      "apply": "लागू करें",
+      "clear": "साफ़ करें",
+      "colName": "ग्राहक",
+      "colPhone": "मोबाइल",
+      "colCity": "शहर",
+      "colBookings": "बुकिंग",
+      "colLastBooking": "पिछली बुकिंग",
+      "colLtv": "कुल भुगतान",
+      "colRating": "दी गई रेटिंग",
+      "colTags": "टैग",
+      "colStatus": "स्थिति",
+      "joined": "{date} से",
+      "empty": "इन फ़िल्टर से कोई ग्राहक नहीं मिला।",
+      "tagLabels": {
+        "vip": "VIP",
+        "corporate": "कॉर्पोरेट",
+        "frequent_canceller": "बार-बार रद्द करने वाले"
+      },
+      "back": "सभी ग्राहक",
+      "tabsLabel": "ग्राहक के हिस्से",
+      "tabs": {
+        "overview": "सारांश",
+        "bookings": "बुकिंग",
+        "addresses": "पते",
+        "payments": "भुगतान",
+        "notes": "नोट"
+      },
+      "ltv": "कुल भुगतान",
+      "bookings": "बुकिंग",
+      "completed": "पूरी हुईं",
+      "cancelledByThem": "उन्होंने रद्द कीं",
+      "rating": "औसत दी गई रेटिंग",
+      "ratingValue": "★ {rating} ({count})",
+      "noRating": "अभी कोई रेटिंग नहीं",
+      "lastBooking": "पिछली बुकिंग",
+      "memberSince": "ग्राहक कब से",
+      "language": "भाषा",
+      "languages": {
+        "en": "English",
+        "hi": "हिंदी"
+      },
+      "blockedBanner": "{date} को {name} ने ब्लॉक किया। कारण: {reason}",
+      "newBooking": "नई फ़ोन बुकिंग",
+      "allBookings": "बुकिंग सूची में सभी {n} खोलें",
+      "noBookings": "अभी कोई बुकिंग नहीं।",
+      "noAddresses": "कोई सेव पता नहीं।",
+      "defaultAddress": "डिफ़ॉल्ट",
+      "noPayments": "अभी कोई भुगतान दर्ज नहीं।",
+      "colDate": "तारीख़",
+      "colBooking": "बुकिंग",
+      "colMethod": "तरीका",
+      "colPayStatus": "स्थिति",
+      "colAmount": "रकम",
+      "methods": {
+        "cash": "नकद",
+        "upi_direct": "UPI",
+        "razorpay": "ऑनलाइन"
+      },
+      "payees": {
+        "mechanic": "टेक्नीशियन को",
+        "company": "GharCare को"
+      },
+      "payStatuses": {
+        "created": "शुरू हुआ",
+        "captured": "मिल गया",
+        "failed": "असफल",
+        "refunded": "वापस किया"
+      },
+      "noteLabel": "अंदरूनी नोट जोड़ें",
+      "notePlaceholder": "यह सिर्फ़ स्टाफ़ देख सकता है। नोट बाद में बदले नहीं जा सकते।",
+      "noteSave": "नोट सेव करें",
+      "noteSaved": "नोट सेव हो गया।",
+      "noNotes": "अभी कोई नोट नहीं।",
+      "noteBy": "{name} · {when}",
+      "counter": "{count}/{max}",
+      "tagsTitle": "टैग",
+      "noTags": "अभी कोई टैग नहीं।",
+      "addTag": "नया टैग",
+      "tagPlaceholder": "जैसे bulk-order",
+      "tagAdd": "जोड़ें",
+      "removeTag": "टैग {tag} हटाएँ",
+      "tagInvalid": "अक्षर, अंक, - या _ इस्तेमाल करें (24 तक)।",
+      "tagLimit": "एक ग्राहक के 10 टैग तक हो सकते हैं।",
+      "tagsSaved": "टैग सेव हो गए।",
+      "suggestions": "जोड़ें",
+      "actionsTitle": "कार्रवाई",
+      "block": "ग्राहक को ब्लॉक करें",
+      "unblock": "ग्राहक को अनब्लॉक करें",
+      "blockTitle": "इस ग्राहक को ब्लॉक करें?",
+      "blockBody": "वे ऐप या फ़ोन से नई बुकिंग नहीं कर पाएँगे। उनकी मौजूदा बुकिंग नहीं बदलेंगी।",
+      "unblockTitle": "इस ग्राहक को अनब्लॉक करें?",
+      "unblockBody": "वे फिर से बुकिंग कर पाएँगे।",
+      "reasonLabel": "कारण (ज़रूरी)",
+      "reasonNeeded": "कम से कम 5 अक्षर का कारण लिखें।",
+      "blockConfirm": "ब्लॉक करें",
+      "unblockConfirm": "अनब्लॉक करें",
+      "keep": "जैसा है रहने दें",
+      "saving": "सेव हो रहा है…",
+      "close": "बंद करें",
+      "blockedDone": "ग्राहक ब्लॉक हो गया।",
+      "unblockedDone": "ग्राहक अनब्लॉक हो गया।"
     }
   },
   "offline": {
@@ -1488,7 +1603,11 @@
     "detailFee": "जाँच फ़ीस",
     "detailPhotos": "फ़ोटो",
     "detailFinding": "आपके लिए सबसे अच्छा टेक्नीशियन ढूँढ रहे हैं…",
-    "myBookings": "मेरी बुकिंग"
+    "myBookings": "मेरी बुकिंग",
+    "blockedTitle": "अभी आप बुकिंग नहीं कर सकते",
+    "blockedBody": "आपके खाते पर नई बुकिंग रोकी गई है। कृपया हमारी सपोर्ट टीम को कॉल करें, हम मदद करेंगे।",
+    "blockedCall": "सपोर्ट को कॉल करें: {phone}",
+    "blockedHome": "होम पर वापस"
   },
   "errors": {
     "AREA_NOT_SERVICEABLE": "अभी हम इस इलाक़े में नहीं हैं। जल्द आ रहे हैं।",
@@ -1524,7 +1643,8 @@
     "ALREADY_REVIEWED": "आप इस विज़िट की रेटिंग पहले ही दे चुके हैं।",
     "REVIEW_WINDOW_CLOSED": "रेटिंग विज़िट के 30 दिन तक ही दी जा सकती है। यह विज़िट उससे पुरानी है।",
     "SMS_NOT_CONFIGURED": "SMS अभी सेट नहीं है। मालिक से MSG91 key और टेम्पलेट ID जुड़वाएँ।",
-    "SMS_RECENTLY_SENT": "यह SMS एक मिनट से कम पहले भेजा गया था। दोबारा भेजने से पहले थोड़ा रुकें।"
+    "SMS_RECENTLY_SENT": "यह SMS एक मिनट से कम पहले भेजा गया था। दोबारा भेजने से पहले थोड़ा रुकें।",
+    "CUSTOMER_BLOCKED": "यह खाता अभी बुकिंग नहीं कर सकता। कृपया सपोर्ट को कॉल करें।"
   },
   "bookings": {
     "tabsLabel": "बुकिंग सूची",

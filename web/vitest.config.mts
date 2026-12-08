@@ -76,6 +76,9 @@ export default defineConfig({
         // URL filters, the localStorage hook and the CSV writer.
         "components/admin/kit/*.tsx",
         "components/admin/admin-command.tsx",
+        // Customers (AC-T05): tags, notes, block / unblock, and their input rules.
+        "components/admin/customer-actions.tsx",
+        "lib/validation/customer.ts",
         "lib/admin/*.ts",
         "lib/export/*.ts",
       ],

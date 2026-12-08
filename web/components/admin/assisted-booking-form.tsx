@@ -46,6 +46,7 @@ export function AssistedBookingForm({
   slotLabels,
   statusLabels,
   te,
+  initialPhone,
 }: {
   locale: Locale;
   services: Service[];
@@ -56,8 +57,10 @@ export function AssistedBookingForm({
   slotLabels: Record<TimeSlot, string>;
   statusLabels: Record<BookingStatus, string>;
   te: Messages["errors"];
+  /** 10 digits, from a customer's profile ("New phone booking", AC-T05). */
+  initialPhone?: string;
 }) {
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone ?? "");
   const [caller, setCaller] = useState<CallerLookup | null>(null);
   const [fullName, setFullName] = useState("");
   const [consent, setConsent] = useState(false);
@@ -233,7 +236,7 @@ export function AssistedBookingForm({
                   <UserRound aria-hidden="true" className="size-5 text-navy-700" />
                   {t.existing}: {caller.fullName ?? "—"} · <span className="tabular-nums">{caller.phone}</span>
                 </p>
-                {!caller.bookable ? <FormMessage tone="error">{t.notBookable}</FormMessage> : null}
+                {!caller.bookable ? <FormMessage tone="error">{caller.blocked ? t.customerBlocked : t.notBookable}</FormMessage> : null}
                 <p className="text-sm text-ink-muted">{fmt(t.bookingsCount, { n: caller.bookingCount })}</p>
                 {caller.recent.length > 0 ? (
                   <div>
