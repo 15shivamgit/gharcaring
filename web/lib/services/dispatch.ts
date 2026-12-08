@@ -12,7 +12,10 @@ import { getAllSettings } from "@/lib/data/settings";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { todayIST } from "@/lib/utils/dates";
+import { hasPermission } from "@/lib/auth/permissions";
+import { distanceKm } from "@/lib/utils/geo";
 import { STALE_ONLINE_MS } from "./locations";
+import { writeAudit } from "./audit";
 
 /*
  * Auto-dispatch (P4-T07, 06-module-booking §4 "Implementation rules"). A booking is offered to
@@ -360,6 +363,75 @@ export async function respondOffer(actor: Actor, offerId: unknown, accept: unkno
   );
   if ("gone" in result) throw new AppError("OFFER_NO_LONGER_AVAILABLE");
   return result;
+}
+
+export type StaffOfferResult = { offerId: string; mechanicId: string; distanceM: number; expiresAt: Date };
+
+/**
+ * A staff offer from the dispatch queue (AC-T04, 06 §4 "Staff offers"): the picked technician gets
+ * a normal job offer for this pending booking. Not a dispatch attempt; when it ends, rounds go on.
+ */
+export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: unknown, { now = new Date() }: { now?: Date } = {}): Promise<StaffOfferResult> {
+  if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
+  if (typeof bookingId !== "string" || !isUuid(bookingId) || typeof mechanicId !== "string" || !isUuid(mechanicId)) throw new AppError("NOT_FOUND");
+  const cfg = await dispatchConfig();
+  const staff: By = { type: "admin", id: actor.userId };
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockBooking(tx, bookingId);
+      if (!booking || !hasPermission(actor, "booking.assign", booking.city)) throw new AppError("NOT_FOUND");
+      if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
+      if (booking.status !== "pending" || booking.lat === null || booking.lng === null) throw new AppError("NOT_ALLOWED");
+
+      const [mechanic] = await tx
+        .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline })
+        .from(mechanics)
+        .where(eq(mechanics.id, mechanicId))
+        .for("update");
+      if (!mechanic || !hasPermission(actor, "booking.assign", mechanic.baseCity)) throw new AppError("NOT_FOUND");
+      if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+      const [skill] = await tx
+        .select({ one: sql`1` })
+        .from(mechanicSkills)
+        .where(and(eq(mechanicSkills.mechanicId, mechanicId), eq(mechanicSkills.categoryId, booking.categoryId)))
+        .limit(1);
+      if (!skill) throw new AppError("MECHANIC_NO_SKILL");
+      const [clash] = await tx
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(and(eq(bookings.mechanicId, mechanicId), busyIn(booking)))
+        .limit(1);
+      if (clash) throw new AppError("MECHANIC_BUSY");
+
+      const [location] = await tx.select().from(mechanicLocations).where(eq(mechanicLocations.mechanicId, mechanicId)).limit(1);
+      const [otherOffer] = await tx
+        .select({ id: bookingOffers.id })
+        .from(bookingOffers)
+        .where(and(eq(bookingOffers.mechanicId, mechanicId), eq(bookingOffers.status, "offered"), gt(bookingOffers.expiresAt, now)))
+        .limit(1);
+      const fresh = location && location.updatedAt.getTime() >= now.getTime() - FRESH_LOCATION_MS;
+      if (!mechanic.isOnline || !fresh || otherOffer) throw new AppError("MECHANIC_UNAVAILABLE");
+
+      await withdrawOpenOffer(tx, bookingId, "staff_offer", staff, now);
+      const offerId = uuidv7();
+      const distanceM = Math.round(distanceKm({ lat: booking.lat, lng: booking.lng }, location) * 1000);
+      const expiresAt = new Date(now.getTime() + cfg.timeoutSeconds * 1000);
+      await tx.insert(bookingOffers).values({ id: offerId, bookingId, mechanicId, status: "offered", distanceM, offeredAt: now, expiresAt });
+      await tx.update(bookings).set({ dispatchRetryAt: null }).where(eq(bookings.id, bookingId));
+      await event(tx, bookingId, "offer_sent", { offerId, mechanicId, distanceM, by: "staff" }, staff);
+      await notifyBookingEvent(tx, {
+        bookingId,
+        event: "offer_sent",
+        actor: "admin",
+        payload: { mechanicId, distanceM },
+        extra: { seconds: cfg.timeoutSeconds },
+        now,
+      });
+      await writeAudit(tx, actor, { action: "booking.offer", targetTable: "bookings", targetId: bookingId, payload: { mechanicId, offerId, distanceM } });
+      return { offerId, mechanicId, distanceM, expiresAt };
+    }),
+  );
 }
 
 /**

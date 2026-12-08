@@ -87,6 +87,10 @@ export default defineConfig({
         "components/admin/lead-actions.tsx",
         "components/admin/kit/use-runner.ts",
         "lib/validation/lead.ts",
+        // Dispatch queue (AC-T04): the picks and late slots, the timers and sound, Offer / Assign.
+        "lib/bookings/dispatch-queue.ts",
+        "components/admin/dispatch-live.tsx",
+        "components/admin/dispatch-pick.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

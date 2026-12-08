@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, ListChecks, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, ListChecks, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
 import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
+import { countDispatchQueue, type DispatchCounts } from "@/lib/data/admin-dispatch";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
@@ -53,10 +54,11 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const session = await requirePermission("dashboard.view", locale);
   const denied = (await searchParams).denied === "1";
   const now = new Date();
-  const [board, sms, leadsDue] = await Promise.all([
+  const [board, sms, leadsDue, queue] = await Promise.all([
     hasPermission(session.actor, "booking.view") ? getAdminDashboard(session.actor, { now }) : null,
     hasPermission(session.actor, "payment.view") ? getSmsUsage(session.actor, { now }) : null,
     countLeadsNeedingAttention(session.actor, now),
+    hasPermission(session.actor, "booking.assign") ? countDispatchQueue(session.actor, now) : null,
   ]);
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
@@ -76,7 +78,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
           {t.admin.access.denied}
         </p>
       ) : null}
-      {board ? <BookingBoard {...{ t, locale, now, board, eventLabel, leadsDue }} /> : <LimitedBoard t={t} />}
+      {board ? <BookingBoard {...{ t, locale, now, board, eventLabel, leadsDue, queue }} /> : <LimitedBoard t={t} />}
 
       {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
       {sms ? (
@@ -132,6 +134,7 @@ function BookingBoard({
   board,
   eventLabel,
   leadsDue,
+  queue,
 }: {
   t: Messages;
   locale: Locale;
@@ -140,6 +143,8 @@ function BookingBoard({
   eventLabel: (e: Board["recentEvents"][number]) => string;
   /** Leads that are new or past their follow-up time (AC-T23); 0 without `lead.view`. */
   leadsDue: number;
+  /** The dispatch queue's counts (AC-T04) for `booking.assign`; null otherwise. */
+  queue: DispatchCounts | null;
 }) {
   const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = board;
   const d = t.admin.dash;
@@ -188,6 +193,25 @@ function BookingBoard({
                 <span className="flex-1">{partnerApplications === 1 ? d.applicationsOne : fmt(d.applicationsMany, { n: partnerApplications })}</span>
                 <span className="inline-flex items-center gap-0.5">
                   {d.applicationsReview}
+                  <ChevronRight aria-hidden="true" className="size-4" />
+                </span>
+              </Link>
+            ) : null}
+            {queue ? (
+              <Link
+                href={`/${locale}/admin/dispatch`}
+                className="flex items-center gap-3 rounded-md bg-navy-50 p-3 text-sm font-semibold text-navy-700 hover:bg-navy-100"
+                data-testid="attention-dispatch"
+              >
+                <TrafficCone aria-hidden="true" className="size-5 shrink-0" />
+                <span className="flex-1">
+                  {d.dispatchTitle}
+                  <span className="block text-xs font-medium tabular-nums" data-testid="dispatch-counts">
+                    {fmt(d.dispatchCounts, { unassigned: queue.unassigned, offering: queue.offering, atRisk: queue.atRisk })}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-0.5">
+                  {d.dispatchOpen}
                   <ChevronRight aria-hidden="true" className="size-4" />
                 </span>
               </Link>

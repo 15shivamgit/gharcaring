@@ -492,6 +492,7 @@
     "title": "Admin",
     "dashboard": "Dashboard",
     "bookings": "Bookings",
+    "dispatch": "Dispatch",
     "partners": "Partners",
     "customers": "Customers",
     "services": "Services",
@@ -570,7 +571,10 @@
       "alertsIntro": "Turn on to get a notification on this device when a booking needs staff or a start code gets locked.",
       "leadsOne": "1 lead needs attention",
       "leadsMany": "{n} leads need attention",
-      "leadsOpen": "Open"
+      "leadsOpen": "Open",
+      "dispatchTitle": "Dispatch queue",
+      "dispatchCounts": "{unassigned} unassigned · {offering} offers · {atRisk} at risk",
+      "dispatchOpen": "Open"
     },
     "bk": {
       "title": "Bookings",
@@ -1355,6 +1359,7 @@
     "leads": "Leads",
     "subscribers": "Subscribers",
     "leadsDue": "{count} need attention",
+    "dispatchDue": "{count} bookings need action",
     "ld": {
       "title": "Leads & enquiries",
       "filtersLabel": "Filter leads",
@@ -1475,6 +1480,41 @@
       "unsubscribeConfirm": "Yes, unsubscribe",
       "unsubscribeLabel": "Unsubscribe {who}",
       "keep": "Cancel"
+    },
+    "dq": {
+      "title": "Dispatch queue",
+      "intro": "Bookings waiting for a technician, offers in progress and jobs that haven't started on time.",
+      "updated": "Updated {n} s ago",
+      "sound": "Sound",
+      "needsAttention": "Needs attention",
+      "needsAttentionCount": "Needs attention (as on the dashboard): {n}",
+      "columns": "Dispatch columns",
+      "unassigned": "Unassigned",
+      "offering": "Offers in progress",
+      "atRisk": "At risk",
+      "emptyUnassigned": "Nothing is waiting for a technician.",
+      "emptyOffering": "No offers open right now.",
+      "emptyAtRisk": "Every assigned job has started on time.",
+      "more": "Showing the first {shown} of {total}.",
+      "waited": "Waiting {duration}",
+      "offerTo": "Offer to…",
+      "noPicks": "No free technician with this skill. Open the booking to assign anyone.",
+      "online": "Online",
+      "offline": "Offline",
+      "inHouse": "In-house",
+      "away": "{distance} away",
+      "noDistance": "Distance unknown",
+      "offer": "Offer",
+      "assign": "Assign",
+      "offerAria": "Offer {code} to {name}",
+      "assignAria": "Assign {code} to {name}",
+      "offeredTo": "Offered to {name}",
+      "timeLeft": "{time} left",
+      "ending": "Ending…",
+      "byStaff": "Sent by staff",
+      "byAuto": "Auto-dispatch, attempt {n}",
+      "late": "{duration} late",
+      "technician": "Technician: {name}"
     }
   },
   "offline": {
@@ -1774,7 +1814,8 @@
     "REVIEW_WINDOW_CLOSED": "Ratings can be given up to 30 days after the visit. This one is older.",
     "SMS_NOT_CONFIGURED": "SMS isn't set up yet. Ask the owner to add the MSG91 key and template IDs.",
     "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again.",
-    "CUSTOMER_BLOCKED": "This account can't make bookings right now. Please call support."
+    "CUSTOMER_BLOCKED": "This account can't make bookings right now. Please call support.",
+    "MECHANIC_UNAVAILABLE": "This technician can't get an offer now (offline, or answering another offer). Assign them directly instead."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

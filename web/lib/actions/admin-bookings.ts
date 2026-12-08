@@ -5,6 +5,7 @@ import { adminAction } from "@/lib/auth/admin-action";
 import { cancelBooking } from "@/lib/services/bookings";
 import { addBookingNote, adminAssign, adminUnassign } from "@/lib/services/admin-bookings";
 import { resendBookingSms } from "@/lib/services/sms";
+import { adminOffer } from "@/lib/services/dispatch";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { adminCreateBooking } from "@/lib/services/assisted-booking";
 import { findCallerByPhone, type CallerLookup } from "@/lib/data/admin-customers";
@@ -45,6 +46,11 @@ export const adminCancelAction = adminAction("booking.cancel", (actor, bookingId
 );
 
 export const adminNoteAction = adminAction("booking.assign", (actor, bookingId: unknown, text: unknown) => run(() => addBookingNote(actor, str(bookingId), str(text))));
+
+/** "Offer" from the dispatch queue (AC-T04): a job offer to the technician staff picked. */
+export const adminOfferAction = adminAction("booking.assign", (actor, bookingId: unknown, mechanicId: unknown) =>
+  run(() => adminOffer(actor, bookingId, mechanicId)),
+);
 
 /** "Send SMS again" (P6-T10). */
 export const adminResendSmsAction = adminAction("booking.assign", (actor, bookingId: unknown, template: unknown) =>

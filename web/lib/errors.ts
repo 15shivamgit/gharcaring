@@ -47,6 +47,8 @@ export const errorCodes = [
   "PAYMENT_MISMATCH",
   // Dispatch (P4-T07)
   "OFFER_NO_LONGER_AVAILABLE",
+  // Staff offer from the dispatch queue (AC-T04)
+  "MECHANIC_UNAVAILABLE",
   // Admin settings (P4-T10)
   "SETTINGS_CHANGED",
   // Reviews (P6-T06, 06 §14)

@@ -74,7 +74,7 @@ Also added on 2026-12-02:
 - `/admin/bookings/new` — phone/WhatsApp booking (FR-D-13)
 - `/admin/partners/new` — assisted partner onboarding, mobile-friendly (FR-D-14, P3-T14)
 - `/admin/partners/in-house/new` and `/admin/stores` — in-house technicians and stores (ADR-028, P3-T15)
-- `/admin/dispatch` — dispatch queue
+- `/admin/dispatch` — dispatch queue (AC-T04): Unassigned / Offers in progress / At risk, "Offer to…" the 5 nearest eligible technicians (Assign or Offer), refresh every 10 s, optional sound (09 §6.1)
 - `/admin/customers` — customers (CRM-lite)
 - `/admin/website/*` — CMS
 - `/admin/reports/*` — insights

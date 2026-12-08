@@ -10,6 +10,8 @@ const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/session", () => auth);
 const leads = vi.hoisted(() => ({ countLeadsNeedingAttention: vi.fn() }));
 vi.mock("@/lib/data/admin-leads", () => leads);
+const dispatch = vi.hoisted(() => ({ countDispatchQueue: vi.fn() }));
+vi.mock("@/lib/data/admin-dispatch", () => dispatch);
 const { AdminNav } = await import("./admin-nav");
 const { Can } = await import("./can");
 
@@ -21,6 +23,7 @@ const labels = () => within(screen.getByTestId("admin-nav")).getAllByRole("listi
 beforeEach(() => {
   auth.getSession.mockReset();
   leads.countLeadsNeedingAttention.mockReset().mockResolvedValue(0);
+  dispatch.countDispatchQueue.mockReset().mockResolvedValue({ unassigned: 0, offering: 0, atRisk: 0, needsAttention: 0 });
 });
 
 describe("AdminNav", () => {
@@ -30,6 +33,7 @@ describe("AdminNav", () => {
     expect(labels()).toEqual([
       en.admin.dashboard,
       en.admin.bookings,
+      en.admin.dispatch,
       en.admin.partners,
       en.admin.customers,
       en.admin.leads,
@@ -48,9 +52,10 @@ describe("AdminNav", () => {
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {
     as("ops_agent", ["Begusarai"]);
     render(await AdminNav({ t: en, locale: "hi" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.customers, en.admin.leads]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.partners, en.admin.customers, en.admin.leads]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
     expect(screen.queryByTestId("leads-badge")).toBeNull();
+    expect(screen.queryByTestId("dispatch-badge")).toBeNull();
   });
 
   it("Leads shows how many need attention (AC-T23)", async () => {
@@ -61,6 +66,16 @@ describe("AdminNav", () => {
     expect(link).toHaveAttribute("href", "/en/admin/leads");
     expect(within(link).getByTestId("leads-badge")).toHaveTextContent("3");
     expect(link).toHaveTextContent("3 need attention");
+  });
+
+  it("Dispatch shows the queue's Unassigned + At risk (AC-T04)", async () => {
+    as("ops_agent", ["Begusarai"]);
+    dispatch.countDispatchQueue.mockResolvedValue({ unassigned: 2, offering: 4, atRisk: 1, needsAttention: 1 });
+    render(await AdminNav({ t: en, locale: "en" }));
+    const link = screen.getByRole("link", { name: /^Dispatch/ });
+    expect(link).toHaveAttribute("href", "/en/admin/dispatch");
+    expect(within(link).getByTestId("dispatch-badge")).toHaveTextContent("3");
+    expect(link).toHaveTextContent("3 bookings need action");
   });
 
   it("a content editor: only Dashboard, Website and Communication", async () => {
@@ -74,6 +89,7 @@ describe("AdminNav", () => {
     render(await AdminNav({ t: en, locale: "en" }));
     expect(within(screen.getByTestId("admin-nav")).queryAllByRole("listitem")).toHaveLength(0);
     expect(leads.countLeadsNeedingAttention).not.toHaveBeenCalled();
+    expect(dispatch.countDispatchQueue).not.toHaveBeenCalled();
   });
 });
 

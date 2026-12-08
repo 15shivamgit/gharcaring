@@ -261,6 +261,17 @@ Existing phase tasks are referenced; new work is in the AC track.
   - **How it goes:** it goes to the customer whatever the push / status-SMS rules say, and it is audit-logged (`booking.sms_resend`).
   - **Refused:** the same SMS again within a minute (`SMS_RECENTLY_SENT`); SMS not set up (`SMS_NOT_CONFIGURED`), in which case the panel says so instead.
 - **Dispatch queue (AC-T04):** three columns — *Unassigned* (age timer, "Offer to…" quick pick with nearest mechanics + distance), *Offers in progress* (countdown, who), *At risk* (assigned but no journey started 30 min after slot start).
+- **How the dispatch queue is built (AC-T04):**
+  - **Page** `/admin/dispatch`, for `booking.assign` (ops roles). Only bookings in the staff member's cities (AC-T01). Sidebar entry **Dispatch** after Bookings.
+  - **The columns** (any date; each shows up to 50 cards, the heading shows the full count):
+    - *Unassigned* — `pending` with no live offer (no open offer, or one whose time is up). Soonest slot first, then oldest. Each card: code (links to the booking), service · area · city, day · slot, how long it has waited (a timer), and why it is still waiting — the dashboard's reasons (no map pin / nobody accepted / no technician free nearby yet, attempt n of max). A card that is on the dashboard's Needs attention list (more than 10 min old, or dispatch gave up) is marked "Needs attention".
+    - *Offers in progress* — `pending` with a live offer: who has it, a countdown to its end, how far away they are, and whether staff or auto-dispatch sent it.
+    - *At risk* — `assigned` (journey not started) and 30 min or more past the slot's start (today's slots, and any earlier day): the technician and how late.
+  - **Offer to…** on each unassigned card opens (no extra page) the 5 nearest **eligible** technicians: approved, in the staff member's cities, with the booking's skill, and free in its date + slot. Order: online with a fresh location (the dispatch rule) nearest first, then the rest by distance, then those with no location (same city first), then by name. Each row: name, distance (when the booking has a pin and the technician a location), online or not, in-house, and two buttons:
+    - **Assign** — `adminAssign` (the same rules and notifications as on the booking page). Two clicks from the queue.
+    - **Offer** — only when the booking has a pin and the technician is online with a fresh location and no other live offer: `adminOffer` (06 §4) sends them a normal job offer with the usual timeout; the card moves to *Offers in progress*.
+  - **Live:** the page refreshes itself every 10 s while visible ("Updated n s ago"); timers tick each second between refreshes. A **Sound** switch (kept on this device, off by default) beeps when a new card appears in *Unassigned*.
+  - **Counts:** `lib/data/admin-dispatch.ts` `countDispatchQueue` gives the three column counts and the Needs attention count; the dashboard's Needs attention box shows the same three counts as a link to the queue (`attention-dispatch`), and its "needs staff" number is the same query. The sidebar's Dispatch badge = *Unassigned* + *At risk*.
 
 ### 6.2 Customers (CRM-lite) — *AC-T05*
 - List: name, masked phone, city, bookings count, last booking, lifetime value, rating given, tags, status.

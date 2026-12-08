@@ -136,14 +136,27 @@
 
 ---
 
-### [ ] AC-T04 · Dispatch queue · `M` · Schedule with: **Phase 4** (after P4-T07)
+### [x] AC-T04 · Dispatch queue · `M` · Schedule with: **Phase 4** (after P4-T07)
 **Steps:**
 - `/admin/dispatch`: columns Unassigned (age timer, nearest 5 eligible mechanics with distance → one-click offer/assign), Offers in progress (countdown), At risk (no journey 30 min after slot start). Polls every ~10 s while visible; sound on a new unassigned item (toggle).
 
 **Done when:**
-- [ ] Ops can clear an unassigned booking in ≤ 3 clicks; the counts match the dashboard
+- [x] Ops can clear an unassigned booking in ≤ 3 clicks; the counts match the dashboard
 
 **Depends on:** P4-T07, AC-T02 · **Refs:** spec §6.1
+
+> **Built (2026-12-08):**
+> - **Specs first:** 09 §6.1 "How the dispatch queue is built", 06 §4 "Staff offers" (+ `MECHANIC_UNAVAILABLE` in §10), 03 audit action `booking.offer`, 08 route line.
+> - **Server:**
+>   - `lib/bookings/dispatch-queue.ts` (pure): `nearestMechanics` (skilled + free in the slot; online with a fresh location nearest first, then the rest by distance, then same city, then name; Offer only with a pin, online and no other live offer), `lateSlotsToday`, `minutesLate`.
+>   - `lib/data/admin-dispatch.ts`: `getDispatchQueue` (three columns, 50 cards each, staff-sent or auto per offer, picks from one pool query) and `countDispatchQueue` (column counts + the dashboard's `needsStaff` count), city-scoped, `booking.assign`.
+>   - `lib/services/dispatch.ts` `adminOffer`: one transaction, withdraws the open offer (`staff_offer`), new offer with the usual timeout and distance, `offer_sent` (admin, `by: "staff"`), push, audit `booking.offer`; not a dispatch attempt. `adminOfferAction` in `lib/actions/admin-bookings.ts`.
+> - **Screens:**
+>   - `/admin/dispatch`: Unassigned (waiting timer, the dashboard's reason, "Needs attention" mark, "Offer to…" disclosure → Offer / Assign), Offers in progress (countdown, who, distance, staff / auto), At risk (technician, how late). Refreshes every 10 s while visible, "Updated n s ago", Sound switch (localStorage, Web Audio beep, no file).
+>   - Sidebar **Dispatch** (`booking.assign`) with a badge = Unassigned + At risk; dashboard Needs attention has a "Dispatch queue" link with the three counts (`attention-dispatch`).
+>   - Clearing a booking: "Offer to…" → Assign (or Offer) = **2 clicks**.
+> - **Checks:** unit 107 files / 792 tests at 100% coverage (new: dispatch-queue, dispatch-live, dispatch-pick; nav badge, palette); `test:db` 41 files / 377 tests: new `400-dispatch-queue` (6 cases: columns, counts = dashboard, expired offer, picks, adminOffer + withdraw + reject round, 11 refusals). The first full run timed out once in `310-notify` (the unassigned-alert loop over ~200 old pending bookings in the local DB); alone it passes 13/13. Lint, typecheck, i18n (1900 keys) clean; both builds pass. E2E without retries: `admin-dispatch` (Offer → accepted on the partner phone, Assign, At risk, counts = dashboard and badge, Sound kept; 3 runs), staff-roles (menu now has Dispatch), dashboard, bookings, auto-dispatch, kit.
+> - **Limits:** each column shows 50 cards (oldest dates first); no mini map or bottom bar for phones yet (09 §4 mobile, with AC-T03).
 
 ---
 
