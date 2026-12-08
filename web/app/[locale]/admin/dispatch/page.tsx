@@ -50,6 +50,11 @@ export default async function AdminDispatchPage() {
         <DispatchSound ids={q.unassigned.map((b) => b.id)} label={dq.sound} />
       </div>
 
+      {q.autoDispatch ? null : (
+        <p role="status" className="rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="auto-dispatch-off">
+          {dq.autoOff}
+        </p>
+      )}
       <div className="grid gap-4 lg:grid-cols-3" role="group" aria-label={dq.columns}>
         <Column id="unassigned" title={dq.unassigned} count={q.counts.unassigned} shown={q.unassigned.length} empty={dq.emptyUnassigned} t={t}>
           {q.unassigned.map((b) => (

@@ -12,7 +12,8 @@ import { bookingOffers, bookings } from "@/lib/db/schema";
 export const STALE_PENDING_MINUTES = 10;
 
 /** Why a booking is waiting for staff, for the dashboard chip and the alert event. */
-export type AttentionReason = "no_pin" | "exhausted" | "offering" | "waiting";
+/** `manual`: auto-dispatch is switched off (AC-T07). */
+export type AttentionReason = "no_pin" | "exhausted" | "offering" | "waiting" | "manual";
 
 const openOffer = () => requireDb().select({ one: sql`1` }).from(bookingOffers).where(eq(bookingOffers.openBookingId, bookings.id));
 
@@ -28,8 +29,13 @@ export function needsStaff(now: Date, maxAttempts: number): SQL {
 /** Select this as `hasOpenOffer` next to `lat` and `dispatchAttempts` to work out the reason. */
 export const hasOpenOffer = () => sql<number>`EXISTS(${openOffer()})`.mapWith(Number);
 
-export function attentionReason(row: { lat: number | null; dispatchAttempts: number; hasOpenOffer: number | boolean }, maxAttempts: number): AttentionReason {
+export function attentionReason(
+  row: { lat: number | null; dispatchAttempts: number; hasOpenOffer: number | boolean },
+  maxAttempts: number,
+  autoDispatch = true,
+): AttentionReason {
   if (row.lat === null) return "no_pin";
   if (row.hasOpenOffer) return "offering";
+  if (!autoDispatch) return "manual";
   return row.dispatchAttempts >= maxAttempts ? "exhausted" : "waiting";
 }

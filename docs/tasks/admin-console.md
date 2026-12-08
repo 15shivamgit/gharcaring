@@ -215,16 +215,34 @@
 
 ---
 
-### [ ] AC-T07 · Typed settings registry, settings v2 & feature flags · `M` · Schedule with: **Phase 4** (replaces the hand-built form from P4-T10)
+### [x] AC-T07 · Typed settings registry, settings v2 & feature flags · `M` · Schedule with: **Phase 4** (replaces the hand-built form from P4-T10)
 **Steps:**
 - `lib/settings/registry.ts` (ADR-023, spec §7.7 — pattern from Kratavo `src/lib/settings-schema.ts`): every key with zod schema, default, group, en/hi label, help, input type, permission. Groups: Site, Contact (incl. WhatsApp button), Business & grievance, Booking, Dispatch, Fees, Warranty, Payment (status of env keys only), Notifications, SEO, Tracking, Theme, Quality thresholds, Flags.
 - A generic Settings screen generated from the registry (tabs per group), cross-field validation, **optimistic concurrency**, before/after audit, `revalidateTag('settings')`.
 - `getSetting()` / `getSiteInfo()` with defaults fallback; a feature-flags panel (spec §6.8 table); `maintenance_mode` banner + booking block; per-city sign-up switch.
 
 **Done when:**
-- [ ] Turning off `auto_dispatch_enabled` sends new bookings to the manual queue; maintenance mode shows the banner and blocks bookings with the message
+- [x] Turning off `auto_dispatch_enabled` sends new bookings to the manual queue; maintenance mode shows the banner and blocks bookings with the message
 
 **Depends on:** P4-T10, AC-T01 · **Refs:** spec §6.8
+
+> **Built (2026-12-08):**
+> - **Specs first:** 09 §6.8 "How the flags are built (AC-T07)" and §7.7 "v2 (AC-T07)"; 06 (`createBooking` refusals `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED`, the "Auto-dispatch off" rule, §10 errors); 03 (`setRole` refuses a technician while partner sign-ups are off).
+> - **Scope decision (in the spec):** registry v2 + tabs + the Flags panel now. Keys keep their v1 flat names (no rename migration). The other groups in the task's list (Site & SEO, Theme, Tracking, Quality thresholds, Payment env status, Business & grievance, Notifications) arrive with the tasks that use them (AC-T10/14, AC-T20, AC-T22, AC-T06, AC-T16, AC-T24, AC-T08); `online_payment_enabled` arrives with Razorpay (Phase 7). Optimistic concurrency, before/after audit and the `settings` tag refresh were already in place from P4-T10 and are kept.
+> - **Registry (`lib/settings/registry.ts`):** optional `permission` per key (`settingPermission`, default `settings.edit`), new input `cities`, group `flags` first. New keys: `auto_dispatch_enabled` (on), `maintenance_mode` (off) + `maintenance_message` (en/hi), `partner_signups_enabled` (on), `customer_signups_paused_cities` (none); `field_can_approve` moved to Flags. `saveSettings` refuses keys the staff member may not edit (`FORBIDDEN`).
+> - **What the flags do:**
+>   - Auto-dispatch off: `round()` does nothing, the sweep still expires overdue offers but runs no rounds, the daily restart does nothing. New bookings wait in the dispatch queue with the reason "Auto-dispatch is off — assign by hand" (new `manual` reason on the dashboard, queue and alerts), and the queue shows a notice. Staff Offer / Assign still work; when it's on again the next sweep picks the bookings up.
+>   - Maintenance: banner (`MaintenanceBanner`) at the top of the website and the customer app, the booking wizard shows the message instead of its steps, `createBooking` refuses with `BOOKINGS_PAUSED`; staff phone bookings still work, with a note on the form.
+>   - Partner sign-ups off: the technician card on the role screen is disabled with a note, `setRole` refuses with `PARTNER_SIGNUPS_PAUSED`, `/become-a-partner` says registration is paused (the enquiry form stays).
+>   - Paused cities: a customer's first booking at an address in a ticked city is refused with `NEW_CUSTOMERS_PAUSED` (any letter case); existing customers and staff bookings are not affected.
+>   - Whatever refuses or allows something reads the flag uncached: the services, the booking wizard's gate and the role screen. Only the banner and `/become-a-partner` use the cached `getPublicSettings()` (expired on save).
+> - **Settings screen:** one tab per group (ARIA tabs, arrow keys wrap), Save covers every tab, a refused save opens the tab of the first highlighted setting and dots that tab; only the keys the staff member may edit are shown. Cities are tick boxes from the active service areas (a ticked city that's no longer an area can still be unticked).
+> - **No migration:** the new keys use their defaults until someone saves them.
+> - **Checks:** unit 109 files / 803 tests at 100% coverage (new: `settings-form` tabs + flags, `role-form`; registry and form cases); `test:db` 42 files / 382 tests, new `410-feature-flags` (auto-dispatch off → no offer, `manual` in the queue, staff Offer, on again → the sweep offers; maintenance; partner sign-ups; paused city; per-key permission + audit). Lint, typecheck, i18n (1928 keys) clean; both builds pass.
+> - **E2E (no retries):** new `feature-flags.spec.ts` in its own Playwright project `flags` (runs alone after the others, because the switches are site-wide; switches back in `finally`): auto-dispatch off → the booking next to an online technician gets no offer and shows in a city-scoped desk's queue with the manual reason; maintenance → banner on the website and app, the wizard's paused message, the note on the phone-booking form; switched back → no banner and the wizard works again. Passed 3 times. Related specs: admin-settings (tabs), admin-dispatch, admin-dashboard, auto-dispatch, booking-step1, login, staff-roles, onboarding, phone booking, sms, smoke, booking-flow, partner-onboarding; booking-flow and onboarding also pass on a server restarted after the flags run.
+> - **Found on the way:** Next keeps regenerated page shells, with the cached values they used, on disk (`.next/server/route-cache`), but a save's "expired" mark only in memory. After a restart, a shell regenerated while maintenance was on still had the banner, and the wizard gate (then on the cached settings) blocked bookings. Fixed by reading the gating flags uncached (above); only the banner can lag, until the hourly revalidation or the next deploy (written in 09 §6.8).
+> - **Builds:** the normal build failed three times on MySQL connection timeouts while prerendering `/sitemap.xml` (Docker on Windows under load; `test:db` worked meanwhile). The fourth try passed, as did the no-DB build.
+> - **Run the flags spec alone:** `pnpm exec playwright test --project=flags --no-deps`.
 
 ---
 

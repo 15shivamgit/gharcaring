@@ -4,6 +4,7 @@ import { BadgeCheck, ClipboardList, Languages, MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { buttonVariants } from "@/components/ui/button";
 import { LeadForm } from "@/components/leads/lead-form";
+import { getPublicSettings } from "@/lib/settings/cached";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -12,10 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Partner landing (08-screens §1.1): why join, "Register as a partner" (→ the partner app's login),
- * and for people not ready to register, a partner enquiry form (AC-T23 → Leads).
+ * and for people not ready to register, a partner enquiry form (AC-T23 → Leads). While partner
+ * sign-ups are paused (AC-T07) the button gives way to a note; the enquiry form stays.
  */
 export default async function BecomeAPartnerPage() {
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const [t, locale, settings] = await Promise.all([getDictionary(), getLocale(), getPublicSettings()]);
   const p = t.partnerLanding;
   const benefits = [
     { Icon: MapPin, title: p.nearTitle, body: p.nearBody },
@@ -28,9 +30,15 @@ export default async function BecomeAPartnerPage() {
       <section className="space-y-4">
         <h1 className="text-3xl font-bold text-ink">{p.title}</h1>
         <p className="text-lg text-ink">{p.intro}</p>
-        <Link href={`/${locale}/partner`} className={buttonVariants({ variant: "cta", size: "lg" })}>
-          {p.register}
-        </Link>
+        {settings.partnerSignupsOpen ? (
+          <Link href={`/${locale}/partner`} className={buttonVariants({ variant: "cta", size: "lg" })}>
+            {p.register}
+          </Link>
+        ) : (
+          <p role="status" className="rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="partner-signups-paused">
+            {p.paused}
+          </p>
+        )}
       </section>
 
       <ul className="grid gap-4 sm:grid-cols-2">

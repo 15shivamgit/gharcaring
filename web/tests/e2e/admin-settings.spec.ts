@@ -34,6 +34,9 @@ test("admin edits settings: a bad value is pointed out, a good one saved, a chan
     await page.getByRole("link", { name: "Settings" }).filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/en\/admin\/settings$/);
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    // Tabs (AC-T07): Flags first; a setting is filled in on its own tab.
+    await expect(page.getByRole("tab", { name: "Flags" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Dispatch" }).click();
     await expect(page.getByTestId("settings-dispatch")).toContainText("Dispatch");
 
     // A value out of range: nothing saved, the field is marked and says why.
@@ -47,6 +50,7 @@ test("admin edits settings: a bad value is pointed out, a good one saved, a chan
     await timeout.fill(loadedTimeout);
 
     // A good value: saved, and still there after a reload.
+    await page.getByRole("tab", { name: "Partners & payments" }).click();
     const commission = page.getByLabel("Commission (%)");
     const next = Number(await commission.inputValue()) === 25 ? 22 : 25;
     await commission.fill(String(next));
@@ -54,6 +58,7 @@ test("admin edits settings: a bad value is pointed out, a good one saved, a chan
     await expect(page.getByText("Settings saved.")).toBeVisible();
     expect(await stored("commission_percent")).toBe(next);
     await page.reload();
+    await page.getByRole("tab", { name: "Partners & payments" }).click();
     await expect(page.getByLabel("Commission (%)")).toHaveValue(String(next));
 
     // Someone else changes it meanwhile: nothing saved, and Reload shows their value.
@@ -63,6 +68,7 @@ test("admin edits settings: a bad value is pointed out, a good one saved, a chan
     await expect(page.getByText(/Someone changed these settings after you opened this page: Commission \(%\)\. Nothing was saved\./)).toBeVisible();
     expect(await stored("commission_percent")).toBe(next + 2);
     await page.getByRole("button", { name: "Reload" }).click();
+    await page.getByRole("tab", { name: "Partners & payments" }).click();
     await expect(page.getByLabel("Commission (%)")).toHaveValue(String(next + 2));
   } finally {
     await restore("commission_percent", before);

@@ -527,7 +527,8 @@
         "no_pin": "No map pin — assign by hand",
         "exhausted": "Nobody accepted — assign by hand",
         "offering": "Offering to a technician (attempt {n} of {max})",
-        "waiting": "No technician free nearby yet (attempt {n} of {max})"
+        "waiting": "No technician free nearby yet (attempt {n} of {max})",
+        "manual": "Auto-dispatch is off — assign by hand"
       },
       "durMinutes": "{n} min",
       "durHours": "{n} h",
@@ -795,7 +796,8 @@
       "open": "Open booking",
       "another": "New booking",
       "customerBlocked": "This customer is blocked and can't book. Open their profile to see why or to unblock them.",
-      "fromLead": "Filled in from a lead. Creating the booking marks the lead as converted."
+      "fromLead": "Filled in from a lead. Creating the booking marks the lead as converted.",
+      "maintenanceOn": "Maintenance mode is on: customers can't book in the app right now, but phone bookings still work."
     },
     "pt": {
       "title": "Partners",
@@ -1059,8 +1061,9 @@
     },
     "set": {
       "title": "Settings",
-      "intro": "Rules the app follows: how jobs are offered to technicians, booking slots and fees, contact numbers and partner terms. Changes apply at once; public pages show them on their next load.",
+      "intro": "Rules the app follows: switches for features, how jobs are offered to technicians, booking slots and fees, contact numbers and partner terms. Changes apply at once; public pages show them on their next load.",
       "groups": {
+        "flags": "Flags",
         "dispatch": "Dispatch",
         "bookings": "Bookings & fees",
         "contact": "Contact",
@@ -1152,6 +1155,31 @@
           "label": "Field agents can approve",
           "help": "Let field agents approve an application on the spot, in their own cities. They still can't reject or suspend.",
           "error": "Choose on or off."
+        },
+        "auto_dispatch_enabled": {
+          "label": "Auto-dispatch",
+          "help": "Offer new bookings to the nearest technician automatically. Off: every booking waits in the dispatch queue for staff to assign.",
+          "error": "Choose on or off."
+        },
+        "maintenance_mode": {
+          "label": "Maintenance mode",
+          "help": "Shows the message below as a banner on the website and app, and stops customers from booking. Staff phone bookings still work.",
+          "error": "Choose on or off."
+        },
+        "maintenance_message": {
+          "label": "Maintenance message",
+          "help": "What customers see while maintenance mode is on.",
+          "error": "Write both, up to 200 characters each."
+        },
+        "partner_signups_enabled": {
+          "label": "Partner registration open",
+          "help": "Off: new people can't register as technicians (the Become a partner page says so; its enquiry form still works). Staff can still onboard partners.",
+          "error": "Choose on or off."
+        },
+        "customer_signups_paused_cities": {
+          "label": "Pause new customers in",
+          "help": "In ticked cities, someone who has never booked can't book. Existing customers and staff phone bookings are not affected.",
+          "error": "Tick up to 50 cities."
         }
       },
       "weights": {
@@ -1168,7 +1196,10 @@
       "noChanges": "Nothing changed.",
       "checkFields": "Check the highlighted settings.",
       "changed": "Someone changed these settings after you opened this page: {list}. Nothing was saved. Reload to see the latest values.",
-      "reload": "Reload"
+      "reload": "Reload",
+      "tabs": "Settings sections",
+      "tabHasErrors": "(has a setting to fix)",
+      "noCities": "No service areas yet."
     },
     "sms": {
       "title": "SMS to the customer",
@@ -1514,7 +1545,8 @@
       "byStaff": "Sent by staff",
       "byAuto": "Auto-dispatch, attempt {n}",
       "late": "{duration} late",
-      "technician": "Technician: {name}"
+      "technician": "Technician: {name}",
+      "autoOff": "Auto-dispatch is off (Settings → Flags): every new booking waits here for you to assign."
     }
   },
   "offline": {
@@ -1601,7 +1633,8 @@
     "errors": {
       "nameRequired": "Enter your name (at least 2 letters).",
       "consentRequired": "Please tick the box to continue.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "partnersPaused": "Technician registration is paused for now. Please try again later."
     }
   },
   "privacy": {
@@ -1777,7 +1810,8 @@
     "blockedTitle": "You can't book right now",
     "blockedBody": "New bookings are paused on your account. Please call our support team and we'll help you.",
     "blockedCall": "Call support: {phone}",
-    "blockedHome": "Back to home"
+    "blockedHome": "Back to home",
+    "pausedTitle": "Bookings are paused"
   },
   "errors": {
     "AREA_NOT_SERVICEABLE": "We don't serve this area yet. We are expanding soon.",
@@ -1815,7 +1849,10 @@
     "SMS_NOT_CONFIGURED": "SMS isn't set up yet. Ask the owner to add the MSG91 key and template IDs.",
     "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again.",
     "CUSTOMER_BLOCKED": "This account can't make bookings right now. Please call support.",
-    "MECHANIC_UNAVAILABLE": "This technician can't get an offer now (offline, or answering another offer). Assign them directly instead."
+    "MECHANIC_UNAVAILABLE": "This technician can't get an offer now (offline, or answering another offer). Assign them directly instead.",
+    "BOOKINGS_PAUSED": "Bookings are paused for maintenance. Please try again soon.",
+    "NEW_CUSTOMERS_PAUSED": "We aren't taking new customers in this city right now. Please try again later.",
+    "PARTNER_SIGNUPS_PAUSED": "Technician registration is paused for now."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -2279,6 +2316,7 @@
     "languageTitle": "Hindi or English",
     "languageBody": "Use the partner app in the language you like.",
     "enquiryTitle": "Not ready to register? Leave your number",
-    "enquiryBody": "Our team will call you, answer your questions and help you sign up."
+    "enquiryBody": "Our team will call you, answer your questions and help you sign up.",
+    "paused": "Partner registration is paused for now. Leave your details below and our team will contact you when it opens."
   }
 }

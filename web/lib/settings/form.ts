@@ -7,7 +7,7 @@ import { SETTINGS, type SettingKey, type Settings } from "./registry";
  */
 
 export type Weights = Settings["dispatch_score_weights"];
-export type FieldValue = string | boolean | TimeSlot[] | Record<keyof Weights, string> | { en: string; hi: string };
+export type FieldValue = string | boolean | TimeSlot[] | string[] | Record<keyof Weights, string> | { en: string; hi: string };
 export type SettingsFormValues = { [K in SettingKey]: FieldValue };
 
 const WEIGHT_KEYS = ["distance", "rating", "acceptance", "inHouse"] as const;
@@ -54,6 +54,9 @@ export function toFormValues(settings: Settings): SettingsFormValues {
       case "localizedText":
         out[key] = { ...(value as { en: string; hi: string }) };
         break;
+      case "cities":
+        out[key] = [...(value as string[])];
+        break;
     }
   }
   return out as SettingsFormValues;
@@ -85,6 +88,8 @@ export function fromFormValue(key: SettingKey, field: FieldValue): unknown {
       const t = field as { en: string; hi: string };
       return { en: t.en.trim(), hi: t.hi.trim() };
     }
+    case "cities":
+      return [...new Set(field as string[])].sort((a, b) => a.localeCompare(b)); // one order, so "unchanged" compares equal
   }
 }
 

@@ -38,11 +38,12 @@ const KM_PER_DEGREE = 111.045;
 const SWEEP_LIMIT = 100;
 const SWEEP_BUDGET_MS = 60_000;
 
-type DispatchConfig = { timeoutSeconds: number; radiusKm: number; maxAttempts: number; preferInHouse: boolean; weights: ScoreWeights };
+type DispatchConfig = { enabled: boolean; timeoutSeconds: number; radiusKm: number; maxAttempts: number; preferInHouse: boolean; weights: ScoreWeights };
 
 async function dispatchConfig(): Promise<DispatchConfig> {
   const s = await getAllSettings();
   return {
+    enabled: s.auto_dispatch_enabled,
     timeoutSeconds: s.offer_timeout_seconds,
     radiusKm: s.dispatch_radius_km,
     maxAttempts: s.max_dispatch_attempts,
@@ -186,6 +187,8 @@ export async function withdrawOpenOffer(tx: Tx, bookingId: string, reason: strin
  * (rejected, expired, withdrawn) — only then is reaching the limit announced again.
  */
 async function round(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date, ended: boolean): Promise<RoundOutcome> {
+  // Auto-dispatch switched off (AC-T07): staff assign from the queue; nothing is counted.
+  if (!cfg.enabled) return { outcome: "skipped" };
   if (booking.status !== "pending" || booking.lat === null || booking.lng === null) return { outcome: "skipped" };
   if (booking.dispatchAttempts >= cfg.maxAttempts) {
     if (ended) {
@@ -446,20 +449,23 @@ export async function runDispatchSweep({ now = new Date() }: { now?: Date } = {}
     .from(bookingOffers)
     .where(and(eq(bookingOffers.status, "offered"), lte(bookingOffers.expiresAt, now)))
     .limit(SWEEP_LIMIT);
-  const due = await db
-    .select({ id: bookings.id })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.status, "pending"),
-        isNotNull(bookings.lat),
-        lt(bookings.dispatchAttempts, cfg.maxAttempts),
-        lte(bookings.dispatchRetryAt, now),
-        notExists(db.select({ one: sql`1` }).from(bookingOffers).where(eq(bookingOffers.openBookingId, bookings.id))),
-      ),
-    )
-    .orderBy(bookings.dispatchRetryAt)
-    .limit(SWEEP_LIMIT);
+  // Auto-dispatch off (AC-T07): overdue offers still expire (staff offers too), but no new rounds.
+  const due = !cfg.enabled
+    ? []
+    : await db
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.status, "pending"),
+            isNotNull(bookings.lat),
+            lt(bookings.dispatchAttempts, cfg.maxAttempts),
+            lte(bookings.dispatchRetryAt, now),
+            notExists(db.select({ one: sql`1` }).from(bookingOffers).where(eq(bookingOffers.openBookingId, bookings.id))),
+          ),
+        )
+        .orderBy(bookings.dispatchRetryAt)
+        .limit(SWEEP_LIMIT);
 
   const started = Date.now();
   let advanced = 0;
@@ -506,6 +512,7 @@ export async function advanceOwnOverdueOffers(actor: Actor, { now = new Date() }
 export async function restartFutureDispatch({ now = new Date() }: { now?: Date } = {}): Promise<{ restarted: number }> {
   const db = requireDb();
   const cfg = await dispatchConfig();
+  if (!cfg.enabled) return { restarted: 0 }; // auto-dispatch off (AC-T07)
   const today = todayIST(now);
   const stalled = await db
     .select({ id: bookings.id })

@@ -78,7 +78,7 @@ const category = { nameEn: serviceCategories.nameEn, nameHi: serviceCategories.n
 export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now?: Date } = {}) {
   if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
   const db = requireDb();
-  const maxAttempts = await getSetting("max_dispatch_attempts");
+  const [maxAttempts, autoDispatch] = await Promise.all([getSetting("max_dispatch_attempts"), getSetting("auto_dispatch_enabled")]);
 
   const [counts, unassignedRows, offeringRows, atRiskRows] = await Promise.all([
     countDispatchQueue(actor, now),
@@ -172,13 +172,14 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
   return {
     now,
     maxAttempts,
+    autoDispatch,
     counts,
     unassigned: unassignedRows.map(({ lat, lng, hasOpenOffer: open, categoryId, ...b }) => ({
       ...b,
       hasPin: lat !== null,
       waitedMs: now.getTime() - b.createdAt.getTime(),
       // A live offer would put it in the next column, so an open one here has run out.
-      reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: false }, maxAttempts),
+      reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: false }, maxAttempts, autoDispatch),
       // The dashboard's rule (lib/bookings/attention.ts `needsStaff`).
       needsAttention: b.createdAt.getTime() < staleBefore || (b.dispatchAttempts >= maxAttempts && !open),
       picks: nearestMechanics({ categoryId, scheduledDate: b.scheduledDate, timeSlot: b.timeSlot, city: b.city, lat, lng }, pool),

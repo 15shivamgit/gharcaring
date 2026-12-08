@@ -34,7 +34,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
   if (!hasPermission(actor, "booking.view")) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const today = todayIST(now);
-  const maxAttempts = await getSetting("max_dispatch_attempts");
+  const [maxAttempts, autoDispatch] = await Promise.all([getSetting("max_dispatch_attempts"), getSetting("auto_dispatch_enabled")]);
   const scope = cityScope(actor);
   const inCities = scope ? inArray(bookings.city, scope) : undefined;
   const partnersInCities = scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined;
@@ -99,7 +99,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date() }: { no
   return {
     today,
     kpis,
-    stalePending: stalePending.map(({ lat, hasOpenOffer: open, ...b }) => ({ ...b, reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: open }, maxAttempts) })),
+    stalePending: stalePending.map(({ lat, hasOpenOffer: open, ...b }) => ({ ...b, reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: open }, maxAttempts, autoDispatch) })),
     maxAttempts,
     stalePendingCount: Number(staleCount?.n ?? 0),
     recentEvents,

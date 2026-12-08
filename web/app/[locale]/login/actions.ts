@@ -10,7 +10,7 @@ import { isAppError } from "@/lib/errors";
 import { isLocale } from "@/lib/i18n/config";
 
 export type OnboardingState = {
-  error: "nameRequired" | "consentRequired" | "generic" | null;
+  error: "nameRequired" | "consentRequired" | "partnersPaused" | "generic" | null;
   /**
    * What the user submitted. React 19 resets a form after its action runs, so the form uses
    * these as default values — otherwise a consent error would also wipe the typed name.
@@ -39,6 +39,8 @@ export async function chooseRoleAction(
   try {
     profile = await setRole(session.actor, formData.get("role"));
   } catch (error) {
+    // Partner sign-ups paused by staff (AC-T07).
+    if (isAppError(error) && error.code === "PARTNER_SIGNUPS_PAUSED") return { error: "partnersPaused" };
     // Already set (double tap / second tab): just move on with the stored role.
     if (!(isAppError(error) && error.code === "ROLE_ALREADY_SET")) return { error: "generic" };
   }

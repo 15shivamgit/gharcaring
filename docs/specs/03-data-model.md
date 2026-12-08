@@ -488,7 +488,7 @@ Common rules for every function:
 
 | Function (inputs) | Caller | Checks | Locks (`FOR UPDATE`) | Writes (same transaction) |
 |---|---|---|---|---|
-| `setRole(role)` | new user | `profiles.role` is null; role ∈ customer/mechanic (admin is never self-assignable) | profile | `profiles.role`; `mechanics` row (`draft`) for mechanics |
+| `setRole(role)` | new user | `profiles.role` is null; role ∈ customer/mechanic (admin is never self-assignable); `mechanic` only while `partner_signups_enabled` (`PARTNER_SIGNUPS_PAUSED`, AC-T07) | profile | `profiles.role`; `mechanics` row (`draft`) for mechanics |
 | `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle (haversine ≤ `radius_km`) | — (read) | — |
 | `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable, category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch` |
 | `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking | `bookings` (cancelled, fee, `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location`, event (+ audit) |

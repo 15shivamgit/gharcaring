@@ -6,6 +6,7 @@ import { AppTopBar } from "@/components/layout/app-top-bar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { InstallPrompt } from "@/components/shared/install-prompt";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
+import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 
 export default async function CustomerLayout({ children }: LayoutProps<"/[locale]/app">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -13,6 +14,7 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
 
   return (
     <>
+      <MaintenanceBanner />
       <AppTopBar homeHref={base} title={t.common.appName} locale={locale} languageLabel={t.language.label} />
       <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
         <BottomNav

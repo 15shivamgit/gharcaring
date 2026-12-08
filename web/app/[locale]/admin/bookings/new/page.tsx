@@ -28,7 +28,7 @@ export default async function AdminNewBookingPage({ searchParams }: PageProps<"/
   const [raw, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
   const session = await requirePermission("booking.create_assisted", locale);
   const initial = await prefill(session.actor, raw);
-  const [services, areas, enabled] = await Promise.all([getCatalog(), listActiveAreas(), getSetting("slots_enabled")]);
+  const [services, areas, enabled, maintenance] = await Promise.all([getCatalog(), listActiveAreas(), getSetting("slots_enabled"), getSetting("maintenance_mode")]);
   const days = labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow });
   const cities = [...new Set(areas.map((a) => a.city))].sort();
 
@@ -39,6 +39,12 @@ export default async function AdminNewBookingPage({ searchParams }: PageProps<"/
         {t.admin.nb.back}
       </Link>
       <h1 className="text-2xl font-bold">{t.admin.nb.title}</h1>
+      {/* Maintenance (AC-T07): customers can't book, phone bookings still work. */}
+      {maintenance ? (
+        <p role="status" className="rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="nb-maintenance">
+          {t.admin.nb.maintenanceOn}
+        </p>
+      ) : null}
       <AssistedBookingForm
         locale={locale}
         services={services.map((s) => ({ id: s.id, name: s.name, commonIssues: s.commonIssues, inspectionFeePaise: s.inspectionFeePaise }))}

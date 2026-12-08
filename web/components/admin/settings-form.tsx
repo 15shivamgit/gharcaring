@@ -5,7 +5,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { timeSlots, type TimeSlot } from "@/lib/db/schema/enums";
-import { SETTINGS, SETTING_GROUPS, type SettingKey, type Settings } from "@/lib/settings/registry";
+import { SETTINGS, SETTING_GROUPS, type SettingGroup, type SettingKey, type Settings } from "@/lib/settings/registry";
 import { changedSettings, toFormValues, type FieldValue, type SettingsFormValues, type Weights } from "@/lib/settings/form";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { saveSettingsAction } from "@/lib/actions/admin-settings";
@@ -14,21 +14,42 @@ import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
 
 /*
- * The admin Settings form (P4-T10, 08 `/admin/settings`, 09 §7.7 v1): one section per registry
- * group, one field per key, its kind from the registry. Save sends only the changed keys with the
- * values they were loaded with; the server checks everything again and refuses keys someone else
- * changed meanwhile.
+ * The admin Settings form (P4-T10, 08 `/admin/settings`, 09 §7.7): one tab per registry group
+ * (AC-T07), one field per key, its kind from the registry. One form: Save sends only the changed
+ * keys of every tab with the values they were loaded with; the server checks everything again and
+ * refuses keys someone else changed meanwhile. A refused save opens the tab of the first
+ * highlighted setting; tabs with one show a dot.
  */
 
 const inputClass =
   "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 const WEIGHT_KEYS = ["distance", "rating", "acceptance", "inHouse"] as const;
 const KEYS = Object.keys(SETTINGS) as SettingKey[];
+const groupOf = (key: string) => SETTINGS[key as SettingKey]?.group;
 
 type Text = Messages["admin"]["set"];
 
-export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Text; slots: Messages["slots"]; te: Messages["errors"] }) {
+export function SettingsForm({
+  loaded,
+  t,
+  slots,
+  te,
+  cities,
+  keys = KEYS,
+}: {
+  loaded: Settings;
+  t: Text;
+  slots: Messages["slots"];
+  te: Messages["errors"];
+  /** Service-area cities, for the city tick boxes. */
+  cities: string[];
+  /** The keys this staff member may edit (09 §7.7 v2); the rest are not shown. */
+  keys?: readonly SettingKey[];
+}) {
   const hydrated = useHydrated();
+  const groups = SETTING_GROUPS.filter((g) => keys.some((k) => SETTINGS[k].group === g));
+  const [tab, setTab] = useState<SettingGroup | undefined>(groups[0]);
+  const tabs = useRef<Partial<Record<SettingGroup, HTMLButtonElement | null>>>({});
   /** What the server holds as far as this form knows: the loaded values, plus what it saved since. */
   const [base, setBase] = useState<Settings>(loaded);
   const [form, setForm] = useState<SettingsFormValues>(() => toFormValues(loaded));
@@ -42,7 +63,7 @@ export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Te
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (sending.current) return;
-    const changes = changedSettings(base, form);
+    const changes = Object.fromEntries(Object.entries(changedSettings(base, form)).filter(([key]) => keys.includes(key as SettingKey)));
     if (Object.keys(changes).length === 0) {
       setNotice({ tone: "ok", text: t.noChanges });
       return;
@@ -58,12 +79,13 @@ export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Te
           setNotice({ tone: "ok", text: t.saved });
           return;
         }
-        const keys = result.keys ?? [];
+        const refused: string[] = result.keys ?? [];
         if (result.code === "SETTINGS_CHANGED") {
-          const list = keys.map((k) => t.keys[k as SettingKey]?.label ?? k).join(", ");
+          const list = refused.map((k) => t.keys[k as SettingKey]?.label ?? k).join(", ");
           setNotice({ tone: "error", text: fmt(t.changed, { list }), reload: true });
-        } else if (result.code === "VALIDATION" && keys.length) {
-          setBad(keys);
+        } else if (result.code === "VALIDATION" && refused.length) {
+          setBad(refused);
+          setTab(groupOf(refused.find((k) => groupOf(k)) ?? "") ?? tab);
           setNotice({ tone: "error", text: t.checkFields });
         } else {
           setNotice({ tone: "error", text: result.code in te ? te[result.code as keyof typeof te] : te.generic });
@@ -78,14 +100,58 @@ export function SettingsForm({ loaded, t, slots, te }: { loaded: Settings; t: Te
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={t.title}>
+      <div role="tablist" aria-label={t.tabs} className="flex gap-1 overflow-x-auto border-b border-border">
+        {groups.map((group, i) => {
+          const selected = tab === group;
+          const hasBad = bad.some((k) => groupOf(k) === group);
+          return (
+            <button
+              key={group}
+              ref={(el) => {
+                tabs.current[group] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`settings-tab-${group}`}
+              aria-selected={selected}
+              aria-controls={`settings-panel-${group}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setTab(group)}
+              onKeyDown={(e) => {
+                const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                if (!step) return;
+                e.preventDefault();
+                const next = groups[(i + step + groups.length) % groups.length]!;
+                setTab(next);
+                tabs.current[next]?.focus();
+              }}
+              className={cn(
+                "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold whitespace-nowrap",
+                selected ? "border-navy-700 text-navy-700" : "border-transparent text-ink-muted hover:text-ink",
+              )}
+            >
+              {t.groups[group]}
+              {hasBad ? (
+                <span className="size-2 rounded-full bg-red-600" data-testid="tab-error">
+                  <span className="sr-only">{t.tabHasErrors}</span>
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
       <fieldset disabled={!hydrated || pending} className="space-y-5">
-        {SETTING_GROUPS.map((group) => (
-          <fieldset key={group} className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={`settings-${group}`}>
-            <legend className="px-1 text-base font-semibold">{t.groups[group]}</legend>
-            {KEYS.filter((key) => SETTINGS[key].group === group).map((key) => (
-              <Field key={key} name={key} value={form[key]} onChange={(v) => set(key, v)} invalid={bad.includes(key)} t={t} slots={slots} />
-            ))}
-          </fieldset>
+        {groups.map((group) => (
+          <div key={group} role="tabpanel" id={`settings-panel-${group}`} aria-labelledby={`settings-tab-${group}`} hidden={tab !== group}>
+            <fieldset className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={`settings-${group}`}>
+              <legend className="px-1 text-base font-semibold">{t.groups[group]}</legend>
+              {keys
+                .filter((key) => SETTINGS[key].group === group)
+                .map((key) => (
+                  <Field key={key} name={key} value={form[key]} onChange={(v) => set(key, v)} invalid={bad.includes(key)} t={t} slots={slots} cities={cities} />
+                ))}
+            </fieldset>
+          </div>
         ))}
       </fieldset>
 
@@ -123,6 +189,7 @@ function Field({
   invalid,
   t,
   slots,
+  cities,
 }: {
   name: SettingKey;
   value: FieldValue;
@@ -130,6 +197,7 @@ function Field({
   invalid: boolean;
   t: Text;
   slots: Messages["slots"];
+  cities: string[];
 }) {
   const id = useId();
   const text = t.keys[name];
@@ -178,6 +246,36 @@ function Field({
             </label>
           ))}
         </div>
+        {hint}
+        {error}
+      </fieldset>
+    );
+  }
+
+  if (input === "cities") {
+    const chosen = value as string[];
+    // Cities ticked earlier but no longer service areas stay listed, so they can be unticked.
+    const all = [...new Set([...cities, ...chosen])].sort((a, b) => a.localeCompare(b));
+    return (
+      <fieldset className="space-y-2" aria-describedby={describedBy} aria-invalid={invalid || undefined}>
+        <legend className="text-sm font-medium">{text.label}</legend>
+        {all.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t.noCities}</p>
+        ) : (
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {all.map((city) => (
+              <label key={city} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(city)}
+                  onChange={(e) => onChange(e.target.checked ? [...chosen, city] : chosen.filter((c) => c !== city))}
+                  className="size-5 accent-navy-700"
+                />
+                {city}
+              </label>
+            ))}
+          </div>
+        )}
         {hint}
         {error}
       </fieldset>

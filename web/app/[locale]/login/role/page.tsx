@@ -4,6 +4,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Messages } from "@/lib/i18n/messages";
 import { ensureOnboardingStep } from "@/lib/auth/onboarding";
 import { RoleForm } from "@/components/auth/role-form";
+import { getSetting } from "@/lib/data/settings";
 import { Skeleton } from "@/components/ui/card";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,5 +45,7 @@ async function RoleStep({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { next } = await ensureOnboardingStep("role", locale, searchParams);
-  return <RoleForm t={t} locale={locale} next={next} />;
+  // Uncached, like setRole (09 §6.8): the session is read first, so the build never needs the database.
+  const partnersOpen = await getSetting("partner_signups_enabled");
+  return <RoleForm t={t} locale={locale} next={next} partnersOpen={partnersOpen} />;
 }

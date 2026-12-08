@@ -7,7 +7,7 @@ import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/audit";
-import { SETTINGS, isSettingKey, resolveSetting, type SettingKey, type Settings } from "@/lib/settings/registry";
+import { SETTINGS, isSettingKey, resolveSetting, settingPermission, type SettingKey, type Settings } from "@/lib/settings/registry";
 import { getAllSettings } from "@/lib/data/settings";
 
 /*
@@ -69,6 +69,8 @@ async function crossFieldProblems(merged: Settings, changed: Set<SettingKey>): P
 export async function saveSettings(actor: Actor, input: unknown): Promise<{ saved: SettingKey[] }> {
   if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");
   const changes = parseChanges(input);
+  // Each key's own permission (09 §7.7 v2).
+  if ([...changes.keys()].some((key) => !hasPermission(actor, settingPermission(key)))) throw new AppError("FORBIDDEN");
 
   const values = new Map<SettingKey, unknown>();
   const invalid: SettingKey[] = [];

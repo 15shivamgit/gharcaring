@@ -31,6 +31,15 @@ describe("settings form values", () => {
     expect(changes.whatsapp_greeting?.to).toEqual({ en: "Hi", hi: "नमस्ते" });
   });
 
+  it("flags and cities (AC-T07): switches as booleans; cities ticked once each, in one order", () => {
+    const form = toFormValues(loaded);
+    expect(form.auto_dispatch_enabled).toBe(true);
+    expect(form.customer_signups_paused_cities).toEqual([]);
+    const changes = changedSettings(loaded, { ...form, maintenance_mode: true, customer_signups_paused_cities: ["Patna", "Begusarai", "Patna"] });
+    expect(changes).toEqual({ maintenance_mode: { from: false, to: true }, customer_signups_paused_cities: { from: [], to: ["Begusarai", "Patna"] } });
+    expect(changedSettings({ ...loaded, customer_signups_paused_cities: ["Begusarai", "Patna"] }, { ...form, customer_signups_paused_cities: ["Patna", "Begusarai"] })).toEqual({});
+  });
+
   it("a cleared number is sent as null so the server refuses it", () => {
     expect(changedSettings(loaded, { ...toFormValues(loaded), dispatch_radius_km: "" })).toEqual({ dispatch_radius_km: { from: 10, to: null } });
   });

@@ -1,20 +1,46 @@
 import { z } from "zod";
 import { timeSlots } from "@/lib/db/schema/enums";
 import { UPI_ID } from "@/lib/validation/mechanic";
+import type { Permission } from "@/lib/auth/permissions";
 
 /*
  * Settings registry (ADR-021 / 09 §7.7): every `app_settings` key, its schema and its default
  * live here. The table only stores overrides; a missing or invalid row falls back to the
  * default, so the app never breaks on a bad value. The admin Settings page (`/admin/settings`,
- * P4-T10) is generated from this list: `group` is its section, `input` the kind of field. Labels
- * and hints are in messages/*.json (`admin.settings.keys.<key>`), like every UI string.
+ * P4-T10; tabs and flags AC-T07) is generated from this list: `group` is its tab, `input` the kind
+ * of field, `permission` who may change it (default `settings.edit`). Labels and hints are in
+ * messages/*.json (`admin.set.keys.<key>`), like every UI string.
  */
 
-export const SETTING_GROUPS = ["dispatch", "bookings", "contact", "partners", "sms"] as const;
+export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "sms"] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
-export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText";
+export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText" | "cities";
+
+const localizedText = (max: number) => z.object({ en: z.string().trim().min(1).max(max), hi: z.string().trim().min(1).max(max) }).strict();
 
 export const SETTINGS = {
+  // ── Flags (AC-T07, 09 §6.8) ──
+  // Off: no dispatch round runs; every new booking waits in the dispatch queue for staff.
+  auto_dispatch_enabled: { schema: z.boolean(), default: true, group: "flags", input: "boolean" },
+  // On: a banner on the website and app, and customers can't book (BOOKINGS_PAUSED); staff phone bookings still work.
+  maintenance_mode: { schema: z.boolean(), default: false, group: "flags", input: "boolean" },
+  maintenance_message: {
+    schema: localizedText(200),
+    default: {
+      en: "We're doing some maintenance, so new bookings are paused for a short while. Please try again soon.",
+      hi: "हम कुछ सुधार कर रहे हैं, इसलिए नई बुकिंग थोड़ी देर के लिए बंद है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+    },
+    group: "flags",
+    input: "localizedText",
+  },
+  // Off: "I'm a technician" at sign-up is refused (PARTNER_SIGNUPS_PAUSED); staff onboarding still works.
+  partner_signups_enabled: { schema: z.boolean(), default: true, group: "flags", input: "boolean" },
+  // Cities (service-area names) where someone who has never booked can't book (NEW_CUSTOMERS_PAUSED).
+  customer_signups_paused_cities: { schema: z.array(z.string().trim().min(1).max(64)).max(50), default: [] as string[], group: "flags", input: "cities" },
+  // Field agents may approve an application on the spot, in their cities (AC-T01, 09 §2).
+  field_can_approve: { schema: z.boolean(), default: false, group: "flags", input: "boolean" },
+
+  // ── Dispatch ──
   offer_timeout_seconds: { schema: z.number().int().min(30).max(600), default: 90, group: "dispatch", input: "int" },
   dispatch_radius_km: { schema: z.number().min(1).max(50), default: 10, group: "dispatch", input: "number" },
   max_dispatch_attempts: { schema: z.number().int().min(1).max(20), default: 5, group: "dispatch", input: "int" },
@@ -40,15 +66,13 @@ export const SETTINGS = {
   support_whatsapp: { schema: z.union([z.literal(""), z.string().regex(/^\+91[6-9]\d{9}$/)]), default: "", group: "contact", input: "phone" },
   // First message of a chat started from the website's WhatsApp button (P2-T12).
   whatsapp_greeting: {
-    schema: z.object({ en: z.string().trim().min(1).max(200), hi: z.string().trim().min(1).max(200) }).strict(),
+    schema: localizedText(200),
     default: { en: "Namaste GharCare! I need help with an appliance repair.", hi: "नमस्ते GharCare! मुझे उपकरण रिपेयर के लिए मदद चाहिए।" },
     group: "contact",
     input: "localizedText",
   },
   // How long the partner status screen says an application review usually takes (P3-T04).
   partner_review_days: { schema: z.number().int().min(1).max(14), default: 2, group: "partners", input: "int" },
-  // Field agents may approve an application on the spot, in their cities (AC-T01, 09 §2).
-  field_can_approve: { schema: z.boolean(), default: false, group: "partners", input: "boolean" },
   // GharCare's UPI ID for "UPI to GharCare" on the complete sheet (P3-T10); empty = not offered.
   company_upi_id: { schema: z.union([z.literal(""), z.string().regex(UPI_ID)]), default: "", group: "partners", input: "text" },
   slots_enabled: {
@@ -61,11 +85,17 @@ export const SETTINGS = {
   sms_status_updates_enabled: { schema: z.boolean(), default: true, group: "sms", input: "boolean" },
   // What one SMS costs (MSG91 quote), for the dashboard's monthly estimate. 25 paise = ₹0.25.
   sms_price_paise: { schema: z.number().int().min(0).max(1000), default: 25, group: "sms", input: "money" },
-} as const satisfies Record<string, { schema: z.ZodType; default: unknown; group: SettingGroup; input: SettingInput }>;
+} as const satisfies Record<string, { schema: z.ZodType; default: unknown; group: SettingGroup; input: SettingInput; permission?: Permission }>;
 
 export type SettingKey = keyof typeof SETTINGS;
 export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTINGS)[K]["schema"]>;
 export type Settings = { [K in SettingKey]: SettingValue<K> };
+
+/** Who may change a key (09 §7.7 v2): its own permission, else `settings.edit`. */
+export function settingPermission(key: SettingKey): Permission {
+  const entry = SETTINGS[key] as { permission?: Permission };
+  return entry.permission ?? "settings.edit";
+}
 
 export function isSettingKey(key: string): key is SettingKey {
   return Object.hasOwn(SETTINGS, key);

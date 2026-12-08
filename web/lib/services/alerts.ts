@@ -24,7 +24,7 @@ const alertedAlready = () =>
 
 export async function alertUnassignedBookings({ now = new Date() }: { now?: Date } = {}): Promise<{ alerted: number }> {
   const db = requireDb();
-  const maxAttempts = await getSetting("max_dispatch_attempts");
+  const [maxAttempts, autoDispatch] = await Promise.all([getSetting("max_dispatch_attempts"), getSetting("auto_dispatch_enabled")]);
   const rows = await db
     .select({ id: bookings.id, lat: bookings.lat, dispatchAttempts: bookings.dispatchAttempts, createdAt: bookings.createdAt, hasOpenOffer: hasOpenOffer() })
     .from(bookings)
@@ -44,7 +44,7 @@ export async function alertUnassignedBookings({ now = new Date() }: { now?: Date
           .where(and(eq(bookingEvents.bookingId, row.id), eq(bookingEvents.event, "unassigned_alert")))
           .limit(1);
         if (already) return false;
-        const payload = { reason: attentionReason(row, maxAttempts), minutesWaiting: Math.floor((now.getTime() - row.createdAt.getTime()) / 60_000) };
+        const payload = { reason: attentionReason(row, maxAttempts, autoDispatch), minutesWaiting: Math.floor((now.getTime() - row.createdAt.getTime()) / 60_000) };
         await tx.insert(bookingEvents).values({ bookingId: row.id, actorType: "system", event: "unassigned_alert", payload, createdAt: now });
         await notifyBookingEvent(tx, { bookingId: row.id, event: "unassigned_alert", actor: "system", payload, now });
         return true;

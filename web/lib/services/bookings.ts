@@ -20,7 +20,7 @@ import type { ActorType, BookingSource, BookingStatus, TimeSlot } from "@/lib/db
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission, isStaff } from "@/lib/auth/permissions";
-import { getSetting } from "@/lib/data/settings";
+import { getAllSettings, getSetting } from "@/lib/data/settings";
 import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
@@ -86,7 +86,11 @@ async function lockBooking(tx: Tx, id: string) {
 export async function createBooking(actor: Actor, input: CreateBookingInput, { now = new Date() }: Clock = {}): Promise<CreatedBooking> {
   if (actor.role !== "customer") throw new AppError("FORBIDDEN");
   const data = parse(createBookingInput, input);
-  const enabled = await getSetting("slots_enabled");
+  const settings = await getAllSettings();
+  // Maintenance (AC-T07, 09 §6.8): customers can't book; staff phone bookings still work.
+  if (settings.maintenance_mode) throw new AppError("BOOKINGS_PAUSED");
+  const enabled = settings.slots_enabled;
+  const pausedCities = settings.customer_signups_paused_cities.map((c) => c.toLowerCase());
 
   const created = await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
@@ -132,6 +136,11 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
               ),
             );
           if ((today?.n ?? 0) >= MAX_BOOKINGS_PER_DAY) throw new AppError("DAILY_LIMIT_REACHED");
+          // A city paused for new customers (AC-T07): only people who have booked before.
+          if (address && pausedCities.includes(address.city.toLowerCase())) {
+            const [before] = await tx.select({ id: bookings.id }).from(bookings).where(eq(bookings.customerId, actor.userId)).limit(1);
+            if (!before) throw new AppError("NEW_CUSTOMERS_PAUSED");
+          }
         },
       });
     }),
