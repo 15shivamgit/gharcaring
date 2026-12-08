@@ -1,11 +1,12 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookings, profiles } from "@/lib/db/schema";
+import { bookings, leads, profiles } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireCustomerInScope } from "@/lib/data/admin-customers";
+import { requireLeadInScope } from "@/lib/data/admin-leads";
 import { writeAudit } from "./audit";
 
 /*
@@ -33,5 +34,14 @@ export async function revealCustomerPhone(actor: Actor, customerId: string): Pro
   const db = requireDb();
   const [row] = await db.select({ phone: profiles.phone }).from(profiles).where(eq(profiles.id, customerId)).limit(1);
   await writeAudit(db, actor, { action: "pii.reveal", targetTable: "profiles", targetId: customerId, payload: { field: "phone", via: "customer" } });
+  return row!.phone;
+}
+
+/** "Show" on a lead's masked number (AC-T23): `lead.view` in the lead's city. */
+export async function revealLeadPhone(actor: Actor, leadId: string): Promise<string> {
+  await requireLeadInScope(actor, leadId);
+  const db = requireDb();
+  const [row] = await db.select({ phone: leads.phone }).from(leads).where(eq(leads.id, leadId)).limit(1);
+  await writeAudit(db, actor, { action: "pii.reveal", targetTable: "leads", targetId: leadId, payload: { field: "phone", via: "lead" } });
   return row!.phone;
 }

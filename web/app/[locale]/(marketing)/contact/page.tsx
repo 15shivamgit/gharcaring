@@ -4,6 +4,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getPublicStores } from "@/lib/stores/cached";
 import { directionsHref, hoursLines } from "@/lib/stores/hours";
 import { formatPhoneDisplay, telHref } from "@/lib/support/links";
+import { LeadForm } from "@/components/leads/lead-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -11,8 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Contact. The contact form, call/WhatsApp buttons and grievance officer arrive with the website
- * pages (08-screens §1); "Our stores" lists the active stores (P3-T15, cached under `stores`).
+ * Contact. The contact form (AC-T23 → leads, 09 §6.7b); "Our stores" lists the active stores
+ * (P3-T15, cached under `stores`). Call/WhatsApp buttons and the grievance officer arrive with the
+ * website pages (08-screens §1).
  */
 export default async function ContactPage() {
   const [t, locale, stores] = await Promise.all([getDictionary(), getLocale(), getPublicStores()]);
@@ -24,6 +26,14 @@ export default async function ContactPage() {
         <p className="text-lg text-ink">{c.body}</p>
         <p className="text-ink-muted">{c.placeholder}</p>
       </div>
+
+      <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-6">
+        <h2 id="contact-form-title" className="text-2xl font-bold text-ink">
+          {t.leads.contactTitle}
+        </h2>
+        <p className="text-ink-muted">{t.leads.contactBody}</p>
+        <LeadForm form="contact" source="contact_page" locale={locale} t={t.leads} />
+      </section>
 
       {stores.length ? (
         <section aria-labelledby="stores-title" className="space-y-3">

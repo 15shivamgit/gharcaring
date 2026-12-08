@@ -16,10 +16,10 @@ export type StartOnboardingResult = { ok: true; href: string } | { ok: false; co
 
 export const startAssistedOnboardingAction = adminAction(
   "partner.onboard_assisted",
-  async (actor, input: { locale: string; phone: string; fullName: string; verbalConsent: boolean }): Promise<StartOnboardingResult> => {
+  async (actor, input: { locale: string; phone: string; fullName: string; verbalConsent: boolean; leadId?: string }): Promise<StartOnboardingResult> => {
     const base = `/${isLocale(input.locale) ? input.locale : "en"}/admin/partners`;
     try {
-      const started = await startAssistedOnboarding(actor, { phone: input.phone, fullName: input.fullName, verbalConsent: input.verbalConsent });
+      const started = await startAssistedOnboarding(actor, { phone: input.phone, fullName: input.fullName, verbalConsent: input.verbalConsent, leadId: input.leadId || null });
       return { ok: true, href: started.editable ? `${base}/new/${started.mechanicId}` : `${base}/${started.mechanicId}?existing=1` };
     } catch (error) {
       if (isAppError(error)) return { ok: false, code: error.code };

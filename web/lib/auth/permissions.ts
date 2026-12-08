@@ -39,6 +39,10 @@ export const PERMISSIONS = [
   "staff.manage",
   "audit.view",
   "privacy.requests",
+  "lead.view",
+  "lead.manage",
+  "subscriber.manage",
+  "subscriber.export",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -68,8 +72,12 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "comms.broadcast",
     "reports.view",
     "audit.view",
+    "lead.view",
+    "lead.manage",
+    "subscriber.manage",
+    "subscriber.export",
   ],
-  ops_agent: ["dashboard.view", ...BOOKING_DESK, "customer.view", "customer.note", "partner.view", "quality.reviews_moderate", "complaint.manage", "reports.view"],
+  ops_agent: ["dashboard.view", ...BOOKING_DESK, "customer.view", "customer.note", "partner.view", "quality.reviews_moderate", "complaint.manage", "reports.view", "lead.view", "lead.manage"],
   field_agent: ["dashboard.view", "partner.view", "partner.onboard_assisted"],
   finance: ["dashboard.view", "booking.view", "booking.export", "customer.view", "partner.view", "payment.view", "payment.refund", "payout.manage", "reports.view"],
   content_editor: ["dashboard.view", "cms.edit", "cms.publish", "comms.templates", "reports.view"],

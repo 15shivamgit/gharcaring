@@ -16,6 +16,7 @@ import { adminCreateBookingInput, type AdminCreateBookingInput } from "@/lib/val
 import { IDEMPOTENCY_WINDOW_MS, insertBookingTx, lockBookingCustomer, lockCustomer, type CreatedBooking } from "./bookings";
 import { writeAudit } from "./audit";
 import { dispatchAfterCommit } from "./dispatch";
+import { convertLeadTx } from "./leads";
 
 /*
  * Assisted booking (P2-T14; 06-module-booking §11, ADR-019, FR-D-13). A customer calls or
@@ -108,6 +109,7 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
         targetId: booking.id,
         payload: { source: data.source, customerId, newCustomer, newAddress: Boolean(newAddress) },
       });
+      await convertLeadTx(tx, actor, data.leadId, { bookingId: booking.id });
       return { ...booking, customerId, newCustomer };
     }),
   );

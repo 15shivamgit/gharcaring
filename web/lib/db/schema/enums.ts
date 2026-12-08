@@ -96,3 +96,20 @@ export type SmsStatus = (typeof smsStatuses)[number];
 /** `staff_members.staff_role` (AC-T01, ADR-021): what a staff member may do (09 §2 matrix). */
 export const staffRoles = ["super_admin", "ops_manager", "ops_agent", "field_agent", "finance", "content_editor"] as const;
 export type StaffRole = (typeof staffRoles)[number];
+
+// Leads & subscribers (AC-T23, 09 §6.7b)
+/** `leads.type`: which form (or flow) the enquiry came from. */
+export const leadTypes = ["contact", "callback", "partner_enquiry", "area_interest", "bulk_amc"] as const;
+export type LeadType = (typeof leadTypes)[number];
+
+/** `leads.status`: new → contacted → follow_up → converted (final) / closed (reopen → contacted). */
+export const leadStatuses = ["new", "contacted", "follow_up", "converted", "closed"] as const;
+export type LeadStatus = (typeof leadStatuses)[number];
+
+/** `leads.source`: the page the form was on. */
+export const leadSources = ["contact_page", "service_page", "booking_help", "partner_page", "area_check"] as const;
+export type LeadSource = (typeof leadSources)[number];
+
+/** `marketing_subscribers.channels` values. */
+export const subscriberChannels = ["whatsapp", "sms", "email"] as const;
+export type SubscriberChannel = (typeof subscriberChannels)[number];

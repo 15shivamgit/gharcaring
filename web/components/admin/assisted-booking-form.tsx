@@ -10,7 +10,7 @@ import type { LocalizedText } from "@/lib/db/schema";
 import { fmt } from "@/lib/i18n/format";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
-import { assistedSources } from "@/lib/validation/booking";
+import { assistedSources, ISSUE_NOTE_MAX } from "@/lib/validation/booking";
 import {
   createAssistedBookingAction,
   lookupCallerAction,
@@ -31,6 +31,9 @@ type Service = { id: string; name: LocalizedText; commonIssues: LocalizedText[];
 type Source = (typeof assistedSources)[number];
 type Problem = keyof Messages["errors"] | "invalidPhone" | "missing";
 
+/** What the page fills in: `phone` is 10 digits. */
+export type AssistedPrefill = { phone?: string; fullName?: string; serviceId?: string | null; note?: string | null; city?: string | null; leadId?: string };
+
 const input =
   "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 const card = "space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4";
@@ -46,7 +49,7 @@ export function AssistedBookingForm({
   slotLabels,
   statusLabels,
   te,
-  initialPhone,
+  initial,
 }: {
   locale: Locale;
   services: Service[];
@@ -57,18 +60,23 @@ export function AssistedBookingForm({
   slotLabels: Record<TimeSlot, string>;
   statusLabels: Record<BookingStatus, string>;
   te: Messages["errors"];
-  /** 10 digits, from a customer's profile ("New phone booking", AC-T05). */
-  initialPhone?: string;
+  /**
+   * Filled in beforehand: the number from a customer's profile ("New phone booking", AC-T05), or a
+   * lead's number, name, service and message ("Create phone booking", AC-T23 — the booking then
+   * marks the lead converted).
+   */
+  initial?: AssistedPrefill;
 }) {
-  const [phone, setPhone] = useState(initialPhone ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [leadId, setLeadId] = useState(initial?.leadId ?? null);
   const [caller, setCaller] = useState<CallerLookup | null>(null);
   const [fullName, setFullName] = useState("");
   const [consent, setConsent] = useState(false);
   const [addressId, setAddressId] = useState<string>("new");
-  const [address, setAddress] = useState({ ...emptyAddress, city: cities[0] ?? "" });
-  const [serviceId, setServiceId] = useState("");
+  const [address, setAddress] = useState({ ...emptyAddress, city: initial?.city && cities.includes(initial.city) ? initial.city : (cities[0] ?? "") });
+  const [serviceId, setServiceId] = useState(initial?.serviceId && services.some((s) => s.id === initial.serviceId) ? initial.serviceId : "");
   const [issues, setIssues] = useState<string[]>([]);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState((initial?.note ?? "").slice(0, ISSUE_NOTE_MAX));
   const [date, setDate] = useState(() => firstOpenDate(days) ?? days[0]?.date ?? "");
   const [slot, setSlot] = useState<TimeSlot | undefined>(undefined);
   const [source, setSource] = useState<Source>("phone");
@@ -117,7 +125,7 @@ export function AssistedBookingForm({
         const c = result.caller;
         setCaller(c);
         setTried(false);
-        setFullName(c.found ? (c.fullName ?? "") : "");
+        setFullName(c.found ? (c.fullName ?? "") : leadId ? (initial?.fullName ?? "") : "");
         setConsent(false);
         setAddressId(c.found && c.addresses[0] ? c.addresses[0].id : "new");
         requestId.current = crypto.randomUUID();
@@ -158,12 +166,14 @@ export function AssistedBookingForm({
           issueNote: note,
           source,
           clientRequestId: requestId.current,
+          leadId,
         });
         if (!result.ok) {
           setProblem(result.code in te ? (result.code as keyof Messages["errors"]) : "generic");
           return;
         }
         setDone({ ...result, phone: caller.phone });
+        setLeadId(null);
         reset();
         setPhone("");
       } catch {
@@ -204,6 +214,11 @@ export function AssistedBookingForm({
         <h2 id="nb-caller" className="font-semibold">
           {t.stepCaller}
         </h2>
+        {leadId ? (
+          <p className="rounded-md bg-blue-50 p-3 text-sm text-ink" data-testid="from-lead">
+            {t.fromLead}
+          </p>
+        ) : null}
         <form onSubmit={lookup} className="flex flex-wrap items-end gap-2">
           <label className="min-w-56 flex-1 space-y-1 text-sm font-medium">
             <span>{t.phone}</span>

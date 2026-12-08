@@ -35,7 +35,7 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
 
   await loginWithTestOtp(page, await staffMember("ops_agent", ["Begusarai"], "Desk Agent"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", "Partners", /^Customers/]);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", "Partners", /^Customers/, /^Leads/]);
 
   // The bookings list: the Begusarai booking is there, the Patna one is not, even by its code.
   await page.goto(`/en/admin/bookings?q=${begusaraiCode}`);

@@ -11,6 +11,7 @@ import { RateCard } from "@/components/shared/rate-card";
 import { WizardHeader } from "@/components/booking/wizard-header";
 import { ProblemStep } from "@/components/booking/problem-step";
 import { StepViewed } from "@/components/booking/step-viewed";
+import { LeadForm } from "@/components/leads/lead-form";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/app/book/[service]">): Promise<Metadata> {
   const { service: slug } = await params;
@@ -59,6 +60,18 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
           ) : null
         }
       />
+
+      {/* AC-T23: stuck? Ask for a call back (→ Leads, with this service). */}
+      <details className="group rounded-(--radius-lg) border border-border bg-surface" data-testid="booking-help">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          {t.leads.helpTitle}
+          <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-3 border-t border-border p-4">
+          <p className="text-sm text-ink-muted">{t.leads.callbackBody}</p>
+          <LeadForm form="callback" source="booking_help" service={service.slug} locale={locale} t={t.leads} />
+        </div>
+      </details>
     </div>
   );
 }

@@ -93,7 +93,8 @@ test("an ops agent: masked number until Show; can note but not block", async ({ 
 
   await loginWithTestOtp(page, staffPhone);
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await page.goto(`/en/admin/customers?q=${phone.slice(-4)}`);
+  // By the full number: another test customer may share the last 4 digits.
+  await page.goto(`/en/admin/customers?q=${phone}`);
   const row = page.getByTestId("admin-customers").locator("tbody tr").filter({ hasText: phone.slice(-3) });
   await expect(row).toHaveCount(1);
   await expect(row).not.toContainText(`+91${phone}`);

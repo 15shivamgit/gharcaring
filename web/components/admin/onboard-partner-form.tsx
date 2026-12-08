@@ -19,13 +19,24 @@ const tenDigits = (s: string) => s.replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?
 /**
  * Assisted onboarding, first screen (P3-T14, FR-D-14): the technician's number and name, and the
  * privacy notice read out to them. Starting opens the registration steps for them (or their
- * partner page when the number already has a submitted application).
+ * partner page when the number already has a submitted application). From a lead's "Start partner
+ * onboarding" (AC-T23) the number and name are filled in and starting marks the lead converted.
  */
-export function OnboardPartnerForm({ locale, t, te }: { locale: string; t: Messages["admin"]["ob"]; te: Messages["errors"] }) {
+export function OnboardPartnerForm({
+  locale,
+  t,
+  te,
+  initial,
+}: {
+  locale: string;
+  t: Messages["admin"]["ob"];
+  te: Messages["errors"];
+  initial?: { phone: string; fullName: string; leadId: string };
+}) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const [phone, setPhone] = useState("");
-  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [fullName, setFullName] = useState(initial?.fullName ?? "");
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -42,7 +53,7 @@ export function OnboardPartnerForm({ locale, t, te }: { locale: string; t: Messa
     if (missing) return;
     start(async () => {
       try {
-        const result = await startAssistedOnboardingAction({ locale, phone, fullName, verbalConsent: consent });
+        const result = await startAssistedOnboardingAction({ locale, phone, fullName, verbalConsent: consent, leadId: initial?.leadId });
         if (result.ok) return router.push(result.href);
         if (result.code === "VALIDATION") return setProblem(t.invalidPhone);
         setProblem(result.code in te ? te[result.code as keyof typeof te] : te.generic);
@@ -55,6 +66,11 @@ export function OnboardPartnerForm({ locale, t, te }: { locale: string; t: Messa
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
       <fieldset disabled={!hydrated || pending} className="space-y-5">
+        {initial ? (
+          <p className="rounded-md bg-blue-50 p-3 text-sm text-ink" data-testid="from-lead">
+            {t.fromLead}
+          </p>
+        ) : null}
         <label className="block space-y-1 text-sm font-medium">
           <span>{t.phone}</span>
           <input

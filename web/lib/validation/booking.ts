@@ -95,6 +95,8 @@ export const adminCreateBookingInput = createBookingInput
     /** …or a new one (shape checked with addressInput in the service). */
     newAddress: z.unknown().optional(),
     source: z.enum(assistedSources),
+    /** Opened from a lead's "Create phone booking" (AC-T23): the lead is marked converted. */
+    leadId: uuid.nullish(),
   })
   .refine((v) => Boolean(v.addressId) !== (v.newAddress !== undefined && v.newAddress !== null), {
     message: "addressRequired",

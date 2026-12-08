@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Info } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Info } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
@@ -11,6 +11,7 @@ import { PriceRow } from "@/components/shared/price-row";
 import { RateCard } from "@/components/shared/rate-card";
 import { Card } from "@/components/ui/card";
 import { ServiceViewed } from "@/components/booking/step-viewed";
+import { LeadForm } from "@/components/leads/lead-form";
 
 export async function generateStaticParams() {
   return (await getCatalog()).map((s) => ({ slug: s.slug }));
@@ -92,6 +93,17 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
             <p className="font-semibold">{t.services.bookingSoonTitle}</p>
             <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>
           </div>
+          {/* AC-T23: a call-back request → Leads, with this service. */}
+          <details className="group rounded-md border border-border" data-testid="callback">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+              {t.leads.callbackTitle}
+              <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t border-border p-4">
+              <p className="text-sm text-ink-muted">{t.leads.callbackBody}</p>
+              <LeadForm form="callback" source="service_page" service={service.slug} locale={locale} t={t.leads} />
+            </div>
+          </details>
         </Card>
       </div>
 

@@ -11,6 +11,7 @@ import { placeholderEmail } from "@/lib/auth/phone";
 import { isEditable } from "@/lib/mechanics/application";
 import { startAssistedOnboardingInput, type StartAssistedOnboardingInput } from "@/lib/validation/mechanic";
 import { writeAudit } from "./audit";
+import { convertLeadTx } from "./leads";
 
 /*
  * Assisted partner onboarding (P3-T14, FR-D-14, ADR-019): field staff register a mechanic on
@@ -97,6 +98,7 @@ export async function startAssistedOnboarding(actor: Actor, input: StartAssisted
       else if (!application.onboardedBy) await tx.update(mechanics).set({ onboardedBy: actor.userId }).where(eq(mechanics.id, id));
 
       await writeAudit(tx, actor, { action: "mechanic.onboard", targetTable: "mechanics", targetId: id, payload: { newAccount } });
+      await convertLeadTx(tx, actor, data.leadId, { mechanicId: id });
       return { mechanicId: id, editable: true, newAccount };
     }),
   );

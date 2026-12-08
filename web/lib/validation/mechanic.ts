@@ -123,6 +123,8 @@ export const startAssistedOnboardingInput = z
       .pipe(z.string().min(2, "tooShort").max(120, "tooLong").nullable()),
     /** Staff explained the privacy notice and the mechanic agreed (needed for a new account). */
     verbalConsent: z.boolean().default(false),
+    /** Opened from a lead's "Start partner onboarding" (AC-T23): the lead is marked converted. */
+    leadId: z.uuid().nullish(),
   })
   .strict();
 export type StartAssistedOnboardingInput = z.input<typeof startAssistedOnboardingInput>;

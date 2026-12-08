@@ -48,6 +48,7 @@ export async function SiteFooter() {
               { href: `/${locale}/track`, label: t.footer.track },
               { href: `/${locale}/faq`, label: t.footer.faq },
               { href: `/${locale}/contact`, label: t.footer.contact },
+              { href: `/${locale}/become-a-partner`, label: t.footer.partner },
             ].map((l) => (
               <li key={l.href}>
                 <Link href={l.href} prefetch={false} className="text-[#dbe6f2] hover:text-white hover:underline">

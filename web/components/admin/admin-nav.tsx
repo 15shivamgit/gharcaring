@@ -2,7 +2,9 @@ import Link from "next/link";
 import {
   ClipboardList,
   Globe,
+  Inbox,
   LayoutDashboard,
+  MailCheck,
   Megaphone,
   Package,
   Settings,
@@ -14,6 +16,8 @@ import {
 } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission, type Permission } from "@/lib/auth/permissions";
+import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
+import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
 type Item = { href: string; label: string; Icon: LucideIcon; permission: Permission; ready: boolean };
@@ -26,6 +30,8 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view", ready: true },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view", ready: true },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },
+    { href: `${base}/leads`, label: t.admin.leads, Icon: Inbox, permission: "lead.view", ready: true },
+    { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage", ready: true },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit", ready: true },
     { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit", ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: false },
@@ -37,11 +43,13 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
 
 /**
  * Only the menus this staff member's role can open (AC-T01, 09 §3). Reads the session, so it goes
- * inside <Suspense>; the pages check the permission again (requirePermission).
+ * inside <Suspense>; the pages check the permission again (requirePermission). Leads shows how many
+ * need attention (AC-T23).
  */
 export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
   const session = await getSession();
   const items = adminNavItems(t, locale).filter((item) => hasPermission(session?.actor, item.permission));
+  const leadsDue = session ? await countLeadsNeedingAttention(session.actor) : 0;
   return (
     <ul className="space-y-1" data-testid="admin-nav">
       {items.map(({ href, label, Icon, ready }) => (
@@ -50,6 +58,12 @@ export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
             <Link href={href} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10">
               <Icon aria-hidden="true" className="size-5" />
               {label}
+              {href.endsWith("/leads") && leadsDue > 0 ? (
+                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink" data-testid="leads-badge">
+                  <span aria-hidden="true">{leadsDue}</span>
+                  <span className="sr-only">{fmt(t.admin.leadsDue, { count: leadsDue })}</span>
+                </span>
+              ) : null}
             </Link>
           ) : (
             <span className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-[#9fb3c8]">

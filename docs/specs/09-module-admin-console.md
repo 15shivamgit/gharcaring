@@ -42,6 +42,8 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `booking.export` (bookings CSV, AC-T02) | ✅ | ✅ | — | — | ✅ | — |
 | `customer.view` / `customer.note` | ✅ | ✅ | ✅ | — | view | — |
 | `customer.block` | ✅ | ✅ | — | — | — | — |
+| `lead.view` / `lead.manage` (leads & enquiries, AC-T23) | ✅ | ✅ | ✅ | — | — | — |
+| `subscriber.manage` / `subscriber.export` (marketing opt-ins, AC-T23) | ✅ | ✅ | — | — | — | — |
 | `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
 | `partner.approve` / `partner.suspend` | ✅ | ✅ | — | approve only if `field_can_approve` setting is on | — | — |
 | `quality.reviews_moderate` / `complaint.manage` | ✅ | ✅ | ✅ | — | — | — |
@@ -365,6 +367,28 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
 - **Pipeline:** `new → contacted → follow_up (date) → converted (linked booking / partner) → closed (reason)`. Each lead has an assignee, notes, a follow-up reminder ("Needs attention" when due), and a source/UTM.
 - **Convert actions:** "Create phone booking" (prefills §6.1), "Start partner onboarding" (prefills P3-T14).
 - **Subscribers:** marketing opt-ins (WhatsApp / SMS / email) with consent timestamp and source; unsubscribe; export (permission + audit). Used later by broadcasts and campaigns.
+- **How it is built (AC-T23):**
+  - **Public forms** (one form component, fields fixed in code; all send a Server Action, so the phone number never goes in a URL):
+
+    | Where | Type | Fields |
+    |---|---|---|
+    | `/contact` | `contact`, or `bulk_amc` when "What is this about?" = "Bulk / annual maintenance (office, PG, shop)" | name, mobile, email (optional), city, message (10–1000) |
+    | `/services/[slug]` "Prefer to talk? Request a call back" | `callback` (with the service) | name, mobile, city, message (optional, ≤ 500) |
+    | Booking step 1, "Need help? Request a call back" | `callback` (with the service), source `booking_help` | same |
+    | `/become-a-partner` "Not ready to register? Leave your number" | `partner_enquiry` | name, mobile, city, "Which appliances do you repair?" (optional) |
+
+    - Name 2–80 characters; an Indian mobile; city = one of our cities or "Other" (stored as no city).
+    - The page's `utm_source` / `utm_medium` / `utm_campaign` go in `utm`.
+    - **Marketing opt-in:** an unticked checkbox "Send me offers and tips on WhatsApp and SMS". Ticked → a `marketing_subscribers` row for that phone (`whatsapp`, `sms`; `consent_at` now; the form as source), re-subscribing if they had left. Unticked → nothing.
+    - **Spam:** a hidden `website` field (a bot that fills it gets the normal "Thank you" and nothing is stored); at most 5 forms per hour per IP and 3 per day per phone (`rate_limit` keys `lead:ip:…` / `lead:phone:…`) → "Too many requests — please call us instead".
+    - The visitor sees "Thank you — we'll call you within working hours". No auto-reply SMS in v1: it needs its own DLT template (later, with message templates).
+  - **Pipeline:** `new` → `contacted` → `follow_up` (needs a follow-up time) → `converted` (final) / `closed` (reason 5–200 characters; **Reopen** → `contacted`). Setting a follow-up time moves the lead to `follow_up`; "Mark contacted" clears nothing.
+    - **Needs attention** = open leads that are `new`, or whose follow-up time has passed. The sidebar's Leads item shows that count, and the dashboard shows it (with a link to the filtered list).
+  - **Who:** `lead.view` reads leads, `lead.manage` assigns, changes status, sets follow-ups and writes notes. A lead's city scopes it like a booking (no city → every scope). Ops agents see the phone masked with a logged **Show** (`pii.reveal`, `via: lead`).
+    - **Assign:** "Assign to me", or any active staff member whose role has `lead.view` and whose cities include the lead's.
+  - **Convert:** "Create phone booking" opens `/admin/bookings/new?lead=<id>` with the phone, name, service and message (as the booking note) filled in; also needs `booking.create_assisted`. "Start partner onboarding" opens `/admin/partners/new?lead=<id>` with the phone and name; also needs `partner.onboard_assisted`. Creating the booking / starting the onboarding marks the lead `converted` with `converted_booking_id` / `converted_mechanic_id` in the same transaction (a lead that is already converted or closed is left as it is).
+  - **Audit:** `lead.assign`, `lead.status`, `lead.follow_up`, `lead.note`, `lead.convert`, `subscriber.unsubscribe`, `subscriber.export`.
+  - **Subscribers screen** (`/admin/subscribers`, `subscriber.manage`): phone / email, channels, source, opted in, status (subscribed / unsubscribed); search, channel and status filters; **Unsubscribe** (the person asked us); **Export CSV** of the filtered rows (`subscriber.export`).
 
 ### 6.7c Exports framework — *AC-T02*
 - Every list screen has an **Export** menu that **reuses the on-screen filters**. CSV now; XLSX and PDF come with the finance views (AC-T15, ADR-033).
@@ -599,9 +623,9 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `cms_menus` / `cms_menu_items` | menus: `key PK` (`header`, `footer_col_1`…); items: `id`, `menu_key`, `parent_id null`, `type` (`page` / `service` / `city_page` / `url` / `auto_services` / `auto_cities`), `target`, `label_en/hi`, `sort`, `is_visible`, `new_tab`, `badge`, `status` (draft/published) |
 | `cms_popups` | `id`, `title_en/hi`, `body_en/hi`, `asset_id`, `cta_label_en/hi`, `link`, `audience`, `cities json array`, `trigger` (`delay` / `scroll`), `trigger_value`, `starts_at`, `ends_at`, `is_published` |
 | `redirects` | `id`, `from_path unique`, `to_path`, `status_code` (301/302), `hits`, `last_hit_at`, `auto bool`, `created_by` |
-| `leads` | `id`, `type` (`contact` / `callback` / `partner_enquiry` / `area_interest` / `bulk_amc`), `name`, `phone`, `email null`, `city`, `message`, `source`, `utm json`, `status`, `assignee_id`, `follow_up_at`, `converted_booking_id null`, `converted_mechanic_id null`, `closed_reason`, timestamps (replaces the separate `area_interest` table from P4-T05 — use `type = 'area_interest'`) |
+| `leads` | `id`, `type` (`contact` / `callback` / `partner_enquiry` / `area_interest` / `bulk_amc`), `name`, `phone`, `email null`, `city null`, `message null`, `service_id null` (callback from a service page), `source` (`contact_page` / `service_page` / `booking_help` / `partner_page` / `area_check` for P4-T05), `utm json`, `status`, `assignee_id`, `follow_up_at`, `converted_booking_id null`, `converted_mechanic_id null`, `closed_reason`, timestamps (replaces the separate `area_interest` table from P4-T05 — use `type = 'area_interest'`) |
 | `lead_notes` | `id`, `lead_id`, `author_id`, `body`, `created_at` |
-| `marketing_subscribers` | `id`, `user_id null`, `phone null`, `email null`, `channels json array` (`whatsapp` / `sms` / `email`), `consent_at`, `source`, `unsubscribed_at` |
+| `marketing_subscribers` | `id`, `user_id null`, `phone null unique`, `email null`, `channels json array` (`whatsapp` / `sms` / `email`), `consent_at`, `source`, `unsubscribed_at`, `unsubscribed_by null` |
 | `service_pincodes` | `pincode PK`, `city`, `is_active` — fast "Do we serve my area?" check on the marketing site before the map pin |
 | Settings | Stored in the existing `app_settings (key, value json)`; the **registry in code** defines the schema, defaults and UI (§7.7). Theme preset = `theme.preset`; logo etc. = `theme.*` asset ids |
 

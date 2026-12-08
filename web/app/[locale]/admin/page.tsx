@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, ListChecks, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, ListChecks, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -8,6 +8,7 @@ import { fmt } from "@/lib/i18n/format";
 import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
+import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
@@ -52,9 +53,10 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const session = await requirePermission("dashboard.view", locale);
   const denied = (await searchParams).denied === "1";
   const now = new Date();
-  const [board, sms] = await Promise.all([
+  const [board, sms, leadsDue] = await Promise.all([
     hasPermission(session.actor, "booking.view") ? getAdminDashboard(session.actor, { now }) : null,
     hasPermission(session.actor, "payment.view") ? getSmsUsage(session.actor, { now }) : null,
+    countLeadsNeedingAttention(session.actor, now),
   ]);
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
@@ -74,7 +76,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
           {t.admin.access.denied}
         </p>
       ) : null}
-      {board ? <BookingBoard {...{ t, locale, now, board, eventLabel }} /> : <LimitedBoard t={t} />}
+      {board ? <BookingBoard {...{ t, locale, now, board, eventLabel, leadsDue }} /> : <LimitedBoard t={t} />}
 
       {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
       {sms ? (
@@ -129,12 +131,15 @@ function BookingBoard({
   now,
   board,
   eventLabel,
+  leadsDue,
 }: {
   t: Messages;
   locale: Locale;
   now: Date;
   board: Board;
   eventLabel: (e: Board["recentEvents"][number]) => string;
+  /** Leads that are new or past their follow-up time (AC-T23); 0 without `lead.view`. */
+  leadsDue: number;
 }) {
   const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = board;
   const d = t.admin.dash;
@@ -187,9 +192,23 @@ function BookingBoard({
                 </span>
               </Link>
             ) : null}
+            {leadsDue > 0 ? (
+              <Link
+                href={`/${locale}/admin/leads?due=1`}
+                className="flex items-center gap-3 rounded-md bg-blue-50 p-3 text-sm font-semibold text-blue-600 hover:brightness-95"
+                data-testid="attention-leads"
+              >
+                <Inbox aria-hidden="true" className="size-5 shrink-0" />
+                <span className="flex-1">{leadsDue === 1 ? d.leadsOne : fmt(d.leadsMany, { n: leadsDue })}</span>
+                <span className="inline-flex items-center gap-0.5">
+                  {d.leadsOpen}
+                  <ChevronRight aria-hidden="true" className="size-4" />
+                </span>
+              </Link>
+            ) : null}
             {stalePending.length === 0 ? (
               <p className="text-sm text-ink-muted">
-                {fmt(partnerApplications > 0 ? d.attentionNoStale : d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}
+                {fmt(partnerApplications > 0 || leadsDue > 0 ? d.attentionNoStale : d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}
               </p>
             ) : (
               <ul className="divide-y divide-border" data-testid="stale-pending">

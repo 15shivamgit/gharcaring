@@ -8,6 +8,8 @@ import type { StaffRole } from "@/lib/db/schema/enums";
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/session", () => auth);
+const leads = vi.hoisted(() => ({ countLeadsNeedingAttention: vi.fn() }));
+vi.mock("@/lib/data/admin-leads", () => leads);
 const { AdminNav } = await import("./admin-nav");
 const { Can } = await import("./can");
 
@@ -16,7 +18,10 @@ const as = (role: StaffRole, cities: string[] = []) =>
 
 const labels = () => within(screen.getByTestId("admin-nav")).getAllByRole("listitem").map((li) => li.textContent?.replace(en.common.comingSoon, "").trim());
 
-beforeEach(() => auth.getSession.mockReset());
+beforeEach(() => {
+  auth.getSession.mockReset();
+  leads.countLeadsNeedingAttention.mockReset().mockResolvedValue(0);
+});
 
 describe("AdminNav", () => {
   it("the owner sees every menu; links for what is built, 'coming soon' for the rest", async () => {
@@ -27,6 +32,8 @@ describe("AdminNav", () => {
       en.admin.bookings,
       en.admin.partners,
       en.admin.customers,
+      en.admin.leads,
+      en.admin.subscribers,
       en.admin.services,
       en.admin.stores,
       en.admin.website,
@@ -41,8 +48,19 @@ describe("AdminNav", () => {
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {
     as("ops_agent", ["Begusarai"]);
     render(await AdminNav({ t: en, locale: "hi" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.customers]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.customers, en.admin.leads]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
+    expect(screen.queryByTestId("leads-badge")).toBeNull();
+  });
+
+  it("Leads shows how many need attention (AC-T23)", async () => {
+    as("ops_manager");
+    leads.countLeadsNeedingAttention.mockResolvedValue(3);
+    render(await AdminNav({ t: en, locale: "en" }));
+    const link = screen.getByRole("link", { name: /^Leads/ });
+    expect(link).toHaveAttribute("href", "/en/admin/leads");
+    expect(within(link).getByTestId("leads-badge")).toHaveTextContent("3");
+    expect(link).toHaveTextContent("3 need attention");
   });
 
   it("a content editor: only Dashboard, Website and Communication", async () => {
@@ -55,6 +73,7 @@ describe("AdminNav", () => {
     auth.getSession.mockResolvedValue(null);
     render(await AdminNav({ t: en, locale: "en" }));
     expect(within(screen.getByTestId("admin-nav")).queryAllByRole("listitem")).toHaveLength(0);
+    expect(leads.countLeadsNeedingAttention).not.toHaveBeenCalled();
   });
 });
 

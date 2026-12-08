@@ -403,16 +403,38 @@
 
 ---
 
-### [ ] AC-T23 · Leads, enquiries & subscribers · `M` · Schedule with: **Phase 3**
+### [x] AC-T23 · Leads, enquiries & subscribers · `M` · Schedule with: **Phase 3**
 **Steps:**
 - `leads`, `lead_notes`, `marketing_subscribers` (spec §8); migrate P4-T05's "notify me" to `leads.type = 'area_interest'`.
 - Public forms: Contact page, "Request a call back" (service pages + booking help), "Become a partner" enquiry — zod validation, honeypot + rate limit, consent checkbox for marketing opt-in.
 - Admin: Leads list with type/status/assignee filters, detail with notes, follow-up date (→ "Needs attention" when due), **convert** to a phone booking / partner onboarding; Subscribers list + export.
 
 **Done when:**
-- [ ] A callback request appears in Leads within seconds, can be assigned, followed up and converted to a booking with prefilled data
+- [x] A callback request appears in Leads within seconds, can be assigned, followed up and converted to a booking with prefilled data
 
 **Depends on:** AC-T02, P2-T14 · **Refs:** spec §6.7b, FR-A-11, FR-D-17
+
+> **Built (2026-12-08):**
+> - **Spec first:** 09 §2 gets `lead.view` / `lead.manage` (owner, ops manager, ops agent) and `subscriber.manage` / `subscriber.export` (owner, ops manager); 09 §6.7b "How it is built"; 09 §8 `leads.service_id`, the source values, `marketing_subscribers.phone unique` + `unsubscribed_by`; 08 §1.1 `/become-a-partner`, `/contact`, service page.
+> - **Data:** migration `0024_leads.sql`: `leads`, `lead_notes`, `marketing_subscribers`, and the new `role_permissions` rows. P4-T05 isn't built yet, so there was no `area_interest` table to move; it will write `type = 'area_interest'`, source `area_check`.
+> - **Public forms** (`components/leads/lead-form.tsx`, one component, a Server Action):
+>   - Contact page (general or bulk / AMC), "Prefer to talk? Request a call back" on service pages, "Need help? Request a call back" on booking step 1, and the new `/become-a-partner` page (benefits, Register → partner app, enquiry form; in the footer and sitemap).
+>   - Honeypot field; 5 per hour per IP and 3 per day per phone (`lib/services/rate-limit.ts`, now shared with Track booking); UTM saved; an unticked opt-in creates or re-subscribes the phone's subscriber row.
+>   - No auto-reply SMS yet: it needs its own DLT template.
+> - **Server:** `lib/data/admin-leads.ts` (list, detail, assignees, needs-attention count, prefill, subscribers); `lib/services/leads.ts` (submit, assign, status, follow-up, note, `convertLeadTx`, unsubscribe; all audited); `revealLeadPhone`; `lib/export/subscribers.ts`; `lib/actions/admin-leads.ts` (all `adminAction`) and `lib/actions/leads.ts`.
+> - **Convert:** `/admin/bookings/new?lead=` fills in the phone, name, service, city and message; `/admin/partners/new?lead=` the phone and name. `adminCreateBooking` / `startAssistedOnboarding` take `leadId` and mark the lead converted in their own transaction (left alone if out of scope, closed or already converted).
+> - **Screens:** `/admin/leads` (kit: search, type / status / assignee / needs-attention filters, chips, sorts, saved views, columns, masked phone with Show); `/admin/leads/[id]` (details, notes, assign / assign to me, mark contacted, close with reason, reopen, follow-up time in IST, convert buttons); `/admin/subscribers` (filters, Unsubscribe, Export CSV). Sidebar: Leads with a needs-attention badge, Subscribers; the dashboard's Needs attention links to due leads.
+> - **Tidy-up:** the customers actions now use a shared `useRunner` (`components/admin/kit/use-runner.ts`).
+> - **Tests:**
+>   - Unit: lead form, lead actions, URL filters, validation, subscribers export, menus with the badge. All in the 100% gate.
+>   - DB: `tests/db/390-leads.test.ts` (10 cases): intake, opt-in / re-subscribe, honeypot, both rate limits, list filters and city scope, assignees, status / follow-up / due, notes, reveal audit, convert to booking and to partner (and when not), subscribers, unsubscribe, export.
+>   - E2E: `admin-leads.spec.ts`: call back from the AC page → badge → assign, contacted, follow-up, note → "Create phone booking" prefilled → booking → lead converted with its code; contact bulk + opt-in → Subscribers → unsubscribe; partner enquiry on a phone. `admin-staff-roles` and `admin-command` now expect Leads for an ops agent; `admin-customers` searches the ops agent's customer by full number (two test customers could share the last 4 digits).
+> - **Results (2026-12-08):**
+>   - Unit: 104 files / 775 tests, coverage gate 100%. `test:db`: 40 files / 371 tests.
+>   - Lint, typecheck and `i18n:check` (1861 keys) are clean. Both builds pass.
+>   - E2E: leads, staff-roles, customers, onboarding and dashboard all pass without retries. Kit, phone booking, booking step 1, smoke and track passed in the first run. Mobile dashboard and onboarding failed once from slow loads; the dashboard spec then passed 18 of 18 without retries.
+> - **Known limit:** like Track booking, the IP limit trusts the first `X-Forwarded-For` value; check what Hostinger's proxy sends before relying on it (the per-phone limit holds either way).
+> - **Owner:** run `pnpm db:migrate` on the server (0024 adds the leads tables and permissions).
 
 ---
 

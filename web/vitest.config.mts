@@ -81,6 +81,12 @@ export default defineConfig({
         "lib/validation/customer.ts",
         "lib/admin/*.ts",
         "lib/export/*.ts",
+        // Leads & subscribers (AC-T23): the public form, the staff lead actions, the shared action
+        // runner and the input rules.
+        "components/leads/lead-form.tsx",
+        "components/admin/lead-actions.tsx",
+        "components/admin/kit/use-runner.ts",
+        "lib/validation/lead.ts",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

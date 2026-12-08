@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState } from "react";
 import { Ban, CheckCircle2, Plus, ShieldCheck, X } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { DeniedResult } from "@/lib/auth/admin-action";
@@ -11,6 +11,7 @@ import { tagLabel } from "@/lib/admin/customer-filters";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { ConfirmWithReason } from "@/components/admin/kit/confirm-with-reason";
+import { useRunner } from "@/components/admin/kit/use-runner";
 
 /*
  * Staff actions on a customer's profile (AC-T05, 09 §6.2): tags, internal notes, block / unblock.
@@ -21,35 +22,6 @@ import { ConfirmWithReason } from "@/components/admin/kit/confirm-with-reason";
 type Result = CustomerActionResult | DeniedResult;
 type Labels = Messages["admin"]["cu"];
 type Errors = Messages["errors"];
-
-/** The error text for a failed action (unknown codes → the generic one). */
-function errorText(result: Extract<Result, { ok: false }>, te: Errors): string {
-  return result.code in te ? te[result.code as keyof Errors] : te.generic;
-}
-
-/** Runs one action at a time; `onDone` gets the result, a thrown call becomes "network"/"generic". */
-function useRunner(te: Errors) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const busy = useRef(false);
-  function run(work: () => Promise<Result>, onOk: () => void) {
-    if (busy.current) return;
-    busy.current = true;
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await work();
-        if (result.ok) onOk();
-        else setError(errorText(result, te));
-      } catch {
-        setError(navigator.onLine ? te.generic : te.network);
-      } finally {
-        busy.current = false;
-      }
-    });
-  }
-  return { pending, error, setError, run };
-}
 
 export function CustomerTags({
   customerId,

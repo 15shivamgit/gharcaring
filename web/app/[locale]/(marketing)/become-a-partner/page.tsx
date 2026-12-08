@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BadgeCheck, ClipboardList, Languages, MapPin } from "lucide-react";
+import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { buttonVariants } from "@/components/ui/button";
+import { LeadForm } from "@/components/leads/lead-form";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getDictionary();
+  return { title: t.partnerLanding.title, description: t.partnerLanding.intro };
+}
+
+/**
+ * Partner landing (08-screens §1.1): why join, "Register as a partner" (→ the partner app's login),
+ * and for people not ready to register, a partner enquiry form (AC-T23 → Leads).
+ */
+export default async function BecomeAPartnerPage() {
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const p = t.partnerLanding;
+  const benefits = [
+    { Icon: MapPin, title: p.nearTitle, body: p.nearBody },
+    { Icon: ClipboardList, title: p.knowTitle, body: p.knowBody },
+    { Icon: BadgeCheck, title: p.signupTitle, body: p.signupBody },
+    { Icon: Languages, title: p.languageTitle, body: p.languageBody },
+  ];
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-10 px-4 py-10 md:px-6">
+      <section className="space-y-4">
+        <h1 className="text-3xl font-bold text-ink">{p.title}</h1>
+        <p className="text-lg text-ink">{p.intro}</p>
+        <Link href={`/${locale}/partner`} className={buttonVariants({ variant: "cta", size: "lg" })}>
+          {p.register}
+        </Link>
+      </section>
+
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {benefits.map(({ Icon, title, body }) => (
+          <li key={title} className="flex gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-navy-700" />
+            <div className="space-y-1">
+              <h2 className="font-semibold">{title}</h2>
+              <p className="text-sm text-ink-muted">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <section aria-labelledby="partner-enquiry-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-6">
+        <h2 id="partner-enquiry-title" className="text-2xl font-bold text-ink">
+          {p.enquiryTitle}
+        </h2>
+        <p className="text-ink-muted">{p.enquiryBody}</p>
+        <LeadForm form="partner" source="partner_page" locale={locale} t={t.leads} />
+      </section>
+    </div>
+  );
+}

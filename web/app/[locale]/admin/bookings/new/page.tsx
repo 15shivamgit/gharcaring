@@ -7,7 +7,8 @@ import { getCatalog } from "@/lib/catalog/cached";
 import { listActiveAreas } from "@/lib/data/areas";
 import { getSetting } from "@/lib/data/settings";
 import { labelledBookableDays } from "@/lib/booking/days";
-import { AssistedBookingForm } from "@/components/admin/assisted-booking-form";
+import { AssistedBookingForm, type AssistedPrefill } from "@/components/admin/assisted-booking-form";
+import { leadPrefill } from "@/lib/data/admin-leads";
 import { getCustomerForAdmin } from "@/lib/data/admin-customers";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isAppError } from "@/lib/errors";
@@ -19,13 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Assisted (phone / WhatsApp / walk-in) booking by staff (P2-T14, 06-module-booking §11).
- * `?customer=<id>` (a customer's profile, AC-T05) fills in their number; a customer this staff
- * member can't see is ignored.
+ * `?customer=<id>` (a customer's profile, AC-T05) fills in their number; `?lead=<id>` (a lead's
+ * "Create phone booking", AC-T23) its number, name, service, city and message, and the booking marks
+ * the lead converted. A customer or lead this staff member can't see (or a closed lead) is ignored.
  */
 export default async function AdminNewBookingPage({ searchParams }: PageProps<"/[locale]/admin/bookings/new">) {
   const [raw, t, locale] = await Promise.all([searchParams, getDictionary(), getLocale()]);
   const session = await requirePermission("booking.create_assisted", locale);
-  const initialPhone = typeof raw.customer === "string" ? await customerPhone(session.actor, raw.customer) : undefined;
+  const initial = await prefill(session.actor, raw);
   const [services, areas, enabled] = await Promise.all([getCatalog(), listActiveAreas(), getSetting("slots_enabled")]);
   const days = labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow });
   const cities = [...new Set(areas.map((a) => a.city))].sort();
@@ -47,10 +49,22 @@ export default async function AdminNewBookingPage({ searchParams }: PageProps<"/
         slotLabels={t.slots}
         statusLabels={t.status}
         te={t.errors}
-        initialPhone={initialPhone}
+        initial={initial}
       />
     </div>
   );
+}
+
+async function prefill(actor: Parameters<typeof getCustomerForAdmin>[0], raw: Record<string, string | string[] | undefined>): Promise<AssistedPrefill | undefined> {
+  if (typeof raw.lead === "string") {
+    const lead = await leadPrefill(actor, raw.lead);
+    return lead ? { phone: lead.phone, fullName: lead.name, serviceId: lead.serviceId, note: lead.message, city: lead.city, leadId: lead.leadId } : undefined;
+  }
+  if (typeof raw.customer === "string") {
+    const phone = await customerPhone(actor, raw.customer);
+    return phone ? { phone } : undefined;
+  }
+  return undefined;
 }
 
 /** The customer's 10-digit number, or undefined when they are missing or out of scope. */
