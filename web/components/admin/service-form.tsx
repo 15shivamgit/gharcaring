@@ -372,7 +372,7 @@ export function ServiceForm({
         </label>
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur">
+      <div data-own-bottom-bar className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur">
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {pending ? t.saving : id ? t.save : t.create}

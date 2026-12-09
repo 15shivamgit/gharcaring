@@ -91,6 +91,10 @@ export default defineConfig({
         "lib/bookings/dispatch-queue.ts",
         "components/admin/dispatch-live.tsx",
         "components/admin/dispatch-pick.tsx",
+        // Dashboard v2 (AC-T03): widgets per role, trends, sparklines, the mini map, bars; the bottom bar's More.
+        "lib/admin/dashboard-widgets.ts",
+        "components/admin/dashboard-charts.tsx",
+        "components/admin/admin-more-button.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

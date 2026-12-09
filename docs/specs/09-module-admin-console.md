@@ -77,7 +77,9 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
     | Booking notes; "Send SMS again" | `booking.assign` |
     | A partner's documents and photo | `partner.view` |
     | A caller's addresses in a phone booking | `booking.create_assisted` |
-    | Dashboard booking tiles, Needs attention, recent activity | `booking.view` (city-scoped) |
+    | Dashboard booking tiles, Needs attention, recent activity | `booking.view` (city-scoped; Needs attention is shown to the ops roles, AC-T03) |
+    | Dashboard Partners now, Today by service / city, This week (AC-T03) | `booking.assign` / `booking.view` (city-scoped) |
+    | Dashboard revenue and collections (AC-T03) | `payment.view` (city-scoped) |
     | SMS usage (it is a cost) | `payment.view` |
     | All categories, hidden ones too (the bookings list's service filter) | `booking.view` or `catalog.edit` |
     | Analytics events | `reports.view` |
@@ -191,6 +193,30 @@ Stacked: KPI tiles in a horizontal scroll → "Needs attention" list → quick a
 | Content: pages in draft, banners live / scheduled, last publish | content_editor |
 
 Charts are small **inline SVG sparklines and bars** (no heavy chart library). Larger report charts can use a small lazy-loaded library (`uPlot` ~50 KB), loaded only on report pages.
+
+### Dashboard v2 (AC-T03): how it is built
+- **Who sees what:** the table above lives in code (`lib/admin/dashboard-widgets.ts`, by staff role). Each widget's data function still checks its permission (`booking.view`, `booking.assign`, `payment.view`, `partner.onboard_assisted`), city-scoped. Finance no longer gets Needs attention (it is for the ops roles).
+- **City filter:** `?city=` with the staff member's cities (all active service areas when they cover every city). It narrows the booking, partner, revenue and collection widgets; a city outside their scope is ignored. A plain form (no JS).
+- **KPI tiles:** as in v1, plus the same tiles for the same weekday last week. Total shows "▲ 12% vs last Tue" (or "Same as last Tue"; "Last Tue: 0" when there were none); the other tiles show "Last Tue: n".
+- **Revenue** (`payment.view`): captured payments recorded today (IST) on bookings in scope (cash and UPI now, Razorpay from Phase 7), the same weekday last week, and a 7-day sparkline. ops_agent doesn't see it.
+- **Needs attention** (ops roles): v1's list (bookings that need staff, the dispatch queue link, applications, leads) plus:
+  - **Start code locked:** bookings in `arrived` whose start code took 5 wrong tries and isn't verified (up to 20, oldest first).
+  - **Late start:** the dispatch queue's At risk count, linking to the queue.
+  - **Estimate above the rate card:** unfinished bookings flagged `estimate_out_of_range` (up to 20).
+  - Complaints (P8-T03) and failed payments (Phase 7) join with their features.
+- **Partners now** (ops roles): approved technicians in scope (no base city = every scope). On a job = a booking in `on_the_way` … `in_repair`; online = switched on and not on a job; the rest offline. The **mini map** is an inline SVG: one dot per online / on-job technician with a fresh location (the dispatch rule), placed relative to each other inside their bounding box; no map tiles, so no key, no network and no JS. A tiled live map comes later.
+- **Today by service / city** (super_admin, ops_manager): today's bookings by service (top 6, then "Other") and by city, as bars with numbers.
+- **This week** (super_admin, ops_manager), the 7 days ending today (IST):
+  - bookings per scheduled day (sparkline + total);
+  - rating: the average of visible reviews written in those days (and how many);
+  - on time: of bookings whose first `arrived` event is in those days, the share that arrived before the slot ended;
+  - average assignment time: minutes from `created_at` to the first event with `to_status = assigned`, for bookings first assigned in those days.
+- **Field agent:** my onboardings this week (technicians with `onboarded_by` = me created since Monday, IST, with their status) and how many applications in their cities have documents waiting for review (link to Partners → Pending review).
+- **Finance:** today's collections by method (count and amount of captured payments), "Refunds pending" and "Payouts due" say they arrive with online payments (Phase 7); SMS usage stays.
+- **Content editor:** a card saying website editing arrives with the CMS (AC-T10); drafts, live banners and the last publish fill in then.
+- **Refresh:** the whole page re-renders every 15 s while visible (`AutoRefresh`), so Needs attention and Recent activity are never more than 15 s old.
+- **Mobile (< 1024 px):** KPI tiles scroll sideways; quick actions (New booking, Dispatch queue, Onboard partner, by permission); a bottom bar on every admin page: Dashboard · Bookings · Dispatch · More (opens the menu). A page with its own bottom buttons (the partner form steps, the service form) marks them `data-own-bottom-bar`, and the bar hides there (CSS `:has`, no JS).
+- **JS budget:** the e2e adds up the scripts `/en/admin` loads on first visit (gzip) and fails above 350 KB (§10).
 
 ## 5. Shared admin UX patterns
 

@@ -63,7 +63,7 @@ test("a content editor sees only Dashboard, Website and Communication", async ({
   await loginWithTestOtp(page, await staffMember("content_editor", [], "Content Editor"));
   await expect(page).toHaveURL(/\/en\/admin$/);
   await expect(menu(page)).toHaveText(["Dashboard", /^Website/, /^Communication/]);
-  await expect(page.getByTestId("dashboard-limited")).toBeVisible();
+  await expect(page.getByTestId("content-card")).toBeVisible(); // their dashboard widget (AC-T03)
   await expect(page.getByTestId("sms-usage")).toHaveCount(0);
 
   await page.goto("/en/admin/bookings");

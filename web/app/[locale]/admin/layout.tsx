@@ -12,6 +12,9 @@ import { savePreferredLocaleAction } from "@/lib/actions/profile";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { AdminCommand } from "@/components/admin/admin-command";
+import { AdminBottomBar } from "@/components/admin/admin-bottom-bar";
+
+const MENU_ID = "admin-menu";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -28,7 +31,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
   );
 
   return (
-    <div className="flex min-h-dvh flex-1">
+    <div className="group/admin flex min-h-dvh flex-1">
       <aside className="hidden w-60 shrink-0 bg-navy-900 p-4 lg:block">
         <Link href={base} className="mb-6 flex items-center gap-2 px-2 font-bold text-white">
           <LogoMark className="size-8" />
@@ -39,7 +42,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface px-4">
-          <details className="relative lg:hidden">
+          <details id={MENU_ID} className="relative lg:hidden">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-[10px] px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50">
               <Menu aria-hidden="true" className="size-5" />
               {t.admin.menu}
@@ -58,7 +61,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" />
           </div>
         </header>
-        <main id="main" className="flex-1 p-4 md:p-6">
+        <main id="main" className="flex-1 p-4 pb-20 md:p-6 md:pb-20 lg:pb-6">
           {/* Pages render only for a fully onboarded admin (lib/auth/guards.ts). */}
           <Suspense fallback={<GateFallback />}>
             <RoleGate role="admin" locale={locale}>
@@ -66,6 +69,11 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             </RoleGate>
           </Suspense>
         </main>
+        {/* Phones and tablets: Dashboard · Bookings · Dispatch · More (AC-T03). Hidden (CSS only) on a
+            page with its own bottom buttons, marked `data-own-bottom-bar` (form steps, the service form). */}
+        <Suspense fallback={null}>
+          <AdminBottomBar t={t} locale={locale} menuId={MENU_ID} />
+        </Suspense>
         {/* Re-saves this device's alerts subscription once per visit (P6-T03). */}
         <Suspense fallback={null}>
           <PushSyncGate app="customer" />

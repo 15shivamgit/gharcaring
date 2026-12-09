@@ -125,14 +125,26 @@
 
 ---
 
-### [ ] AC-T03 · Dashboard v2 (role-based widgets) · `M` · Schedule with: **Phase 5**
+### [x] AC-T03 · Dashboard v2 (role-based widgets) · `M` · Schedule with: **Phase 5**
 **Steps:**
 - KPI tiles with comparison vs the same weekday last week, "Needs attention" list (all alert types in spec §4), "Partners now" with a mini static map, today by service/city, weekly trends (inline SVG sparklines), live activity feed (polls recent `booking_events` every ~15 s while visible), city filter, role-based widget set, mobile layout.
 
 **Done when:**
-- [ ] Each role sees its widget set; the alerts list refreshes by polling (≤ 15 s); the page meets the admin JS budget
+- [x] Each role sees its widget set; the alerts list refreshes by polling (≤ 15 s); the page meets the admin JS budget
 
 **Depends on:** AC-T01, P5-T07 · **Refs:** spec §4
+
+> **Built (2026-12-09):**
+> - **Specs first:** 09 §4 "Dashboard v2 (AC-T03): how it is built" (every widget's rule), the §2 screen-permission rows.
+> - **Who sees what:** `lib/admin/dashboard-widgets.ts` holds the §4 table by staff role (pure, with the trend, sparkline, mini-map, week-start, city-pick and top-N helpers). Each data function still checks its permission and city scope.
+> - **Data:**
+>   - `getAdminDashboard` takes a city and adds last week's tiles (same weekday), **start code locked** (arrived, 5 wrong tries, not verified) and **estimate above the rate card** (unfinished bookings flagged `estimate_out_of_range`). `dashboardScope` = the picked city inside the staff member's scope, else their scope.
+>   - `lib/data/admin-dashboard-widgets.ts`: `getRevenue` and `getCollectionsToday` (captured payments by IST day / method, `payment.view`), `getPartnersNow` (online / on a job / offline + dots for fresh locations, `booking.assign`), `getTodayBreakdown`, `getWeeklyTrends` (bookings per day, rating of visible reviews, on time = first arrival before the slot ended, average minutes to the first assignment), `getFieldAgentBoard` (my onboardings since Monday, applications with documents to review).
+> - **Screen:** tiles with "▲ n% vs last Tue" / "Last Tue: n", revenue in ₹ with a 7-day sparkline (cash + UPI until Phase 7), Needs attention with the two new lists and a "late to start" line, Partners now with an inline-SVG mini map (relative positions, no tiles or key), Today by service / city bars, This week, the field agent's and finance's cards, the content editor's pointer card, a city filter (plain GET form), quick actions. Refreshes every 15 s while visible. Charts are inline SVG / CSS (`components/admin/dashboard-charts.tsx`), no library.
+> - **Phones:** tiles scroll sideways; a bottom bar on every admin page (Dashboard · Bookings · Dispatch · More, by permission; More opens the header menu). The e2e found it covering the partner form steps' own bottom buttons: pages with their own bottom buttons mark them `data-own-bottom-bar` and the bar hides there (CSS `:has`, no JS).
+> - **Not yet (with their features):** complaints (P8-T03), failed payments, refunds pending and payouts due (Phase 7), CMS figures (AC-T10/11), a tiled live map. The dispatch counts aren't narrowed by the city filter (they're the queue's).
+> - **Checks:** unit 112 files / 817 tests at 100% coverage (new: dashboard-widgets, dashboard-charts, admin-more-button); `test:db` 43 files / 388 tests, new `420-dashboard-v2` (city scope, tiles + last week, locked codes, out-of-range, revenue by IST day incl. 23:00 IST, collections, partners now with stale locations, today breakdown, week figures incl. hidden reviews and empty weeks, field agent, 7 refusals). Lint, typecheck, i18n (1988 keys) clean; both builds pass (the normal build first failed once on the known MySQL connect timeout while prerendering `/sitemap.xml`).
+> - **E2E (no retries):** `admin-dashboard`: super_admin's widgets, each of the 5 other roles' sets, Needs attention showing a locked start code within 20 s without a reload, the city filter (own city, other city, outside city ignored), **first-load JS 162 KB gzip in 12 scripts** (budget 350 KB), the phone layout (tiles scroll, quick actions, bottom bar, More). Plus every admin spec on desktop and mobile, sms, partner-onboarding: all pass after the bottom-bar fix.
 
 ---
 

@@ -1,17 +1,21 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, ListChecks, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, KeyRound, ListChecks, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { requirePermission } from "@/lib/auth/guards";
-import { hasPermission } from "@/lib/auth/permissions";
+import { cityScope, hasPermission, staffOf, type Permission } from "@/lib/auth/permissions";
 import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
+import { getCollectionsToday, getFieldAgentBoard, getPartnersNow, getRevenue, getTodayBreakdown, getWeeklyTrends } from "@/lib/data/admin-dashboard-widgets";
 import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
 import { countDispatchQueue, type DispatchCounts } from "@/lib/data/admin-dispatch";
+import { listActiveAreas } from "@/lib/data/areas";
+import { dashboardWidgets, pickCity, trend, type DashboardWidget } from "@/lib/admin/dashboard-widgets";
 import type { BookingStatus } from "@/lib/db/schema/enums";
-import { formatDayIST, formatTimeIST } from "@/lib/utils/dates";
+import { formatDayIST, formatTimeIST, todayIST } from "@/lib/utils/dates";
 import { waitedFor } from "@/lib/utils/durations";
 import { cn } from "@/lib/utils/cn";
 import { AutoRefresh } from "@/components/shared/auto-refresh";
@@ -19,15 +23,17 @@ import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { getSmsUsage } from "@/lib/data/sms";
 import { formatINR } from "@/lib/utils/money";
+import { Sparkline } from "@/components/admin/dashboard-charts";
+import { CityFilter, ContentCard, FieldAgentCard, FinanceCard, PartnersNowCard, QuickActions, TodayBreakdownCard, WeeklyCard } from "@/components/admin/dashboard-widgets";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
   return { title: `${t.admin.dashboard} · ${t.admin.title}` };
 }
 
-function Tile({ label, value, Icon, tone, testId, note }: { label: string; value: string; Icon: LucideIcon; tone: string; testId: string; note?: string }) {
+function Tile({ label, value, Icon, tone, testId, note, children }: { label: string; value: string; Icon: LucideIcon; tone: string; testId: string; note?: string; children?: ReactNode }) {
   return (
-    <div className="space-y-1 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={testId}>
+    <div className="min-w-40 shrink-0 snap-start space-y-1 rounded-(--radius-lg) border border-border bg-surface p-4 md:min-w-0" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-ink-muted">{label}</span>
         <span className={cn("grid size-8 place-items-center rounded-full", tone)}>
@@ -37,38 +43,53 @@ function Tile({ label, value, Icon, tone, testId, note }: { label: string; value
       <p className="text-3xl font-bold tabular-nums" data-value>
         {value}
       </p>
-      {note ? <p className="text-xs text-ink-muted">{note}</p> : null}
+      {note ? (
+        <p className="text-xs text-ink-muted" data-testid="tile-note">
+          {note}
+        </p>
+      ) : null}
+      {children}
     </div>
   );
 }
 
 /**
- * Admin dashboard v1 (P2-T09, 09-module-admin-console §4): today's KPIs, bookings that need staff
- * (with the reason and a link, P4-T10), recent activity, and the alerts switch for this device
- * (P6-T03). Refreshes itself every 15 s while visible. By staff role (AC-T01): the booking parts
- * need `booking.view` (only their cities), the SMS cost `payment.view`; anyone else gets a short
- * pointer to their menus until the role-based widgets (AC-T03).
+ * Admin dashboard (P2-T09; v2 AC-T03, 09 §4): the widgets of the staff member's role — today's
+ * tiles against the same weekday last week, revenue, Needs attention, Partners now, today by
+ * service / city, this week, the field agent's onboardings, finance's collections, the content
+ * editor's pointer — with a city filter. Re-renders every 15 s while visible (polling, no sockets).
  */
 export default async function AdminDashboardPage({ searchParams }: PageProps<"/[locale]/admin">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requirePermission("dashboard.view", locale);
-  const denied = (await searchParams).denied === "1";
+  const query = await searchParams;
+  const denied = query.denied === "1";
+  const { actor } = session;
   const now = new Date();
-  const [board, sms, leadsDue, queue] = await Promise.all([
-    hasPermission(session.actor, "booking.view") ? getAdminDashboard(session.actor, { now }) : null,
-    hasPermission(session.actor, "payment.view") ? getSmsUsage(session.actor, { now }) : null,
-    countLeadsNeedingAttention(session.actor, now),
-    hasPermission(session.actor, "booking.assign") ? countDispatchQueue(session.actor, now) : null,
+  const widgets = dashboardWidgets(staffOf(actor)?.role);
+  const can = (permission: Permission) => hasPermission(actor, permission);
+  const show = (widget: DashboardWidget, permission: Permission) => widgets.has(widget) && can(permission);
+  const cityChoices = cityScope(actor) ?? [...new Set((await listActiveAreas()).map((a) => a.city))].sort();
+  const city = pickCity(query.city, cityChoices);
+  const opts = { now, city };
+
+  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue] = await Promise.all([
+    show("kpis", "booking.view") || show("attention", "booking.view") ? getAdminDashboard(actor, opts) : null,
+    show("revenue", "payment.view") ? getRevenue(actor, opts) : null,
+    show("partnersNow", "booking.assign") ? getPartnersNow(actor, opts) : null,
+    show("todayBreakdown", "booking.view") ? getTodayBreakdown(actor, opts) : null,
+    show("weekly", "booking.view") ? getWeeklyTrends(actor, opts) : null,
+    show("fieldAgent", "partner.onboard_assisted") ? getFieldAgentBoard(actor, { now }) : null,
+    show("finance", "payment.view") ? getCollectionsToday(actor, opts) : null,
+    can("payment.view") ? getSmsUsage(actor, { now }) : null,
+    widgets.has("attention") ? countLeadsNeedingAttention(actor, now) : 0,
+    show("attention", "booking.assign") ? countDispatchQueue(actor, now) : null,
   ]);
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
   const pushKey = vapidPublicKey();
-
-  const eventLabel = (e: NonNullable<typeof board>["recentEvents"][number]) => {
-    if (e.event in d.events && e.event !== "status" && e.event !== "other") return d.events[e.event as keyof typeof d.events];
-    if (e.toStatus) return fmt(d.events.status, { status: t.status[e.toStatus as BookingStatus] });
-    return d.events.other;
-  };
+  const cityWidgets = board || revenue || partners || breakdown || weekly || collections;
+  const nothing = !board && !revenue && !partners && !breakdown && !weekly && !field && !collections && !widgets.has("content");
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -78,7 +99,53 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
           {t.admin.access.denied}
         </p>
       ) : null}
-      {board ? <BookingBoard {...{ t, locale, now, board, eventLabel, leadsDue, queue }} /> : <LimitedBoard t={t} />}
+      {/* 03 §5 admin:ops — polling instead of WebSockets. */}
+      <AutoRefresh everyMs={15_000} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
+          <p className="text-sm text-ink-muted">
+            {fmt(d.todayLabel, { date: formatDayIST(board?.today ?? todayIST(now), locale) })}
+            {city ? <span data-testid="city-showing"> · {fmt(d.cityShowing, { city })}</span> : null}
+          </p>
+        </div>
+        {cityWidgets && cityChoices.length > 1 ? <CityFilter cities={cityChoices} current={city} d={d} /> : null}
+      </div>
+      <QuickActions locale={locale} d={d} can={{ newBooking: can("booking.create_assisted"), dispatch: can("booking.assign"), onboard: can("partner.onboard_assisted") }} />
+
+      {nothing ? <LimitedBoard t={t} /> : null}
+      {board && widgets.has("kpis") ? <KpiTiles t={t} locale={locale} board={board} revenue={revenue} /> : null}
+
+      {(board && widgets.has("attention")) || partners || breakdown ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue }} /> : null}
+          {partners || breakdown ? (
+            <div className="space-y-6">
+              {partners ? <PartnersNowCard data={partners} d={d} locale={locale} /> : null}
+              {breakdown ? <TodayBreakdownCard data={breakdown} d={d} locale={locale} /> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {board || weekly ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {board ? <RecentActivity t={t} locale={locale} events={board.recentEvents} /> : null}
+          {weekly ? <WeeklyCard data={weekly} d={d} locale={locale} /> : null}
+        </div>
+      ) : null}
+
+      {field ? <FieldAgentCard data={field} t={t} locale={locale} /> : null}
+      {collections ? (
+        <div className="max-w-xl">
+          <FinanceCard data={collections} t={t} locale={locale} />
+        </div>
+      ) : null}
+      {widgets.has("content") ? (
+        <div className="max-w-xl">
+          <ContentCard d={d} />
+        </div>
+      ) : null}
 
       {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
       {sms ? (
@@ -126,182 +193,205 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
 
 type Board = Awaited<ReturnType<typeof getAdminDashboard>>;
 
-/** Today's tiles, Needs attention and recent activity (`booking.view`, in the staff member's cities). */
-function BookingBoard({
-  t,
-  locale,
-  now,
-  board,
-  eventLabel,
-  leadsDue,
-  queue,
-}: {
-  t: Messages;
-  locale: Locale;
-  now: Date;
-  board: Board;
-  eventLabel: (e: Board["recentEvents"][number]) => string;
-  /** Leads that are new or past their follow-up time (AC-T23); 0 without `lead.view`. */
-  leadsDue: number;
-  /** The dispatch queue's counts (AC-T04) for `booking.assign`; null otherwise. */
-  queue: DispatchCounts | null;
-}) {
-  const { today, kpis, stalePending, stalePendingCount, recentEvents, partnerApplications, maxAttempts } = board;
+/** Today's tiles, each next to the same weekday last week; revenue for `payment.view` (AC-T03). */
+function KpiTiles({ t, locale, board, revenue }: { t: Messages; locale: Locale; board: Board; revenue: Awaited<ReturnType<typeof getRevenue>> | null }) {
   const d = t.admin.dash;
+  const { kpis, lastWeek } = board;
+  const day = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { weekday: "short", timeZone: "UTC" }).format(new Date(`${board.lastWeekDay}T00:00:00Z`));
+  const compare = (now: number, before: number, show: (n: number) => string = String) => {
+    const tr = trend(now, before);
+    if (tr.kind === "up") return fmt(d.trendUp, { percent: tr.percent, day });
+    if (tr.kind === "down") return fmt(d.trendDown, { percent: tr.percent, day });
+    if (tr.kind === "same") return fmt(d.trendSame, { day });
+    return fmt(d.lastWeekValue, { day, value: show(before) });
+  };
+  const last = (n: number) => fmt(d.lastWeekValue, { day, value: n });
   return (
-    <>
-      {/* 03 §5 admin:ops — polling instead of WebSockets. */}
-      <AutoRefresh everyMs={15_000} />
-      <div>
-        <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
-        <p className="text-sm text-ink-muted">{fmt(d.todayLabel, { date: formatDayIST(today, locale) })}</p>
+    <section aria-label={d.kpisLabel} className="space-y-2">
+      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-6" data-testid="kpi-tiles">
+        <Tile testId="kpi-total" label={d.kpiTotal} value={String(kpis.total)} Icon={ListChecks} tone="bg-navy-50 text-navy-700" note={compare(kpis.total, lastWeek.total)} />
+        <Tile testId="kpi-pending" label={d.kpiPending} value={String(kpis.pending)} Icon={Clock} tone="bg-amber-100 text-amber-800" note={last(lastWeek.pending)} />
+        <Tile testId="kpi-in-progress" label={d.kpiInProgress} value={String(kpis.inProgress)} Icon={Wrench} tone="bg-blue-50 text-blue-600" note={last(lastWeek.inProgress)} />
+        <Tile testId="kpi-completed" label={d.kpiCompleted} value={String(kpis.completed)} Icon={CheckCircle2} tone="bg-green-50 text-green-700" note={last(lastWeek.completed)} />
+        <Tile testId="kpi-cancelled" label={d.kpiCancelled} value={String(kpis.cancelled)} Icon={XCircle} tone="bg-navy-50 text-ink-muted" note={last(lastWeek.cancelled)} />
+        {revenue ? (
+          <Tile
+            testId="kpi-revenue"
+            label={d.kpiRevenue}
+            value={formatINR(revenue.today, locale)}
+            Icon={IndianRupee}
+            tone="bg-orange-50 text-orange-700"
+            note={compare(revenue.today, revenue.lastWeek, (p) => formatINR(p, locale))}
+          >
+            <Sparkline values={revenue.days} label={fmt(d.revenueWeek, { values: revenue.days.map((p) => formatINR(p, locale)).join(", ") })} className="text-orange-700" />
+          </Tile>
+        ) : null}
       </div>
-
-        <section aria-label={d.kpisLabel} className="space-y-2">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Tile testId="kpi-total" label={d.kpiTotal} value={String(kpis.total)} Icon={ListChecks} tone="bg-navy-50 text-navy-700" />
-            <Tile testId="kpi-pending" label={d.kpiPending} value={String(kpis.pending)} Icon={Clock} tone="bg-amber-100 text-amber-800" />
-            <Tile testId="kpi-in-progress" label={d.kpiInProgress} value={String(kpis.inProgress)} Icon={Wrench} tone="bg-blue-50 text-blue-600" />
-            <Tile testId="kpi-completed" label={d.kpiCompleted} value={String(kpis.completed)} Icon={CheckCircle2} tone="bg-green-50 text-green-700" />
-            <Tile testId="kpi-cancelled" label={d.kpiCancelled} value={String(kpis.cancelled)} Icon={XCircle} tone="bg-slate-100 text-ink-muted" />
-            <Tile testId="kpi-revenue" label={d.kpiRevenue} value="—" Icon={IndianRupee} tone="bg-orange-50 text-orange-700" note={d.revenueSoon} />
-          </div>
-          <p className="text-xs text-ink-muted">{d.kpiNote}</p>
-        </section>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-            <div>
-              <h2 id="attention-title" className="flex items-center gap-2 font-semibold">
-                <AlertTriangle aria-hidden="true" className="size-4 text-amber-800" />
-                {d.attentionTitle}
-                {stalePendingCount > 0 ? (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 tabular-nums" data-testid="stale-count">
-                    {stalePendingCount}
-                  </span>
-                ) : null}
-              </h2>
-              <p className="text-xs text-ink-muted">{fmt(d.attentionHint, { minutes: STALE_PENDING_MINUTES })}</p>
-            </div>
-            {partnerApplications > 0 ? (
-              <Link
-                href={`/${locale}/admin/partners`}
-                className="flex items-center gap-3 rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800 hover:brightness-95"
-                data-testid="attention-applications"
-              >
-                <UserPlus aria-hidden="true" className="size-5 shrink-0" />
-                <span className="flex-1">{partnerApplications === 1 ? d.applicationsOne : fmt(d.applicationsMany, { n: partnerApplications })}</span>
-                <span className="inline-flex items-center gap-0.5">
-                  {d.applicationsReview}
-                  <ChevronRight aria-hidden="true" className="size-4" />
-                </span>
-              </Link>
-            ) : null}
-            {queue ? (
-              <Link
-                href={`/${locale}/admin/dispatch`}
-                className="flex items-center gap-3 rounded-md bg-navy-50 p-3 text-sm font-semibold text-navy-700 hover:bg-navy-100"
-                data-testid="attention-dispatch"
-              >
-                <TrafficCone aria-hidden="true" className="size-5 shrink-0" />
-                <span className="flex-1">
-                  {d.dispatchTitle}
-                  <span className="block text-xs font-medium tabular-nums" data-testid="dispatch-counts">
-                    {fmt(d.dispatchCounts, { unassigned: queue.unassigned, offering: queue.offering, atRisk: queue.atRisk })}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-0.5">
-                  {d.dispatchOpen}
-                  <ChevronRight aria-hidden="true" className="size-4" />
-                </span>
-              </Link>
-            ) : null}
-            {leadsDue > 0 ? (
-              <Link
-                href={`/${locale}/admin/leads?due=1`}
-                className="flex items-center gap-3 rounded-md bg-blue-50 p-3 text-sm font-semibold text-blue-600 hover:brightness-95"
-                data-testid="attention-leads"
-              >
-                <Inbox aria-hidden="true" className="size-5 shrink-0" />
-                <span className="flex-1">{leadsDue === 1 ? d.leadsOne : fmt(d.leadsMany, { n: leadsDue })}</span>
-                <span className="inline-flex items-center gap-0.5">
-                  {d.leadsOpen}
-                  <ChevronRight aria-hidden="true" className="size-4" />
-                </span>
-              </Link>
-            ) : null}
-            {stalePending.length === 0 ? (
-              <p className="text-sm text-ink-muted">
-                {fmt(partnerApplications > 0 || leadsDue > 0 ? d.attentionNoStale : d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border" data-testid="stale-pending">
-                {stalePending.map((b) => (
-                  <li key={b.id}>
-                    <Link
-                      href={`/${locale}/admin/bookings/${b.id}`}
-                      className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-navy-50"
-                      data-testid="stale-booking"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="font-semibold text-navy-700 tabular-nums">{b.code}</p>
-                        <p className="truncate text-ink-muted">
-                          {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city}
-                        </p>
-                        <p className="text-xs text-ink-muted">
-                          {formatDayIST(b.scheduledDate, locale)} · {t.slots[b.timeSlot]}
-                        </p>
-                        <p
-                          data-testid="stale-reason"
-                          className={cn("text-xs font-semibold", b.reason === "no_pin" || b.reason === "exhausted" ? "text-red-600" : "text-ink-muted")}
-                        >
-                          {fmt(d.reasons[b.reason], { n: b.dispatchAttempts, max: maxAttempts })}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                        {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime(), d) })}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section aria-labelledby="activity-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-            <h2 id="activity-title" className="flex items-center gap-2 font-semibold">
-              <Activity aria-hidden="true" className="size-4 text-navy-700" />
-              {d.activityTitle}
-            </h2>
-            {recentEvents.length === 0 ? (
-              <p className="text-sm text-ink-muted">{d.activityEmpty}</p>
-            ) : (
-              <ol className="divide-y divide-border" data-testid="recent-activity">
-                {recentEvents.map((e) => (
-                  <li key={e.id} className="flex items-baseline gap-3 py-2 text-sm">
-                    <time dateTime={e.createdAt.toISOString()} className="w-16 shrink-0 text-xs text-ink-muted tabular-nums">
-                      {formatTimeIST(e.createdAt, locale)}
-                    </time>
-                    <span className="min-w-0 flex-1">
-                      <span className="font-semibold tabular-nums">{e.code}</span> · {eventLabel(e)}
-                      <span className="text-ink-muted"> · {d.actors[e.actorType]}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </div>
-    </>
+      <p className="text-xs text-ink-muted">
+        {d.kpiNote}
+        {revenue ? ` ${d.revenueNote}.` : null}
+      </p>
+    </section>
   );
 }
 
-/** Roles without bookings (content, field): the heading and where their work is (AC-T03 adds widgets). */
+/** One alert line linking somewhere (applications, dispatch, leads, late starts). */
+function AttentionLink({ href, tone, Icon, testId, children, action }: { href: string; tone: string; Icon: LucideIcon; testId: string; children: ReactNode; action: string }) {
+  return (
+    <Link href={href} className={cn("flex items-center gap-3 rounded-md p-3 text-sm font-semibold hover:brightness-95", tone)} data-testid={testId}>
+      <Icon aria-hidden="true" className="size-5 shrink-0" />
+      <span className="flex-1">{children}</span>
+      <span className="inline-flex items-center gap-0.5">
+        {action}
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </span>
+    </Link>
+  );
+}
+
+/** A titled list of bookings (start code locked, estimate above the rate card). */
+function BookingAlerts({ t, locale, title, hint, Icon, testId, rows }: { t: Messages; locale: Locale; title: string; hint: string; Icon: LucideIcon; testId: string; rows: Board["outOfRange"] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-1 rounded-md border border-red-600/30 p-3" data-testid={testId}>
+      <p className="flex items-center gap-2 text-sm font-semibold text-red-600">
+        <Icon aria-hidden="true" className="size-4" />
+        {title}
+        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs tabular-nums">{rows.length}</span>
+      </p>
+      <p className="text-xs text-ink-muted">{hint}</p>
+      <ul className="divide-y divide-border">
+        {rows.map((b) => (
+          <li key={b.id}>
+            <Link href={`/${locale}/admin/bookings/${b.id}`} className="-mx-2 block rounded-md px-2 py-1.5 text-sm hover:bg-navy-50" data-booking={b.id}>
+              <span className="font-semibold text-navy-700 tabular-nums">{b.code}</span>
+              <span className="text-ink-muted">
+                {" "}
+                · {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city} · {t.slots[b.timeSlot]}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Needs attention (ops roles): bookings that need staff, locked start codes, estimates above the rate card, late starts, applications, leads. */
+function Attention({ t, locale, now, board, leadsDue, queue }: { t: Messages; locale: Locale; now: Date; board: Board; leadsDue: number; queue: DispatchCounts | null }) {
+  const { stalePending, stalePendingCount, partnerApplications, maxAttempts, otpLocked, outOfRange } = board;
+  const d = t.admin.dash;
+  const others = partnerApplications > 0 || leadsDue > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
+  return (
+    <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="attention">
+      <div>
+        <h2 id="attention-title" className="flex items-center gap-2 font-semibold">
+          <AlertTriangle aria-hidden="true" className="size-4 text-amber-800" />
+          {d.attentionTitle}
+          {stalePendingCount > 0 ? (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 tabular-nums" data-testid="stale-count">
+              {stalePendingCount}
+            </span>
+          ) : null}
+        </h2>
+        <p className="text-xs text-ink-muted">{fmt(d.attentionHint, { minutes: STALE_PENDING_MINUTES })}</p>
+      </div>
+      <BookingAlerts t={t} locale={locale} title={d.otpLockedTitle} hint={d.otpLockedHint} Icon={KeyRound} testId="attention-otp-locked" rows={otpLocked} />
+      <BookingAlerts t={t} locale={locale} title={d.outOfRangeTitle} hint={d.outOfRangeHint} Icon={ReceiptText} testId="attention-out-of-range" rows={outOfRange} />
+      {partnerApplications > 0 ? (
+        <AttentionLink href={`/${locale}/admin/partners`} tone="bg-amber-100 text-amber-800" Icon={UserPlus} testId="attention-applications" action={d.applicationsReview}>
+          {partnerApplications === 1 ? d.applicationsOne : fmt(d.applicationsMany, { n: partnerApplications })}
+        </AttentionLink>
+      ) : null}
+      {queue ? (
+        <AttentionLink href={`/${locale}/admin/dispatch`} tone="bg-navy-50 text-navy-700" Icon={TrafficCone} testId="attention-dispatch" action={d.dispatchOpen}>
+          {d.dispatchTitle}
+          <span className="block text-xs font-medium tabular-nums" data-testid="dispatch-counts">
+            {fmt(d.dispatchCounts, { unassigned: queue.unassigned, offering: queue.offering, atRisk: queue.atRisk })}
+          </span>
+        </AttentionLink>
+      ) : null}
+      {queue && queue.atRisk > 0 ? (
+        <AttentionLink href={`/${locale}/admin/dispatch`} tone="bg-red-50 text-red-600" Icon={Clock} testId="attention-late" action={d.dispatchOpen}>
+          {queue.atRisk === 1 ? d.lateOne : fmt(d.lateMany, { n: queue.atRisk })}
+        </AttentionLink>
+      ) : null}
+      {leadsDue > 0 ? (
+        <AttentionLink href={`/${locale}/admin/leads?due=1`} tone="bg-blue-50 text-blue-600" Icon={Inbox} testId="attention-leads" action={d.leadsOpen}>
+          {leadsDue === 1 ? d.leadsOne : fmt(d.leadsMany, { n: leadsDue })}
+        </AttentionLink>
+      ) : null}
+      {stalePending.length === 0 ? (
+        <p className="text-sm text-ink-muted">{fmt(others ? d.attentionNoStale : d.attentionEmpty, { minutes: STALE_PENDING_MINUTES })}</p>
+      ) : (
+        <ul className="divide-y divide-border" data-testid="stale-pending">
+          {stalePending.map((b) => (
+            <li key={b.id}>
+              <Link href={`/${locale}/admin/bookings/${b.id}`} className="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-navy-50" data-testid="stale-booking">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-navy-700 tabular-nums">{b.code}</p>
+                  <p className="truncate text-ink-muted">
+                    {locale === "hi" ? b.category.nameHi : b.category.nameEn} · {b.customerName ?? "—"} · {b.city}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    {formatDayIST(b.scheduledDate, locale)} · {t.slots[b.timeSlot]}
+                  </p>
+                  <p data-testid="stale-reason" className={cn("text-xs font-semibold", b.reason === "no_pin" || b.reason === "exhausted" ? "text-red-600" : "text-ink-muted")}>
+                    {fmt(d.reasons[b.reason], { n: b.dispatchAttempts, max: maxAttempts })}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  {fmt(d.waiting, { duration: waitedFor(now.getTime() - b.createdAt.getTime(), d) })}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The latest booking events in scope (`booking.view`). */
+function RecentActivity({ t, locale, events }: { t: Messages; locale: Locale; events: Board["recentEvents"] }) {
+  const d = t.admin.dash;
+  const label = (e: Board["recentEvents"][number]) => {
+    if (e.event in d.events && e.event !== "status" && e.event !== "other") return d.events[e.event as keyof typeof d.events];
+    if (e.toStatus) return fmt(d.events.status, { status: t.status[e.toStatus as BookingStatus] });
+    return d.events.other;
+  };
+  return (
+    <section aria-labelledby="activity-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+      <h2 id="activity-title" className="flex items-center gap-2 font-semibold">
+        <Activity aria-hidden="true" className="size-4 text-navy-700" />
+        {d.activityTitle}
+      </h2>
+      {events.length === 0 ? (
+        <p className="text-sm text-ink-muted">{d.activityEmpty}</p>
+      ) : (
+        <ol className="divide-y divide-border" data-testid="recent-activity">
+          {events.map((e) => (
+            <li key={e.id} className="flex items-baseline gap-3 py-2 text-sm">
+              <time dateTime={e.createdAt.toISOString()} className="w-16 shrink-0 text-xs text-ink-muted tabular-nums">
+                {formatTimeIST(e.createdAt, locale)}
+              </time>
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold tabular-nums">{e.code}</span> · {label(e)}
+                <span className="text-ink-muted"> · {d.actors[e.actorType]}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** A staff member with no widgets (shouldn't happen with the six roles): the heading and where their work is. */
 function LimitedBoard({ t }: { t: Messages }) {
   return (
-    <div className="space-y-2" data-testid="dashboard-limited">
-      <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
-      <p className="max-w-xl text-sm text-ink-muted">{t.admin.access.limited}</p>
-    </div>
+    <p className="max-w-xl text-sm text-ink-muted" data-testid="dashboard-limited">
+      {t.admin.access.limited}
+    </p>
   );
 }
