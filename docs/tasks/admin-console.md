@@ -213,7 +213,7 @@
 
 ---
 
-### [ ] AC-T06 · Partner performance & quality actions · `M` · Schedule with: **Phase 6**
+### [x] AC-T06 · Partner performance & quality actions · `M` · Schedule with: **Phase 6**
 **Steps:**
 - SQL view `mechanic_performance_30d` (metrics table in spec §6.3) + city averages.
 - Performance tab on the partner profile + a sortable Quality list.
@@ -221,9 +221,62 @@
 - Threshold settings → "Needs attention" items.
 
 **Done when:**
-- [ ] A paused mechanic receives no offers until the pause ends; the warning appears in the partner app; metrics match sample data
+- [x] A paused mechanic receives no offers until the pause ends; the warning appears in the partner app; metrics match sample data
 
 **Depends on:** P6-T06, AC-T02 · **Refs:** spec §6.3
+
+> **Built (2026-12-10):**
+> - **Specs first:**
+>   - 09 §6.3 "How AC-T06 builds it": exact metric definitions, thresholds, who may do what, the pause rules, the screens.
+>   - 09 §8: `mechanic_actions` + `unpause` / `seen_at`, `mechanics.dispatch_paused_until`.
+>   - 06 §4: the pause in the dispatch candidate rule.
+>   - 08: the partner page and the `/admin/quality` rows.
+> - **Scope decision (in the spec):** no stored SQL view. The metrics are a few grouped reads over the 30 days before the caller's `now` (`lib/data/mechanic-performance.ts`) and a pure module (`lib/partners/performance.ts`), so tests can fix the clock and the city averages share the code. City averages are ratios of totals.
+> - **Data:** migration `0025_partner_quality.sql`: table `mechanic_actions` (warning / pause / unpause / suspend / reinstate, reason, until, by, seen_at) and `mechanics.dispatch_paused_until`.
+> - **Server:**
+>   - `getPartnerPerformance`, `listPartnerQuality`, `countPartnersBelowThresholds`, `listMechanicActions` (`partner.view`, city scope) and `getOwnQualityNotice` (the technician's own).
+>   - `lib/services/mechanic-quality.ts`: `warnMechanic`, `pauseMechanic` (4 h / 1 d / 3 d / 7 d), `endMechanicPause` and `acknowledgeWarning`. Each writes its history row and audit row in one transaction and sends a notification (`quality_warning`, `dispatch_paused`; push + in-app).
+>   - `setMechanicStatus` also writes `suspend` / `reinstate` rows.
+>   - Quality actions need `partner.suspend` (owner, ops manager). No new permission.
+> - **Pause in dispatch:**
+>   - `findNearbyMechanics` skips a paused technician.
+>   - Pausing withdraws the offer on their screen (`withdrawMechanicOffers`) and the booking moves to the next technician.
+>   - An accept that races a pause is refused.
+>   - `adminOffer` refuses with `MECHANIC_PAUSED` (new error code, en + hi).
+>   - The dispatch queue's "Offer to…" shows "Paused until …" with Assign only. Staff can still Assign directly.
+> - **Thresholds:** a new Settings → **Quality** tab with 6 keys (min rating 3.8, max drop 15%, min acceptance 50%, min on-time 80%, max out-of-range 3, min sample 5). The Settings page now opens `?tab=<group>`.
+> - **Screens:**
+>   - **Partner page** (approved or suspended technicians): **Performance (last 30 days)** next to the city average, with below-threshold values in red. Also a **Quality actions** card (Give a warning / Pause from new offers / End pause now) and the **Quality history** (with "Seen …" on warnings).
+>   - **`/admin/quality`** (new sidebar item, `partner.view`):
+>     - All approved technicians with 8 metrics and city-average rows.
+>     - Columns sort by URL, worst first on the first click.
+>     - A city filter and "Only below thresholds".
+>   - **Dashboard Needs attention:** "N technicians below quality thresholds", linking to `/admin/quality?flagged=1`.
+>   - **Partner home:** the latest warning with "I understand", and "New job offers paused until …".
+> - **Not yet:**
+>   - Complaint rate shows "—" until complaints exist (P8-T03).
+>   - A "drop job" button in the partner app doesn't exist yet, so drops are staff unassigns and reassigns.
+>   - Partner tiers come later.
+> - **Checks:**
+>   - Unit: 116 files / 841 tests at 100% coverage. New tests cover performance, partner-performance, quality-actions and quality-notice. Updated tests: dispatch-queue, dispatch-pick, settings-form, nav and palette, the notification catalog.
+>   - `test:db`: 44 files / 396 tests. New `430-partner-quality` covers:
+>     - The metrics against fixed sample rows: 4 counted offers out of 7, response time, drops, on-time, hidden reviews, re-visits, out-of-range, and rows older than 30 days left out.
+>     - City averages, flags and the dashboard count.
+>     - City scope.
+>     - A pause blocking auto and staff offers until it ends, Assign still allowed.
+>     - Withdrawing the offer on their screen and moving to the next technician, and an accept that races the pause.
+>     - Ending a pause early, validation and permissions.
+>     - The warning on partner home and acknowledging it.
+>     - The full history and audit.
+>   - Lint, typecheck and i18n (2102 keys) are clean. Both builds pass.
+> - **E2E (no retries):** new `admin-partner-quality` passed 3 runs out of 3:
+>   - The owner warns and pauses from the partner page.
+>   - The partner app shows both, and "I understand" clears the warning across a reload.
+>   - A booking next door gets **no offer while paused**. After End pause, the next round offers it, and the partner phone shows the job request.
+>   - The history shows unpause / pause / warning, with the warning seen.
+>   - For a city-scoped ops manager: Needs attention, then the flagged Quality list, then sorting.
+>   - Also run: admin partners, dispatch, dashboard, settings, kit, staff-roles (menu now has Quality), partner home and offers, and auto-dispatch: all pass. The first run's two failures were both in the tests: a dialog title, and the staff menu list.
+> - **Owner:** run `pnpm db:migrate` on the server (0025 adds `mechanic_actions` and the pause column).
 
 ---
 

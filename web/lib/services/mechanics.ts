@@ -3,7 +3,7 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { files, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
+import { files, mechanicActions, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
 import type { DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -382,6 +382,15 @@ export async function setMechanicStatus(actor: Actor, mechanicId: string, status
         .update(mechanics)
         .set(data.status === "suspended" ? { status: "suspended", isOnline: false, onlineSince: null } : { status: "approved" })
         .where(eq(mechanics.id, mechanicId));
+      // The quality actions history on the partner page (AC-T06).
+      await tx.insert(mechanicActions).values({
+        id: uuidv7(),
+        mechanicId,
+        type: data.status === "suspended" ? "suspend" : "reinstate",
+        reason: data.reason ?? null,
+        createdBy: actor.userId,
+        createdAt: new Date(),
+      });
       await writeAudit(tx, actor, {
         action: data.status === "suspended" ? "mechanic.suspend" : "mechanic.reinstate",
         targetTable: "mechanics",

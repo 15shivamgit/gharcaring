@@ -11,6 +11,7 @@ import { FormMessage } from "@/components/auth/form-message";
 import { fmt } from "@/lib/i18n/format";
 import { formatDistance } from "@/lib/utils/geo";
 import { cn } from "@/lib/utils/cn";
+import { formatDateTimeIST } from "@/lib/utils/dates";
 
 /**
  * "Offer to…" on an unassigned card (AC-T04, 09 §6.1): the nearest eligible technicians with
@@ -52,6 +53,11 @@ export function DispatchPick({
                   </span>
                   <span>{m.distanceM === null ? t.noDistance : fmt(t.away, { distance: formatDistance(m.distanceM, locale) })}</span>
                   {m.inHouse ? <span>{t.inHouse}</span> : null}
+                  {m.pausedUntil ? (
+                    <span className="font-semibold text-amber-800" data-testid="pick-paused">
+                      {fmt(t.pausedUntil, { time: formatDateTimeIST(m.pausedUntil, locale) })}
+                    </span>
+                  ) : null}
                 </p>
               </div>
               {m.canOffer ? (

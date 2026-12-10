@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { documentTypes, idKinds } from "@/lib/db/schema/enums";
 import { indianMobile } from "./booking";
+import { PAUSE_LENGTHS } from "@/lib/partners/performance";
 
 /*
  * Mechanic onboarding input (P3-T01, 03-data-model `mechanics`, FR-M-01…03). Shared by the
@@ -110,6 +111,11 @@ export const setMechanicStatusInput = z
   .object({ status: z.enum(["suspended", "approved"]), reason: reason.optional() })
   .strict()
   .refine((v) => v.status !== "suspended" || v.reason !== undefined, { message: "reasonRequired", path: ["reason"] });
+
+/** Quality actions (AC-T06, 09 §6.3): a warning and a pause need a reason; ending a pause early may have one. */
+export const warnMechanicInput = z.object({ reason }).strict();
+export const pauseMechanicInput = z.object({ length: z.enum(PAUSE_LENGTHS), reason }).strict();
+export const endPauseInput = z.object({ reason: reason.optional() }).strict();
 
 /** Assisted onboarding by staff (P3-T14, FR-D-14): who is being registered. */
 export const startAssistedOnboardingInput = z

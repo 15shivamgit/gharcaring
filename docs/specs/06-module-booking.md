@@ -75,6 +75,7 @@ dispatch round (advanceDispatch):      -- one transaction, booking row locked
   candidates = findNearbyMechanics(booking.lat, booking.lng, booking.category_id, dispatch_radius_km)
       WHERE mechanic.status = 'approved'
         AND mechanic.is_online
+        AND (mechanic.dispatch_paused_until IS NULL OR <= now)                -- quality pause (AC-T06)
         AND mechanic has skill(category)
         AND mechanic has no active job overlapping the booking slot
         AND mechanic was not already offered this booking

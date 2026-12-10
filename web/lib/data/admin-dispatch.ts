@@ -11,6 +11,7 @@ import { attentionReason, hasOpenOffer, needsStaff, STALE_PENDING_MINUTES } from
 import { lateSlotsToday, minutesLate, nearestMechanics, slotKey, type QueueMechanic } from "@/lib/bookings/dispatch-queue";
 import { STALE_ONLINE_MS } from "@/lib/services/locations";
 import { getSetting } from "./settings";
+import { isPaused } from "@/lib/partners/performance";
 
 /*
  * The dispatch queue (AC-T04, 09 §6.1), for `booking.assign` in the staff member's cities:
@@ -219,6 +220,7 @@ async function queueMechanics(
         lat: mechanicLocations.lat,
         lng: mechanicLocations.lng,
         locatedAt: mechanicLocations.updatedAt,
+        pausedUntil: mechanics.dispatchPausedUntil,
       })
       .from(mechanics)
       .innerJoin(profiles, eq(profiles.id, mechanics.id))
@@ -258,6 +260,7 @@ async function queueMechanics(
     location: m.lat !== null && m.lng !== null ? { lat: m.lat, lng: m.lng } : null,
     locationFresh: m.locatedAt !== null && m.locatedAt.getTime() >= freshSince,
     hasLiveOffer: offered.has(m.id),
+    pausedUntil: isPaused(m.pausedUntil, now) ? m.pausedUntil : null,
     skills: skillsOf.get(m.id) ?? none,
     busy: busyOf.get(m.id) ?? none,
   }));

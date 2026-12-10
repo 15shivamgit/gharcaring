@@ -95,6 +95,12 @@ export default defineConfig({
         "lib/admin/dashboard-widgets.ts",
         "components/admin/dashboard-charts.tsx",
         "components/admin/admin-more-button.tsx",
+        // Partner quality (AC-T06): metrics, thresholds, sorting, pauses; the Performance section,
+        // the Quality actions card and the partner home notice.
+        "lib/partners/performance.ts",
+        "components/admin/partner-performance.tsx",
+        "components/admin/quality-actions.tsx",
+        "components/partner/quality-notice.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

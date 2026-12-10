@@ -32,6 +32,7 @@ describe("AdminCommand", () => {
       { label: en.admin.bookings, href: "/en/admin/bookings" },
       { label: en.admin.dispatch, href: "/en/admin/dispatch" },
       { label: en.admin.partners, href: "/en/admin/partners" },
+      { label: en.admin.qualityNav, href: "/en/admin/quality" },
       { label: en.admin.customers, href: "/en/admin/customers" },
       { label: en.admin.leads, href: "/en/admin/leads" },
     ]);

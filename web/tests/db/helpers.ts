@@ -14,6 +14,7 @@ import {
   mechanicDocuments,
   mechanicLocations,
   bookingOffers,
+  mechanicActions,
   mechanicSkills,
   mechanics,
   notifications,
@@ -109,11 +110,14 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
     await db.delete(estimates).where(inArray(estimates.bookingId, bookingIds));
     await db.delete(payments).where(inArray(payments.bookingId, bookingIds));
+    // Warranty re-visits point at their original booking (AC-T06 tests): unlink before deleting both.
+    await db.update(bookings).set({ parentBookingId: null }).where(inArray(bookings.id, bookingIds));
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
   await db.update(staffMembers).set({ invitedBy: null }).where(inArray(staffMembers.invitedBy, ids));
   await db.delete(staffMembers).where(inArray(staffMembers.userId, ids));
+  await db.delete(mechanicActions).where(or(inArray(mechanicActions.mechanicId, ids), inArray(mechanicActions.createdBy, ids)));
   await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
   await db.delete(mechanicLocations).where(inArray(mechanicLocations.mechanicId, ids));
   await db.delete(mechanicDocuments).where(inArray(mechanicDocuments.mechanicId, ids));

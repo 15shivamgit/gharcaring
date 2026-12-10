@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
 import { reviewMechanic, setMechanicStatus } from "@/lib/services/mechanics";
+import { endMechanicPause, pauseMechanic, warnMechanic } from "@/lib/services/mechanic-quality";
 import { isAppError } from "@/lib/errors";
 import type { AdminActionResult } from "@/lib/actions/admin-bookings";
 import type { DocumentType } from "@/lib/db/schema/enums";
@@ -45,3 +46,15 @@ export const suspendPartnerAction = adminAction("partner.suspend", (actor, mecha
 export const reinstatePartnerAction = adminAction("partner.suspend", (actor, mechanicId: unknown, reason: unknown) =>
   run(() => setMechanicStatus(actor, str(mechanicId), "approved", str(reason) || null)),
 );
+
+// ── Quality actions (AC-T06, lib/services/mechanic-quality.ts) ──
+
+export const warnPartnerAction = adminAction("partner.suspend", (actor, mechanicId: unknown, reason: unknown) =>
+  run(() => warnMechanic(actor, str(mechanicId), { reason: str(reason) })),
+);
+
+export const pausePartnerAction = adminAction("partner.suspend", (actor, mechanicId: unknown, length: unknown, reason: unknown) =>
+  run(() => pauseMechanic(actor, str(mechanicId), { length: str(length), reason: str(reason) })),
+);
+
+export const endPausePartnerAction = adminAction("partner.suspend", (actor, mechanicId: unknown) => run(() => endMechanicPause(actor, str(mechanicId), {})));

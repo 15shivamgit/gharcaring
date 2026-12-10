@@ -15,9 +15,9 @@ vi.mock("@/lib/actions/admin-bookings", () => actions);
 
 const dq = en.admin.dq;
 const picks: QueuePick[] = [
-  { id: "m1", name: "Suresh Paswan", inHouse: false, online: true, distanceM: 1200, canOffer: true },
-  { id: "m2", name: "Mahesh Ram", inHouse: true, online: false, distanceM: 450, canOffer: false },
-  { id: "m3", name: null, inHouse: false, online: false, distanceM: null, canOffer: false },
+  { id: "m1", name: "Suresh Paswan", inHouse: false, online: true, distanceM: 1200, canOffer: true, pausedUntil: null },
+  { id: "m2", name: "Mahesh Ram", inHouse: true, online: false, distanceM: 450, canOffer: false, pausedUntil: null },
+  { id: "m3", name: null, inHouse: false, online: false, distanceM: null, canOffer: false, pausedUntil: null },
 ];
 const show = (list = picks) => render(<DispatchPick bookingId="b1" code="GC2612-00041" picks={list} locale="en" t={dq} te={en.errors} />);
 
@@ -37,6 +37,13 @@ describe("DispatchPick", () => {
     ]);
     expect(screen.getAllByRole("button", { name: /^Offer / })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /^Assign / })).toHaveLength(3);
+  });
+
+  it("a paused technician says until when and has only Assign", () => {
+    show([{ id: "m4", name: "Ravi Das", inHouse: false, online: true, distanceM: 800, canOffer: false, pausedUntil: new Date("2026-12-10T12:30:00Z") }]);
+    expect(screen.getByTestId("pick-paused")).toHaveTextContent("Paused until 10 Dec");
+    expect(screen.queryByRole("button", { name: /^Offer / })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Assign / })).toBeInTheDocument();
   });
 
   it("Offer and Assign call their actions with the booking and the technician", async () => {

@@ -35,6 +35,7 @@ describe("AdminNav", () => {
       en.admin.bookings,
       en.admin.dispatch,
       en.admin.partners,
+      en.admin.qualityNav,
       en.admin.customers,
       en.admin.leads,
       en.admin.subscribers,
@@ -52,7 +53,7 @@ describe("AdminNav", () => {
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {
     as("ops_agent", ["Begusarai"]);
     render(await AdminNav({ t: en, locale: "hi" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.partners, en.admin.customers, en.admin.leads]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.leads]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
     expect(screen.queryByTestId("leads-badge")).toBeNull();
     expect(screen.queryByTestId("dispatch-badge")).toBeNull();

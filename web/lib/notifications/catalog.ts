@@ -32,6 +32,8 @@ export const NOTIFICATION_TYPES = [
   "job_cancelled",
   "set_offline",
   "job_reminder",
+  "quality_warning",
+  "dispatch_paused",
   // admins
   "booking_needs_staff",
   "otp_locked",
@@ -67,6 +69,9 @@ const SPECS: Record<NotificationType, Spec> = {
   job_cancelled: { audience: "mechanic", ttl: "long" },
   set_offline: { audience: "mechanic", ttl: "short", page: "home" },
   job_reminder: { audience: "mechanic", ttl: "short" },
+  // Partner quality actions (AC-T06): the home screen shows the warning / the pause.
+  quality_warning: { audience: "mechanic", ttl: "long", page: "home" },
+  dispatch_paused: { audience: "mechanic", ttl: "long", page: "home" },
   booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
   otp_locked: { audience: "admin", urgent: true, ttl: "short" },
   job_not_started: { audience: "admin", urgent: true, ttl: "short" },

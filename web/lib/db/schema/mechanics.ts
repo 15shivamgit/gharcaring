@@ -15,7 +15,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicStatuses } from "./enums";
+import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicActionTypes, mechanicStatuses } from "./enums";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
 import { files } from "./files";
@@ -63,6 +63,8 @@ export const mechanics = mysqlTable(
     onboardedBy: uuidColumn("onboarded_by").references(() => profiles.id, { onDelete: "restrict" }),
     agreementVersion: varchar("agreement_version", { length: 20 }),
     agreementAcceptedAt: datetime("agreement_accepted_at", { mode: "date", fsp: 3 }),
+    // Quality pause (AC-T06): no dispatch offers before this time; null or past = not paused.
+    dispatchPausedUntil: datetime("dispatch_paused_until", { mode: "date", fsp: 3 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -134,3 +136,27 @@ export const mechanicLocations = mysqlTable(
 );
 
 export type MechanicLocation = typeof mechanicLocations.$inferSelect;
+
+/**
+ * Quality actions history (AC-T06, 09 §6.3 / §8): warnings (the partner acknowledges them:
+ * `seen_at`), pauses from dispatch (`until`), ending a pause early, suspend and reinstate.
+ * Written only by lib/services/mechanic-quality.ts and `setMechanicStatus`, inside their transaction.
+ */
+export const mechanicActions = mysqlTable(
+  "mechanic_actions",
+  {
+    id: uuidColumn("id").primaryKey(),
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    type: mysqlEnum("type", mechanicActionTypes).notNull(),
+    reason: varchar("reason", { length: 500 }),
+    until: datetime("until", { mode: "date", fsp: 3 }),
+    createdBy: uuidColumn("created_by").references(() => profiles.id, { onDelete: "restrict" }),
+    seenAt: datetime("seen_at", { mode: "date", fsp: 3 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("mechanic_actions_mechanic_created_idx").on(t.mechanicId, t.createdAt)],
+);
+
+export type MechanicAction = typeof mechanicActions.$inferSelect;

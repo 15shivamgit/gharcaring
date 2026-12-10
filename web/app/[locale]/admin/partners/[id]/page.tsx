@@ -11,6 +11,8 @@ import { getPartnerForAdmin } from "@/lib/data/mechanics";
 import { listBookingsForAdmin } from "@/lib/data/bookings";
 import { listAuditForTarget, type AuditView } from "@/lib/data/audit";
 import { listReviewsForAdmin } from "@/lib/data/reviews";
+import { getPartnerPerformance, listMechanicActions, type MechanicActionView } from "@/lib/data/mechanic-performance";
+import { isPaused } from "@/lib/partners/performance";
 import { documentTypes, type DocumentType } from "@/lib/db/schema/enums";
 import { requiredDocuments } from "@/lib/mechanics/application";
 import { isAppError } from "@/lib/errors";
@@ -23,6 +25,8 @@ import { PartnerDocuments, type PartnerDocumentItem } from "@/components/admin/p
 import { PartnerActions } from "@/components/admin/partner-actions";
 import { ReviewSummary } from "@/components/reviews/review-summary";
 import { ReviewModeration } from "@/components/reviews/review-moderation";
+import { PartnerPerformance } from "@/components/admin/partner-performance";
+import { QualityActions } from "@/components/admin/quality-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -36,7 +40,8 @@ type AuditPayload = { reason?: string | null; rejectDocs?: string[] };
 /**
  * Staff partner detail (P3-T05, FR-D-04, 08-screens §1.5): profile, skills, documents with a
  * viewer, the actions for the current status, latest jobs, rating, the latest reviews with Hide /
- * Show (P6-T07) and the audit history.
+ * Show (P6-T07) and the audit history. Working technicians also get the Performance section, the
+ * Quality actions card and its history (AC-T06).
  * After assisted onboarding (P3-T14, `?onboarded=1`) it says what to tell the mechanic; a number
  * that already had an application lands here with `?existing=1`. A new in-house technician
  * (P3-T15, `?added=1`) gets the same note; in-house pages show the store instead of payout.
@@ -51,13 +56,19 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  const [jobs, audit, reviewList, fieldCanApprove] = await Promise.all([
+  const working = partner.status === "approved" || partner.status === "suspended";
+  const [jobs, audit, reviewList, fieldCanApprove, performance, qualityHistory] = await Promise.all([
     // Their jobs are bookings: only for staff who may see bookings (AC-T01).
     hasPermission(session.actor, "booking.view") ? listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }) : null,
     listAuditForTarget(session.actor, "mechanics", partner.id),
     listReviewsForAdmin(session.actor, partner.id),
     getSetting("field_can_approve"),
+    working ? getPartnerPerformance(session.actor, partner.id) : null,
+    working ? listMechanicActions(session.actor, partner.id) : [],
   ]);
+  const q = t.admin.quality;
+  const pausedUntil = isPaused(partner.dispatchPausedUntil, new Date()) ? partner.dispatchPausedUntil : null;
+  const historyLabel = (a: MechanicActionView) => (a.type === "pause" && a.until ? fmt(q.types.pause, { time: formatDateTimeIST(a.until, locale) }) : q.types[a.type]);
   const p = t.admin.pt;
   const name = partner.fullName ?? partner.phone;
   // What this staff member may do here (AC-T01); the actions and services check again.
@@ -247,6 +258,14 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             </div>
           </section>
 
+          {performance ? (
+            <PartnerPerformance
+              {...performance}
+              settingsHref={hasPermission(session.actor, "settings.edit") ? `/${locale}/admin/settings?tab=quality` : null}
+              t={q}
+            />
+          ) : null}
+
           {jobs ? (
             <section aria-labelledby="partner-jobs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -286,6 +305,37 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           <div id="partner-actions" className="scroll-mt-20">
             <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} may={may} t={p} te={t.errors} />
           </div>
+
+          {partner.status === "approved" && may.suspend ? (
+            <QualityActions mechanicId={partner.id} name={name} pausedUntil={pausedUntil} locale={locale} t={q} te={t.errors} />
+          ) : null}
+
+          {working ? (
+            <section aria-labelledby="partner-quality-history" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+              <h2 id="partner-quality-history" className="font-semibold">
+                {q.historyTitle}
+              </h2>
+              {qualityHistory.length === 0 ? (
+                <p className="text-sm text-ink-muted">{q.historyEmpty}</p>
+              ) : (
+                <ol className="space-y-3" data-testid="quality-history">
+                  {qualityHistory.map((a) => (
+                    <li key={a.id} className="border-l-2 border-border pl-3 text-sm" data-type={a.type}>
+                      <p>
+                        <span className="font-semibold">{historyLabel(a)}</span>
+                        {a.byName ? <span className="text-ink-muted"> · {fmt(q.by, { name: a.byName })}</span> : null}
+                      </p>
+                      {a.reason ? <p className="whitespace-pre-line text-ink-muted">{a.reason}</p> : null}
+                      {a.type === "warning" ? (
+                        <p className="text-xs text-ink-muted">{a.seenAt ? fmt(q.seen, { time: formatDateTimeIST(a.seenAt, locale) }) : q.notSeen}</p>
+                      ) : null}
+                      <p className="text-xs text-ink-subtle">{formatDateTimeIST(a.createdAt, locale)}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          ) : null}
 
           <section aria-labelledby="partner-ratings" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="partner-ratings" className="font-semibold">

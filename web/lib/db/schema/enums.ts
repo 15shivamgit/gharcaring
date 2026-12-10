@@ -17,6 +17,10 @@ export type MechanicStatus = (typeof mechanicStatuses)[number];
 export const employmentTypes = ["in_house", "partner"] as const;
 export type EmploymentType = (typeof employmentTypes)[number];
 
+/** Partner quality actions (AC-T06, 09 §6.3 / §8 `mechanic_actions`). */
+export const mechanicActionTypes = ["warning", "pause", "unpause", "suspend", "reinstate"] as const;
+export type MechanicActionType = (typeof mechanicActionTypes)[number];
+
 // Mechanic documents (P3-T01, ADR-017)
 export const documentTypes = ["id_front", "id_back", "selfie", "certificate"] as const;
 export type DocumentType = (typeof documentTypes)[number];

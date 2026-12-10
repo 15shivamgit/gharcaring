@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ClipboardList,
+  Gauge,
   Globe,
   Inbox,
   LayoutDashboard,
@@ -32,6 +33,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view", ready: true },
     { href: `${base}/dispatch`, label: t.admin.dispatch, Icon: TrafficCone, permission: "booking.assign", ready: true },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view", ready: true },
+    { href: `${base}/quality`, label: t.admin.qualityNav, Icon: Gauge, permission: "partner.view", ready: true },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },
     { href: `${base}/leads`, label: t.admin.leads, Icon: Inbox, permission: "lead.view", ready: true },
     { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage", ready: true },

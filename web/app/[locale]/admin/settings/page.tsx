@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** App settings (P4-T10, 08 `/admin/settings`; tabs and flags AC-T07): the registry keys this staff member may edit, by group. */
-export default async function AdminSettingsPage() {
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+export default async function AdminSettingsPage({ searchParams }: PageProps<"/[locale]/admin/settings">) {
+  const [t, locale, query] = await Promise.all([getDictionary(), getLocale(), searchParams]);
   const session = await requirePermission("settings.edit", locale);
   const [loaded, areas] = await Promise.all([getSettingsForAdmin(session.actor), listActiveAreas()]);
   const cities = [...new Set(areas.map((a) => a.city))].sort();
@@ -27,7 +27,7 @@ export default async function AdminSettingsPage() {
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <p className="text-sm text-ink-muted">{s.intro}</p>
       </div>
-      <SettingsForm loaded={loaded} t={s} slots={t.slots} te={t.errors} cities={cities} keys={keys} />
+      <SettingsForm loaded={loaded} t={s} slots={t.slots} te={t.errors} cities={cities} keys={keys} initialTab={typeof query.tab === "string" ? query.tab : undefined} />
     </div>
   );
 }

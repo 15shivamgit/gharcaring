@@ -12,7 +12,7 @@ import type { Permission } from "@/lib/auth/permissions";
  * messages/*.json (`admin.set.keys.<key>`), like every UI string.
  */
 
-export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "sms"] as const;
+export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "quality", "sms"] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText" | "cities";
 
@@ -81,6 +81,14 @@ export const SETTINGS = {
     group: "bookings",
     input: "slots",
   },
+  // ── Quality thresholds (AC-T06, 09 §6.3): below them a technician is flagged on the Quality list and in Needs attention. ──
+  quality_min_rating: { schema: z.number().min(1).max(5), default: 3.8, group: "quality", input: "number" },
+  quality_max_drop_percent: { schema: z.number().int().min(0).max(100), default: 15, group: "quality", input: "int" },
+  quality_min_acceptance_percent: { schema: z.number().int().min(0).max(100), default: 50, group: "quality", input: "int" },
+  quality_min_on_time_percent: { schema: z.number().int().min(0).max(100), default: 80, group: "quality", input: "int" },
+  quality_max_out_of_range: { schema: z.number().int().min(0).max(100), default: 3, group: "quality", input: "int" },
+  // A rate is judged only once its own count (offers, jobs, arrivals, reviews) reaches this.
+  quality_min_sample: { schema: z.number().int().min(1).max(100), default: 5, group: "quality", input: "int" },
   // Status SMS for customers push can't reach (P6-T10, FR-C-26). Staff resends and the partner welcome still go.
   sms_status_updates_enabled: { schema: z.boolean(), default: true, group: "sms", input: "boolean" },
   // What one SMS costs (MSG91 quote), for the dashboard's monthly estimate. 25 paise = ₹0.25.

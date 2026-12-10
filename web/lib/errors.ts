@@ -49,6 +49,8 @@ export const errorCodes = [
   "OFFER_NO_LONGER_AVAILABLE",
   // Staff offer from the dispatch queue (AC-T04)
   "MECHANIC_UNAVAILABLE",
+  // Partner quality (AC-T06)
+  "MECHANIC_PAUSED",
   // Feature flags (AC-T07)
   "BOOKINGS_PAUSED",
   "NEW_CUSTOMERS_PAUSED",

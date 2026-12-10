@@ -1,5 +1,5 @@
 import "server-only";
-import { and, between, count, eq, exists, gt, gte, inArray, isNotNull, lt, lte, ne, notExists, notInArray, sql } from "drizzle-orm";
+import { and, between, count, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
@@ -16,6 +16,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { distanceKm } from "@/lib/utils/geo";
 import { STALE_ONLINE_MS } from "./locations";
 import { writeAudit } from "./audit";
+import { isPaused } from "@/lib/partners/performance";
 
 /*
  * Auto-dispatch (P4-T07, 06-module-booking §4 "Implementation rules"). A booking is offered to
@@ -86,7 +87,7 @@ const busyIn = (booking: Pick<Booking, "id" | "scheduledDate" | "timeSlot">) =>
   );
 
 /**
- * Who may get this booking's next offer, best first (06 §4): approved, online, skilled, fresh
+ * Who may get this booking's next offer, best first (06 §4): approved, online, not paused (AC-T06), skilled, fresh
  * location inside `LEAST(dispatch radius, own service radius)`, free in the slot, never offered
  * this booking, and no other open offer on their screen.
  */
@@ -120,6 +121,8 @@ export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: Dispatc
       and(
         eq(mechanics.status, "approved"),
         eq(mechanics.isOnline, true),
+        // A quality pause (AC-T06): no offers until it ends.
+        or(isNull(mechanics.dispatchPausedUntil), lte(mechanics.dispatchPausedUntil, now)),
         gte(mechanicLocations.updatedAt, new Date(now.getTime() - FRESH_LOCATION_MS)),
         between(mechanicLocations.lat, lat - dLat, lat + dLat),
         between(mechanicLocations.lng, lng - dLng, lng + dLng),
@@ -341,14 +344,18 @@ export async function respondOffer(actor: Actor, offerId: unknown, accept: unkno
         return { bookingId: booking.id, status: "rejected" };
       }
 
-      // Still approved and still free in that slot? (Staff may have assigned them meanwhile.)
-      const [mechanic] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, actor.userId)).for("update");
+      // Still approved, not paused and free in that slot? (Staff may have assigned or paused them meanwhile.)
+      const [mechanic] = await tx
+        .select({ status: mechanics.status, pausedUntil: mechanics.dispatchPausedUntil })
+        .from(mechanics)
+        .where(eq(mechanics.id, actor.userId))
+        .for("update");
       const [clash] = await tx
         .select({ id: bookings.id })
         .from(bookings)
         .where(and(eq(bookings.mechanicId, actor.userId), busyIn(booking)))
         .limit(1);
-      if (mechanic?.status !== "approved" || clash) {
+      if (mechanic?.status !== "approved" || isPaused(mechanic.pausedUntil, now) || clash) {
         await withdrawOpenOffer(tx, booking.id, "not_free", SYSTEM, now);
         await round(tx, booking, cfg, now, true);
         return { gone: true };
@@ -388,12 +395,14 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
       if (booking.status !== "pending" || booking.lat === null || booking.lng === null) throw new AppError("NOT_ALLOWED");
 
       const [mechanic] = await tx
-        .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline })
+        .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline, pausedUntil: mechanics.dispatchPausedUntil })
         .from(mechanics)
         .where(eq(mechanics.id, mechanicId))
         .for("update");
       if (!mechanic || !hasPermission(actor, "booking.assign", mechanic.baseCity)) throw new AppError("NOT_FOUND");
       if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+      // Paused from dispatch (AC-T06): staff may still Assign them directly.
+      if (isPaused(mechanic.pausedUntil, now)) throw new AppError("MECHANIC_PAUSED");
       const [skill] = await tx
         .select({ one: sql`1` })
         .from(mechanicSkills)
@@ -435,6 +444,34 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
       return { offerId, mechanicId, distanceM, expiresAt };
     }),
   );
+}
+
+/**
+ * A technician was just paused (AC-T06): each offer on their screen is withdrawn and its booking
+ * goes to the next technician. One transaction per booking, after the pause has committed.
+ */
+export async function withdrawMechanicOffers(mechanicId: string, by: By, { now = new Date() }: { now?: Date } = {}): Promise<number> {
+  const open = await requireDb()
+    .select({ bookingId: bookingOffers.bookingId })
+    .from(bookingOffers)
+    .where(and(eq(bookingOffers.mechanicId, mechanicId), eq(bookingOffers.status, "offered")));
+  if (!open.length) return 0;
+  const cfg = await dispatchConfig();
+  let withdrawn = 0;
+  for (const { bookingId } of open) {
+    const done = await withTxRetry(() =>
+      requireDb().transaction(async (tx) => {
+        const booking = await lockBooking(tx, bookingId);
+        const offer = booking ? await lockOpenOffer(tx, bookingId) : null;
+        if (!booking || offer?.mechanicId !== mechanicId) return false;
+        await withdrawOpenOffer(tx, bookingId, "paused", by, now);
+        if (booking.status === "pending") await round(tx, booking, cfg, now, true);
+        return true;
+      }),
+    );
+    if (done) withdrawn++;
+  }
+  return withdrawn;
 }
 
 /**

@@ -11,8 +11,10 @@ vi.mock("@/lib/actions/admin-settings", () => actions);
 const { SettingsForm } = await import("./settings-form");
 
 const s = en.admin.set;
-const show = (props: { keys?: SettingKey[]; cities?: string[] } = {}) =>
-  render(<SettingsForm loaded={defaultSettings()} t={s} slots={en.slots} te={en.errors} cities={props.cities ?? ["Begusarai", "Patna"]} keys={props.keys} />);
+const show = (props: { keys?: SettingKey[]; cities?: string[]; initialTab?: string } = {}) =>
+  render(
+    <SettingsForm loaded={defaultSettings()} t={s} slots={en.slots} te={en.errors} cities={props.cities ?? ["Begusarai", "Patna"]} keys={props.keys} initialTab={props.initialTab} />,
+  );
 const save = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: s.save })));
 
 beforeEach(() => vi.clearAllMocks());
@@ -20,12 +22,19 @@ beforeEach(() => vi.clearAllMocks());
 describe("SettingsForm tabs", () => {
   it("one tab per group, Flags first; only the chosen panel shows", () => {
     show();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([s.groups.flags, s.groups.dispatch, s.groups.bookings, s.groups.contact, s.groups.partners, s.groups.sms]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([s.groups.flags, s.groups.dispatch, s.groups.bookings, s.groups.contact, s.groups.partners, s.groups.quality, s.groups.sms]);
     expect(screen.getByRole("tab", { name: s.groups.flags })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: s.groups.flags })).toBeVisible();
     expect(screen.getByTestId("settings-dispatch").parentElement).not.toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: s.groups.dispatch }));
     expect(screen.getByRole("tabpanel", { name: s.groups.dispatch })).toBeVisible();
+  });
+
+  it("opens the tab named in the link (?tab=quality)", () => {
+    show({ initialTab: "quality" });
+    expect(screen.getByRole("tab", { name: s.groups.quality })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: s.groups.quality })).toHaveTextContent(s.keys.quality_min_rating.label);
+    expect(screen.getByLabelText(new RegExp(`^${s.keys.quality_min_rating.label}`))).toHaveValue("3.8");
   });
 
   it("arrow keys move between tabs and wrap", () => {

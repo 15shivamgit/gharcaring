@@ -33,6 +33,9 @@ const FULL = {
   minutes: 14,
   attempts: 5,
   seconds: 90,
+  reason: "Please reach customers on time.",
+  until_en: "11 Dec, 12:30 pm",
+  until_hi: "11 दिस॰, 12:30 pm",
 };
 
 describe("notification texts", () => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, IndianRupee, Activity, Inbox, KeyRound, ListChecks, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, Gauge, IndianRupee, Activity, Inbox, KeyRound, ListChecks, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -11,6 +11,7 @@ import { cityScope, hasPermission, staffOf, type Permission } from "@/lib/auth/p
 import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashboard";
 import { getCollectionsToday, getFieldAgentBoard, getPartnersNow, getRevenue, getTodayBreakdown, getWeeklyTrends } from "@/lib/data/admin-dashboard-widgets";
 import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
+import { countPartnersBelowThresholds } from "@/lib/data/mechanic-performance";
 import { countDispatchQueue, type DispatchCounts } from "@/lib/data/admin-dispatch";
 import { listActiveAreas } from "@/lib/data/areas";
 import { dashboardWidgets, pickCity, trend, type DashboardWidget } from "@/lib/admin/dashboard-widgets";
@@ -73,7 +74,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const city = pickCity(query.city, cityChoices);
   const opts = { now, city };
 
-  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue] = await Promise.all([
+  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue, qualityFlagged] = await Promise.all([
     show("kpis", "booking.view") || show("attention", "booking.view") ? getAdminDashboard(actor, opts) : null,
     show("revenue", "payment.view") ? getRevenue(actor, opts) : null,
     show("partnersNow", "booking.assign") ? getPartnersNow(actor, opts) : null,
@@ -84,6 +85,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
     can("payment.view") ? getSmsUsage(actor, { now }) : null,
     widgets.has("attention") ? countLeadsNeedingAttention(actor, now) : 0,
     show("attention", "booking.assign") ? countDispatchQueue(actor, now) : null,
+    show("attention", "partner.view") ? countPartnersBelowThresholds(actor, opts) : 0,
   ]);
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
@@ -118,7 +120,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
 
       {(board && widgets.has("attention")) || partners || breakdown ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue }} /> : null}
+          {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue, qualityFlagged }} /> : null}
           {partners || breakdown ? (
             <div className="space-y-6">
               {partners ? <PartnersNowCard data={partners} d={d} locale={locale} /> : null}
@@ -277,11 +279,27 @@ function BookingAlerts({ t, locale, title, hint, Icon, testId, rows }: { t: Mess
   );
 }
 
-/** Needs attention (ops roles): bookings that need staff, locked start codes, estimates above the rate card, late starts, applications, leads. */
-function Attention({ t, locale, now, board, leadsDue, queue }: { t: Messages; locale: Locale; now: Date; board: Board; leadsDue: number; queue: DispatchCounts | null }) {
+/** Needs attention (ops roles): bookings that need staff, locked start codes, estimates above the rate card, late starts, applications, technicians below quality thresholds (AC-T06), leads. */
+function Attention({
+  t,
+  locale,
+  now,
+  board,
+  leadsDue,
+  queue,
+  qualityFlagged,
+}: {
+  t: Messages;
+  locale: Locale;
+  now: Date;
+  board: Board;
+  leadsDue: number;
+  queue: DispatchCounts | null;
+  qualityFlagged: number;
+}) {
   const { stalePending, stalePendingCount, partnerApplications, maxAttempts, otpLocked, outOfRange } = board;
   const d = t.admin.dash;
-  const others = partnerApplications > 0 || leadsDue > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
+  const others = partnerApplications > 0 || leadsDue > 0 || qualityFlagged > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
   return (
     <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="attention">
       <div>
@@ -314,6 +332,11 @@ function Attention({ t, locale, now, board, leadsDue, queue }: { t: Messages; lo
       {queue && queue.atRisk > 0 ? (
         <AttentionLink href={`/${locale}/admin/dispatch`} tone="bg-red-50 text-red-600" Icon={Clock} testId="attention-late" action={d.dispatchOpen}>
           {queue.atRisk === 1 ? d.lateOne : fmt(d.lateMany, { n: queue.atRisk })}
+        </AttentionLink>
+      ) : null}
+      {qualityFlagged > 0 ? (
+        <AttentionLink href={`/${locale}/admin/quality?flagged=1`} tone="bg-red-50 text-red-600" Icon={Gauge} testId="attention-quality" action={d.qualityOpen}>
+          {qualityFlagged === 1 ? d.qualityOne : fmt(d.qualityMany, { n: qualityFlagged })}
         </AttentionLink>
       ) : null}
       {leadsDue > 0 ? (

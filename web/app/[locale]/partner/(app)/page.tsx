@@ -4,6 +4,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
 import { getPartnerHome } from "@/lib/data/bookings";
+import { getOwnQualityNotice } from "@/lib/data/mechanic-performance";
+import { QualityNotice } from "@/components/partner/quality-notice";
 import { formatINR } from "@/lib/utils/money";
 import { OnlineToggle } from "@/components/partner/online-toggle";
 import { JobCard } from "@/components/partner/job-card";
@@ -12,12 +14,13 @@ import { vapidPublicKey } from "@/lib/push/vapid";
 
 /**
  * Partner home (P3-T06, FR-M-06, 08-screens §1.4): the Online/Offline switch, today's numbers
- * and the next job. Incoming offers arrive with dispatch (Phase 4).
+ * and the next job. Incoming offers arrive with dispatch (Phase 4). A warning from staff and a
+ * pause from new offers show at the top (AC-T06).
  */
 export default async function PartnerHomePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireApprovedPartner(locale); // session first: keeps the build away from the DB
-  const { isOnline, today, summary, nextJob } = await getPartnerHome(session.actor);
+  const [{ isOnline, today, summary, nextJob }, quality] = await Promise.all([getPartnerHome(session.actor), getOwnQualityNotice(session.actor)]);
   const h = t.partner.home;
   const firstName = session.profile.fullName?.split(" ")[0];
   const pushKey = vapidPublicKey();
@@ -34,6 +37,8 @@ export default async function PartnerHomePage() {
         <h1 className="text-2xl font-bold">{t.partner.homeTitle}</h1>
         {firstName ? <p className="text-ink-muted">{fmt(h.greeting, { name: firstName })}</p> : null}
       </header>
+
+      <QualityNotice warning={quality.warning} pausedUntil={quality.pausedUntil} locale={locale} t={h.quality} te={t.errors} />
 
       <OnlineToggle initial={isOnline} t={h} te={t.errors} />
 

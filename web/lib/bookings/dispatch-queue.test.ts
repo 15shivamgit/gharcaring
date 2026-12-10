@@ -18,6 +18,7 @@ function m(id: string, over: Partial<QueueMechanic> & { km?: number | null } = {
     location: km === null ? null : { lat: PIN.lat + km * KM, lng: PIN.lng },
     locationFresh: true,
     hasLiveOffer: false,
+    pausedUntil: null,
     skills: new Set(["ac"]),
     busy: new Set(),
     ...rest,
@@ -38,7 +39,7 @@ describe("nearestMechanics", () => {
       m("busy", { km: 0.1, busy: new Set([slotKey("2026-12-10", "09_12")]) }),
     ], 10);
     expect(picks.map((p) => p.id)).toEqual(["online-near", "online-far", "offline-near", "stale-near", "no-location", "no-location-no-city", "no-location-other-city"]);
-    expect(picks[0]).toEqual({ id: "online-near", name: "online-near", inHouse: false, online: true, distanceM: 1000, canOffer: true });
+    expect(picks[0]).toEqual({ id: "online-near", name: "online-near", inHouse: false, online: true, distanceM: 1000, canOffer: true, pausedUntil: null });
     expect(picks.find((p) => p.id === "stale-near")).toMatchObject({ online: false, canOffer: false, distanceM: 300 });
     expect(picks.find((p) => p.id === "no-location")).toMatchObject({ distanceM: null, canOffer: false });
   });
@@ -51,14 +52,16 @@ describe("nearestMechanics", () => {
     expect(picks.map((p) => p.id)).toEqual(["a", "a2", "b", "c", "d"]);
   });
 
-  it("no pin: no distances and no offers; a live offer elsewhere blocks Offer; nameless sorts first", () => {
+  it("no pin: no distances and no offers; a live offer elsewhere or a pause blocks Offer; nameless sorts first", () => {
     const pinless = nearestMechanics({ ...booking, lat: null, lng: null }, [m("x"), m("y", { name: null, inHouse: true }), m("w", { name: null })]);
     expect(pinless).toEqual([
-      { id: "w", name: null, inHouse: false, online: true, distanceM: null, canOffer: false },
-      { id: "y", name: null, inHouse: true, online: true, distanceM: null, canOffer: false },
-      { id: "x", name: "x", inHouse: false, online: true, distanceM: null, canOffer: false },
+      { id: "w", name: null, inHouse: false, online: true, distanceM: null, canOffer: false, pausedUntil: null },
+      { id: "y", name: null, inHouse: true, online: true, distanceM: null, canOffer: false, pausedUntil: null },
+      { id: "x", name: "x", inHouse: false, online: true, distanceM: null, canOffer: false, pausedUntil: null },
     ]);
     expect(nearestMechanics(booking, [m("busy-offer", { hasLiveOffer: true })])[0]).toMatchObject({ canOffer: false, online: true });
+    const until = new Date("2026-12-10T12:00:00Z");
+    expect(nearestMechanics(booking, [m("paused", { pausedUntil: until })])[0]).toMatchObject({ canOffer: false, online: true, pausedUntil: until });
   });
 });
 

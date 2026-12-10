@@ -142,7 +142,14 @@
       "currentJobTitle": "Current job",
       "noNextJob": "No jobs lined up right now.",
       "noNextJobHint": "Keep the switch on to get new job requests.",
-      "allJobs": "See all jobs"
+      "allJobs": "See all jobs",
+      "quality": {
+        "warningTitle": "A note from GharCare",
+        "warningOn": "Sent {date}",
+        "understand": "I understand",
+        "pausedTitle": "New job offers paused",
+        "pausedBody": "You won't get new job offers until {time}. Your assigned jobs stay as they are. Call support if you have questions."
+      }
     },
     "location": {
       "denied": "Location is off. Job requests need your location — turn it on, or you'll be set offline after 20 minutes.",
@@ -633,7 +640,10 @@
       "quickTitle": "Quick actions",
       "quickNew": "New booking",
       "quickDispatch": "Dispatch queue",
-      "quickOnboard": "Onboard partner"
+      "quickOnboard": "Onboard partner",
+      "qualityOne": "1 technician below quality thresholds",
+      "qualityMany": "{n} technicians below quality thresholds",
+      "qualityOpen": "Open Quality"
     },
     "bk": {
       "title": "Bookings",
@@ -1126,6 +1136,7 @@
         "bookings": "Bookings & fees",
         "contact": "Contact",
         "partners": "Partners & payments",
+        "quality": "Quality",
         "sms": "SMS"
       },
       "keys": {
@@ -1238,6 +1249,36 @@
           "label": "Pause new customers in",
           "help": "In ticked cities, someone who has never booked can't book. Existing customers and staff phone bookings are not affected.",
           "error": "Tick up to 50 cities."
+        },
+        "quality_min_rating": {
+          "label": "Lowest rating",
+          "help": "Technicians whose 30-day average rating is below this are flagged.",
+          "error": "Enter a number from 1 to 5."
+        },
+        "quality_max_drop_percent": {
+          "label": "Highest drop rate (%)",
+          "help": "Flag technicians who drop more than this share of the jobs assigned to them.",
+          "error": "Enter a whole number from 0 to 100."
+        },
+        "quality_min_acceptance_percent": {
+          "label": "Lowest acceptance rate (%)",
+          "help": "Flag technicians who accept fewer job offers than this.",
+          "error": "Enter a whole number from 0 to 100."
+        },
+        "quality_min_on_time_percent": {
+          "label": "Lowest on-time arrival (%)",
+          "help": "Flag technicians who reach fewer jobs than this before the time slot ends.",
+          "error": "Enter a whole number from 0 to 100."
+        },
+        "quality_max_out_of_range": {
+          "label": "Most estimates above the rate card",
+          "help": "Flag technicians with more estimates above the rate card than this in 30 days.",
+          "error": "Enter a whole number from 0 to 100."
+        },
+        "quality_min_sample": {
+          "label": "Minimum count before judging",
+          "help": "A rate is checked only after this many offers, jobs, arrivals or reviews, so one bad day doesn't flag a new technician.",
+          "error": "Enter a whole number from 1 to 100."
         }
       },
       "weights": {
@@ -1604,10 +1645,102 @@
       "byAuto": "Auto-dispatch, attempt {n}",
       "late": "{duration} late",
       "technician": "Technician: {name}",
-      "autoOff": "Auto-dispatch is off (Settings → Flags): every new booking waits here for you to assign."
+      "autoOff": "Auto-dispatch is off (Settings → Flags): every new booking waits here for you to assign.",
+      "pausedUntil": "Paused until {time}"
     },
     "quickMenu": "Quick menu",
-    "more": "More"
+    "more": "More",
+    "quality": {
+      "title": "Quality",
+      "intro": "Approved technicians, last 30 days. Values past the thresholds in Settings → Quality are marked.",
+      "city": "City",
+      "allCities": "All cities",
+      "show": "Show",
+      "flagged": "Only below thresholds",
+      "flaggedCount": "{n} below thresholds",
+      "cols": {
+        "name": "Technician",
+        "city": "City",
+        "jobs": "Jobs done",
+        "acceptance": "Acceptance",
+        "responseSeconds": "Response",
+        "drop": "Drop rate",
+        "onTime": "On time",
+        "rating": "Rating",
+        "revisit": "Re-visits",
+        "outOfRange": "Above rate card",
+        "complaints": "Complaints"
+      },
+      "long": {
+        "jobs": "Jobs completed",
+        "acceptance": "Acceptance rate",
+        "responseSeconds": "Avg response time",
+        "drop": "Drop rate",
+        "onTime": "On-time arrival",
+        "rating": "Avg rating",
+        "revisit": "Re-visit rate",
+        "outOfRange": "Estimates above the rate card",
+        "complaints": "Complaint rate"
+      },
+      "cityAverage": "{city} average",
+      "noCity": "No city yet",
+      "empty": "No approved technicians here.",
+      "emptyFlagged": "No technician is below the thresholds.",
+      "below": "below threshold",
+      "paused": "Paused",
+      "inHouse": "In-house",
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "complaintsLater": "Complaint rate arrives with complaints.",
+      "perfTitle": "Performance (last 30 days)",
+      "metric": "Metric",
+      "them": "This technician",
+      "avgNone": "City average",
+      "counts": "From {offers} offers, {assigned} assigned jobs, {arrivals} arrivals and {ratings} reviews. A rate is judged after {min}.",
+      "thresholds": "Thresholds",
+      "actionsTitle": "Quality actions",
+      "warn": "Give a warning",
+      "pause": "Pause from new offers",
+      "endPause": "End pause now",
+      "pausedUntil": "Paused from new offers until {time}.",
+      "notPaused": "Getting job offers normally.",
+      "warnTitle": "Give a warning",
+      "warnBody": "{name} sees this note on the app's home screen until they tap “I understand”. Write it the way you'd say it to them.",
+      "warnLabel": "Warning note",
+      "warnConfirm": "Send warning",
+      "pauseTitle": "Pause from new offers",
+      "pauseBody": "{name} gets no new job offers for this long. Jobs already assigned stay with them, and staff can still assign directly.",
+      "lengthLabel": "For how long",
+      "lengths": {
+        "4h": "4 hours",
+        "1d": "1 day",
+        "3d": "3 days",
+        "7d": "7 days"
+      },
+      "reasonLabel": "Reason (for the record)",
+      "pauseConfirm": "Pause",
+      "endPauseTitle": "End the pause now?",
+      "endPauseBody": "{name} can get job offers again straight away.",
+      "endPauseConfirm": "End pause",
+      "reasonNeeded": "Write at least 5 characters.",
+      "doneWarned": "Warning sent. They'll see it in the app.",
+      "donePaused": "Paused. Offers on their screen were withdrawn.",
+      "doneUnpaused": "Pause ended.",
+      "close": "Close",
+      "historyTitle": "Quality history",
+      "historyEmpty": "No quality actions yet.",
+      "types": {
+        "warning": "Warning",
+        "pause": "Paused until {time}",
+        "unpause": "Pause ended",
+        "suspend": "Suspended",
+        "reinstate": "Reinstated"
+      },
+      "by": "by {name}",
+      "seen": "Seen {time}",
+      "notSeen": "Not seen yet"
+    },
+    "qualityNav": "Quality"
   },
   "offline": {
     "title": "You are offline",
@@ -1910,6 +2043,7 @@
     "SMS_RECENTLY_SENT": "This SMS was sent less than a minute ago. Wait a moment before sending it again.",
     "CUSTOMER_BLOCKED": "This account can't make bookings right now. Please call support.",
     "MECHANIC_UNAVAILABLE": "This technician can't get an offer now (offline, or answering another offer). Assign them directly instead.",
+    "MECHANIC_PAUSED": "This technician is paused from new offers. Assign them directly if you need to.",
     "BOOKINGS_PAUSED": "Bookings are paused for maintenance. Please try again soon.",
     "NEW_CUSTOMERS_PAUSED": "We aren't taking new customers in this city right now. Please try again later.",
     "PARTNER_SIGNUPS_PAUSED": "Technician registration is paused for now."
@@ -2238,6 +2372,14 @@
     "job_reminder": {
       "title": "Job today, {slot}",
       "body": "{service} · {area} · {slot}. Tap “Start journey” in the app when you leave. Booking ID {code}."
+    },
+    "quality_warning": {
+      "title": "A note from GharCare",
+      "body": "{reason}"
+    },
+    "dispatch_paused": {
+      "title": "New job offers paused",
+      "body": "You won't get new job offers until {until}. Your assigned jobs stay as they are."
     },
     "booking_needs_staff": {
       "title": "Booking needs staff",

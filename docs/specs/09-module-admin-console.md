@@ -356,6 +356,53 @@ Existing phase tasks are referenced; new work is in the AC track.
   | Out-of-range estimates | Count of `estimate_out_of_range` flags |
 
 - **Quality actions:** warning note (the partner sees it in the app), temporary pause from dispatch (hours/days), suspend. Thresholds from settings trigger "Needs attention" items (e.g. rating < 3.8 or drop rate > 15%).
+- **How AC-T06 builds it:**
+  - **No stored SQL view.** `getPartnerPerformance(actor, { now, city, mechanicId })` in `lib/data/mechanic-performance.ts` reads the raw 30-day rows (a few grouped queries) and a pure module (`lib/partners/performance.ts`) turns them into the metrics. The window follows the clock the caller passes, so tests can fix it, and the city averages use the same code. A view can come later if the list gets slow.
+  - **The window:** the 30 days before `now`. City averages are ratios of totals over the approved technicians of that city (not an average of percentages), so one technician with two offers doesn't swing them.
+  - **Exact definitions:**
+    - **Offers received:** offers sent in the window that ended as accepted, rejected or expired. An `offered` row past its expiry counts as expired; withdrawn offers don't count.
+    - **Acceptance rate** = accepted ÷ offers received.
+    - **Avg response time:** the mean of `responded_at − offered_at` over accepted and rejected offers, in seconds.
+    - **Assigned jobs:** `assigned` / `reassigned` booking events in the window that name them as the new technician.
+    - **Dropped jobs:** `unassigned` / `reassigned` events in the window that name them as the previous technician. Today staff record a drop by unassigning or reassigning; a "drop job" button in the partner app is not built yet.
+    - **Drop rate** = dropped ÷ assigned.
+    - **On-time arrival:** of their bookings that reached `arrived` in the window, those that arrived before the slot ended (`slotEnd`).
+    - **Avg rating:** the mean of the visible reviews written in the window.
+    - **Complaint rate:** shown as "—" until complaints exist (P8-T03).
+    - **Re-visit rate** = warranty re-visits created in the window whose original job was theirs ÷ jobs they completed in the window.
+    - **Out-of-range estimates:** their bookings created in the window flagged `estimate_out_of_range`.
+  - **Thresholds:** a new **Quality** settings tab with these keys.
+
+    | Key | Default |
+    |---|---|
+    | `quality_min_rating` | 3.8 |
+    | `quality_max_drop_percent` | 15 |
+    | `quality_min_acceptance_percent` | 50 |
+    | `quality_min_on_time_percent` | 80 |
+    | `quality_max_out_of_range` | 3 |
+    | `quality_min_sample` | 5 |
+
+    A percentage or rating is judged only once its own count (offers, assigned jobs, arrivals, reviews) reaches `quality_min_sample`, so a new technician isn't flagged after one bad day.
+  - **Who sees what:**
+    - `partner.view` (in their cities) sees the Performance section and the Quality list.
+    - `partner.suspend` gives a warning, pauses, ends a pause early, suspends and reinstates. That is the owner and the ops manager. No new permission is added.
+  - **`mechanic_actions`** (migration 0025) is the history of every quality action: `warning`, `pause`, `unpause`, `suspend`, `reinstate`. Each row has the reason, `until` (pause only), who did it and when, and `seen_at` (a warning the partner has acknowledged).
+    - Suspend and reinstate (P3-T05 `setMechanicStatus`) now also write a row.
+    - Every action is audited.
+  - **Pause:** `mechanics.dispatch_paused_until`.
+    - Auto-dispatch (`findNearbyMechanics`) skips a technician until that time.
+    - The dispatch queue's "Offer to…" shows them as "Paused until …" with no Offer button, and `adminOffer` refuses with `MECHANIC_PAUSED`.
+    - Staff can still **Assign** them directly, as a deliberate override.
+    - Pausing withdraws an offer already on their screen, and dispatch moves on.
+    - Durations: 4 hours, 1 day, 3 days or 7 days. Ending a pause early clears the column and writes an `unpause` row. A pause in the past simply has no effect; no job has to clear it.
+  - **Partner app:**
+    - Home shows an unacknowledged warning (reason and date) with "I understand", which sets `seen_at`.
+    - While paused, home also says "You won't get new job offers until …".
+    - Both send a notification (`quality_warning`, `dispatch_paused`; push + in-app).
+  - **Admin screens:**
+    - The partner page gains a **Performance** section (each metric next to the city average, below-threshold values marked) and a **Quality actions** card (current pause, Warn / Pause / End pause, and the history). The page still has no tabs.
+    - The **Quality** list at `/admin/quality` (sidebar, `partner.view`) shows approved technicians with every metric and a city-average row. Columns sort by URL (`?sort=…&dir=…`). It has a city filter and an "Only below thresholds" switch.
+  - **Needs attention:** the dashboard shows "N technicians below quality thresholds", linking to `/admin/quality?flagged=1`.
 - *Later:* partner tiers (New / Standard / Top) feeding the dispatch score.
 
 ### 6.4 Catalog & pricing — *P2-T11, P4-T05, P4-T10*
@@ -573,7 +620,7 @@ Every visible part of the public site and apps, and where staff change it. Anyth
 - **v2 (AC-T07):**
   - **Registry entry:** `{ schema, default, group, input }` plus optional `permission` (default `settings.edit`; the page only shows, and the save only accepts, keys the staff member may edit) — so a new setting is still ~2 lines plus its two message strings. New input types: `lines`-style `cities` (tick boxes from the active service areas). Keys keep their v1 flat names (no rename migration); the namespaced groups below arrive with the features that use them.
   - **Groups now:** Flags, Dispatch, Bookings & fees, Contact, Partners & payments, SMS — shown as **tabs** (one form; Save covers every tab; a refused save opens the tab of the first highlighted setting, and a tab with a highlighted setting shows a dot).
-  - **Later groups, with their tasks:** Site & SEO defaults (AC-T10 / AC-T14), Theme (AC-T20), Tracking tags (AC-T22), Quality thresholds (AC-T06), Payment env status (AC-T16, Integrations health), Business & grievance (AC-T24), Notifications (AC-T08).
+  - **Later groups, with their tasks:** Site & SEO defaults (AC-T10 / AC-T14), Theme (AC-T20), Tracking tags (AC-T22), Payment env status (AC-T16, Integrations health), Business & grievance (AC-T24), Notifications (AC-T08).
   - **Read path:** `getPublicSettings()` (`lib/settings/cached.ts`, tag `settings`) is the "site info" for pages: support contact, fees text, maintenance banner, partner sign-ups open. Services read `getSetting` / `getAllSettings` uncached, so a flag takes effect on the next request.
 - **v1 (P4-T10):** the `app_settings` keys of `lib/settings/registry.ts` gain `group` and `input` (`int | number | money | boolean | phone | text | slots | weights | localizedText`); labels and hints live in `messages/*.json` (`admin.settings.keys.<key>`), like every UI string. One page with a section per group (no tabs while there are four). Concurrency is per key: the form sends each changed key's loaded value, and the save is refused if any of them changed since (`SETTINGS_CHANGED`). Only admins (`settings.edit` comes with staff roles, AC-T01).
 - **Write path:**
@@ -655,7 +702,8 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `role_permissions` | `staff_role`, `permission text` — PK (staff_role, permission); seeded by migration |
 | `customer_notes` | `id`, `customer_id`, `author_id`, `body`, `created_at` |
 | `profiles` (+cols) | `tags json array`, `is_blocked bool`, `blocked_reason text`, `blocked_by uuid` |
-| `mechanic_actions` | `id`, `mechanic_id`, `type` (`warning` / `pause` / `suspend` / `reinstate`), `reason`, `until datetime`, `by`, `created_at` |
+| `mechanic_actions` | `id`, `mechanic_id`, `type` (`warning` / `pause` / `unpause` / `suspend` / `reinstate`), `reason`, `until datetime`, `by`, `seen_at` (warnings), `created_at` |
+| `mechanics` (+col) | `dispatch_paused_until datetime null` (AC-T06) |
 | `cms_settings` | `key PK`, `value json`, `updated_by`, `updated_at` |
 | `cms_blocks` | `id`, `page text` (`home`, `service:<slug>`), `type text` (`hero`, `how_it_works`…), `sort int`, `is_visible`, `draft json`, `published json`, `status`, `updated_by`, `updated_at`, `published_at` |
 | `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |

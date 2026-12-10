@@ -26,6 +26,8 @@ export type QueueMechanic = {
   locationFresh: boolean;
   /** Already has a live offer on their screen (any booking). */
   hasLiveOffer: boolean;
+  /** Paused from dispatch until then (AC-T06); null when not paused now. */
+  pausedUntil: Date | null;
   /** Category ids they repair. */
   skills: ReadonlySet<string>;
   /** `slotKey`s of their unfinished assigned bookings. */
@@ -51,6 +53,8 @@ export type QueuePick = {
   distanceM: number | null;
   /** A staff offer is possible (06 §4 `adminOffer`); otherwise only Assign. */
   canOffer: boolean;
+  /** Paused from dispatch until then (AC-T06): no Offer, Assign still works. */
+  pausedUntil: Date | null;
 };
 
 /**
@@ -82,7 +86,8 @@ export function nearestMechanics(booking: QueueBooking, list: readonly QueueMech
     inHouse: m.inHouse,
     online,
     distanceM,
-    canOffer: pin !== null && online && !m.hasLiveOffer,
+    canOffer: pin !== null && online && !m.hasLiveOffer && m.pausedUntil === null,
+    pausedUntil: m.pausedUntil,
   }));
 }
 

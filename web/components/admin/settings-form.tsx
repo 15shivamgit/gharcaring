@@ -36,6 +36,7 @@ export function SettingsForm({
   te,
   cities,
   keys = KEYS,
+  initialTab,
 }: {
   loaded: Settings;
   t: Text;
@@ -45,10 +46,12 @@ export function SettingsForm({
   cities: string[];
   /** The keys this staff member may edit (09 §7.7 v2); the rest are not shown. */
   keys?: readonly SettingKey[];
+  /** `?tab=` from a link (e.g. the partner page's "Thresholds" → quality); ignored if not shown. */
+  initialTab?: string;
 }) {
   const hydrated = useHydrated();
   const groups = SETTING_GROUPS.filter((g) => keys.some((k) => SETTINGS[k].group === g));
-  const [tab, setTab] = useState<SettingGroup | undefined>(groups[0]);
+  const [tab, setTab] = useState<SettingGroup | undefined>(groups.find((g) => g === initialTab) ?? groups[0]);
   const tabs = useRef<Partial<Record<SettingGroup, HTMLButtonElement | null>>>({});
   /** What the server holds as far as this form knows: the loaded values, plus what it saved since. */
   const [base, setBase] = useState<Settings>(loaded);
