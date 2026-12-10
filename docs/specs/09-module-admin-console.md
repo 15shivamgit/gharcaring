@@ -420,7 +420,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 
 ### 6.6 Communication — *AC-T08*
 - **Notification templates:**
-  - Push / in-app titles and bodies for every event (06 / P6-T03), in en + hi, with variables (`{{customer_name}}`, `{{booking_code}}`, `{{eta}}`), live preview, and "send test to me".
+  - Push / in-app titles and bodies for every event (06 / P6-T03), in en + hi, with variables (`{name}`, `{code}`, `{when}` — the form the built-in texts use), live preview, and "send test to me".
   - Versioned; publishing takes effect immediately (cached 1 min).
 - **SMS templates:** shown **read-only**, mapped to DLT template IDs. SMS text can't be changed freely, because it must match the DLT-registered template. Changing it requires re-registration (owner).
 - **Broadcasts:**
@@ -429,6 +429,53 @@ Existing phase tasks are referenced; new work is in the AC track.
   - Message en/hi, link, schedule time.
   - Preview + "estimated recipients".
   - Requires `comms.broadcast`. Rate-limited to 2 per audience per day. Audit-logged.
+- **How AC-T08 builds it:**
+  - **Screens:** `/admin/communication` has three tabs.
+    - **Notifications** (`comms.templates`): every notification type by audience (customers / technicians / staff), each with its current English title and "Default" or "Edited · v3".
+    - **SMS** (`comms.templates`, read-only): each DLT template with its variables and whether its English / Hindi MSG91 template IDs are set (the IDs are shown).
+    - **Broadcasts** (`comms.broadcast`): scheduled and sent broadcasts, and "New broadcast".
+  - **Templates are overrides, not a seed.** The built-in texts in `messages/*.json` stay the defaults (shown as "Default"). There are no rows until staff save an edit, so a new notification type never needs a data migration.
+  - **`message_templates`** (migration 0026): one row per saved version, holding `event` (the notification type), `channel`, both titles and both bodies, the variables used, `version`, `is_active`, `note`, `updated_by` and `created_at`.
+    - Push and in-app share one text, so v1 only writes `channel = push`.
+    - At most one active row per event + channel (a generated unique column).
+    - Saving inserts version n+1 and makes it the active one.
+    - **Restore** copies an old version as a new one.
+    - **Back to default** turns every version off.
+    - Each of these is audited (`template.save`, `template.restore`, `template.reset`).
+  - **Variables** keep the existing single-brace form, e.g. `{name}`, `{code}`, `{service}`, `{when}`, `{slot}`, `{amount}`, `{area}`, `{distance}`, `{minutes}`.
+    - A type may use the variables its default text uses (either language). A booking notification may also use the booking's own: `{code}`, `{service}`, `{when}`, `{slot}`, `{area}`, `{name}`, `{amount}`. Saving refuses any other (`TEMPLATE_UNKNOWN_VARIABLE`, naming it).
+    - Titles are 1–80 characters, bodies 1–240, both languages required.
+  - **Where the text is read:** the push sender and the notification centres render with `noticeText(..., override)`, where the override is the active template in the reader's language.
+    - Active templates are read through a 1-minute in-memory cache, cleared at once by a save in the same process. On another process the change shows within a minute, without a deploy.
+    - The in-app list renders when it is read, so an edit also changes the text of older in-app notifications of that type. That is accepted.
+  - **Editor** (`/admin/communication/templates/<type>`):
+    - English and Hindi title and body fields.
+    - Variable chips that insert at the cursor of the last field used.
+    - A live preview of both languages as phone notifications, filled with sample values.
+    - **Send test to me:** a push of the current draft, in the staff member's language, to their own phones (needs push turned on, 09 §4). It answers sent / no phone / push off.
+    - The version list with who, when and the note, plus Restore and "Back to default".
+    - Broadcast types are not editable: their text is per broadcast.
+  - **Broadcasts** are stored in **`broadcasts`** (migration 0026) with:
+    - `audience` JSON `{ to: customers | partners, cities: [], skills: [] }` and `audience_key` (its canonical text, for the limit)
+    - `channel` (`push` = push + in-app), both titles and both bodies, `link`
+    - `scheduled_at` and `status` (`scheduled` / `sent` / `cancelled`)
+    - `sent_at`, `recipients_count`, `created_by`, `cancelled_by`, `created_at`
+  - **Who receives a broadcast:**
+    - **Customers:** not blocked; with no cities, all customers. With cities, those with a saved address or a booking in one of them.
+    - **Partners:** approved technicians (partners and in-house). Cities filter by `base_city`, and skills mean having any of the chosen skills.
+    - A staff member with city scope must pick cities inside it. "All cities" is for unscoped staff only (`CITY_REQUIRED`).
+  - **Message:** Hindi and English title (1–60 characters) and body (1–200), and an optional link. The link must be a path on our site starting with `/`, e.g. `/app/book/ac-repair`; it opens with the reader's language in front. External links are refused.
+  - **When:** "Send now", or a time from now up to 30 days ahead (India time).
+    - The form shows the **estimated recipients** (the same query, counted) and a preview.
+    - **Limit:** at most 2 broadcasts (not cancelled) per audience per India day of `scheduled_at` (`BROADCAST_LIMIT`).
+    - A scheduled one can be **cancelled** until it starts.
+    - Audited: `broadcast.create`, `broadcast.cancel`.
+  - **Sending:**
+    - **Cron:** `/api/cron/broadcasts`, every minute (`x-cron-secret`), sends the due ones. "Send now" sends right after saving.
+    - **One transaction** locks the broadcast row (so two runs can't both send), writes one in-app notification per recipient (types `broadcast_customer` / `broadcast_partner`, params = both texts + link) and marks it `sent` with `recipients_count`.
+    - **Push:** goes after commit in groups of 50 for up to 60 s. What is left is sent by the `send-pending-push` cron.
+    - **On failure:** the transaction rolls back, so the broadcast stays `scheduled` and the next minute tries again.
+- **Not in v1:** SMS broadcasts (above), editing SMS text (DLT), separate push and in-app texts, the "Notifications" settings group (quiet hours etc.).
 
 ### 6.7 Insights — *P8-T14*
 - **Funnel:** service viewed → step 1 → 2 → 3 → confirmed, drop-off % per step, by city/service/source/locale.
@@ -714,8 +761,8 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |
 | `cms_city_service_content` | `city`, `service_id`, `intro_en/hi`, `areas json array`, `seo json`, `is_published` — PK (city, service_id) |
 | `media_assets` | `id`, `storage_path`, `width`, `height`, `bytes`, `alt_en/hi`, `uploaded_by`, `created_at` |
-| `message_templates` | `id`, `event`, `channel` (`push` / `in_app` / `sms`), `title_en/hi`, `body_en/hi`, `dlt_template_id null`, `variables json array`, `is_active`, `version`, `updated_by` |
-| `broadcasts` | `id`, `audience json`, `channel`, `title_en/hi`, `body_en/hi`, `link`, `scheduled_at`, `sent_at`, `recipients_count`, `created_by` |
+| `message_templates` | `id`, `event`, `channel` (`push` / `in_app` / `sms`; v1 writes `push` = push + in-app), `title_en/hi`, `body_en/hi`, `variables json array`, `is_active` (one active per event + channel), `version`, `note`, `updated_by`, `created_at` — overrides of the built-in texts (AC-T08); SMS stays read-only from code + env |
+| `broadcasts` | `id`, `audience json`, `audience_key`, `channel`, `title_en/hi`, `body_en/hi`, `link`, `scheduled_at`, `status` (`scheduled` / `sent` / `cancelled`), `sent_at`, `recipients_count`, `created_by`, `cancelled_by`, `created_at` |
 | `privacy_requests` | `id`, `user_id`, `type` (`export` / `delete` / `correct`), `status`, `due_at`, `handled_by`, `note`, timestamps |
 | `cms_hero_slides` | `id`, `title_en/hi`, `subtitle_en/hi`, `cta_label_en/hi`, `link`, `desktop_asset_id`, `mobile_asset_id`, `alt_en/hi`, `sort`, `starts_at`, `ends_at`, `is_published` |
 | `cms_menus` / `cms_menu_items` | menus: `key PK` (`header`, `footer_col_1`…); items: `id`, `menu_key`, `parent_id null`, `type` (`page` / `service` / `city_page` / `url` / `auto_services` / `auto_cities`), `target`, `label_en/hi`, `sort`, `is_visible`, `new_tab`, `badge`, `status` (draft/published) |

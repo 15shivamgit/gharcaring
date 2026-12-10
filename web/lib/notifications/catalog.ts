@@ -34,6 +34,9 @@ export const NOTIFICATION_TYPES = [
   "job_reminder",
   "quality_warning",
   "dispatch_paused",
+  // broadcasts (AC-T08): the text is the broadcast's own, in params
+  "broadcast_customer",
+  "broadcast_partner",
   // admins
   "booking_needs_staff",
   "otp_locked",
@@ -48,7 +51,7 @@ type Spec = {
   /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
   ttl: "offer" | "short" | "long";
   /** A page other than the booking / job itself: the technician's home or job list, the customer's rate page. */
-  page?: "home" | "jobs" | "review";
+  page?: "home" | "jobs" | "review" | "link";
 };
 
 const SPECS: Record<NotificationType, Spec> = {
@@ -72,6 +75,8 @@ const SPECS: Record<NotificationType, Spec> = {
   // Partner quality actions (AC-T06): the home screen shows the warning / the pause.
   quality_warning: { audience: "mechanic", ttl: "long", page: "home" },
   dispatch_paused: { audience: "mechanic", ttl: "long", page: "home" },
+  broadcast_customer: { audience: "customer", ttl: "long", page: "link" },
+  broadcast_partner: { audience: "mechanic", ttl: "long", page: "link" },
   booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
   otp_locked: { audience: "admin", urgent: true, ttl: "short" },
   job_not_started: { audience: "admin", urgent: true, ttl: "short" },
@@ -100,9 +105,23 @@ export function noticeUrgency(type: NotificationType): "high" | "normal" {
   return SPECS[type].urgent ? "high" : "normal";
 }
 
-/** The page a tap opens (a path; the sender makes it absolute). */
-export function noticePath(type: NotificationType, bookingId: string | null, locale: Locale): string {
+/** Broadcasts (AC-T08) carry their own text; staff can't edit theirs as a template. */
+export const BROADCAST_TYPES = ["broadcast_customer", "broadcast_partner"] as const satisfies readonly NotificationType[];
+export function isEditableType(type: NotificationType): boolean {
+  return !(BROADCAST_TYPES as readonly string[]).includes(type);
+}
+
+export function noticeAudience(type: NotificationType): "customer" | "mechanic" | "admin" {
+  return SPECS[type].audience;
+}
+
+/** A broadcast link: a path on our site (`/app/book/ac-repair`), never another site. */
+export const SITE_PATH = /^\/(?!\/)[A-Za-z0-9/_\-.?=&]*$/;
+
+/** The page a tap opens (a path; the sender makes it absolute). A broadcast opens its link, in the reader's language. */
+export function noticePath(type: NotificationType, bookingId: string | null, locale: Locale, params: NotificationParams = {}): string {
   const { audience, page } = SPECS[type];
+  if (page === "link" && typeof params.link === "string" && SITE_PATH.test(params.link)) return `/${locale}${params.link}`;
   if (audience === "customer") {
     if (!bookingId) return `/${locale}/app`;
     return page === "review" ? `/${locale}/app/bookings/${bookingId}/review` : `/${locale}/app/bookings/${bookingId}`;
@@ -122,6 +141,8 @@ export function noticeTopic(type: NotificationType, bookingId: string | null): s
 }
 
 export type NoticeText = { title: string; body: string };
+/** A staff-edited template (AC-T08), per language; missing → the built-in text. */
+export type NoticeOverride = Partial<Record<Locale, NoticeText>>;
 
 /**
  * The text in `locale`. `{x}` takes `x_<locale>` when the params have names in both languages
@@ -133,6 +154,7 @@ export function noticeText(
   params: NotificationParams,
   locale: Locale,
   m: { notifications: Messages["notifications"]; slots: Messages["slots"] },
+  override?: NoticeOverride,
 ): NoticeText {
   const values: Record<string, string | number> = { name: m.notifications.yourTechnician };
   for (const [key, value] of Object.entries(params)) {
@@ -146,7 +168,7 @@ export function noticeText(
     if (typeof params.date === "string") values.when = `${formatDayIST(params.date, locale)}, ${slot}`;
   }
   if (typeof params.amountPaise === "number") values.amount = formatINR(params.amountPaise, locale);
-  const t = m.notifications[type];
+  const t = override?.[locale] ?? m.notifications[type];
   return { title: fmt(t.title, values), body: fmt(t.body, values) };
 }
 

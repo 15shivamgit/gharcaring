@@ -311,16 +311,45 @@
 
 ---
 
-### [ ] AC-T08 · Notification templates & broadcasts · `M` · Schedule with: **Phase 6** (after P6-T03)
+### [x] AC-T08 · Notification templates & broadcasts · `M` · Schedule with: **Phase 6** (after P6-T03)
 **Steps:**
 - Migration `message_templates` (seed from the P6-T03 event table); the push sender reads templates (cached 1 min) instead of hard-coded strings. SMS templates are read-only with DLT IDs.
 - Editor: en/hi, variables helper, live preview, "send test to me", versions.
 - `broadcasts`: audience builder (customers/partners × cities × skills), push + in-app, schedule (sent by a Hostinger cron → `/api/cron/broadcasts`), estimated recipients, rate limit, audit.
 
 **Done when:**
-- [ ] Editing the "on the way" text changes the next notification without a deploy; a scheduled broadcast to Begusarai partners arrives on time
+- [x] Editing the "on the way" text changes the next notification without a deploy; a scheduled broadcast to Begusarai partners arrives on time
 
 **Depends on:** P6-T03, AC-T01 · **Refs:** spec §6.6
+
+> **Built (2026-12-10):**
+> - **Specs first:** 09 §6.6 "How AC-T08 builds it" and §8 rows; 03 §7 (new cron `broadcasts`); 08 (the `/admin/communication` screens); 07-deployment (cron list).
+> - **Scope decisions (in the spec):**
+>   - Templates are **overrides**, not a seed: the texts in `messages/*.json` stay the defaults, so no data migration and a new notification type needs nothing here.
+>   - Push and in-app share one text (`channel = push`). SMS text stays DLT-fixed: the SMS tab is read-only.
+>   - Variables keep the single-brace form. A type may use its default's variables, and a booking notification also the booking's own (`{code}` `{service}` `{when}` `{slot}` `{area}` `{name}` `{amount}`).
+>   - A broadcast is sent by **one transaction that locks it** (no `sending` status): a failure rolls back and it stays `scheduled`.
+> - **Data:** migration `0026_comms.sql`: `message_templates` (one row per version, one active per event + channel through a generated unique `active_key`) and `broadcasts`.
+> - **Server:**
+>   - `lib/data/message-templates.ts`: active templates through a 1-minute in-memory cache (a save clears it); list and versions (`comms.templates`).
+>   - The push sender (`deliver`) and the notification centres render with the active template (`noticeText(..., override)`), so the next notification uses an edit without a deploy. Older in-app rows of that type also show the new text (accepted in the spec).
+>   - `lib/services/message-templates.ts`: save (version n+1, active), restore (copy as new), back to default, "send test to me" (sent / no phone / push off; nothing stored). Audited `template.save/restore/reset`.
+>   - `lib/services/broadcasts.ts`: create (scope: scoped staff must pick their cities → `CITY_REQUIRED`; at most 2 per audience per India day → `BROADCAST_LIMIT`; link must be a path on our site; now or ≤ 30 days), cancel while scheduled, `sendBroadcast` / `runDueBroadcasts` (in-app rows `broadcast_customer` / `broadcast_partner` with both texts + link; push after commit in groups of 50 for ≤ 60 s, the rest via `send-pending-push`). Audited `broadcast.create/cancel`.
+>   - Audience: customers not blocked (cities: a saved address or a booking there); partners approved (cities: base city; skills: any).
+>   - New cron route `/api/cron/broadcasts` (every minute, `x-cron-secret`).
+>   - New error codes `TEMPLATE_UNKNOWN_VARIABLE`, `BROADCAST_LIMIT`, `CITY_REQUIRED` (en + hi).
+> - **Screens:** sidebar **Communication** is live. Tabs by permission: **Notifications** (each type by audience, Default / Edited · vN), the **editor** (en/hi fields with counters, variable chips at the cursor, live preview with sample values, note, Send test to me, Save; versions with Restore and Back to default), **SMS** (read-only: templates, variables, template IDs set) and **Broadcasts** (list with status, reached count, Cancel; New broadcast form with "Reaches about N", preview, Send now / Schedule in India time).
+> - **Not in v1 (spec):** SMS broadcasts, editing SMS text, separate push / in-app texts, the Notifications settings group.
+> - **Checks:**
+>   - Unit: 124 files / 885 tests at 100% coverage. New: `lib/comms` (variables, preview, broadcast rules), `lib/validation/comms`, template editor, versions, tabs, broadcast form and cancel; catalog (broadcast link and text, overrides); the palette for a content editor now lists Communication.
+>   - `test:db`: 45 files / 406 tests. New `440-comms`: a saved edit is the next push's text in each reader's language; restore / back to default and the cache; unknown variables, broadcast types, lengths and permissions; the test push; partner estimate by city and skill; a scheduled broadcast not sent early, sent once at its time (in-app rows, Hindi push, link), not again; the daily limit and cancel; refused links and times; customers with an address or a booking, not blocked ones; the list's city scope.
+>   - Lint, typecheck and i18n (2237 keys) are clean. Both builds pass.
+> - **E2E (no retries):** new `admin-communication` (desktop):
+>   - The owner edits the "on the way" title with a chip, sees the preview, an unknown variable refused, "Send test to me" → no phone, saves; a technician taps Start journey and the customer's Alerts show the new text with the technician's name and booking ID. Back to default at the end.
+>   - A Begusarai-style city desk schedules a broadcast to its partners for tomorrow 10:00 India time ("Reaches about 1"); the cron leaves it before its time (and refuses without the secret); at its time the cron sends it, the list shows Sent · Reached: 1, and the technician's Alerts show it and open its link.
+>   - Runs: passed 1 + 4 (repeated one at a time). With `--repeat-each=2` on 2 workers the two copies of the template test edit the same site-wide text at once and one fails; a normal run has one copy. The first run's failure was the test's own selector (Next's route announcer is also an `alert`).
+>   - Also run: staff-roles, notifications, admin kit, partner job, push, dashboard, SMS, smoke: 41 passed, 17 skipped (mobile / desktop only).
+> - **Owner:** run `pnpm db:migrate` on the server (0026 adds `message_templates` and `broadcasts`), and add a Hostinger cron for `/api/cron/broadcasts` every minute (or the shortest allowed), like `dispatch`.
 
 ---
 

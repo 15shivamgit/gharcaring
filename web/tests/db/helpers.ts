@@ -9,6 +9,8 @@ import {
   bookingOtps,
   bookingPhotos,
   bookings,
+  broadcasts,
+  messageTemplates,
   estimates,
   files,
   mechanicDocuments,
@@ -115,6 +117,9 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
+  // Communication (AC-T08): staff-made broadcasts and template versions.
+  await db.delete(broadcasts).where(or(inArray(broadcasts.createdBy, ids), inArray(broadcasts.cancelledBy, ids)));
+  await db.delete(messageTemplates).where(inArray(messageTemplates.updatedBy, ids));
   await db.update(staffMembers).set({ invitedBy: null }).where(inArray(staffMembers.invitedBy, ids));
   await db.delete(staffMembers).where(inArray(staffMembers.userId, ids));
   await db.delete(mechanicActions).where(or(inArray(mechanicActions.mechanicId, ids), inArray(mechanicActions.createdBy, ids)));

@@ -1,5 +1,6 @@
 import { Bell } from "lucide-react";
 import type { Actor } from "@/lib/auth/actor";
+import { activeTemplateOverrides } from "@/lib/data/message-templates";
 import { listOwnNotifications } from "@/lib/data/notifications";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -16,7 +17,7 @@ import { NotificationRow } from "./notification-row";
  * checks the session first.
  */
 export async function NotificationCentre({ actor, locale, t, emptyBody }: { actor: Actor; locale: Locale; t: Messages; emptyBody: string }) {
-  const rows = await listOwnNotifications(actor);
+  const [rows, overrides] = await Promise.all([listOwnNotifications(actor), activeTemplateOverrides()]);
   const items = rows.flatMap((row) => (isNotificationType(row.type) ? [{ ...row, type: row.type }] : []));
   const a = t.alerts;
   const groups = groupByDay(items, { now: new Date(), locale, today: a.today, yesterday: a.yesterday });
@@ -38,12 +39,12 @@ export async function NotificationCentre({ actor, locale, t, emptyBody }: { acto
             </h2>
             <ul className="space-y-2">
               {group.items.map((n) => {
-                const { title, body } = noticeText(n.type, n.params, locale, t);
+                const { title, body } = noticeText(n.type, n.params, locale, t, overrides.get(n.type));
                 return (
                   <li key={n.id}>
                     <NotificationRow
                       id={n.id}
-                      href={noticePath(n.type, n.bookingId, locale)}
+                      href={noticePath(n.type, n.bookingId, locale, n.params)}
                       unread={n.readAt === null}
                       title={title}
                       body={body}

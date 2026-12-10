@@ -8,7 +8,9 @@ import {
   SHORT_TTL_S,
   bodyKey,
   formatDistance,
+  isEditableType,
   isNotificationType,
+  noticeAudience,
   noticePath,
   noticeText,
   noticeTopic,
@@ -36,6 +38,10 @@ const FULL = {
   reason: "Please reach customers on time.",
   until_en: "11 Dec, 12:30 pm",
   until_hi: "11 दिस॰, 12:30 pm",
+  title_en: "Training on Sunday",
+  title_hi: "रविवार को ट्रेनिंग",
+  body_en: "Come at 10 am.",
+  body_hi: "सुबह 10 बजे आएँ।",
 };
 
 describe("notification texts", () => {
@@ -124,6 +130,35 @@ describe("push settings per type", () => {
     expect(noticePath("job_completed", null, "en")).toBe("/en/app");
     expect(noticePath("job_reminder", BOOKING, "hi")).toBe(`/hi/partner/jobs/${BOOKING}`);
     expect(noticePath("job_not_started", BOOKING, "en")).toBe(`/en/admin/bookings/${BOOKING}`);
+  });
+
+  it("a broadcast opens its link on our site, in the reader's language; anything else opens the app", () => {
+    expect(noticePath("broadcast_partner", null, "hi", { link: "/partner/jobs" })).toBe("/hi/partner/jobs");
+    expect(noticePath("broadcast_customer", null, "en", { link: "/app/book/ac-repair?from=push" })).toBe("/en/app/book/ac-repair?from=push");
+    expect(noticePath("broadcast_customer", null, "en", { link: "//evil.example" })).toBe("/en/app");
+    expect(noticePath("broadcast_customer", null, "en", { link: "https://evil.example" })).toBe("/en/app");
+    expect(noticePath("broadcast_partner", null, "en")).toBe("/en/partner");
+    expect(noticePath("booking_created", BOOKING, "en", { link: "/app" })).toBe(`/en/app/bookings/${BOOKING}`);
+  });
+
+  it("a broadcast's text is its own, in the reader's language", () => {
+    expect(noticeText("broadcast_partner", FULL, "hi", hi)).toEqual({ title: FULL.title_hi, body: FULL.body_hi });
+    expect(noticeText("broadcast_customer", FULL, "en", en)).toEqual({ title: FULL.title_en, body: FULL.body_en });
+  });
+
+  it("a staff-edited template replaces the built-in text in its language only", () => {
+    const override = { hi: { title: "{name} निकल पड़े", body: "बुकिंग {code}" } };
+    expect(noticeText("journey_started", FULL, "hi", hi, override)).toEqual({ title: "Ravi Kumar निकल पड़े", body: "बुकिंग GC2612-00042" });
+    expect(noticeText("journey_started", FULL, "en", en, override).title).toBe("Technician is on the way");
+  });
+
+  it("editable types and audiences", () => {
+    expect(isEditableType("journey_started")).toBe(true);
+    expect(isEditableType("broadcast_customer")).toBe(false);
+    expect(isEditableType("broadcast_partner")).toBe(false);
+    expect(noticeAudience("journey_started")).toBe("customer");
+    expect(noticeAudience("broadcast_partner")).toBe("mechanic");
+    expect(noticeAudience("otp_locked")).toBe("admin");
   });
 
   it("topic and tag: the booking, else the type", () => {

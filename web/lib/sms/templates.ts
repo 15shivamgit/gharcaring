@@ -10,6 +10,15 @@ import type { NotificationType } from "@/lib/notifications/catalog";
 export const SMS_TEMPLATES = ["booking_confirmed", "technician_assigned", "on_the_way", "job_completed", "partner_welcome"] as const;
 export type SmsTemplate = (typeof SMS_TEMPLATES)[number];
 
+/** Each DLT template's variables, in its approved text (shown read-only in Communication → SMS, AC-T08). */
+export const SMS_TEMPLATE_VARS: Record<SmsTemplate, readonly string[]> = {
+  booking_confirmed: ["code", "date", "slot", "link"],
+  technician_assigned: ["code", "name", "phone", "otp"],
+  on_the_way: ["code", "name"],
+  job_completed: ["code", "amount"],
+  partner_welcome: ["link"],
+};
+
 export function isSmsTemplate(value: string): value is SmsTemplate {
   return (SMS_TEMPLATES as readonly string[]).includes(value);
 }

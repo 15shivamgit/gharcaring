@@ -101,6 +101,15 @@ export default defineConfig({
         "components/admin/partner-performance.tsx",
         "components/admin/quality-actions.tsx",
         "components/partner/quality-notice.tsx",
+        // Communication (AC-T08): template variables and preview, broadcast rules and input; the
+        // editor, versions, tabs, the broadcast form and cancel.
+        "lib/comms/*.ts",
+        "lib/validation/comms.ts",
+        "components/admin/comms-tabs.tsx",
+        "components/admin/template-editor.tsx",
+        "components/admin/template-versions.tsx",
+        "components/admin/broadcast-form.tsx",
+        "components/admin/broadcast-cancel.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

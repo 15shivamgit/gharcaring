@@ -17,6 +17,12 @@ export type MechanicStatus = (typeof mechanicStatuses)[number];
 export const employmentTypes = ["in_house", "partner"] as const;
 export type EmploymentType = (typeof employmentTypes)[number];
 
+/** Notification templates and broadcasts (AC-T08, 09 §6.6): push = push + in-app in v1. */
+export const messageChannels = ["push", "in_app", "sms"] as const;
+export type MessageChannel = (typeof messageChannels)[number];
+export const broadcastStatuses = ["scheduled", "sent", "cancelled"] as const;
+export type BroadcastStatus = (typeof broadcastStatuses)[number];
+
 /** Partner quality actions (AC-T06, 09 §6.3 / §8 `mechanic_actions`). */
 export const mechanicActionTypes = ["warning", "pause", "unpause", "suspend", "reinstate"] as const;
 export type MechanicActionType = (typeof mechanicActionTypes)[number];

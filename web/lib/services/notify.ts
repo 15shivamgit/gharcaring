@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import type { ActorType, BookingSource } from "@/lib/db/schema/enums";
 import { MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
+import { activeTemplateOverrides } from "@/lib/data/message-templates";
 import type { Locale } from "@/lib/i18n/config";
 import { loadMessages } from "@/lib/i18n/messages";
 import {
@@ -67,8 +68,11 @@ const RETRY_BATCH = 200;
 const RETRY_CHUNK = 20;
 const RETRY_BUDGET_MS = 60_000;
 
-/** Inserts the rows inside the caller's transaction; their push goes once it has committed. */
-export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], now = new Date()): Promise<string[]> {
+/**
+ * Inserts the rows inside the caller's transaction; their push goes once it has committed.
+ * `pushAfterCommit: false`: the caller sends the push itself (a broadcast, in groups).
+ */
+export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], now = new Date(), { pushAfterCommit = true }: { pushAfterCommit?: boolean } = {}): Promise<string[]> {
   if (drafts.length === 0) return [];
   const rows = drafts.map((d) => ({
     id: uuidv7(),
@@ -84,7 +88,7 @@ export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], no
   await tx.insert(notifications).values(rows);
   const ids = rows.map((r) => r.id);
   const push = rows.filter((_, i) => drafts[i]!.push !== false).map((r) => r.id);
-  if (push.length) afterCommit(() => pushSoon(push));
+  if (push.length && pushAfterCommit) afterCommit(() => pushSoon(push));
   return ids;
 }
 
@@ -353,6 +357,7 @@ async function deliver(rows: Row[], { keys = readVapidKeys(), fetchImpl, now = n
         .where(inArray(pushSubscriptions.userId, userIds))
     : [];
   const messages = { en: await loadMessages("en"), hi: await loadMessages("hi") };
+  const overrides = await activeTemplateOverrides();
 
   const sent: string[] = [];
   const failed: string[] = [];
@@ -365,9 +370,10 @@ async function deliver(rows: Row[], { keys = readVapidKeys(), fetchImpl, now = n
         skipped.push(row.id);
         return;
       }
-      const text = noticeText(type, row.params, row.locale, messages[row.locale]);
+      // The staff-edited text when there is one (AC-T08).
+      const text = noticeText(type, row.params, row.locale, messages[row.locale], overrides.get(type));
       const topic = noticeTopic(type, row.bookingId);
-      const message = pushMessage({ ...text, navigate: siteUrl(noticePath(type, row.bookingId, row.locale)), lang: row.locale, tag: topic });
+      const message = pushMessage({ ...text, navigate: siteUrl(noticePath(type, row.bookingId, row.locale, row.params)), lang: row.locale, tag: topic });
       const results = await Promise.all(
         targets.map(async (target): Promise<PushResult> => {
           let result: PushResult;
