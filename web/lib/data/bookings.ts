@@ -196,17 +196,26 @@ async function visibleEstimate(bookingId: string, categoryId: string): Promise<E
   };
 }
 
-/** The money received for a booking (P3-T10): the latest captured payment — the receipt. */
+/** The money received for a booking (P3-T10): the latest captured payment — the receipt. `createdAt` = when it was received (P7-T02). */
 export type PaymentReceipt = { id: string; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee; createdAt: Date };
 
 async function receiptFor(bookingId: string): Promise<PaymentReceipt | null> {
   const [row] = await requireDb()
-    .select({ id: payments.id, amountPaise: payments.amountPaise, method: payments.method, paidTo: payments.paidTo, createdAt: payments.createdAt })
+    .select({
+      id: payments.id,
+      amountPaise: payments.amountPaise,
+      method: payments.method,
+      paidTo: payments.paidTo,
+      capturedAt: payments.capturedAt,
+      createdAt: payments.createdAt,
+    })
     .from(payments)
     .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "captured")))
     .orderBy(desc(payments.id))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { capturedAt, ...rest } = row;
+  return { ...rest, createdAt: capturedAt ?? row.createdAt };
 }
 
 /** Booking statuses that can have an estimate to show. */

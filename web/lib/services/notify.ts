@@ -169,7 +169,12 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
   if (!b) return [];
 
   const attempts = num(payload.attempts);
-  const notices = noticesFor(e.event, { actor: e.actor, hasMechanic: b.mechanicId !== null, locked: attempts !== null && attempts >= MAX_OTP_ATTEMPTS });
+  const notices = noticesFor(e.event, {
+    actor: e.actor,
+    hasMechanic: b.mechanicId !== null,
+    locked: attempts !== null && attempts >= MAX_OTP_ATTEMPTS,
+    payOnline: payload.method === "razorpay",
+  });
   const admins = notices.some((n) => n.to === "admins") ? await staffForBooking(tx, b.city) : [];
   const to = (recipient: Recipient): string[] => {
     const one = (id: string | null) => (id ? [id] : []);

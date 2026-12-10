@@ -43,7 +43,7 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `CRON_SECRET` | Header checked by `/api/cron/<job>` (Hostinger cron) | random 32+ chars |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | **Server only** — Better Auth `sendOTP` (Phase 1) | MSG91 dashboard; not needed locally (test OTP) |
 | `MSG91_TEMPLATE_BOOKING_CONFIRMED`, `…_TECHNICIAN_ASSIGNED`, `…_ON_THE_WAY`, `…_JOB_COMPLETED`, `…_PARTNER_WELCOME` (each optionally `…_HI`) | **Server only** — status SMS (P6-T10, 05 §3.1) | MSG91's template ids for the DLT-approved templates. Unset → that SMS is off and the push goes instead. Leave empty locally: no SMS is sent without `MSG91_AUTH_KEY` |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7) | Razorpay dashboard, **test mode keys only** (`rzp_test_…`) locally and on staging |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7): with both keys set, "Pay online" appears on completed, unpaid bookings (P7-T02). In the dashboard set **Payment capture → Automatic**. Try it with Razorpay's test UPI ID / test card (their "Test card details" page) | Razorpay dashboard, **test mode keys only** (`rzp_test_…`) locally and on staging |
 | `RAZORPAY_LIVE` | `on` lets a live key work; set **only** on the production app (with `NODE_ENV=production`). Without it a `rzp_live_` key turns payments off | hPanel (production only) |
 | `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | Monitoring | Sentry project |
 

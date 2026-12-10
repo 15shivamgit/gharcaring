@@ -24,6 +24,8 @@ const serwist = new Serwist({
   runtimeCaching: [
     // One person's pages and API answers are never cached (ADR-031); offline, a page falls back to /offline.
     { matcher: ({ url, sameOrigin }) => sameOrigin && isPrivatePath(url.pathname), handler: new NetworkOnly() },
+    // Razorpay Checkout (P7-T02) always comes fresh from Razorpay, never from our cache.
+    { matcher: ({ url }) => url.hostname === "razorpay.com" || url.hostname.endsWith(".razorpay.com"), handler: new NetworkOnly() },
     ...defaultCache,
   ],
   fallbacks: {

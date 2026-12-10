@@ -47,8 +47,9 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | estimate_sent | in_repair | `respondEstimate(approve)` | customer | Sets `approved_estimate_paise`, `total_due = fee + estimate` |
 | estimate_sent | completed | `respondEstimate(reject)` | customer | `total_due = inspection fee`; the visit counts as completed; the mechanic still collects the fee and records it with `recordPayment` |
 | estimate_sent | inspecting | `reviseEstimate` | mechanic | Old estimate → `rejected` with no `responded_at` (superseded); the mechanic then sends a new one with `submitEstimate` |
-| in_repair | completed | `completeJob` | mechanic | Payment method (`cash` / `upi_direct`; Razorpay is Phase 7) + amount + who got the money (`paid_to`: the mechanic, or GharCare's UPI ID when `company_upi_id` is set) recorded; amount must equal `total_due` (`PAYMENT_MISMATCH` — admin adjusts, Phase 7) |
-| completed (unpaid) | (same) | `recordPayment` | mechanic | After an estimate rejection: the inspection fee collected (`cash` / `upi_direct`, amount = `total_due`, `paid_to` as `completeJob`); `payment_status` → `paid` |
+| in_repair | completed | `completeJob` | mechanic | Payment method (`cash` / `upi_direct`) + amount + who got the money (`paid_to`: the mechanic, or GharCare's UPI ID when `company_upi_id` is set) recorded; amount must equal `total_due` (`PAYMENT_MISMATCH` — admin adjusts, Phase 7). Or `razorpay` = "Customer pays online" (P7-T02, only while online payments are on, else `PAYMENTS_OFF`): completes with `payment_status` unpaid and no `payments` row; event payload `method: "razorpay"` |
+| completed (unpaid) | (same) | `recordPayment` | mechanic | After an estimate rejection, or when the customer chose online but pays cash / UPI after all: the amount collected (`cash` / `upi_direct`, amount = `total_due`, `paid_to` as `completeJob`); `payment_status` → `paid` |
+| completed (unpaid) | (same) | `startOnlinePayment` → `confirmOnlinePayment` | customer | Pay online (P7-T02, 05 §6.2): the order's amount is `total_due` read on the server; the Checkout signature must match an order of this booking (`PAYMENT_INVALID`); already paid → `ALREADY_PAID` (start). `payment_status` → `paid`, event `payment_recorded` (actor customer) |
 | pending / assigned | cancelled | `cancelBooking` | customer | Free |
 | pending / assigned | (same) | `rescheduleBooking` | customer | New date/slot per §3; status unchanged and an assigned mechanic stays assigned (told after commit, may drop); event `rescheduled` with from → to. Same date+slot = no-op |
 | on_the_way / arrived | cancelled | `cancelBooking` | customer | Late-cancel fee (`late_cancel_fee_paise`, default ₹49, shown before confirming) |
@@ -179,7 +180,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -243,6 +244,8 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `estimate_approved` | — | `estimate_approved` "Customer approved ₹X" | — |
 | `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
 | `completed` (the technician records the payment) | `job_completed` "Job done — how was it?" (a tap opens the rate page) | — | — |
+| `completed` with "Customer pays online" (P7-T02) | `payment_due` "Job done — pay ₹X" (a tap opens the booking) | — | — |
+| `payment_recorded` by the customer (paid online, P7-T02) | — | `payment_received` "Paid online: ₹X" | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
 | `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
 | `slot_reminder` (cron `booking-reminders`, 03 §7: an hour before an `assigned` booking's slot) | `visit_reminder` "Technician visit today, {slot}" | the assigned one: `job_reminder` "Job today, {slot}" | — |
@@ -251,15 +254,14 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `otp_failed` that locks the code (5th wrong try) | — | — | every admin: `otp_locked` |
 | set offline by `stale-online-mechanics` (no booking event) | — | `set_offline` "You were set offline — open the app to go online again" | — |
 
-- No notification: offer rejected / expired / withdrawn, the other dispatch events, notes, photos, `otp_verified` (the customer is there), `estimate_revised` (a new estimate follows) and `payment_recorded` (the technician records it).
-- "Payment recorded" for the technician waits for online payments (Phase 7), when someone other than the technician records the money.
+- No notification: offer rejected / expired / withdrawn, the other dispatch events, notes, photos, `otp_verified` (the customer is there), `estimate_revised` (a new estimate follows) and `payment_recorded` by the technician (they recorded it themselves).
 - A tap opens:
   - customer → the booking (`/{locale}/app/bookings/{id}`); `job_completed` → its rate page (`…/{id}/review`, P6-T07);
   - technician → the job (`/{locale}/partner/jobs/{id}`); `offer_sent` and `set_offline` → the partner home; `job_removed` → My jobs (the job is no longer theirs);
   - admins → the booking (`/{locale}/admin/bookings/{id}`).
 - Admins are `profiles.role = 'admin'` and not deleted. They turn alerts on from the dashboard (09 §4).
 - **SMS instead of the push (P6-T10, 05 §3.1):**
-  - Applies to these customer notifications: `booking_created`, `booking_assigned` (with the start code), `journey_started` and `job_completed`.
+  - Applies to these customer notifications: `booking_created`, `booking_assigned` (with the start code), `journey_started` and `job_completed` (also for `payment_due`, P7-T02: the same "Job done + amount" SMS).
   - Who gets the SMS: customers of a phone / WhatsApp / walk-in booking, and customers with no push subscription on the customer app.
   - Each event gets one or the other, never both.
   - The notification row still goes in, with `push_status = skipped`.

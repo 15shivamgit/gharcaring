@@ -8,6 +8,8 @@ import { approvedPartner, loginWithTestOtp, queryDb, seedBooking } from "./helpe
  */
 
 test.skip(({ isMobile }) => !isMobile, "the partner app is used on a phone");
+// Both tests share the company UPI ID setting: one after the other, never at the same time.
+test.describe.configure({ mode: "default" });
 
 const COMPANY_UPI = "gharcare.e2e@okaxis";
 const setCompanyUpi = (value: string | null) =>
@@ -49,7 +51,8 @@ test("Complete job: UPI to GharCare, a changed total is caught, and the customer
   await page.getByTestId("job-action").click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByTestId("collect-amount")).toHaveText("₹4,099");
-  await expect(sheet.getByRole("radio")).toHaveCount(3);
+  // Cash, UPI to GharCare, UPI to you, and Customer pays online (the e2e server has test keys, P7-T02).
+  await expect(sheet.getByRole("radio")).toHaveCount(4);
   await expect(sheet).toContainText(`To ${COMPANY_UPI}`);
   await expect(sheet).toContainText("To raju.e2e@okaxis");
   await expect(confirmButton(page)).toBeDisabled(); // nothing chosen yet
@@ -95,10 +98,10 @@ test("Record payment: the inspection fee in cash after a rejected estimate", asy
   test.slow();
   const { id, phone } = await jobAt(page, browser, "status = 'completed', completed_at = UTC_TIMESTAMP(3)");
 
-  // Before: the customer is told what's left to pay.
+  // Before: the customer can pay what's left online (or pay the technician).
   const before = await customerOn(browser, phone, id);
   try {
-    await expect(before.page.getByTestId("payment-due")).toHaveText("To pay: ₹199. Pay the technician by cash or UPI.");
+    await expect(before.page.getByTestId("pay-online-button")).toHaveText("Pay ₹199 online");
     await expect(before.page.getByTestId("payment-receipt")).toHaveCount(0);
   } finally {
     await before.context.close();
@@ -107,11 +110,11 @@ test("Record payment: the inspection fee in cash after a rejected estimate", asy
   await page.goto(`/hi/partner/jobs/${id}`);
   await expect(page.getByTestId("job-action")).toHaveText("पेमेंट दर्ज करें");
   await page.goto(`/en/partner/jobs/${id}`);
-  await expect(page.getByTestId("job-status-line")).toHaveText("Job completed. Collect ₹199 from the customer.");
+  await expect(page.getByTestId("job-status-line")).toHaveText("Waiting for ₹199. The customer can pay online in their app, or collect cash / UPI.");
   await page.getByTestId("job-action").filter({ visible: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByTestId("collect-amount")).toHaveText("₹199");
-  // No company UPI ID set and none in the partner's profile.
+  // No company UPI ID set and none in the partner's profile; online is the customer's to start, not here.
   await expect(sheet.getByRole("radio")).toHaveCount(2);
   await expect(sheet).toContainText("To your own UPI number");
   await sheet.getByRole("radio", { name: /^Cash/ }).check();

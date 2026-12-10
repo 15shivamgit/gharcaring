@@ -432,7 +432,8 @@
         "in_repair": "The customer approved the estimate. Finish the repair.",
         "paid": "Job completed. Collected {amount}.",
         "unpaid": "Job completed. Collect {amount} from the customer.",
-        "cancelled": "This job was cancelled."
+        "cancelled": "This job was cancelled.",
+        "unpaidOnline": "Waiting for {amount}. The customer can pay online in their app, or collect cash / UPI."
       },
       "sendEstimate": "Send estimate",
       "revise": "Change estimate",
@@ -482,7 +483,11 @@
       "checkOwn": "Check that {amount} has reached your UPI account before you confirm.",
       "confirm": "Received {amount}",
       "saving": "Saving…",
-      "close": "Close"
+      "close": "Close",
+      "online": "Customer pays online",
+      "onlineDetail": "In the GharCare app: UPI, card or net banking",
+      "checkOnline": "The customer pays {amount} in the GharCare app. You'll be told when it's paid. Don't take cash too.",
+      "confirmOnline": "Complete — customer pays online"
     },
     "language": {
       "pageTitle": "भाषा चुनें · Choose language",
@@ -571,7 +576,9 @@
         "note": "Note",
         "status": "Status: {status}",
         "other": "Updated",
-        "sms_sent": "SMS sent"
+        "sms_sent": "SMS sent",
+        "payment_recorded": "Payment received",
+        "flagged": "Flagged for review"
       },
       "actors": {
         "customer": "customer",
@@ -1784,7 +1791,9 @@
         "dispatch_paused": "Offers paused",
         "booking_needs_staff": "Booking needs staff",
         "otp_locked": "Start code locked",
-        "job_not_started": "Job not started"
+        "job_not_started": "Job not started",
+        "payment_due": "Pay online",
+        "payment_received": "Paid online"
       },
       "colNotification": "Notification",
       "colTitle": "Title now",
@@ -2376,7 +2385,11 @@
     "MEDIA_IN_USE": "This image is used on the website. Remove it from there first.",
     "FILE_TOO_LARGE": "This image is too large. Pick a smaller one.",
     "FILE_TYPE_NOT_ALLOWED": "This file can't be used. Pick a photo (JPG, PNG or WebP).",
-    "CONTENT_INCOMPLETE": "Some texts are missing a language, or an image has no alt text. Fix them and publish again."
+    "CONTENT_INCOMPLETE": "Some texts are missing a language, or an image has no alt text. Fix them and publish again.",
+    "PAYMENTS_OFF": "Online payment isn't available right now. Please pay your technician by cash or UPI.",
+    "PAYMENT_PROVIDER_ERROR": "We couldn't start the payment. Please try again in a minute.",
+    "PAYMENT_INVALID": "We couldn't confirm this payment. If money left your account, call support with your booking ID.",
+    "ALREADY_PAID": "This booking is already paid."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -2471,7 +2484,13 @@
       "repair": "Repair",
       "lateCancelFee": "Late-cancel fee",
       "paidOn": "Paid on",
-      "bookingId": "Booking ID"
+      "bookingId": "Booking ID",
+      "payOnline": "Pay {amount} online",
+      "payOnlineHint": "UPI, card or net banking — secured by Razorpay. Or pay your technician by cash or UPI.",
+      "opening": "Opening payment…",
+      "confirming": "Confirming payment…",
+      "paySuccess": "Payment successful. Thank you!",
+      "payFailed": "Payment didn't go through. If money left your account, it comes back by itself. Try again, or pay your technician."
     }
   },
   "help": {
@@ -2730,6 +2749,14 @@
     "job_not_started": {
       "title": "Technician hasn't started",
       "body": "{code} · {service} · {slot}: {minutes} min into the slot and {name} hasn't started the journey. Call the technician."
+    },
+    "payment_due": {
+      "title": "Job done — pay {amount}",
+      "body": "Your {service} booking is complete. Pay online in the app (UPI or card), or pay {name} by cash or UPI."
+    },
+    "payment_received": {
+      "title": "Paid online: {amount}",
+      "body": "The customer paid {amount} online for {code}. Nothing to collect."
     }
   },
   "reviews": {

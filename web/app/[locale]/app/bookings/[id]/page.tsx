@@ -34,6 +34,8 @@ import { vapidPublicKey } from "@/lib/push/vapid";
 import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
+import { PayOnline } from "@/components/booking/pay-online";
+import { getPaymentsProvider } from "@/lib/payments/provider";
 import { HelpSheet } from "@/components/support/help-sheet";
 import { ReviewSummary } from "@/components/reviews/review-summary";
 import { buttonVariants } from "@/components/ui/button";
@@ -56,7 +58,8 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
 /**
  * Booking detail (P2-T07, FR-C-10/12/13/15/16/17): status, technician card with Call (P3-T11; or
  * "finding…"), the start code from `assigned` until the job starts (P3-T11), the repair estimate
- * with Approve / Reject (P3-T09), what's left to pay or the payment receipt (P3-T10), timeline,
+ * with Approve / Reject (P3-T09), what's left to pay (with Pay online, P7-T02) or the payment
+ * receipt (P3-T10), timeline,
  * summary, photos, help, and Cancel / Reschedule when the rules allow them.
  * BookingStatusWatcher polls the status and refreshes the page when it changes (P2-T08). While the
  * technician is on the way or has arrived, the live tracking card (P5-T06) polls the live location
@@ -93,6 +96,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       }
     : null;
   const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
+  // Pay online (P7-T02): a completed, unpaid booking while Razorpay keys are set.
+  const payOnline = due && booking.status === "completed" && getPaymentsProvider() !== null;
   const pushKey = isFinal(booking.status) ? null : vapidPublicKey();
   const address = `${a.line1}, ${a.area}, ${a.city} ${a.pincode}`;
   const snapshot = snapshotOf(booking, { address, mechanicName: booking.mechanic?.fullName ?? null, mechanicPhone: booking.mechanicPhone ?? null });
@@ -201,7 +206,9 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         </div>
       ) : null}
 
-      {due ? (
+      {payOnline ? (
+        <PayOnline bookingId={booking.id} amount={formatINR(booking.totalDuePaise, locale)} t={tb.payment} te={t.errors} />
+      ) : due ? (
         <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="payment-due">
           {fmt(tb.payment.due, { amount: formatINR(booking.totalDuePaise, locale) })}
         </p>

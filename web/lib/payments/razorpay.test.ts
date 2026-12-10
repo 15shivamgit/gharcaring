@@ -10,7 +10,7 @@ import { hmacSha256Hex } from "./signature";
 const KEY_ID = "rzp_test_AbCdEf123456";
 const SECRET = "s3cretKeyValue123";
 const BOOKING = "0193a5b2-7c1d-7e00-8000-0000000000aa";
-const config = { keyId: KEY_ID, keySecret: SECRET, webhookSecret: "hook-secret", mode: "test" as const };
+const config = { keyId: KEY_ID, keySecret: SECRET, webhookSecret: "hook-secret", mode: "test" as const, apiBase: RAZORPAY_API };
 
 function fake(status: number, body: unknown) {
   return vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
@@ -22,7 +22,7 @@ const sent = (fetchImpl: ReturnType<typeof fake>) => {
 
 describe("readRazorpayConfig", () => {
   it("needs a well-formed key pair; the webhook secret is optional", () => {
-    expect(readRazorpayConfig({ RAZORPAY_KEY_ID: ` ${KEY_ID} `, RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: " hook " })).toEqual({ keyId: KEY_ID, keySecret: SECRET, webhookSecret: "hook", mode: "test" });
+    expect(readRazorpayConfig({ RAZORPAY_KEY_ID: ` ${KEY_ID} `, RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: " hook " })).toEqual({ keyId: KEY_ID, keySecret: SECRET, webhookSecret: "hook", mode: "test", apiBase: RAZORPAY_API });
     expect(readRazorpayConfig({ RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: " " })?.webhookSecret).toBeNull();
     expect(readRazorpayConfig({})).toBeNull();
     expect(readRazorpayConfig({ RAZORPAY_KEY_ID: KEY_ID })).toBeNull();
@@ -41,6 +41,17 @@ describe("readRazorpayConfig", () => {
     expect(readRazorpayConfig({ ...live, NODE_ENV: "production", RAZORPAY_LIVE: " on " })).toMatchObject({ mode: "live", webhookSecret: null });
     // Test keys need neither.
     expect(readRazorpayConfig({ RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: SECRET, NODE_ENV: "production" })).toMatchObject({ mode: "test" });
+  });
+
+  it("RAZORPAY_API_URL (the e2e fake, P7-T02): only a local http address and only with a test key", () => {
+    const keys = { RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: SECRET };
+    expect(readRazorpayConfig({ ...keys, RAZORPAY_API_URL: " http://127.0.0.1:3299/v1 " })?.apiBase).toBe("http://127.0.0.1:3299/v1");
+    expect(readRazorpayConfig({ ...keys, RAZORPAY_API_URL: "http://localhost:3299/v1" })?.apiBase).toBe("http://localhost:3299/v1");
+    for (const url of ["https://evil.example/v1", "http://10.0.0.5:3299/v1", "http://127.0.0.1.evil.example:80/v1", "http://127.0.0.1:3299/v2", "http://localhost/v1"]) {
+      expect(readRazorpayConfig({ ...keys, RAZORPAY_API_URL: url })?.apiBase).toBe(RAZORPAY_API);
+    }
+    const live = { RAZORPAY_KEY_ID: "rzp_live_AbCdEf123456", RAZORPAY_KEY_SECRET: SECRET, NODE_ENV: "production", RAZORPAY_LIVE: "on" };
+    expect(readRazorpayConfig({ ...live, RAZORPAY_API_URL: "http://127.0.0.1:3299/v1" })?.apiBase).toBe(RAZORPAY_API);
   });
 });
 
@@ -69,6 +80,12 @@ describe("createOrder", () => {
     expect((init.headers as Record<string, string>).authorization).toBe(`Basic ${Buffer.from(`${KEY_ID}:${SECRET}`).toString("base64")}`);
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(body).toEqual({ amount: 49_900, currency: "INR", receipt: BOOKING, notes: { code: "GC-1234", booking_id: BOOKING } });
+  });
+
+  it("talks to the configured API base (the e2e fake)", async () => {
+    const fetchImpl = fake(200, { id: "order_IEIaMR65cu6nz3", amount: 49_900, currency: "INR" });
+    await createRazorpay({ ...config, apiBase: "http://127.0.0.1:3299/v1" }, { fetchImpl }).createOrder({ bookingId: BOOKING, amountPaise: 49_900 });
+    expect(sent(fetchImpl).url).toBe("http://127.0.0.1:3299/v1/orders");
   });
 
   it("keeps notes within Razorpay's limits (15 keys, 256 characters)", async () => {

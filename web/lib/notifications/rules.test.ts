@@ -23,6 +23,10 @@ describe("noticesFor", () => {
     ["estimate_approved", { actor: "customer" }, ["mechanic:estimate_approved"]],
     ["estimate_rejected", { actor: "customer" }, ["mechanic:estimate_rejected"]],
     ["completed", { actor: "mechanic" }, ["customer:job_completed"]],
+    // P7-T02: "Customer pays online" asks them to pay; their online payment tells the technician.
+    ["completed", { actor: "mechanic", payOnline: true }, ["customer:payment_due"]],
+    ["payment_recorded", { actor: "customer" }, ["mechanic:payment_received"]],
+    ["payment_recorded", { actor: "customer", hasMechanic: false }, []],
     ["cancelled", { actor: "customer" }, ["mechanic:job_cancelled"]],
     ["cancelled", { actor: "customer", hasMechanic: false }, []],
     ["cancelled", { actor: "admin" }, ["customer:booking_cancelled", "mechanic:job_cancelled"]],
@@ -48,5 +52,6 @@ describe("noticesFor", () => {
   it("mayNotify: a cheap yes before the booking is read", () => {
     expect(mayNotify("otp_failed", "mechanic")).toBe(true);
     expect(mayNotify("rescheduled", "customer")).toBe(true);
+    expect(mayNotify("payment_recorded", "customer")).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_RAZORPAY } from "./tests/e2e/razorpay-test-keys";
 
 const PORT = 3200;
 // Locally we use the installed Chrome; CI installs Playwright's Chromium.
@@ -26,26 +27,40 @@ export default defineConfig({
     { name: "flags", use: { ...devices["Desktop Chrome"], channel }, testMatch: /feature-flags\.spec\.ts/, dependencies: ["mobile", "desktop"] },
   ],
   // Tests run against the production build (service worker on, like real users).
-  webServer: {
-    command: `pnpm start -p ${PORT}`,
-    url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    // Login e2e (tests/e2e/login.spec.ts): fixed OTP for a test-only number range, no rate limit.
-    env: {
-      AUTH_TEST_OTP: "123456",
-      AUTH_TEST_PHONES: "+9199999*",
-      AUTH_RATE_LIMIT: "off",
-      BETTER_AUTH_URL: `http://localhost:${PORT}`,
-      // Production builds require an explicit upload folder (lib/files/storage.ts).
-      UPLOADS_DIR: "../.uploads/e2e",
-      // Cron routes (tests/e2e/partner-location.spec.ts). A test value; production sets its own in hPanel.
-      CRON_SECRET: "e2e-cron-secret-for-tests-only-000000",
-      // Web Push (tests/e2e/push.spec.ts): a key pair made for these tests only, used nowhere else.
-      // Production makes its own with `pnpm push:keys` (hPanel). The tests never send a real push.
-      VAPID_PUBLIC_KEY: "BEkYQsk8LQ8uMOUBpUGdy26JsP3uNwtBgxOyUaf_YPXWcyNQFxpgKcTqH62M_4oFIrVrBYfa1bx2zKuPq3uRtKE",
-      VAPID_PRIVATE_KEY: "UopPSpT4C4LOeISGzyoh0l0gabyqnVfSwqbK56s9lmc",
-      VAPID_SUBJECT: "mailto:e2e@gharcare.invalid",
+  webServer: [
+    {
+      // A fake Razorpay Orders API (P7-T02): online payments without a network or real keys.
+      command: "node tests/e2e/fake-razorpay.mjs",
+      url: `http://127.0.0.1:${E2E_RAZORPAY.port}/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { RAZORPAY_KEY_ID: E2E_RAZORPAY.keyId, RAZORPAY_KEY_SECRET: E2E_RAZORPAY.secret, FAKE_RAZORPAY_PORT: String(E2E_RAZORPAY.port) },
     },
-  },
+    {
+      command: `pnpm start -p ${PORT}`,
+      url: `http://localhost:${PORT}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      // Login e2e (tests/e2e/login.spec.ts): fixed OTP for a test-only number range, no rate limit.
+      env: {
+        AUTH_TEST_OTP: "123456",
+        AUTH_TEST_PHONES: "+9199999*",
+        AUTH_RATE_LIMIT: "off",
+        BETTER_AUTH_URL: `http://localhost:${PORT}`,
+        // Production builds require an explicit upload folder (lib/files/storage.ts).
+        UPLOADS_DIR: "../.uploads/e2e",
+        // Cron routes (tests/e2e/partner-location.spec.ts). A test value; production sets its own in hPanel.
+        CRON_SECRET: "e2e-cron-secret-for-tests-only-000000",
+        // Web Push (tests/e2e/push.spec.ts): a key pair made for these tests only, used nowhere else.
+        // Production makes its own with `pnpm push:keys` (hPanel). The tests never send a real push.
+        VAPID_PUBLIC_KEY: "BEkYQsk8LQ8uMOUBpUGdy26JsP3uNwtBgxOyUaf_YPXWcyNQFxpgKcTqH62M_4oFIrVrBYfa1bx2zKuPq3uRtKE",
+        VAPID_PRIVATE_KEY: "UopPSpT4C4LOeISGzyoh0l0gabyqnVfSwqbK56s9lmc",
+        VAPID_SUBJECT: "mailto:e2e@gharcare.invalid",
+        // Pay online (P7-T02): e2e-only test keys and the fake API above. Overrides any key in .env.local.
+        RAZORPAY_KEY_ID: E2E_RAZORPAY.keyId,
+        RAZORPAY_KEY_SECRET: E2E_RAZORPAY.secret,
+        RAZORPAY_API_URL: `http://127.0.0.1:${E2E_RAZORPAY.port}/v1`,
+        RAZORPAY_LIVE: "",
+      },
+    },
+  ],
 });

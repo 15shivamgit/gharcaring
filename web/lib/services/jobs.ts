@@ -13,6 +13,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { canTransition } from "@/lib/bookings/state";
 import { ARRIVAL_RADIUS_M, journeyOpensAt, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { distanceKm } from "@/lib/utils/geo";
+import { getPaymentsProvider } from "@/lib/payments/provider";
 import { notifyBookingEvent } from "./notify";
 import {
   collectedPaymentInput,
@@ -34,8 +35,9 @@ import {
  *   submitEstimate   inspecting → estimate_sent   total computed here; above rate card → flag
  *   reviseEstimate   estimate_sent → inspecting   pending estimate superseded
  *   respondEstimate  estimate_sent → in_repair (approve) | completed (reject)   customer
- *   completeJob      in_repair → completed        records the cash/UPI collected (and who got it)
- *   recordPayment    completed (unpaid)           inspection fee after a rejected estimate
+ *   completeJob      in_repair → completed        records the cash/UPI collected (and who got it),
+ *                                                 or "customer pays online" (stays unpaid, P7-T02)
+ *   recordPayment    completed (unpaid)           cash/UPI after a rejected estimate or instead of online
  *
  * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
  * other status), plus NOT_ALLOWED, MECHANIC_NOT_APPROVED, OTP_INVALID, OTP_LOCKED,
@@ -50,7 +52,8 @@ export type JobStep = { id: string; status: BookingStatus };
 export type ArrivedResult = JobStep & { distanceM: number | null; locationMismatch: boolean };
 export type SubmittedEstimate = JobStep & { estimateId: string; totalPaise: number; aboveRange: boolean };
 export type RespondedEstimate = JobStep & { estimateId: string; totalDuePaise: number };
-export type CollectedPayment = JobStep & { paymentId: string; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee };
+/** `paymentId` null: "Customer pays online" — no money yet (P7-T02). */
+export type CollectedPayment = JobStep & { paymentId: string | null; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee };
 
 function parse<S extends z.ZodType>(schema: S, input: unknown, code: ErrorCode = "VALIDATION"): z.output<S> {
   const parsed = schema.safeParse(input);
@@ -334,9 +337,30 @@ async function insertPayment(tx: Tx, booking: Booking, actor: Actor, pay: Collec
     status: "captured",
     collectedBy: actor.userId,
     paidTo: pay.paidTo,
+    capturedAt: now,
     createdAt: now,
   });
   return id;
+}
+
+/**
+ * "Customer pays online" (P7-T02, 05 §6.2): the job is done, the money isn't in yet. The amount
+ * must still equal what is due (the technician saw the right total); no `payments` row — the
+ * customer's Pay online makes it. The customer is told `payment_due` instead of `job_completed`.
+ */
+async function completeForOnline(actor: Actor, bookingId: string, amountPaise: unknown, now: Date): Promise<CollectedPayment> {
+  if (typeof amountPaise !== "number" || !Number.isInteger(amountPaise) || amountPaise < 0) throw new AppError("VALIDATION", "amount");
+  if (!getPaymentsProvider()) throw new AppError("PAYMENTS_OFF");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "in_repair");
+      if (amountPaise !== booking.totalDuePaise) throw new AppError("PAYMENT_MISMATCH", `due ${booking.totalDuePaise}, got ${amountPaise}`);
+      const pay = { method: "razorpay" as const, amountPaise, paidTo: "company" as const };
+      await move(tx, booking, "completed", actor, "completed", { completedAt: now }, pay);
+      await countCompleted(tx, actor.userId);
+      return { id: bookingId, status: "completed" as const, paymentId: null, ...pay };
+    }),
+  );
 }
 
 export async function completeJob(
@@ -348,6 +372,7 @@ export async function completeJob(
   { now = new Date() }: Clock = {},
 ): Promise<CollectedPayment> {
   requireRole(actor, "mechanic");
+  if (method === "razorpay") return completeForOnline(actor, bookingId, amountPaise, now);
   const pay = await parseCollected(method, amountPaise, paidTo);
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {

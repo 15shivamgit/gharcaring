@@ -12,7 +12,11 @@
 
 type Env = Record<string, string | undefined>;
 export type PaymentsMode = "test" | "live";
-export type RazorpayConfig = { keyId: string; keySecret: string; webhookSecret: string | null; mode: PaymentsMode };
+export type RazorpayConfig = { keyId: string; keySecret: string; webhookSecret: string | null; mode: PaymentsMode; apiBase: string };
+
+export const RAZORPAY_API = "https://api.razorpay.com/v1";
+/** A local fake Razorpay for e2e (05 §6.2): plain http on this machine only. */
+const LOCAL_API = /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/v1$/;
 
 const KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{8,32}$/;
 const SECRET = /^[A-Za-z0-9]{8,64}$/;
@@ -25,5 +29,8 @@ export function readRazorpayConfig(env: Env = process.env): RazorpayConfig | nul
   const mode = match[1] as PaymentsMode;
   if (mode === "live" && (env.NODE_ENV !== "production" || env.RAZORPAY_LIVE?.trim() !== "on")) return null;
   const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET?.trim() || null;
-  return { keyId, keySecret, webhookSecret, mode };
+  // RAZORPAY_API_URL: only with a test key and only a local address, so a live key always talks to Razorpay.
+  const local = env.RAZORPAY_API_URL?.trim() ?? "";
+  const apiBase = mode === "test" && LOCAL_API.test(local) ? local : RAZORPAY_API;
+  return { keyId, keySecret, webhookSecret, mode, apiBase };
 }

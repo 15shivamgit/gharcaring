@@ -17,6 +17,8 @@ export type EventFacts = {
   hasMechanic: boolean;
   /** The wrong start code just reached the limit (`otp_failed`). */
   locked: boolean;
+  /** Completed with "Customer pays online" (`completed` payload `method: "razorpay"`, P7-T02). */
+  payOnline?: boolean;
 };
 
 const customer = (type: NotificationType): Notice => ({ to: "customer", type });
@@ -48,7 +50,10 @@ export function noticesFor(event: string, facts: EventFacts): Notice[] {
     case "estimate_rejected":
       return [mechanic("estimate_rejected")];
     case "completed":
-      return [customer("job_completed")];
+      return [customer(facts.payOnline ? "payment_due" : "job_completed")];
+    case "payment_recorded":
+      // Paid online by the customer (P7-T02); a technician recording cash knows already.
+      return facts.actor === "customer" && facts.hasMechanic ? [mechanic("payment_received")] : [];
     case "cancelled":
       return [...(facts.actor === "customer" ? [] : [customer("booking_cancelled")]), ...(facts.hasMechanic ? [mechanic("job_cancelled")] : [])];
     case "slot_reminder":

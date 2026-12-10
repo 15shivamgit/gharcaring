@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = [
   "technician_arrived",
   "estimate_ready",
   "job_completed",
+  "payment_due",
   "booking_cancelled",
   "visit_reminder",
   // technician
@@ -29,6 +30,7 @@ export const NOTIFICATION_TYPES = [
   "job_rescheduled",
   "estimate_approved",
   "estimate_rejected",
+  "payment_received",
   "job_cancelled",
   "set_offline",
   "job_reminder",
@@ -61,6 +63,7 @@ const SPECS: Record<NotificationType, Spec> = {
   technician_arrived: { audience: "customer", urgent: true, ttl: "short" },
   estimate_ready: { audience: "customer", ttl: "long" },
   job_completed: { audience: "customer", ttl: "long", page: "review" }, // asks for a rating (P6-T07)
+  payment_due: { audience: "customer", ttl: "long" }, // "Customer pays online" (P7-T02): opens the booking to pay
   booking_cancelled: { audience: "customer", ttl: "long" },
   visit_reminder: { audience: "customer", ttl: "short" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
@@ -69,6 +72,7 @@ const SPECS: Record<NotificationType, Spec> = {
   job_rescheduled: { audience: "mechanic", ttl: "long" },
   estimate_approved: { audience: "mechanic", ttl: "long" },
   estimate_rejected: { audience: "mechanic", ttl: "long" },
+  payment_received: { audience: "mechanic", ttl: "long" }, // the customer paid online (P7-T02)
   job_cancelled: { audience: "mechanic", ttl: "long" },
   set_offline: { audience: "mechanic", ttl: "short", page: "home" },
   job_reminder: { audience: "mechanic", ttl: "short" },

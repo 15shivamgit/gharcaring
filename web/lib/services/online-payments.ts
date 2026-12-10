@@ -1,0 +1,198 @@
+import "server-only";
+import { z } from "zod";
+import { and, desc, eq } from "drizzle-orm";
+import { requireDb, type Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { withTxRetry } from "@/lib/db/retry";
+import { bookingEvents, bookings, payments, profiles, type Booking } from "@/lib/db/schema";
+import { AppError } from "@/lib/errors";
+import type { Actor } from "@/lib/auth/actor";
+import { getPaymentsProvider, type PaymentsProvider } from "@/lib/payments/provider";
+import { MAX_ORDER_PAISE, MIN_ORDER_PAISE } from "@/lib/payments/razorpay";
+import { notifyBookingEvent } from "./notify";
+
+/*
+ * Pay online (P7-T02; 05 §6.2, 06 §2, 02 §6.5). The customer pays a completed, unpaid booking
+ * through Razorpay Checkout:
+ *
+ *   startOnlinePayment    the amount is `total_due_paise` read here — the browser sends only the
+ *                         booking id. Reuses a fresh `created` order of the same amount, else
+ *                         creates one (API call outside any lock), then re-checks the booking
+ *                         under its row lock and saves the `payments` row (`created`).
+ *   confirmOnlinePayment  checks Checkout's signature (key secret), finds the order among this
+ *                         booking's rows, marks it `captured` and the booking `paid` in one
+ *                         transaction. The webhook (P7-T03) confirms the same row later.
+ *
+ * Errors: FORBIDDEN (not a customer), NOT_FOUND (not their booking), PAYMENTS_OFF (no keys),
+ * INVALID_TRANSITION (not completed), ALREADY_PAID, VALIDATION, PAYMENT_PROVIDER_ERROR (order not
+ * created), PAYMENT_INVALID (signature or order doesn't match).
+ */
+
+/** A `created` order is opened again for this long (a second tap or a retry pays the same order). */
+export const ORDER_REUSE_MS = 12 * 60 * 60 * 1000;
+
+type Deps = { provider?: PaymentsProvider | null; now?: Date };
+
+export type CheckoutStart = {
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
+  currency: "INR";
+  bookingCode: string;
+  /** Prefill for Checkout: the customer's name (may be empty) and phone (E.164). */
+  name: string;
+  phone: string;
+};
+
+export type ConfirmedPayment = {
+  /** The booking is paid now (false: it was paid another way meanwhile — staff refund one). */
+  paid: boolean;
+  /** The same payment was confirmed before; nothing changed. */
+  repeat: boolean;
+};
+
+const checkoutInput = z.object({
+  orderId: z.string().regex(/^order_[A-Za-z0-9]{8,32}$/),
+  paymentId: z.string().regex(/^pay_[A-Za-z0-9]{8,32}$/),
+  signature: z.string().regex(/^[0-9a-fA-F]{64}$/),
+});
+
+function requireCustomer(actor: Actor) {
+  if (actor.role !== "customer") throw new AppError("FORBIDDEN");
+}
+
+function requireProvider(provider: PaymentsProvider | null | undefined): PaymentsProvider {
+  if (!provider) throw new AppError("PAYMENTS_OFF");
+  return provider;
+}
+
+/** What may be paid: this customer's completed booking, unpaid, with an amount Razorpay takes. */
+function checkPayable(booking: Booking | undefined, actor: Actor): Booking {
+  if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
+  if (booking.status !== "completed") throw new AppError("INVALID_TRANSITION", `status ${booking.status}`);
+  if (booking.paymentStatus !== "unpaid") throw new AppError("ALREADY_PAID");
+  if (booking.totalDuePaise < MIN_ORDER_PAISE || booking.totalDuePaise > MAX_ORDER_PAISE) throw new AppError("VALIDATION", "amount out of range");
+  return booking;
+}
+
+export async function startOnlinePayment(actor: Actor, bookingId: string, deps: Deps = {}): Promise<CheckoutStart> {
+  requireCustomer(actor);
+  const provider = requireProvider("provider" in deps ? deps.provider : getPaymentsProvider());
+  const now = deps.now ?? new Date();
+  const db = requireDb();
+
+  const [row] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+  const booking = checkPayable(row, actor);
+  const [me] = await db.select({ name: profiles.fullName, phone: profiles.phone }).from(profiles).where(eq(profiles.id, actor.userId)).limit(1);
+  const answer = (orderId: string): CheckoutStart => ({
+    keyId: provider.keyId,
+    orderId,
+    amountPaise: booking.totalDuePaise,
+    currency: "INR",
+    bookingCode: booking.code,
+    name: me?.name ?? "",
+    phone: me?.phone ?? "",
+  });
+
+  // The newest open order of this booking, when it is for the same amount and still fresh.
+  const [open] = await db
+    .select({ orderId: payments.razorpayOrderId, amountPaise: payments.amountPaise, createdAt: payments.createdAt })
+    .from(payments)
+    .where(and(eq(payments.bookingId, booking.id), eq(payments.method, "razorpay"), eq(payments.status, "created")))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(1);
+  if (open?.orderId && open.amountPaise === booking.totalDuePaise && now.getTime() - open.createdAt.getTime() < ORDER_REUSE_MS) {
+    return answer(open.orderId);
+  }
+
+  const order = await provider.createOrder({ bookingId: booking.id, amountPaise: booking.totalDuePaise, notes: { booking_code: booking.code } });
+  if (!order.ok) {
+    console.warn("[payments] order not created", booking.code, order.error);
+    throw new AppError("PAYMENT_PROVIDER_ERROR", order.error);
+  }
+
+  return withTxRetry(() =>
+    db.transaction(async (tx) => {
+      // The booking may have changed during the API call (cash recorded, total adjusted by staff).
+      const [locked] = await tx.select().from(bookings).where(eq(bookings.id, booking.id)).for("update");
+      const fresh = checkPayable(locked, actor);
+      if (fresh.totalDuePaise !== order.value.amountPaise) throw new AppError("PAYMENT_MISMATCH", "total changed");
+      await tx.insert(payments).values({
+        id: uuidv7(),
+        bookingId: fresh.id,
+        amountPaise: order.value.amountPaise,
+        method: "razorpay",
+        status: "created",
+        paidTo: "company",
+        razorpayOrderId: order.value.orderId,
+        createdAt: now,
+      });
+      return answer(order.value.orderId);
+    }),
+  );
+}
+
+/** Staff-only `flagged` event + the booking flag, once (06 §2: staff review it). */
+async function flag(tx: Tx, booking: Booking, actor: Actor, name: string, detail: Record<string, unknown>) {
+  if (!booking.flags.includes(name)) {
+    await tx
+      .update(bookings)
+      .set({ flags: [...booking.flags, name] })
+      .where(eq(bookings.id, booking.id));
+  }
+  await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: "customer", actorId: actor.userId, event: "flagged", payload: { flag: name, ...detail } });
+}
+
+export async function confirmOnlinePayment(actor: Actor, bookingId: string, input: unknown, deps: Deps = {}): Promise<ConfirmedPayment> {
+  requireCustomer(actor);
+  const provider = requireProvider("provider" in deps ? deps.provider : getPaymentsProvider());
+  const now = deps.now ?? new Date();
+  const parsed = checkoutInput.safeParse(input);
+  if (!parsed.success) throw new AppError("VALIDATION", "checkout result");
+  const result = parsed.data;
+  if (!provider.verifyPayment(result)) {
+    console.warn("[payments] signature check failed", bookingId);
+    throw new AppError("PAYMENT_INVALID", "signature");
+  }
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const [booking] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for("update");
+      if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
+      const [row] = await tx
+        .select()
+        .from(payments)
+        .where(and(eq(payments.bookingId, booking.id), eq(payments.method, "razorpay"), eq(payments.razorpayOrderId, result.orderId)))
+        .limit(1)
+        .for("update");
+      // An order of another booking (or none of ours): the signature is real but not for this bill.
+      if (!row) throw new AppError("PAYMENT_INVALID", "order not on this booking");
+      if (row.status !== "created") {
+        if (row.razorpayPaymentId === result.paymentId) return { paid: booking.paymentStatus === "paid", repeat: true };
+        throw new AppError("PAYMENT_INVALID", `order already ${row.status}`);
+      }
+      const [used] = await tx.select({ id: payments.id }).from(payments).where(eq(payments.razorpayPaymentId, result.paymentId)).limit(1);
+      if (used) throw new AppError("PAYMENT_INVALID", "payment id used");
+
+      await tx
+        .update(payments)
+        .set({ status: "captured", razorpayPaymentId: result.paymentId, capturedAt: now, raw: { source: "checkout" } })
+        .where(eq(payments.id, row.id));
+
+      const detail = { paymentId: row.id, amountPaise: row.amountPaise };
+      if (booking.paymentStatus !== "unpaid") {
+        await flag(tx, booking, actor, "double_payment", detail);
+        return { paid: false, repeat: false };
+      }
+      if (row.amountPaise !== booking.totalDuePaise) {
+        await flag(tx, booking, actor, "payment_mismatch", { ...detail, totalDuePaise: booking.totalDuePaise });
+        return { paid: false, repeat: false };
+      }
+      await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, booking.id));
+      const payload = { paymentId: row.id, method: "razorpay", amountPaise: row.amountPaise, paidTo: "company" };
+      await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: "customer", actorId: actor.userId, event: "payment_recorded", payload });
+      await notifyBookingEvent(tx, { bookingId: booking.id, event: "payment_recorded", actor: "customer", payload });
+      return { paid: true, repeat: false };
+    }),
+  );
+}

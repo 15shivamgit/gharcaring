@@ -122,11 +122,11 @@ test("Start journey waits for its time and for location; a locked code and an ol
   await page.reload();
   await expect(page.getByTestId("call-customer")).toHaveCount(0);
   await expect(page.getByText("The customer's number is hidden once the job is over.")).toBeVisible();
-  await expect(page.getByTestId("job-status-line")).toHaveText("Job completed. Collect ₹199 from the customer.");
+  await expect(page.getByTestId("job-status-line")).toHaveText("Waiting for ₹199. The customer can pay online in their app, or collect cash / UPI.");
 
   // Hindi.
   await page.goto(`/hi/partner/jobs/${id}`);
-  await expect(page.getByTestId("job-status-line")).toHaveText("काम पूरा हुआ। ग्राहक से ₹199 लें।");
+  await expect(page.getByTestId("job-status-line")).toHaveText("₹199 बाकी है। ग्राहक अपने ऐप में ऑनलाइन भुगतान कर सकते हैं, या आप कैश / UPI ले लें।");
 });
 
 test("another partner's job is not found", async ({ page, browser }) => {

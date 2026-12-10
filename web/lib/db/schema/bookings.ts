@@ -288,6 +288,8 @@ export const payments = mysqlTable(
     razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
     razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),
     raw: json("raw").$type<Record<string, unknown>>(),
+    // When the money was received (P7-T02): the receipt's "Paid on". Null while `created`.
+    capturedAt: dt("captured_at"),
     createdAt: createdAt(),
   },
   (t) => [index("payments_booking_idx").on(t.bookingId)],

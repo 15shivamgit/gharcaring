@@ -30,13 +30,14 @@ const FACTS: SmsFacts = {
 };
 
 describe("smsTemplateFor", () => {
-  it("only the four customer steps have an SMS; the start code rides on the assignment", () => {
+  it("only the four customer steps have an SMS (pay-online's ending shares 'job done'); the start code rides on the assignment", () => {
     const withSms = NOTIFICATION_TYPES.filter((t) => smsTemplateFor(t) !== null);
     expect(Object.fromEntries(withSms.map((t) => [t, smsTemplateFor(t)]))).toEqual({
       booking_created: "booking_confirmed",
       booking_assigned: "technician_assigned",
       journey_started: "on_the_way",
       job_completed: "job_completed",
+      payment_due: "job_completed",
     });
   });
 

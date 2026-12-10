@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
@@ -238,9 +238,11 @@ describe("approve path: journey → arrive → OTP → estimate → approve → 
     expect(await booking(id)).toMatchObject({ approvedEstimatePaise: above + 30000, totalDuePaise: due });
     expect(await estimate(sent.estimateId)).toMatchObject({ status: "approved", respondedAt: expect.any(Date) });
 
-    // Complete: the amount must be exactly what is due; Razorpay isn't the mechanic's to record.
+    // Complete: the amount must be exactly what is due; "Customer pays online" needs Razorpay keys (P7-T02, tests/db/460).
     await rejects(completeJob(m, id, "cash", due - 1), "PAYMENT_MISMATCH");
-    await rejects(completeJob(m, id, "razorpay", due), "VALIDATION");
+    vi.stubEnv("RAZORPAY_KEY_ID", "");
+    await rejects(completeJob(m, id, "razorpay", due), "PAYMENTS_OFF");
+    vi.unstubAllEnvs();
     await rejects(completeJob(m, id, "cash", "499"), "VALIDATION");
     const before = await jobsCompleted(m.userId);
     const done = await completeJob(m, id, "cash", due);

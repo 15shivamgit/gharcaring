@@ -29,6 +29,7 @@ const BY_NOTICE: Partial<Record<NotificationType, SmsTemplate>> = {
   booking_assigned: "technician_assigned",
   journey_started: "on_the_way",
   job_completed: "job_completed",
+  payment_due: "job_completed", // "Job done + amount" fits the pay-online ending too (P7-T02)
 };
 
 export function smsTemplateFor(type: NotificationType): SmsTemplate | null {

@@ -11,7 +11,7 @@ import { verifyPaymentSignature, verifyWebhookSignature } from "./signature";
  * log keys, notes or the answer's personal details.
  */
 
-export const RAZORPAY_API = "https://api.razorpay.com/v1";
+export { RAZORPAY_API } from "./config";
 export const RAZORPAY_TIMEOUT_MS = 15_000;
 /** ₹1 (Razorpay's minimum) to ₹5,00,000: far above any repair bill, so a wrong amount stops here. */
 export const MIN_ORDER_PAISE = 100;
@@ -40,7 +40,7 @@ export function createRazorpay(config: RazorpayConfig, { fetchImpl = fetch }: { 
   async function post(path: string, body: unknown): Promise<PaymentsResult<Record<string, unknown>>> {
     let response: Response;
     try {
-      response = await fetchImpl(`${RAZORPAY_API}${path}`, {
+      response = await fetchImpl(`${config.apiBase}${path}`, {
         method: "POST",
         headers: { authorization: auth, "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(body),

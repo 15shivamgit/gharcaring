@@ -130,6 +130,9 @@ describe("push settings per type", () => {
     expect(noticePath("job_completed", null, "en")).toBe("/en/app");
     expect(noticePath("job_reminder", BOOKING, "hi")).toBe(`/hi/partner/jobs/${BOOKING}`);
     expect(noticePath("job_not_started", BOOKING, "en")).toBe(`/en/admin/bookings/${BOOKING}`);
+    // P7-T02: pay on the booking itself; the technician's "paid online" opens the job.
+    expect(noticePath("payment_due", BOOKING, "hi")).toBe(`/hi/app/bookings/${BOOKING}`);
+    expect(noticePath("payment_received", BOOKING, "en")).toBe(`/en/partner/jobs/${BOOKING}`);
   });
 
   it("a broadcast opens its link on our site, in the reader's language; anything else opens the app", () => {

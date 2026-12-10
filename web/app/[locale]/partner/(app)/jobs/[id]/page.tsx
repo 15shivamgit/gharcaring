@@ -29,6 +29,7 @@ import { jobDay } from "@/lib/partner/job-day";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
 import { CollectPayment } from "@/components/partner/collect-payment";
+import { getPaymentsProvider } from "@/lib/payments/provider";
 import { JourneyTracker } from "@/components/partner/journey-tracker";
 import { isLiveStatus } from "@/lib/tracking/live";
 
@@ -56,7 +57,7 @@ function navigateHref(job: MechanicBookingDetail): string {
 }
 
 /** What the bar says for the current status. */
-function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"]): string {
+function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"], online = false): string {
   switch (job.status) {
     case "inspecting":
     case "estimate_sent":
@@ -64,7 +65,7 @@ function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["par
     case "cancelled":
       return j.hint[job.status];
     case "completed":
-      return fmt(job.paymentStatus === "paid" ? j.hint.paid : j.hint.unpaid, { amount: formatINR(job.totalDuePaise, locale) });
+      return fmt(job.paymentStatus === "paid" ? j.hint.paid : online ? j.hint.unpaidOnline : j.hint.unpaid, { amount: formatINR(job.totalDuePaise, locale) });
     default:
       return "";
   }
@@ -92,6 +93,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
   const showTotal = job.totalDuePaise !== job.inspectionFeePaise || job.status === "completed";
   // Money to collect: after the repair, or the fee after a rejected estimate (P3-T10).
   const collect = job.status === "in_repair" ? "complete" : job.status === "completed" && job.paymentStatus === "unpaid" ? "record" : null;
+  // Online payments on (P7-T02): "Customer pays online" when completing; the unpaid line says they may pay in the app.
+  const online = collect !== null && getPaymentsProvider() !== null;
   const [companyUpi, ownUpi] = collect
     ? await Promise.all([getSetting("company_upi_id"), getOwnMechanic(session.actor).then((m) => m.upiId)])
     : ["", null];
@@ -235,7 +238,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       ) : collect ? (
         <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">
-            {statusLine(job, locale, j)}
+            {statusLine(job, locale, j, online)}
           </p>
           <CollectPayment
             bookingId={job.id}
@@ -245,6 +248,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
             companyUpi={companyUpi || null}
             ownUpi={ownUpi}
             inHouse={session.inHouse}
+            online={online && collect === "complete"}
             t={t.partner.collect}
             te={t.errors}
           />

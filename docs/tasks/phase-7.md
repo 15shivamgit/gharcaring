@@ -31,7 +31,7 @@
 
 ---
 
-### [ ] P7-T02 · Pay online (customer) · `M`
+### [~] P7-T02 · Pay online (customer) · `M`
 **Steps:**
 - "Pay ₹X online" on the booking detail when `completed` + unpaid (and optionally on estimate approval if the business wants prepayment — default no).
 - The server action creates a Razorpay order with the **amount from the DB** (`total_due_paise`), stores a `payments` row (`created`), and returns the order id.
@@ -39,9 +39,34 @@
 - Cash/UPI-to-mechanic remains available.
 
 **Done when:**
-- [ ] Test-mode UPI and card payments mark the booking paid; a tampered amount fails verification
+- [~] Test-mode UPI and card payments mark the booking paid; a tampered amount fails verification — *the whole flow passes against a fake Razorpay (unit, DB and e2e), and tampering is refused in all three. Still to do: one payment by hand with Razorpay's own test UPI ID and test card. That needs real `rzp_test_` keys in `web/.env.local`, and that file still has a live key (so payments are off locally).*
 
 **Depends on:** P7-T01, P3-T10 · **Refs:** 02-architecture §6.5
+
+> **Done 2026-12-11 (except the manual test-mode payment above).**
+> - **Spec first:**
+>   - 05 §6.2 "How P7-T02 takes a payment".
+>   - 06 §2: "Customer pays online" on `completeJob`, plus the `startOnlinePayment` → `confirmOnlinePayment` row; §10 new codes; §13 `payment_due` / `payment_received`.
+>   - 03: `payments.captured_at` and the service rows.
+>   - 08: Pay online on the booking and the collect sheet's online option.
+> - **When:** FR-C-18 has the customer choose at completion, so the technician's **Complete job** sheet now offers **Customer pays online** while Razorpay keys are set (`completeJob(…, "razorpay", …)`). The job completes **unpaid** with no `payments` row; the event payload says `method: "razorpay"`, and the customer gets `payment_due` (same SMS twin as `job_completed`) instead of "how was it?". A completed, unpaid booking (online chosen, or the estimate rejected) shows **Pay ₹X online**. The technician can still record cash / UPI. Prepayment at estimate approval: not offered (default no).
+> - **Server (`lib/services/online-payments.ts`, actions in `lib/actions/payments.ts`):**
+>   - **Start:** the browser sends only the booking id; the amount is `total_due_paise` read here. A `created` order with the same amount, younger than 12 h, is reused (repeat taps make no new orders). Otherwise the Razorpay order is made outside any lock, then the booking is re-checked under its row lock before the `created` row is saved (cash recorded or total changed meanwhile → refused, no row).
+>   - **Confirm:** checks the signature, and the order must be one of this booking's rows. Then, in one transaction: row `captured` (+ `razorpay_payment_id`, `captured_at`), booking `paid`, event `payment_recorded` (actor customer), and the technician gets `payment_received`. The same payment id again changes nothing.
+>   - **Edge cases:** cash recorded meanwhile → online row still `captured` + flag `double_payment` (staff refund, P7-T08). An order for an old total → `payment_mismatch`, still unpaid.
+>   - New codes: `PAYMENTS_OFF`, `PAYMENT_PROVIDER_ERROR`, `PAYMENT_INVALID`, `ALREADY_PAID` (en + hi).
+> - **Browser (`components/booking/pay-online.tsx`, `lib/payments/checkout-client.ts`):**
+>   - checkout.js is added only on the tap, once, and a failed load can retry.
+>   - Prefills name + phone; Checkout's accent is read from the navy token.
+>   - Outcomes: closed → nothing; failed → "didn't go through" (money comes back by itself); refused → `PAYMENT_INVALID`; paid → the receipt ("Paid online", "Paid on" = `captured_at`).
+>   - The service worker never caches `razorpay.com` (NetworkOnly).
+> - **Partner:** the unpaid line says "Waiting for ₹X — the customer can pay online…, or collect cash / UPI". Admin timeline labels for `payment_recorded` / `flagged`.
+> - **Migration 0028:** `payments.captured_at`, backfilled from `created_at` for captured cash / UPI rows; cash / UPI rows now set it.
+> - **Tests:**
+>   - **Unit:** Pay online button (11 tests, 100%); checkout loader; config `RAZORPAY_API_URL` (local + test key only); rules / catalog / SMS mapping.
+>   - **DB:** `tests/db/460-online-payments.test.ts`, 13 tests: online completion; order from the DB amount, reuse / stale / re-priced; every refusal; Razorpay down; races during the API call; signed confirm, receipt, notifications, repeat. **Tampering:** a really signed ₹1 order of another booking, changed ids, a forged signature, an order that isn't ours, junk input. Cash meanwhile → `double_payment`; an old total → `payment_mismatch`.
+>   - **E2E:** `pay-online.spec.ts` against `tests/e2e/fake-razorpay.mjs` (e2e-only test keys in `playwright.config.ts`, `RAZORPAY_API_URL` = the fake). The technician completes "Customer pays online"; the customer closes, fails and tampers (refused, still unpaid, one order reused), then pays; checks the receipt, DB rows, the technician's notification and the paid line.
+>   - Existing payment specs follow the online option. `partner-payment` now runs its two tests one after the other: they share the company UPI ID, which already raced before.
 
 ---
 

@@ -129,6 +129,8 @@ export default defineConfig({
         "components/admin/website-tabs.tsx",
         // payments provider: Razorpay settings, signatures, orders and refunds (P7-T01)
         "lib/payments/*.ts",
+        // Pay online: the customer's button and Checkout loader (P7-T02)
+        "components/booking/pay-online.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

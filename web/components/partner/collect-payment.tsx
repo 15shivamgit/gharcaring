@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useOffline } from "next/offline";
-import { Banknote, CheckCircle2, Loader2, Smartphone, Wallet } from "lucide-react";
+import { Banknote, CheckCircle2, CreditCard, Loader2, Smartphone, Wallet } from "lucide-react";
 import type { PaymentPayee } from "@/lib/db/schema/enums";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
@@ -15,19 +15,21 @@ import { Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/auth/form-message";
 
 type ErrorKey = keyof Messages["errors"];
-type Choice = "cash" | "upi_company" | "upi_own";
+type Choice = "cash" | "upi_company" | "upi_own" | "online";
 
-const PAY: Record<Choice, { method: "cash" | "upi_direct"; paidTo: PaymentPayee }> = {
+const PAY: Record<Choice, { method: "cash" | "upi_direct" | "razorpay"; paidTo: PaymentPayee }> = {
   cash: { method: "cash", paidTo: "mechanic" },
   upi_company: { method: "upi_direct", paidTo: "company" },
   upi_own: { method: "upi_direct", paidTo: "mechanic" },
+  online: { method: "razorpay", paidTo: "company" },
 };
 
 /**
  * "Complete job" / "Record payment" and the collect sheet (P3-T10, FR-M-13, 06 §2): the amount to
  * collect, how the customer paid — cash, UPI to GharCare's UPI ID (only when the company has one)
  * or UPI to the partner (not for in-house technicians, P3-T15) — and "Received ₹X". The server
- * checks the amount equals what is due.
+ * checks the amount equals what is due. While online payments are on, completing also offers
+ * "Customer pays online" (P7-T02): the job completes unpaid and the customer pays in the app.
  */
 export function CollectPayment({
   bookingId,
@@ -37,6 +39,7 @@ export function CollectPayment({
   companyUpi,
   ownUpi,
   inHouse = false,
+  online = false,
   t,
   te,
 }: {
@@ -52,6 +55,8 @@ export function CollectPayment({
   ownUpi: string | null;
   /** A salaried in-house technician (P3-T15): no "UPI to my account" — cash or UPI to GharCare only. */
   inHouse?: boolean;
+  /** Offer "Customer pays online" (P7-T02): only when completing and while Razorpay keys are set. */
+  online?: boolean;
   t: Messages["partner"]["collect"];
   te: Messages["errors"];
 }) {
@@ -68,11 +73,13 @@ export function CollectPayment({
     { value: "cash", label: t.cash, detail: null, icon: Banknote },
     ...(companyUpi ? [{ value: "upi_company" as const, label: t.upiCompany, detail: fmt(t.upiTo, { upi: companyUpi }), icon: Smartphone }] : []),
     ...(inHouse ? [] : [{ value: "upi_own" as const, label: t.upiOwn, detail: ownUpi ? fmt(t.upiTo, { upi: ownUpi }) : t.upiOwnNoId, icon: Wallet }]),
+    ...(online && mode === "complete" ? [{ value: "online" as const, label: t.online, detail: t.onlineDetail, icon: CreditCard }] : []),
   ];
   const check = {
     cash: t.checkCash,
     upi_company: fmt(t.checkCompany, { amount, upi: companyUpi ?? "" }),
     upi_own: fmt(t.checkOwn, { amount }),
+    online: fmt(t.checkOnline, { amount }),
   };
 
   function confirm() {
@@ -147,7 +154,7 @@ export function CollectPayment({
         {problem ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}
         <Button variant="success" size="lg" block disabled={!hydrated || !choice || pending || noNetwork} onClick={confirm} data-testid="collect-confirm">
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CheckCircle2 aria-hidden="true" />}
-          {pending ? t.saving : fmt(t.confirm, { amount })}
+          {pending ? t.saving : choice === "online" ? t.confirmOnline : fmt(t.confirm, { amount })}
         </Button>
       </Sheet>
     </>

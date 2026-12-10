@@ -150,7 +150,7 @@ test("partner revises a sent estimate; the customer rejects the new one and only
   }
 
   await expect(status(page)).toHaveText("Completed", { timeout: 25_000 });
-  await expect(page.getByTestId("job-status-line")).toHaveText("Job completed. Collect ₹199 from the customer.");
+  await expect(page.getByTestId("job-status-line")).toHaveText("Waiting for ₹199. The customer can pay online in their app, or collect cash / UPI.");
 
   const [b] = await queryDb<{ status: string; total_due_paise: number }>("SELECT status, total_due_paise FROM bookings WHERE id = ?", [id]);
   expect(b).toMatchObject({ status: "completed", total_due_paise: 19900 });

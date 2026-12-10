@@ -45,6 +45,11 @@ export const errorCodes = [
   "OTP_LOCKED",
   "ESTIMATE_INVALID",
   "PAYMENT_MISMATCH",
+  // Pay online (P7-T02, 05 §6.2)
+  "PAYMENTS_OFF",
+  "PAYMENT_PROVIDER_ERROR",
+  "PAYMENT_INVALID",
+  "ALREADY_PAID",
   // Dispatch (P4-T07)
   "OFFER_NO_LONGER_AVAILABLE",
   // Staff offer from the dispatch queue (AC-T04)
