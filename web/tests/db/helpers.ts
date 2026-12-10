@@ -11,6 +11,12 @@ import {
   bookings,
   broadcasts,
   messageTemplates,
+  cmsBlocks,
+  cmsBlockVersions,
+  cmsPages,
+  cmsPageVersions,
+  cmsSettings,
+  mediaAssets,
   estimates,
   files,
   mechanicDocuments,
@@ -120,6 +126,15 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   // Communication (AC-T08): staff-made broadcasts and template versions.
   await db.delete(broadcasts).where(or(inArray(broadcasts.createdBy, ids), inArray(broadcasts.cancelledBy, ids)));
   await db.delete(messageTemplates).where(inArray(messageTemplates.updatedBy, ids));
+  // CMS (AC-T09): blocks and pages test staff saved, with their versions; settings; site images.
+  const blockIds = (await db.select({ id: cmsBlocks.id }).from(cmsBlocks).where(inArray(cmsBlocks.updatedBy, ids))).map((b) => b.id);
+  await db.delete(cmsBlockVersions).where(blockIds.length ? or(inArray(cmsBlockVersions.publishedBy, ids), inArray(cmsBlockVersions.blockId, blockIds)) : inArray(cmsBlockVersions.publishedBy, ids));
+  if (blockIds.length) await db.delete(cmsBlocks).where(inArray(cmsBlocks.id, blockIds));
+  const pageIds = (await db.select({ id: cmsPages.id }).from(cmsPages).where(inArray(cmsPages.updatedBy, ids))).map((p) => p.id);
+  await db.delete(cmsPageVersions).where(pageIds.length ? or(inArray(cmsPageVersions.publishedBy, ids), inArray(cmsPageVersions.pageId, pageIds)) : inArray(cmsPageVersions.publishedBy, ids));
+  if (pageIds.length) await db.delete(cmsPages).where(inArray(cmsPages.id, pageIds));
+  await db.delete(cmsSettings).where(inArray(cmsSettings.updatedBy, ids));
+  await db.delete(mediaAssets).where(inArray(mediaAssets.uploadedBy, ids));
   await db.update(staffMembers).set({ invitedBy: null }).where(inArray(staffMembers.invitedBy, ids));
   await db.delete(staffMembers).where(inArray(staffMembers.userId, ids));
   await db.delete(mechanicActions).where(or(inArray(mechanicActions.mechanicId, ids), inArray(mechanicActions.createdBy, ids)));

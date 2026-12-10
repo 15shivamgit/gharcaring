@@ -1,0 +1,31 @@
+/*
+ * CMS cache tags and keys (AC-T09, 09 §7.3). Publishing a page's blocks expires only that page's
+ * tag; a page's content only its own.
+ */
+
+export const CMS_SETTINGS_TAG = "cms:settings";
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BLOCK_PAGE = /^(?:home|service:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const BLOCK_TYPE = /^[a-z][a-z0-9_]*$/;
+
+/** The tag of a page's blocks: `cms:home`, `cms:service:ac-repair`. */
+export const blockTag = (page: string) => `cms:${page}`;
+
+/** The tag of a content page: `cms:page:privacy`. */
+export const pageTag = (slug: string) => `cms:page:${slug}`;
+
+/** `home` or `service:<slug>`. */
+export function isBlockPage(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 80 && BLOCK_PAGE.test(value);
+}
+
+/** `hero`, `how_it_works`… */
+export function isBlockType(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 40 && BLOCK_TYPE.test(value);
+}
+
+/** `privacy`, `terms-of-use`… */
+export function isPageSlug(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 80 && SLUG.test(value);
+}

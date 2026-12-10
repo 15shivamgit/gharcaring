@@ -28,3 +28,12 @@ export const BOOKING_PHOTO_MIMES: readonly ImageMime[] = ["image/webp", "image/j
  */
 export const MECHANIC_DOC_MAX_BYTES = 400_000;
 export const MECHANIC_DOC_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];
+
+/**
+ * Site images (AC-T09, 09 §7.1): prepared in the browser like booking photos (longest side
+ * 1600 px, WebP/JPEG) but ≤ 300 KB, so public pages stay light. The server checks type, size and
+ * the dimensions in the header.
+ */
+export const MEDIA_MAX_BYTES = 300_000;
+export const MEDIA_SIDE_PX = 1600;
+export const MEDIA_MIMES: readonly ImageMime[] = ["image/webp", "image/jpeg"];

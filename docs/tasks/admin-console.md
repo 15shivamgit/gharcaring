@@ -353,7 +353,7 @@
 
 ---
 
-### [ ] AC-T09 · CMS foundation · `M` · Schedule with: **Phase 6**
+### [x] AC-T09 · CMS foundation · `M` · Schedule with: **Phase 6**
 **Steps:**
 - Migrations: `cms_status`, `cms_settings`, `cms_blocks` (+ versions), `cms_pages` (+ versions), `media_assets`; public site media in a persistent folder outside the deploy directory, served by a route handler with long-lived cache headers; `lib/cms` reads published rows only for the public site.
 - Server library `lib/cms/`: `getBlocks(page, locale)`, `getPage(slug, locale)`, cache tags, `publish(entity)` → copy draft → published + version + `revalidateTag`.
@@ -362,7 +362,56 @@
 - Sanitising Markdown renderer (server-only).
 
 **Done when:**
-- [ ] Publishing a test block revalidates only its page (verified via response headers/logs); the preview shows draft content to staff only; a signed-out visitor can't read drafts (`test:db`)
+- [x] Publishing a test block revalidates only its page (verified via response headers/logs); the preview shows draft content to staff only; a signed-out visitor can't read drafts (`test:db`)
+
+> **Done 2026-12-10.**
+> - **How "only its page" is shown:** no public page reads the CMS yet (the home page starts with AC-T10), so there is no page whose response headers could change. It is shown in three places instead:
+>   - The publish service answers one tag (`cms:<page>`).
+>   - The action calls `updateTag` for exactly that tag (unit test) and logs `[cms] published N → expired cache tag cms:<page>`.
+>   - `test:db` checks that the other page's public content is untouched.
+>   - AC-T10 adds the header check on the real home page.
+> - **Decisions (spec 09 §7.3 "How AC-T09 builds it", §8):**
+>   - Content lives in `draft` / `published` JSON per block or page. A block's place and visibility are drafted with it. One block per page + type.
+>   - `status`: `draft` = there are unpublished changes; saving the live content again sets it back to `published`. The comparison ignores key order, because MySQL reorders JSON keys (`lib/cms/json.ts`).
+>   - Site images reuse `files` (kind `cms_media`) and `/api/files/{id}` (public, 1-year immutable cache) instead of a new `/media` route.
+>   - Preview: entered with `GET` (a link), exited with `POST` (it changes a cookie; Next's Draft Mode guide).
+>   - Markdown is our own parser; no package was added.
+> - **Data:** migration `0027_cms.sql` adds `cms_settings`, `cms_blocks` + `cms_block_versions`, `cms_pages` + `cms_page_versions` and `media_assets`.
+> - **Server:**
+>   - `lib/data/cms.ts`: the readers (published only, or drafts in preview; visible blocks in order; archived pages hidden), versions, media list with search, and **Used in**. **Used in** looks for the id in the draft or published JSON of every block, page and setting.
+>   - `lib/cms/cached.ts`: `getBlocks` / `getPage` / `getCmsSettings` in `'use cache'`, with tags `cms:<page>`, `cms:page:<slug>` and `cms:settings`. They read `draftMode().isEnabled` and return one language (`lib/cms/localize.ts`; Hindi falls back to English).
+>   - `lib/services/cms.ts`: save draft with optimistic lock (`CONTENT_CHANGED`), publish (version rows, audit `cms.publish`), restore as draft (audit `cms.restore`).
+>   - `lib/services/media.ts`: upload, details and delete (audit `media.upload/update/delete`).
+>     - Upload checks the type from the bytes, ≤ 300 KB, and ≤ 1600 px from the WebP/JPEG header (`lib/files/dimensions.ts`).
+>     - Delete is refused while the image is used (`MEDIA_IN_USE`).
+>   - Routes: `/api/cms/preview` (only staff with `cms.edit` get the cookie; anyone else gets 401/403; internal paths only, no open redirect) and `/api/cms/preview/exit`.
+>   - Actions: `lib/actions/admin-cms.ts`.
+>   - New error codes `CONTENT_CHANGED` and `MEDIA_IN_USE`. `FILE_TOO_LARGE` and `FILE_TYPE_NOT_ALLOWED` now have texts too (en + hi).
+> - **Markdown:** `lib/cms/markdown.ts` + `<Markdown>`, a Server Component that renders React elements.
+>   - Supported: headings shifted to h2–h4, paragraphs with line breaks, bold, italic, code, lists and quotes.
+>   - Raw HTML stays text. Links may be https, http, mailto, tel or a site path; other links show their text only. External links get `noopener noreferrer nofollow`.
+> - **Screens:**
+>   - Sidebar **Website** is live: `/admin/website` → **Media library**.
+>   - The library has upload (resized in the browser to 1600 px, WebP/JPEG ≤ 300 KB) and search by name or alt text.
+>   - Each card shows its size, "No alt text yet" and **Used in** (live / draft only).
+>   - Image details (name, alt en/hi), and Delete (disabled with a reason while used).
+>   - The command palette for a content editor lists Website.
+> - **Checks:**
+>   - Unit: 131 files / 934 tests at 100% coverage. New: tags / localize / preview path / stable JSON, Markdown parser and component, image dimensions, CMS validation, CMS actions (one tag expires; nothing published → none), media library.
+>   - `test:db`: 46 files / 415 tests. New `450-cms`:
+>     - A draft is not public until published; publish answers only its page's tag; the other page stays empty.
+>     - Outside Draft Mode `getBlocks` / `getPage` return published content in each language; Draft Mode returns the newer draft.
+>     - Optimistic lock; versions and restore; content pages; archived pages hidden.
+>     - Permissions (ops agent, customer) and bad input.
+>     - Media: upload, public read without a session, search, alt edit, delete blocked while used (draft only and live), then deleted with its file. Bad uploads refused.
+>   - Lint, typecheck and i18n (2274 keys) are clean. Both builds pass (`DATABASE_URL=` and normal).
+> - **E2E (no retries):** new `admin-media` (desktop):
+>   - A content editor opens Website from the sidebar and uploads a 2000×1000 photo; it is listed as 1600×800.
+>   - `/api/files/{id}` serves it with `public, max-age=31536000, immutable` and ≤ 300 KB.
+>   - The editor adds alt texts (the card's image gets the alt), finds it by alt text, sees "Used in … (draft only)" with Delete disabled, then deletes it; the file then returns 404. Audit rows are written.
+>   - Preview: signed out → 401 and no cookie; ops agent → 403 and no cookie; bad paths → 400; content editor → 307 to the page with the Draft Mode cookie; exit → 303 and the cookie is gone.
+>   - Runs: passed 2, then 4 with `--repeat-each=2 --workers=1`. Also run: staff-roles, admin kit, smoke, dashboard and profile: 37 passed, 11 skipped (mobile / desktop only).
+> - **Owner:** run `pnpm db:migrate` on the server (0027 adds the CMS tables).
 
 **Depends on:** AC-T01 · **Refs:** spec §7, ADR-022
 

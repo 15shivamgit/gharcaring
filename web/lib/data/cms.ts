@@ -1,0 +1,137 @@
+import "server-only";
+import { and, asc, desc, eq, isNotNull, like, or } from "drizzle-orm";
+import { requireDb } from "@/lib/db/client";
+import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, cmsSettings, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
+import type { CmsPageType } from "@/lib/db/schema/enums";
+import { AppError } from "@/lib/errors";
+import type { Actor } from "@/lib/auth/actor";
+import { hasPermission } from "@/lib/auth/permissions";
+
+/*
+ * CMS reads (AC-T09, 09 §7). Public pages go through lib/cms/cached.ts, which asks these readers
+ * for published content only, or for drafts when Draft Mode is on (only staff with `cms.edit` can
+ * turn it on: app/api/cms/preview). The media library and version lists need `cms.edit`.
+ */
+
+export type BlockRow = { id: string; type: string; content: BlockContent };
+
+/** A page's visible blocks in order: published content, or the drafts in preview. */
+export async function readBlocks(page: string, { draft }: { draft: boolean }): Promise<BlockRow[]> {
+  const rows = await requireDb()
+    .select({ id: cmsBlocks.id, type: cmsBlocks.type, draft: cmsBlocks.draft, published: cmsBlocks.published })
+    .from(cmsBlocks)
+    .where(draft ? eq(cmsBlocks.page, page) : and(eq(cmsBlocks.page, page), isNotNull(cmsBlocks.published)));
+  return rows
+    .map((r) => ({ id: r.id, type: r.type, content: (draft ? r.draft : r.published)! }))
+    .filter((r) => r.content.visible)
+    .sort((a, b) => a.content.sort - b.content.sort || a.type.localeCompare(b.type));
+}
+
+export type PageRow = { id: string; slug: string; type: CmsPageType; content: PageContent; publishedAt: Date | null };
+
+/** A page's published content (or its draft in preview); null when there is none or it is archived. */
+export async function readPage(slug: string, { draft }: { draft: boolean }): Promise<PageRow | null> {
+  const [row] = await requireDb().select().from(cmsPages).where(eq(cmsPages.slug, slug)).limit(1);
+  if (!row || row.status === "archived") return null;
+  const content = draft ? row.draft : row.published;
+  return content ? { id: row.id, slug: row.slug, type: row.type, content, publishedAt: row.publishedAt } : null;
+}
+
+/** Site-wide CMS values by key (they have no draft; the form comes with AC-T10). */
+export async function readCmsSettings(): Promise<Record<string, unknown>> {
+  const rows = await requireDb().select({ key: cmsSettings.key, value: cmsSettings.value }).from(cmsSettings);
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+export type ContentVersion = { id: string; publishedAt: Date; note: string | null; by: string | null };
+
+/** A block's published versions, newest first (`cms.edit`). */
+export async function listBlockVersions(actor: Actor, blockId: string): Promise<ContentVersion[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  return requireDb()
+    .select({ id: cmsBlockVersions.id, publishedAt: cmsBlockVersions.publishedAt, note: cmsBlockVersions.note, by: profiles.fullName })
+    .from(cmsBlockVersions)
+    .leftJoin(profiles, eq(profiles.id, cmsBlockVersions.publishedBy))
+    .where(eq(cmsBlockVersions.blockId, blockId))
+    .orderBy(desc(cmsBlockVersions.publishedAt), desc(cmsBlockVersions.id));
+}
+
+/** A page's published versions, newest first (`cms.edit`). */
+export async function listPageVersions(actor: Actor, pageId: string): Promise<ContentVersion[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  return requireDb()
+    .select({ id: cmsPageVersions.id, publishedAt: cmsPageVersions.publishedAt, note: cmsPageVersions.note, by: profiles.fullName })
+    .from(cmsPageVersions)
+    .leftJoin(profiles, eq(profiles.id, cmsPageVersions.publishedBy))
+    .where(eq(cmsPageVersions.pageId, pageId))
+    .orderBy(desc(cmsPageVersions.publishedAt), desc(cmsPageVersions.id));
+}
+
+/** Where a site image is used: a block, page or setting whose draft or published content holds its id. */
+export type MediaUse = { kind: "block" | "page" | "setting"; name: string; live: boolean };
+
+/**
+ * Uses of each id. CMS content is small (tens of rows), so the JSON is read once and searched
+ * here rather than with one JSON_SEARCH per image.
+ */
+export async function mediaUsage(ids: string[]): Promise<Map<string, MediaUse[]>> {
+  const usage = new Map<string, MediaUse[]>(ids.map((id) => [id, []]));
+  if (ids.length === 0) return usage;
+  const db = requireDb();
+  const [blocks, pages, settings] = await Promise.all([
+    db.select({ page: cmsBlocks.page, type: cmsBlocks.type, draft: cmsBlocks.draft, published: cmsBlocks.published }).from(cmsBlocks).orderBy(asc(cmsBlocks.page), asc(cmsBlocks.type)),
+    db.select({ slug: cmsPages.slug, draft: cmsPages.draft, published: cmsPages.published }).from(cmsPages).orderBy(asc(cmsPages.slug)),
+    db.select({ key: cmsSettings.key, value: cmsSettings.value }).from(cmsSettings).orderBy(asc(cmsSettings.key)),
+  ]);
+  const sources = [
+    ...blocks.map((b) => ({ kind: "block" as const, name: `${b.page} · ${b.type}`, draft: JSON.stringify(b.draft), live: JSON.stringify(b.published ?? null) })),
+    ...pages.map((p) => ({ kind: "page" as const, name: p.slug, draft: JSON.stringify(p.draft), live: JSON.stringify(p.published ?? null) })),
+    ...settings.map((s) => ({ kind: "setting" as const, name: s.key, draft: "", live: JSON.stringify(s.value) })),
+  ];
+  for (const id of ids) {
+    for (const s of sources) {
+      const live = s.live.includes(id);
+      if (live || s.draft.includes(id)) usage.get(id)!.push({ kind: s.kind, name: s.name, live });
+    }
+  }
+  return usage;
+}
+
+export type MediaItem = {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  altEn: string;
+  altHi: string;
+  createdAt: Date;
+  uses: MediaUse[];
+};
+
+export const MEDIA_PAGE_SIZE = 60;
+
+/** The media library, newest first, filtered by name or alt text (`cms.edit`). */
+export async function listMedia(actor: Actor, { q = "" }: { q?: string } = {}): Promise<MediaItem[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  const search = q.trim().slice(0, 80);
+  const pattern = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = await requireDb()
+    .select({
+      id: mediaAssets.fileId,
+      name: mediaAssets.name,
+      width: mediaAssets.width,
+      height: mediaAssets.height,
+      sizeBytes: files.sizeBytes,
+      altEn: mediaAssets.altEn,
+      altHi: mediaAssets.altHi,
+      createdAt: mediaAssets.createdAt,
+    })
+    .from(mediaAssets)
+    .innerJoin(files, eq(files.id, mediaAssets.fileId))
+    .where(search ? or(like(mediaAssets.name, pattern), like(mediaAssets.altEn, pattern), like(mediaAssets.altHi, pattern)) : undefined)
+    .orderBy(desc(mediaAssets.createdAt), desc(mediaAssets.fileId))
+    .limit(MEDIA_PAGE_SIZE);
+  const usage = await mediaUsage(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, uses: usage.get(r.id)! }));
+}

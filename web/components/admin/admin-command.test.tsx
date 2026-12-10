@@ -40,11 +40,12 @@ describe("AdminCommand", () => {
     expect(p?.labels).toBe(en.admin.kit);
   });
 
-  it("a content editor: the dashboard only, no booking shortcuts", async () => {
+  it("a content editor: dashboard, website and communication, no booking shortcuts", async () => {
     as("content_editor");
     const p = await props();
     expect(p?.pages).toEqual([
       { label: en.admin.dashboard, href: "/en/admin" },
+      { label: en.admin.website, href: "/en/admin/website" },
       { label: en.admin.communication, href: "/en/admin/communication" },
     ]);
     expect(p?.links).toEqual({ dashboard: "/en/admin", bookings: undefined, newBooking: undefined });

@@ -83,6 +83,8 @@ describe("AdminNav", () => {
     as("content_editor");
     render(await AdminNav({ t: en, locale: "en" }));
     expect(labels()).toEqual([en.admin.dashboard, en.admin.website, en.admin.communication]);
+    // Website opens with the media library (AC-T09).
+    expect(screen.getByRole("link", { name: en.admin.website })).toHaveAttribute("href", "/en/admin/website");
   });
 
   it("signed out: nothing", async () => {

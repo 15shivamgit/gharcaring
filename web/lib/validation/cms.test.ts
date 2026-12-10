@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { BLOCK_DATA_MAX_CHARS, blockDraftInput, mediaDetailsInput, pageDraftInput, publishNote, uuid } from "./cms";
+
+// AC-T09 (09 §7): CMS draft, publish note and media detail inputs.
+
+const block = { page: "home", type: "hero", content: { sort: 0, visible: true, data: { titleEn: "Hi" } }, loaded: null };
+const page = { slug: "privacy", type: "legal", content: { titleEn: " Privacy ", titleHi: "", bodyEn: "# Text", bodyHi: "" }, loaded: "2026-12-10T05:00:00.000Z" };
+
+describe("blockDraftInput", () => {
+  it("a block on a known page with small JSON data", () => {
+    expect(blockDraftInput.parse(block)).toEqual(block);
+    expect(blockDraftInput.safeParse({ ...block, page: "service:ac-repair", loaded: "2026-12-10T05:00:00.000Z" }).success).toBe(true);
+  });
+
+  it("refuses bad pages, types, places, oversized data and extra keys", () => {
+    const bad = [
+      { ...block, page: "about" },
+      { ...block, type: "Hero" },
+      { ...block, content: { ...block.content, sort: 1000 } },
+      { ...block, content: { ...block.content, sort: 1.5 } },
+      { ...block, content: { ...block.content, data: { x: "a".repeat(BLOCK_DATA_MAX_CHARS) } } },
+      { ...block, content: { ...block.content, extra: 1 } },
+      { ...block, loaded: "yesterday" },
+      { ...block, extra: true },
+    ];
+    for (const input of bad) expect(blockDraftInput.safeParse(input).success).toBe(false);
+  });
+});
+
+describe("pageDraftInput", () => {
+  it("trims texts; English title and body are required, Hindi may wait", () => {
+    expect(pageDraftInput.parse(page).content).toEqual({ titleEn: "Privacy", titleHi: "", bodyEn: "# Text", bodyHi: "" });
+    expect(pageDraftInput.safeParse({ ...page, content: { ...page.content, titleEn: " " } }).success).toBe(false);
+    expect(pageDraftInput.safeParse({ ...page, content: { ...page.content, seoDescriptionEn: "x".repeat(161) } }).success).toBe(false);
+    expect(pageDraftInput.safeParse({ ...page, slug: "Privacy" }).success).toBe(false);
+    expect(pageDraftInput.safeParse({ ...page, type: "blog" }).success).toBe(false);
+  });
+});
+
+describe("publishNote, mediaDetailsInput, uuid", () => {
+  it("note is optional and short", () => {
+    expect(publishNote.parse(undefined)).toBeUndefined();
+    expect(publishNote.parse(" New hero ")).toBe("New hero");
+    expect(publishNote.safeParse("x".repeat(201)).success).toBe(false);
+  });
+
+  it("an image needs a name; alt texts may be empty", () => {
+    expect(mediaDetailsInput.parse({ name: " Hero ", altEn: " AC ", altHi: "" })).toEqual({ name: "Hero", altEn: "AC", altHi: "" });
+    expect(mediaDetailsInput.safeParse({ name: "", altEn: "", altHi: "" }).success).toBe(false);
+    expect(mediaDetailsInput.safeParse({ name: "x", altEn: "a".repeat(201), altHi: "" }).success).toBe(false);
+  });
+
+  it("ids are uuids", () => {
+    expect(uuid.safeParse("0193a5b2-7c1d-7e00-8000-000000000001").success).toBe(true);
+    expect(uuid.safeParse("../etc").success).toBe(false);
+  });
+});

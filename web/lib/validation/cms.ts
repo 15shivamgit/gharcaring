@@ -1,0 +1,77 @@
+import { z } from "zod";
+import { isBlockPage, isBlockType, isPageSlug } from "@/lib/cms/tags";
+import { cmsPageTypes } from "@/lib/db/schema/enums";
+
+/*
+ * Input rules for the CMS foundation (AC-T09, 09 §7): a block draft, a page draft, a publish note
+ * and a site image's name and alt texts. The editors that fill `data` come with AC-T10; here a
+ * block's data only has to be a small JSON object.
+ */
+
+const trimmed = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(z.string().max(max, "tooLong"));
+const required = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1, "required").max(max, "tooLong"));
+
+/** Optimistic lock: the `updatedAt` the editor loaded (ISO), or null for a new block/page. */
+const loaded = z.iso.datetime().nullable();
+
+/** A block's whole draft stays under 64 KB of JSON. */
+export const BLOCK_DATA_MAX_CHARS = 64_000;
+
+export const blockDraftInput = z
+  .object({
+    page: z.string().refine(isBlockPage, "page"),
+    type: z.string().refine(isBlockType, "type"),
+    content: z
+      .object({
+        sort: z.number().int().min(0).max(999),
+        visible: z.boolean(),
+        data: z.record(z.string(), z.unknown()),
+      })
+      .strict()
+      .refine((c) => JSON.stringify(c.data).length <= BLOCK_DATA_MAX_CHARS, "tooLong"),
+    loaded,
+  })
+  .strict();
+export type BlockDraftInput = z.output<typeof blockDraftInput>;
+
+export const pageDraftInput = z
+  .object({
+    slug: z.string().refine(isPageSlug, "slug"),
+    type: z.enum(cmsPageTypes),
+    content: z
+      .object({
+        titleEn: required(120),
+        titleHi: trimmed(120),
+        bodyEn: required(50_000),
+        bodyHi: trimmed(50_000),
+        seoTitleEn: trimmed(70).optional(),
+        seoTitleHi: trimmed(70).optional(),
+        seoDescriptionEn: trimmed(160).optional(),
+        seoDescriptionHi: trimmed(160).optional(),
+      })
+      .strict(),
+    loaded,
+  })
+  .strict();
+export type PageDraftInput = z.output<typeof pageDraftInput>;
+
+export const publishNote = trimmed(200).optional();
+
+export const mediaDetailsInput = z
+  .object({
+    name: required(120),
+    altEn: trimmed(200),
+    altHi: trimmed(200),
+  })
+  .strict();
+export type MediaDetailsInput = z.output<typeof mediaDetailsInput>;
+
+export const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);

@@ -568,7 +568,7 @@ Files live on the hosting disk under `UPLOADS_DIR` (env). This folder is outside
 | `avatar` | `avatars/{user_id}/{id}.webp` | Owner | Everyone (public cache headers) |
 | `mechanic_doc` | `mechanic-docs/{mechanic_id}/{id}.webp` | Owner mechanic | **Owner + staff (`partner.view`) only**, `private, no-store` |
 | `booking_photo` | `booking-photos/{booking_id}/{id}.webp` | Customer / mechanic of booking | Booking parties + staff |
-| `cms_media` | `site-media/{id}.webp` | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
+| `cms_media` | `site-media/{id}.webp` (`.jpg` for JPEG) | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
 
 Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size. **Avatars** are centre-cropped to a square, max 512 px, ≤ 100 KB (`lib/files/limits.ts`). Browsers that can't encode WebP (Safari) send JPEG instead; the server accepts `image/webp` and `image/jpeg` for avatars, detected from the bytes, and the stored file gets the matching extension (`.webp` / `.jpg`). Unknown or private file ids both answer 404. In production `UPLOADS_DIR` must be set (the app refuses to guess).
 

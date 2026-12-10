@@ -1880,6 +1880,43 @@
       "schedule": "Schedule broadcast",
       "sendingNow": "Saving…",
       "close": "Close"
+    },
+    "media": {
+      "title": "Media library",
+      "intro": "Images for the website. Upload once, then use them in any block or page.",
+      "upload": "Upload image",
+      "uploading": "Uploading…",
+      "uploaded": "Image uploaded.",
+      "search": "Search by name or alt text",
+      "searchButton": "Search",
+      "empty": "No images yet. Upload the first one.",
+      "noMatch": "No image matches “{q}”.",
+      "size": "{width}×{height} · {kb} KB",
+      "missingAlt": "No alt text yet",
+      "usedIn": "Used in",
+      "notUsed": "Not used yet",
+      "live": "live",
+      "draftOnly": "draft only",
+      "kinds": {
+        "block": "Block",
+        "page": "Page",
+        "setting": "Setting"
+      },
+      "edit": "Edit details",
+      "editTitle": "Image details",
+      "name": "Name",
+      "altEn": "Alt text (English)",
+      "altHi": "Alt text (Hindi)",
+      "altHint": "Describe the image for people who can't see it.",
+      "save": "Save",
+      "saved": "Saved.",
+      "delete": "Delete",
+      "deleteTitle": "Delete this image?",
+      "deleteBody": "It will be removed from the library. This can't be undone.",
+      "confirmDelete": "Delete image",
+      "keep": "Keep it",
+      "inUse": "Used on the website, so it can't be deleted.",
+      "close": "Close"
     }
   },
   "offline": {
@@ -2189,7 +2226,11 @@
     "PARTNER_SIGNUPS_PAUSED": "Technician registration is paused for now.",
     "TEMPLATE_UNKNOWN_VARIABLE": "The text uses a variable this notification can't fill.",
     "BROADCAST_LIMIT": "This audience already has 2 broadcasts on that day. Pick another day or cancel one.",
-    "CITY_REQUIRED": "Pick at least one of your cities."
+    "CITY_REQUIRED": "Pick at least one of your cities.",
+    "CONTENT_CHANGED": "Someone else saved this meanwhile. Reload to see their changes, then edit again.",
+    "MEDIA_IN_USE": "This image is used on the website. Remove it from there first.",
+    "FILE_TOO_LARGE": "This image is too large. Pick a smaller one.",
+    "FILE_TYPE_NOT_ALLOWED": "This file can't be used. Pick a photo (JPG, PNG or WebP)."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

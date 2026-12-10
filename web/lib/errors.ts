@@ -55,6 +55,9 @@ export const errorCodes = [
   "TEMPLATE_UNKNOWN_VARIABLE",
   "BROADCAST_LIMIT",
   "CITY_REQUIRED",
+  // CMS & media library (AC-T09)
+  "CONTENT_CHANGED",
+  "MEDIA_IN_USE",
   // Feature flags (AC-T07)
   "BOOKINGS_PAUSED",
   "NEW_CUSTOMERS_PAUSED",

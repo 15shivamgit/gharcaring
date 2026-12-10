@@ -569,7 +569,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
 | **FAQs** | Category, question/answer en/hi, order, where shown (FAQ page, service pages, home) | `cms_faqs` |
 | **Testimonials** | Name (or initials), city, text en/hi, rating, optional photo (with consent), link to a real review (optional), published flag | `cms_testimonials` |
 | **Banners & announcements** | Placement (`site_top`, `app_home`, `partner_home`, `booking_flow`), message en/hi, link, style (`info` / `offer` / `warning`), audience (customers / partners / all; cities), start/end time, priority | `cms_banners` |
-| **Media library** | Upload images (auto-converted to WebP, max 1600 px, ≤ 300 KB), alt text en/hi, usage list ("used in: Home hero") | `media_assets` + `site-media` folder on the hosting disk, served by `/media/{id}` |
+| **Media library** | Upload images (converted to WebP in the browser — JPEG where it can't — max 1600 px, ≤ 300 KB), alt text en/hi, usage list ("used in: Home hero") | `media_assets` + `files` (`cms_media`, `site-media` folder on the hosting disk), served by `/api/files/{id}` |
 
 **Not editable in the CMS (needs code):** page layouts and component design, new section types, app screens and their UI labels (buttons, form labels — they live in `messages/*.json`). *Later:* "copy overrides" for UI strings (PARKING-LOT).
 
@@ -594,6 +594,26 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
 - Markdown is rendered on the server with a small, sanitising pipeline (no raw HTML, allow-listed links, headings shifted to h2+). Zero client JS.
 - Images use `next/image` with stored width/height (no CLS).
 - If a CMS row is missing or empty, fall back to safe defaults from code, so the site never breaks.
+
+**How AC-T09 builds it (the foundation; the editors come with AC-T10 – AC-T22):**
+- **Tables** (migration 0027): `cms_settings`, `cms_blocks` + `cms_block_versions`, `cms_pages` + `cms_page_versions`, `media_assets` (columns in §8).
+  - A block or page keeps its whole content in `draft` and `published` JSON (texts in both languages, a page's title, body and SEO). Order and visibility of a block are part of that content, so they are drafted and published with it.
+  - `status`: `draft` = there are unpublished changes (or it was never published), `published` = what is live is the draft, `archived` = hidden from the site.
+  - One block per page + type (`home` + `hero`). Page keys: `home` or `service:<slug>`.
+- **Reading (`lib/cms/cached.ts` over the readers in `lib/data/cms.ts`):**
+  - `getBlocks(page, locale)` and `getPage(slug, locale)` read inside `'use cache'` with the tag `cms:<page>` (`cms:home`, `cms:service:ac-repair`) or `cms:page:<slug>`. `getCmsSettings()` uses `cms:settings`.
+  - Outside Draft Mode they return **published** content only: visible blocks in order, each field in the page's language (`titleEn` / `titleHi` → `title`, Hindi falling back to English when empty). Nothing published → `[]` / `null`, so callers use their code defaults.
+  - In Draft Mode the same functions return the **drafts** (Next re-runs cached functions on every draft request and saves nothing).
+- **Preview (Draft Mode):** `GET /api/cms/preview?path=/en/...` is for signed-in staff with `cms.edit` only: anyone else gets 401 / 403 and no cookie. It enables Draft Mode and redirects to the path (a path on our site with a locale, never another site). `POST /api/cms/preview/exit` (form field `path`) turns it off and goes back to the page — a POST, because it changes a cookie (Next's Draft Mode guide). The bypass cookie is an unguessable per-build secret that only this route sets. The preview bar on public pages arrives with the first page that reads the CMS (AC-T10).
+- **Publishing (`lib/services/cms.ts`):**
+  - `saveBlockDraft` / `savePageDraft` (`cms.edit`) write the draft with optimistic locking on `updated_at` (`CONTENT_CHANGED` when someone saved meanwhile).
+  - `publishBlocks(page, note)` / `publishPage(slug, note)` (`cms.publish`) copy draft → published for that page only, add a version row each (who, when, note), audit `cms.publish`, and answer the one tag to expire. The Server Action calls `updateTag(tag)` for exactly that tag, so only that page is rebuilt.
+  - `restoreBlockVersion` / `restorePageVersion` copy a version back into the draft ("Restore as draft", then Publish).
+- **Media library** (`/admin/website/media`, `cms.edit`):
+  - Upload: the browser resizes to a longest side of 1600 px and encodes WebP (JPEG where the browser can't encode WebP) ≤ 300 KB. The server checks the type from the bytes, the size and the pixel size (read from the image header), and stores it as a `files` row of kind `cms_media` (`site-media/{id}.webp`, `.jpg` for JPEG) plus a `media_assets` row (name, width, height, alt en/hi). It is served by `/api/files/{id}` with `public, max-age=31536000, immutable`, like avatars (03 §6). Width and height are stored for `next/image` (no layout shift).
+  - Grid with search (name or alt text), alt text en/hi editing, **Used in** (blocks, pages and site settings whose draft or published content holds the asset id), and **Delete**, refused while it is used (`MEDIA_IN_USE`). Upload, alt edit and delete are audited (`media.upload` / `media.update` / `media.delete`).
+- **Markdown** (`lib/cms/markdown.ts` + `<Markdown>`, a Server Component): our own small parser, no package. Headings (shifted: `#` → h2 … h4 at most), paragraphs, line breaks, bold, italic, lists (bulleted / numbered), quotes, inline code and links. Raw HTML is shown as text, never rendered. Links may be `https://`, `http://`, `mailto:`, `tel:` or a path on our site; anything else (e.g. `javascript:`) becomes plain text. External links open with `rel="noopener noreferrer nofollow"`. It renders React elements (no HTML strings), so nothing can inject markup.
+- **Sidebar:** **Website** goes live with the Media library; the editors add their tabs later.
 
 ### 7.4 CMS editor UX (wireframe — Home page)
 ```
@@ -752,15 +772,15 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `mechanic_actions` | `id`, `mechanic_id`, `type` (`warning` / `pause` / `unpause` / `suspend` / `reinstate`), `reason`, `until datetime`, `by`, `seen_at` (warnings), `created_at` |
 | `mechanics` (+col) | `dispatch_paused_until datetime null` (AC-T06) |
 | `cms_settings` | `key PK`, `value json`, `updated_by`, `updated_at` |
-| `cms_blocks` | `id`, `page text` (`home`, `service:<slug>`), `type text` (`hero`, `how_it_works`…), `sort int`, `is_visible`, `draft json`, `published json`, `status`, `updated_by`, `updated_at`, `published_at` |
+| `cms_blocks` | `id`, `page` (`home`, `service:<slug>`), `type` (`hero`, `how_it_works`…), `draft json` and `published json null` (each `{ sort, visible, data }`), `status`, `updated_by`, `updated_at`, `published_at` — unique (page, type) |
 | `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |
-| `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `title_en/hi`, `draft json` (body_md_en/hi, seo), `published json`, `status`, `publish_at`, `requires_reconsent bool`, timestamps |
+| `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `draft json` and `published json null` (title, body Markdown and SEO in both languages), `status`, `publish_at`, `requires_reconsent bool`, `updated_by`, `published_at`, timestamps |
 | `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note` |
 | `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published` |
 | `cms_testimonials` | `id`, `name`, `city`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort` |
 | `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |
 | `cms_city_service_content` | `city`, `service_id`, `intro_en/hi`, `areas json array`, `seo json`, `is_published` — PK (city, service_id) |
-| `media_assets` | `id`, `storage_path`, `width`, `height`, `bytes`, `alt_en/hi`, `uploaded_by`, `created_at` |
+| `media_assets` | `file_id PK → files` (kind `cms_media`: path, mime, bytes), `name`, `width`, `height`, `alt_en/hi`, `uploaded_by`, `updated_at`, `created_at` |
 | `message_templates` | `id`, `event`, `channel` (`push` / `in_app` / `sms`; v1 writes `push` = push + in-app), `title_en/hi`, `body_en/hi`, `variables json array`, `is_active` (one active per event + channel), `version`, `note`, `updated_by`, `created_at` — overrides of the built-in texts (AC-T08); SMS stays read-only from code + env |
 | `broadcasts` | `id`, `audience json`, `audience_key`, `channel`, `title_en/hi`, `body_en/hi`, `link`, `scheduled_at`, `status` (`scheduled` / `sent` / `cancelled`), `sent_at`, `recipients_count`, `created_by`, `cancelled_by`, `created_at` |
 | `privacy_requests` | `id`, `user_id`, `type` (`export` / `delete` / `correct`), `status`, `due_at`, `handled_by`, `note`, timestamps |
@@ -779,7 +799,7 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 - `staff_members` / `role_permissions`: `staff.manage` writes. Each staff member can read their own row.
 - All other admin tables: `hasPermission()` + city scope.
 
-**Files:** `site-media` folder on the hosting disk, outside `public/`, served publicly by `/media/{id}` (write: `cms.edit`).
+**Files:** `site-media` folder under `UPLOADS_DIR` on the hosting disk, outside `public/` and the deploy folder, served publicly by `/api/files/{id}` with long-lived cache headers (write: `cms.edit`, 03 §6).
 
 ## 9. Security notes
 - Only server actions and route handlers that call `lib/services/*` change data. Staff invites and assisted flows create users through a service function (Better Auth server API); there is no all-powerful browser key.

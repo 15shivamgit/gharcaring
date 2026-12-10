@@ -1,0 +1,128 @@
+import { boolean, datetime, index, json, mysqlEnum, mysqlTable, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { cmsPageTypes, cmsStatuses } from "./enums";
+import { files } from "./files";
+import { profiles } from "./profiles";
+
+const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
+
+/*
+ * Website CMS foundation (AC-T09, 09 §7 / §8). Blocks and pages keep their whole content in
+ * `draft` and `published` JSON; public pages read published content only (lib/data/cms.ts),
+ * Draft Mode reads drafts. Publishing copies draft → published and adds a version row.
+ */
+
+/** Site-wide CMS values (contact, footer, default SEO…; the form comes with AC-T10). Public read. */
+export const cmsSettings = mysqlTable("cms_settings", {
+  key: asciiVarchar("key", { length: 64 }).primaryKey(),
+  value: json("value").$type<unknown>().notNull(),
+  updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+  updatedAt: updatedAt(),
+});
+
+/** A block's content: its place and visibility on the page are drafted and published with it. */
+export type BlockContent = { sort: number; visible: boolean; data: Record<string, unknown> };
+
+export const cmsBlocks = mysqlTable(
+  "cms_blocks",
+  {
+    id: uuidColumn("id").primaryKey(),
+    // `home` or `service:<slug>`.
+    page: asciiVarchar("page", { length: 80 }).notNull(),
+    // `hero`, `how_it_works`, …
+    type: asciiVarchar("type", { length: 40 }).notNull(),
+    draft: json("draft").$type<BlockContent>().notNull(),
+    published: json("published").$type<BlockContent>(),
+    status: mysqlEnum("status", cmsStatuses).notNull().default("draft"),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    publishedAt: dt("published_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("cms_blocks_page_type_uq").on(t.page, t.type)],
+);
+export type CmsBlock = typeof cmsBlocks.$inferSelect;
+
+export const cmsBlockVersions = mysqlTable(
+  "cms_block_versions",
+  {
+    id: uuidColumn("id").primaryKey(),
+    blockId: uuidColumn("block_id")
+      .notNull()
+      .references(() => cmsBlocks.id, { onDelete: "restrict" }),
+    data: json("data").$type<BlockContent>().notNull(),
+    publishedBy: uuidColumn("published_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    publishedAt: dt("published_at").notNull(),
+    note: varchar("note", { length: 200 }),
+  },
+  (t) => [index("cms_block_versions_block_idx").on(t.blockId, t.publishedAt)],
+);
+
+/** A page's content in both languages. */
+export type PageContent = {
+  titleEn: string;
+  titleHi: string;
+  bodyEn: string;
+  bodyHi: string;
+  seoTitleEn?: string;
+  seoTitleHi?: string;
+  seoDescriptionEn?: string;
+  seoDescriptionHi?: string;
+};
+
+export const cmsPages = mysqlTable("cms_pages", {
+  id: uuidColumn("id").primaryKey(),
+  slug: asciiVarchar("slug", { length: 80 }).notNull().unique(),
+  type: mysqlEnum("type", cmsPageTypes).notNull().default("info"),
+  draft: json("draft").$type<PageContent>().notNull(),
+  published: json("published").$type<PageContent>(),
+  status: mysqlEnum("status", cmsStatuses).notNull().default("draft"),
+  publishAt: dt("publish_at"),
+  requiresReconsent: boolean("requires_reconsent").notNull().default(false),
+  updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+  updatedAt: updatedAt(),
+  publishedAt: dt("published_at"),
+  createdAt: createdAt(),
+});
+export type CmsPage = typeof cmsPages.$inferSelect;
+
+export const cmsPageVersions = mysqlTable(
+  "cms_page_versions",
+  {
+    id: uuidColumn("id").primaryKey(),
+    pageId: uuidColumn("page_id")
+      .notNull()
+      .references(() => cmsPages.id, { onDelete: "restrict" }),
+    data: json("data").$type<PageContent>().notNull(),
+    publishedBy: uuidColumn("published_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    publishedAt: dt("published_at").notNull(),
+    note: varchar("note", { length: 200 }),
+  },
+  (t) => [index("cms_page_versions_page_idx").on(t.pageId, t.publishedAt)],
+);
+
+/** Site images (09 §7.1): the bytes are a `files` row of kind `cms_media`, served by /api/files/{id}. */
+export const mediaAssets = mysqlTable(
+  "media_assets",
+  {
+    fileId: uuidColumn("file_id")
+      .primaryKey()
+      .references(() => files.id, { onDelete: "restrict" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    width: smallint("width", { unsigned: true }).notNull(),
+    height: smallint("height", { unsigned: true }).notNull(),
+    altEn: varchar("alt_en", { length: 200 }).notNull().default(""),
+    altHi: varchar("alt_hi", { length: 200 }).notNull().default(""),
+    uploadedBy: uuidColumn("uploaded_by")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_assets_created_idx").on(t.createdAt)],
+);
+export type MediaAsset = typeof mediaAssets.$inferSelect;

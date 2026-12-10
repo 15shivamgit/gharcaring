@@ -123,3 +123,9 @@ export type LeadSource = (typeof leadSources)[number];
 /** `marketing_subscribers.channels` values. */
 export const subscriberChannels = ["whatsapp", "sms", "email"] as const;
 export type SubscriberChannel = (typeof subscriberChannels)[number];
+
+/** CMS content state (AC-T09, 09 §8): `draft` = unpublished changes, `published` = live is the draft. */
+export const cmsStatuses = ["draft", "published", "archived"] as const;
+export type CmsStatus = (typeof cmsStatuses)[number];
+export const cmsPageTypes = ["legal", "info"] as const;
+export type CmsPageType = (typeof cmsPageTypes)[number];

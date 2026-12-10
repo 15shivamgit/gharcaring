@@ -39,7 +39,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage", ready: true },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit", ready: true },
     { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit", ready: true },
-    { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: false },
+    { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: true },
     { href: `${base}/communication`, label: t.admin.communication, Icon: Megaphone, permission: "comms.templates", ready: true },
     { href: `${base}/staff`, label: t.admin.staff, Icon: ShieldCheck, permission: "staff.manage", ready: false },
     { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, permission: "settings.edit", ready: true },
