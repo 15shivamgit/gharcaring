@@ -7,15 +7,27 @@
 
 ---
 
-### [ ] P7-T01 · Payments provider layer · `S`
+### [x] P7-T01 · Payments provider layer · `S`
 **Steps:**
 - `lib/payments/provider.ts` interface: `createOrder(bookingId)`, `verifyPayment(payload)`, `refund(paymentId, amount)`; Razorpay implementation (server-only).
 - Env keys (test mode for staging).
 
 **Done when:**
-- [ ] Unit tests for signature verification (known test vectors)
+- [x] Unit tests for signature verification (known test vectors)
 
 **Depends on:** — · **Refs:** 05-external-services §6
+
+> **Done 2026-12-10.**
+> - **Spec first:** 05 §6.1 "How P7-T01 builds the provider layer". `createOrder` takes `{ bookingId, amountPaise }`: the caller (P7-T02's service) reads the amount from the database; the provider never sees a client amount.
+> - **Code (`lib/payments/`, no SDK, no new package):**
+>   - `config.ts`: `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (well-formed) → on, else off (cash / UPI only); `RAZORPAY_WEBHOOK_SECRET` optional (unset → webhooks refused).
+>   - **Live keys need `NODE_ENV=production` and `RAZORPAY_LIVE=on`.** `NODE_ENV` alone isn't enough: a laptop's `pnpm start` (and the e2e server) runs as production and reads `.env.local`.
+>   - `signature.ts`: HMAC-SHA256 hex, constant-time compare; payment = `order_id|payment_id` with the key secret, webhook = the raw body with the webhook secret.
+>   - `razorpay.ts`: orders (`receipt` = booking id, `booking_id` note always kept, 15-note / 256-character limits, ₹1 – ₹5,00,000 whole paise, the answer must be an `order_` id with the same amount in INR) and normal-speed refunds (`rfnd_` id, same amount, pending / processed / failed) over REST with Basic auth; 15 s timeout; never throws, answers short codes (`timeout`, `network`, `http_<status>`, `bad_response`, `invalid_*`); never logs keys or notes.
+>   - `provider.ts`: the `PaymentsProvider` interface and `getPaymentsProvider()` (null when off).
+> - **Tests:** 19 new, 100% coverage of `lib/payments/*.ts` (added to the coverage list). Signature checks use **Razorpay's own published vectors**, checked locally before use: razorpay-node `test/utils/razorpay-utils.spec.js` (payment `order_IEIaMR65cu6nz3|pay_IH4NVgf4Dreq1l`, webhook `{"a":1,"b":2,"c":{"d":3}}` with `123456`) and razorpay-python `test_verify_payment_signature`. Also RFC 4231 case 2 for the HMAC itself. They cover wrong, swapped, re-serialised and junk inputs. Orders and refunds are tested with a fake `fetch`: body, auth header, limits, odd answers, HTTP errors, timeout, offline.
+> - **Docs:** `.env.example` and guides/01 explain test keys only outside production and `RAZORPAY_LIVE`.
+> - **No UI yet**, so no e2e (Pay online comes with P7-T02).
 
 ---
 

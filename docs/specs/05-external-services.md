@@ -258,6 +258,20 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **KYC:** business PAN, bank account, business proof, website with policies (privacy, terms, refund, contact). **Start in Phase 0** (owner task P0-T11), because online payment is required at the pilot.
 - **Docs:** [Route](https://razorpay.com/docs/payments/route/) · [Route product page](https://razorpay.com/route/)
 
+### 6.1 How P7-T01 builds the provider layer
+- **No SDK:** we call Razorpay's REST API with `fetch` (no new package), like MSG91 and Web Push. Server only (`server-only`); keys never reach the browser except the public **key id** that Checkout needs.
+- **Settings** (read at request time, `lib/payments/config.ts`):
+  - `RAZORPAY_KEY_ID` (`rzp_test_…` or `rzp_live_…`) + `RAZORPAY_KEY_SECRET` → online payments on. Missing or malformed → off (the app offers cash / UPI only).
+  - `RAZORPAY_WEBHOOK_SECRET` → webhooks can be verified (P7-T03). Missing → every webhook is refused.
+  - **Live keys only on the production app:** a `rzp_live_` key needs `NODE_ENV=production` **and** `RAZORPAY_LIVE=on` (set only in the production app's hPanel settings); otherwise payments are off. `NODE_ENV` alone isn't enough, because `pnpm start` on a laptop (and the e2e server) runs as production and reads `.env.local`. Laptops and staging use test keys.
+- **Interface** (`lib/payments/provider.ts`, `getPaymentsProvider()` → provider or `null` when off):
+  - `createOrder({ bookingId, amountPaise, notes })` → `{ orderId, amountPaise, currency: "INR" }`. The caller (P7-T02's service) passes the amount it read from the database; the provider never takes an amount from the client. `receipt` = the booking id. The amount must be whole paise, ₹1 – ₹5,00,000. Razorpay's answer is checked: an `order_` id, the same amount, INR.
+  - `verifyPayment({ orderId, paymentId, signature })` → true/false. Signature = HMAC-SHA256 (hex) of `order_id|payment_id` with the key secret.
+  - `verifyWebhook(rawBody, signature)` → true/false. Signature = HMAC-SHA256 (hex) of the **raw** request body with the webhook secret (never a re-serialised JSON).
+  - `refund({ paymentId, amountPaise, notes })` → `{ refundId, amountPaise, status: "pending" | "processed" | "failed" }` (normal speed).
+  - Comparisons are constant-time. API calls time out after 15 s, never throw (they answer `{ ok: false, error }` with a short code such as `timeout`, `network`, `http_400`, `bad_response`) and never log keys or customer details.
+- **Tests:** signature checks use Razorpay's own published vectors (razorpay-node `test/utils/razorpay-utils.spec.js`: payment `order_IEIaMR65cu6nz3|pay_IH4NVgf4Dreq1l`, webhook `{"a":1,"b":2,"c":{"d":3}}`; razorpay-python `fake_order_id|fake_payment_id`). API calls are tested with a fake `fetch`.
+
 ## 7. Sentry & real-user Web Vitals
 
 - **Sentry:** Next.js SDK, source maps uploaded in CI, alerts on new errors. Mask phone numbers and addresses in breadcrumbs (`beforeSend`).
