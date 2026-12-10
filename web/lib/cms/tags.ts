@@ -5,6 +5,9 @@
 
 export const CMS_SETTINGS_TAG = "cms:settings";
 
+/** Carried by cached content that shows site images (their size and alt text): expired when one changes. */
+export const CMS_MEDIA_TAG = "cms:media";
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BLOCK_PAGE = /^(?:home|service:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const BLOCK_TYPE = /^[a-z][a-z0-9_]*$/;

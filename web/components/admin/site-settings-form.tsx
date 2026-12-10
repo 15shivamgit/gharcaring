@@ -1,0 +1,183 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { Loader2 } from "lucide-react";
+import type { Messages } from "@/lib/i18n/messages";
+import { fmt } from "@/lib/i18n/format";
+import { sameJson } from "@/lib/cms/json";
+import { SITE_SETTING_KEYS, type SiteSettingKey, type SiteSettingValues } from "@/lib/cms/site-settings";
+import type { MediaOption } from "@/lib/data/cms";
+import { saveSiteSettingsAction } from "@/lib/actions/admin-cms";
+import { errorText } from "@/components/admin/kit/use-runner";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { Button } from "@/components/ui/button";
+import { FormMessage } from "@/components/auth/form-message";
+
+/*
+ * Website → Site settings (AC-T10, 09 §7.1): tagline, contact details, social links, footer text
+ * and default SEO, in both languages where they are text. Only changed groups are sent, each with
+ * the time it was loaded; saving makes them live at once (`cms.publish`).
+ */
+
+type T = Messages["admin"]["siteSettings"];
+type Field = { name: string; kind: "pair" | "email" | "url" | "image"; max: number; multiline?: boolean };
+
+const GROUPS: { key: SiteSettingKey; fields: Field[] }[] = [
+  { key: "site", fields: [{ name: "tagline", kind: "pair", max: 60 }] },
+  {
+    key: "contact",
+    fields: [
+      { name: "email", kind: "email", max: 120 },
+      { name: "address", kind: "pair", max: 200, multiline: true },
+      { name: "hours", kind: "pair", max: 80 },
+    ],
+  },
+  {
+    key: "social",
+    fields: (["facebook", "instagram", "youtube", "x"] as const).map((name) => ({ name, kind: "url" as const, max: 200 })),
+  },
+  { key: "footer", fields: [{ name: "text", kind: "pair", max: 240, multiline: true }] },
+  {
+    key: "seo",
+    fields: [
+      { name: "title", kind: "pair", max: 60 },
+      { name: "description", kind: "pair", max: 160, multiline: true },
+      { name: "ogImageId", kind: "image", max: 36 },
+    ],
+  },
+];
+
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+type Values = Record<SiteSettingKey, Record<string, string>>;
+
+export function SiteSettingsForm({
+  initial,
+  loaded,
+  media,
+  canSave,
+  t,
+  te,
+}: {
+  initial: SiteSettingValues;
+  loaded: Partial<Record<SiteSettingKey, string>>;
+  media: MediaOption[];
+  canSave: boolean;
+  t: T;
+  te: Messages["errors"];
+}) {
+  const hydrated = useHydrated();
+  const hintId = useId();
+  const [values, setValues] = useState<Values>(initial as Values);
+  // A save refreshes the page with the saved values and times: start from them.
+  const [shown, setShown] = useState(loaded);
+  if (!sameJson(shown, loaded)) {
+    setShown(loaded);
+    setValues(initial as Values);
+  }
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+
+  const set = (key: SiteSettingKey, name: string, value: string) => {
+    setValues((v) => ({ ...v, [key]: { ...v[key], [name]: value } }));
+    setMessage(null);
+  };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const changed = SITE_SETTING_KEYS.filter((key) => !sameJson(values[key], (initial as Values)[key]));
+    if (changed.length === 0) {
+      setMessage({ tone: "success", text: t.nothingChanged });
+      return;
+    }
+    setPending(true);
+    setMessage(null);
+    try {
+      const result = await saveSiteSettingsAction({
+        values: Object.fromEntries(changed.map((key) => [key, values[key]])),
+        loaded: Object.fromEntries(changed.map((key) => [key, loaded[key] ?? null])),
+      });
+      setMessage(result.ok ? { tone: "success", text: t.saved } : { tone: "error", text: errorText(result.code, te) });
+    } catch {
+      setMessage({ tone: "error", text: navigator.onLine ? te.generic : te.network });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="space-y-5" onSubmit={(event) => void submit(event)} data-testid="site-settings-form">
+      {GROUPS.map((group) => (
+        <fieldset key={group.key} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+          <legend className="px-1 font-semibold">{t.groups[group.key]}</legend>
+          {group.key === "contact" ? <p className="text-xs text-ink-muted">{t.phoneNote}</p> : null}
+          {group.fields.map((field) => {
+            const label = t.fields[field.name as keyof T["fields"]];
+            const value = (name: string) => values[group.key][name] ?? "";
+            if (field.kind === "pair") {
+              const Input = field.multiline ? "textarea" : "input";
+              return (
+                <div key={field.name} className="grid gap-2 md:grid-cols-2">
+                  {(["En", "Hi"] as const).map((lang) => (
+                    <label key={lang} className="block space-y-1 text-sm">
+                      <span className="font-semibold">{fmt(lang === "En" ? t.inEnglish : t.inHindi, { label })}</span>
+                      <Input
+                        value={value(`${field.name}${lang}`)}
+                        maxLength={field.max}
+                        lang={lang === "En" ? "en" : "hi"}
+                        {...(field.multiline ? { rows: 2 } : {})}
+                        onChange={(e) => set(group.key, `${field.name}${lang}`, e.target.value)}
+                        className={fieldClass}
+                      />
+                    </label>
+                  ))}
+                </div>
+              );
+            }
+            if (field.kind === "image") {
+              return (
+                <div key={field.name} className="space-y-1 text-sm">
+                  <label className="block space-y-1">
+                    <span className="font-semibold">{label}</span>
+                    <select value={value(field.name)} aria-describedby={hintId} onChange={(e) => set(group.key, field.name, e.target.value)} className={fieldClass}>
+                      <option value="">{t.noImage}</option>
+                      {media.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p id={hintId} className="text-xs text-ink-muted">
+                    {t.ogHint}
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <label key={field.name} className="block space-y-1 text-sm">
+                <span className="font-semibold">{label}</span>
+                <input
+                  type={field.kind}
+                  value={value(field.name)}
+                  maxLength={field.max}
+                  placeholder={field.kind === "url" ? "https://" : undefined}
+                  onChange={(e) => set(group.key, field.name, e.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+            );
+          })}
+        </fieldset>
+      ))}
+      {message ? <FormMessage tone={message.tone}>{message.text}</FormMessage> : null}
+      {canSave ? (
+        <Button type="submit" disabled={!hydrated || pending}>
+          {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+          {t.save}
+        </Button>
+      ) : (
+        <p className="text-sm text-ink-muted">{t.readOnly}</p>
+      )}
+    </form>
+  );
+}

@@ -5,6 +5,7 @@ import { fmt } from "@/lib/i18n/format";
 import { requirePermission } from "@/lib/auth/guards";
 import { listMedia } from "@/lib/data/cms";
 import { MediaGrid, MediaUpload } from "@/components/admin/media-library";
+import { WebsiteTabs } from "@/components/admin/website-tabs";
 import { Button } from "@/components/ui/button";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,6 +33,7 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/[loca
         </div>
         <MediaUpload t={m} te={t.errors} />
       </div>
+      <WebsiteTabs base={`/${locale}/admin/website`} current="media" t={t.admin.websiteTabs} />
       <form role="search" className="flex max-w-md gap-2">
         <label className="sr-only" htmlFor="media-q">
           {m.search}

@@ -4,11 +4,16 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { InstallPrompt } from "@/components/shared/install-prompt";
 import { WhatsAppFab } from "@/components/support/whatsapp-fab";
 import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
+import { PreviewBar } from "@/components/layout/preview-bar";
+import { Suspense } from "react";
 
 export default async function MarketingLayout({ children }: LayoutProps<"/[locale]">) {
   const t = await getDictionary();
   return (
     <>
+      <Suspense fallback={null}>
+        <PreviewBar t={t.preview} />
+      </Suspense>
       <MaintenanceBanner />
       <SiteHeader />
       <main id="main" className="flex-1">

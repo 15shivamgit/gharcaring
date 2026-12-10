@@ -76,7 +76,7 @@ Also added on 2026-12-02:
 - `/admin/partners/in-house/new` and `/admin/stores` — in-house technicians and stores (ADR-028, P3-T15)
 - `/admin/dispatch` — dispatch queue (AC-T04): Unassigned / Offers in progress / At risk, "Offer to…" the 5 nearest eligible technicians (Assign or Offer), refresh every 10 s, optional sound (09 §6.1)
 - `/admin/customers` — customers (CRM-lite)
-- `/admin/website/*` — CMS
+- `/admin/website/*` — CMS: `/admin/website` → `home` (home page editor), `settings` (site settings), `media` (media library); Draft Mode preview via `/api/cms/preview?path=…`
 - `/admin/reports/*` — insights
 - `/admin/staff` — staff & roles
 - Menus by staff role (AC-T01, 09 §2): the sidebar lists only what the role can open (a content editor sees Dashboard, Website and Communication). A page the role can't open sends them back to the dashboard with "You don't have access to that page". An admin without an active staff row sees "No access".

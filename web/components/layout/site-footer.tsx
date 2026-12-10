@@ -5,6 +5,7 @@ import { CITIES } from "@/lib/catalog/cities";
 import { getCatalog } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { Logo } from "@/components/shared/logo";
+import { getSiteSettings } from "@/lib/cms/cached";
 
 async function currentYear() {
   "use cache";
@@ -13,13 +14,39 @@ async function currentYear() {
 
 export async function SiteFooter() {
   const [t, locale, year, services] = await Promise.all([getDictionary(), getLocale(), currentYear(), getCatalog()]);
+  // Tagline, about text, contact lines and social links: Website → Site settings (AC-T10).
+  const site = await getSiteSettings(locale);
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
       <div className="mx-auto grid max-w-280 gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
         <div className="space-y-3">
-          <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={t.common.tagline} />
-          <p className="max-w-sm text-sm text-[#c1d0df]">{t.footer.about}</p>
+          <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} />
+          <p className="max-w-sm text-sm text-[#c1d0df]">{site.footerText}</p>
+          {site.email || site.address || site.hours ? (
+            <ul className="space-y-1 text-sm text-[#dbe6f2]" data-testid="footer-contact">
+              {site.email ? (
+                <li>
+                  <a href={`mailto:${site.email}`} className="hover:text-white hover:underline">
+                    {site.email}
+                  </a>
+                </li>
+              ) : null}
+              {site.address ? <li>{site.address}</li> : null}
+              {site.hours ? <li>{site.hours}</li> : null}
+            </ul>
+          ) : null}
+          {site.social.length ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t.footer.followUs}>
+              {site.social.map((s) => (
+                <li key={s.name}>
+                  <a href={s.href} rel="noopener noreferrer" target="_blank" className="font-semibold text-[#ffb45c] hover:text-white hover:underline">
+                    {t.footer.social[s.name]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
 
         <div>

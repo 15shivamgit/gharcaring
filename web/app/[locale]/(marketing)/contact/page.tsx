@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { MapPin, Navigation, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
+import { getSiteSettings } from "@/lib/cms/cached";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getPublicStores } from "@/lib/stores/cached";
 import { directionsHref, hoursLines } from "@/lib/stores/hours";
@@ -18,13 +19,40 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function ContactPage() {
   const [t, locale, stores] = await Promise.all([getDictionary(), getLocale(), getPublicStores()]);
+  // Email, office address and hours: Website → Site settings → Contact (AC-T10).
+  const site = await getSiteSettings(locale);
   const c = t.contact;
+  const details = [
+    { key: "email", Icon: Mail, value: site.email, href: site.email ? `mailto:${site.email}` : null, label: c.email },
+    { key: "address", Icon: MapPin, value: site.address, href: null, label: c.address },
+    { key: "hours", Icon: Clock, value: site.hours, href: null, label: c.officeHours },
+  ].filter((d) => d.value);
   return (
     <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-10 md:px-6">
       <div className="space-y-4">
         <h1 className="text-3xl font-bold text-ink">{c.title}</h1>
         <p className="text-lg text-ink">{c.body}</p>
-        <p className="text-ink-muted">{c.placeholder}</p>
+        {details.length ? (
+          <ul className="space-y-2" data-testid="contact-details">
+            {details.map(({ key, Icon, value, href, label }) => (
+              <li key={key} className="flex gap-2 text-ink">
+                <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+                <span>
+                  <span className="sr-only">{label}: </span>
+                  {href ? (
+                    <a href={href} className="font-semibold text-navy-700 hover:underline">
+                      {value}
+                    </a>
+                  ) : (
+                    value
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-ink-muted">{c.placeholder}</p>
+        )}
       </div>
 
       <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-6">

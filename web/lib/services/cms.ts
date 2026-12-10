@@ -1,12 +1,13 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, type BlockContent, type PageContent } from "@/lib/db/schema";
+import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, mediaAssets, type BlockContent, type PageContent } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
+import { HOME_PAGE, missingLanguages, sectionDef, sectionSchema } from "@/lib/cms/home";
 import { sameJson } from "@/lib/cms/json";
 import { blockTag, isBlockPage, isPageSlug, pageTag } from "@/lib/cms/tags";
 import { blockDraftInput, pageDraftInput, publishNote, uuid } from "@/lib/validation/cms";
@@ -45,9 +46,36 @@ function changedSince(row: { updatedAt: Date } | undefined, loaded: string | nul
 
 export type SavedDraft = { id: string; updatedAt: string };
 
+/** Home page blocks (AC-T10) must be a known section with data of its shape. */
+function checkSection(page: string, type: string, data: Record<string, unknown>) {
+  if (page !== HOME_PAGE) return;
+  const def = sectionDef(type);
+  if (!def) throw new AppError("VALIDATION", `type: unknown home section ${type}`);
+  parse(sectionSchema(def), data);
+}
+
+/**
+ * Before a home page publish (09 §7.2): every text in both languages (or neither), and the
+ * hero image present with alt text in both languages. Answers the problems as `type.field`.
+ */
+async function publishProblems(rows: { type: string; draft: BlockContent }[]): Promise<string[]> {
+  const problems = rows.flatMap((row) => missingLanguages(sectionDef(row.type)!, row.draft.data).map((field) => `${row.type}.${field}`));
+  const images = rows.filter((row) => typeof row.draft.data.imageId === "string" && row.draft.data.imageId);
+  if (images.length) {
+    const ids = images.map((row) => row.draft.data.imageId as string);
+    const found = await requireDb().select({ id: mediaAssets.fileId, altEn: mediaAssets.altEn, altHi: mediaAssets.altHi }).from(mediaAssets).where(inArray(mediaAssets.fileId, ids));
+    for (const row of images) {
+      const asset = found.find((m) => m.id === row.draft.data.imageId);
+      if (!asset || !asset.altEn.trim() || !asset.altHi.trim()) problems.push(`${row.type}.image`);
+    }
+  }
+  return problems;
+}
+
 export async function saveBlockDraft(actor: Actor, input: unknown, { now = new Date() }: { now?: Date } = {}): Promise<SavedDraft> {
   can(actor, "cms.edit");
   const { page, type, content, loaded } = parse(blockDraftInput, input);
+  checkSection(page, type, content.data);
   try {
     return await withTxRetry(() =>
       requireDb().transaction(async (tx) => {
@@ -88,6 +116,10 @@ export async function publishBlocks(actor: Actor, page: unknown, note?: unknown,
         .from(cmsBlocks)
         .where(and(eq(cmsBlocks.page, page), eq(cmsBlocks.status, "draft")))
         .for("update");
+      if (page === HOME_PAGE) {
+        const problems = await publishProblems(rows);
+        if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
+      }
       for (const row of rows) {
         await tx.update(cmsBlocks).set({ published: row.draft, status: "published", publishedAt: now, updatedAt: now }).where(eq(cmsBlocks.id, row.id));
         await tx.insert(cmsBlockVersions).values({ id: uuidv7(), blockId: row.id, data: row.draft, publishedBy: actor.userId, publishedAt: now, note: text });

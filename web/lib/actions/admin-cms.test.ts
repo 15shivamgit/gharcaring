@@ -20,6 +20,8 @@ const cms = vi.hoisted(() => ({
 vi.mock("@/lib/services/cms", () => cms);
 const media = vi.hoisted(() => ({ uploadMedia: vi.fn(), updateMedia: vi.fn(), deleteMedia: vi.fn() }));
 vi.mock("@/lib/services/media", () => media);
+const site = vi.hoisted(() => ({ saveSiteSettings: vi.fn() }));
+vi.mock("@/lib/services/site-settings", () => site);
 const actions = await import("./admin-cms");
 
 const as = (role: StaffRole) => auth.getSession.mockResolvedValue({ actor: { userId: "u1", role: "admin", staff: { role, cities: [], permissions: ROLE_PERMISSIONS[role] } } });
@@ -59,6 +61,29 @@ describe("publishing", () => {
     as("ops_agent");
     expect(await actions.publishBlocksAction("home")).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(cms.publishBlocks).not.toHaveBeenCalled();
+  });
+});
+
+describe("site settings and images (AC-T10)", () => {
+  it("saving changed site settings expires cms:settings; nothing changed expires nothing", async () => {
+    site.saveSiteSettings.mockResolvedValueOnce({ changed: ["contact", "seo"] });
+    expect(await actions.saveSiteSettingsAction({ values: {}, loaded: {} })).toEqual({ ok: true, value: 2 });
+    expect(cache.updateTag).toHaveBeenCalledWith("cms:settings");
+    cache.updateTag.mockClear();
+    site.saveSiteSettings.mockResolvedValueOnce({ changed: [] });
+    expect(await actions.saveSiteSettingsAction({})).toEqual({ ok: true, value: 0 });
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("editing or deleting an image expires cms:media (pages showing it)", async () => {
+    await actions.updateMediaAction("m1", {});
+    await actions.deleteMediaAction("m1");
+    expect(cache.updateTag.mock.calls).toEqual([["cms:media"], ["cms:media"]]);
+  });
+
+  it("an incomplete home page names its fields", async () => {
+    cms.publishBlocks.mockRejectedValueOnce(new AppError("CONTENT_INCOMPLETE", "hero.title,hero.image"));
+    expect(await actions.publishBlocksAction("home")).toEqual({ ok: false, code: "CONTENT_INCOMPLETE", detail: "hero.title,hero.image" });
   });
 });
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { locales } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
+import { getSiteSettings } from "@/lib/cms/cached";
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import { ServiceWorkerProvider } from "@/components/shared/service-worker-provider";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
@@ -23,11 +24,13 @@ export async function generateStaticParams() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  // Default title, description and share image: Website → Site settings → SEO (AC-T10).
+  const site = await getSiteSettings(locale);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   return {
     metadataBase: new URL(siteUrl),
-    title: { default: t.meta.homeTitle, template: `%s | ${t.common.appName}` },
-    description: t.meta.homeDescription,
+    title: { default: site.seoTitle, template: `%s | ${t.common.appName}` },
+    description: site.seoDescription,
     applicationName: t.common.appName,
     appleWebApp: { capable: true, title: t.common.appName, statusBarStyle: "default" },
     formatDetection: { telephone: false },
@@ -38,6 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       siteName: t.common.appName,
       locale: locale === "hi" ? "hi_IN" : "en_IN",
+      ...(site.ogImageId ? { images: [`/api/files/${site.ogImageId}`] } : {}),
     },
   };
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, like, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, like, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, cmsSettings, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
 import type { CmsPageType } from "@/lib/db/schema/enums";
@@ -15,15 +15,15 @@ import { hasPermission } from "@/lib/auth/permissions";
 
 export type BlockRow = { id: string; type: string; content: BlockContent };
 
-/** A page's visible blocks in order: published content, or the drafts in preview. */
-export async function readBlocks(page: string, { draft }: { draft: boolean }): Promise<BlockRow[]> {
+/** A page's visible blocks in order (with `withHidden`, hidden ones too): published content, or the drafts in preview. */
+export async function readBlocks(page: string, { draft, withHidden = false }: { draft: boolean; withHidden?: boolean }): Promise<BlockRow[]> {
   const rows = await requireDb()
     .select({ id: cmsBlocks.id, type: cmsBlocks.type, draft: cmsBlocks.draft, published: cmsBlocks.published })
     .from(cmsBlocks)
     .where(draft ? eq(cmsBlocks.page, page) : and(eq(cmsBlocks.page, page), isNotNull(cmsBlocks.published)));
   return rows
     .map((r) => ({ id: r.id, type: r.type, content: (draft ? r.draft : r.published)! }))
-    .filter((r) => r.content.visible)
+    .filter((r) => withHidden || r.content.visible)
     .sort((a, b) => a.content.sort - b.content.sort || a.type.localeCompare(b.type));
 }
 
@@ -41,6 +41,47 @@ export async function readPage(slug: string, { draft }: { draft: boolean }): Pro
 export async function readCmsSettings(): Promise<Record<string, unknown>> {
   const rows = await requireDb().select({ key: cmsSettings.key, value: cmsSettings.value }).from(cmsSettings);
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+export type DraftBlock = { id: string; type: string; draft: BlockContent; status: "draft" | "published" | "archived"; updatedAt: Date };
+
+/** A page's blocks as the editor loads them: drafts with their state and lock (`cms.edit`). */
+export async function listDraftBlocks(actor: Actor, page: string): Promise<DraftBlock[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  return requireDb()
+    .select({ id: cmsBlocks.id, type: cmsBlocks.type, draft: cmsBlocks.draft, status: cmsBlocks.status, updatedAt: cmsBlocks.updatedAt })
+    .from(cmsBlocks)
+    .where(eq(cmsBlocks.page, page));
+}
+
+/** Site settings rows with their lock, for the form (`cms.edit`). */
+export async function listCmsSettingRows(actor: Actor): Promise<{ key: string; value: unknown; updatedAt: Date }[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  return requireDb().select({ key: cmsSettings.key, value: cmsSettings.value, updatedAt: cmsSettings.updatedAt }).from(cmsSettings);
+}
+
+export type MediaInfo = { width: number; height: number; altEn: string; altHi: string };
+
+/** Size and alt texts of site images (public: shown with the content that uses them). */
+export async function readMediaInfo(ids: string[]): Promise<Map<string, MediaInfo>> {
+  if (ids.length === 0) return new Map();
+  const rows = await requireDb()
+    .select({ id: mediaAssets.fileId, width: mediaAssets.width, height: mediaAssets.height, altEn: mediaAssets.altEn, altHi: mediaAssets.altHi })
+    .from(mediaAssets)
+    .where(inArray(mediaAssets.fileId, ids));
+  return new Map(rows.map(({ id, ...info }) => [id, info]));
+}
+
+export type MediaOption = { id: string; name: string; width: number; height: number; altEn: string };
+
+/** The images an editor can pick (newest first), without "used in" (`cms.edit`). */
+export async function listMediaOptions(actor: Actor): Promise<MediaOption[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  return requireDb()
+    .select({ id: mediaAssets.fileId, name: mediaAssets.name, width: mediaAssets.width, height: mediaAssets.height, altEn: mediaAssets.altEn })
+    .from(mediaAssets)
+    .orderBy(desc(mediaAssets.createdAt), desc(mediaAssets.fileId))
+    .limit(200);
 }
 
 export type ContentVersion = { id: string; publishedAt: Date; note: string | null; by: string | null };

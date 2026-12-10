@@ -121,6 +121,12 @@ export default defineConfig({
         "lib/validation/cms.ts",
         "lib/actions/admin-cms.ts",
         "components/admin/media-library.tsx",
+        // home page sections, site settings, the home editor and its forms (AC-T10)
+        "lib/cms/home.ts",
+        "lib/cms/site-settings.ts",
+        "components/admin/home-editor.tsx",
+        "components/admin/site-settings-form.tsx",
+        "components/admin/website-tabs.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

@@ -5,6 +5,8 @@ import { adminAction } from "@/lib/auth/admin-action";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { publishBlocks, publishPage, restoreBlockVersion, restorePageVersion, saveBlockDraft, savePageDraft, type SavedDraft } from "@/lib/services/cms";
 import { deleteMedia, updateMedia, uploadMedia, type UploadedMedia } from "@/lib/services/media";
+import { saveSiteSettings } from "@/lib/services/site-settings";
+import { CMS_MEDIA_TAG, CMS_SETTINGS_TAG } from "@/lib/cms/tags";
 
 /*
  * Website CMS (AC-T09, 09 §7): drafts (`cms.edit`), publishing (`cms.publish`) and the media
@@ -13,12 +15,15 @@ import { deleteMedia, updateMedia, uploadMedia, type UploadedMedia } from "@/lib
  * page reads the new content while every other page stays cached.
  */
 
+/** Codes whose message names what to fix: where an image is used, which fields are incomplete. */
+const DETAILED: ErrorCode[] = ["MEDIA_IN_USE", "CONTENT_INCOMPLETE"];
+
 async function run<T>(work: () => Promise<T>, again = true): Promise<{ ok: true; value: T } | { ok: false; code: ErrorCode; detail?: string }> {
   let value: T;
   try {
     value = await work();
   } catch (error) {
-    if (isAppError(error)) return { ok: false, code: error.code, ...(error.code === "MEDIA_IN_USE" ? { detail: error.message } : {}) };
+    if (isAppError(error)) return { ok: false, code: error.code, ...(DETAILED.includes(error.code) ? { detail: error.message } : {}) };
     console.error("[admin] cms action failed", error);
     return { ok: false, code: "VALIDATION" };
   }
@@ -64,6 +69,26 @@ export const uploadMediaAction = adminAction("cms.edit", async (actor, formData:
   return run<UploadedMedia>(() => uploadMedia(actor, bytes, formData.get("name")));
 });
 
-export const updateMediaAction = adminAction("cms.edit", (actor, id: unknown, input: unknown) => run(() => updateMedia(actor, id, input)));
+// An image's alt text or presence shows on pages that use it: expire their `cms:media` tag.
+export const updateMediaAction = adminAction("cms.edit", (actor, id: unknown, input: unknown) =>
+  run(async () => {
+    await updateMedia(actor, id, input);
+    updateTag(CMS_MEDIA_TAG);
+  }),
+);
 
-export const deleteMediaAction = adminAction("cms.edit", (actor, id: unknown) => run(() => deleteMedia(actor, id)));
+export const deleteMediaAction = adminAction("cms.edit", (actor, id: unknown) =>
+  run(async () => {
+    await deleteMedia(actor, id);
+    updateTag(CMS_MEDIA_TAG);
+  }),
+);
+
+/** Site settings go live at once (`cms.publish`): expire `cms:settings` when a group changed. */
+export const saveSiteSettingsAction = adminAction("cms.publish", (actor, input: unknown) =>
+  run(async () => {
+    const { changed } = await saveSiteSettings(actor, input);
+    if (changed.length) updateTag(CMS_SETTINGS_TAG);
+    return changed.length;
+  }),
+);

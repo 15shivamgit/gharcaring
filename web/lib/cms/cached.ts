@@ -2,11 +2,14 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { getDb } from "@/lib/db/client";
-import { readBlocks, readCmsSettings, readPage } from "@/lib/data/cms";
+import { readBlocks, readCmsSettings, readMediaInfo, readPage, type MediaInfo } from "@/lib/data/cms";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import type { Locale } from "@/lib/i18n/config";
+import { loadMessages } from "@/lib/i18n/messages";
+import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
+import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_SETTINGS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_MEDIA_TAG, CMS_SETTINGS_TAG, pageTag } from "./tags";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -54,4 +57,30 @@ export async function getCmsSettings(): Promise<Record<string, unknown>> {
   cacheLife("settings");
   cacheTag(CMS_SETTINGS_TAG);
   return getDb() ? readCmsSettings() : {};
+}
+
+export type HomeContent = { sections: HomeSection[]; media: Record<string, MediaInfo> };
+
+/**
+ * The home page's sections (AC-T10): published blocks over the code defaults, in one language,
+ * plus the size and alt texts of the images they show. Tagged `cms:home` (publishing) and
+ * `cms:media` (an image edited or deleted).
+ */
+export async function getHomeContent(locale: Locale): Promise<HomeContent> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(blockTag(HOME_PAGE), CMS_MEDIA_TAG);
+  const { isEnabled } = await draftMode();
+  const [en, hi] = await Promise.all([loadMessages("en"), loadMessages("hi")]);
+  const rows = getDb() ? await readBlocks(HOME_PAGE, { draft: isEnabled, withHidden: true }) : [];
+  const sections = buildHome(rows, homeDefaults(en, hi), locale);
+  const ids = sections.map((s) => s.data.imageId).filter((id): id is string => typeof id === "string" && id !== "");
+  const media = ids.length ? Object.fromEntries(await readMediaInfo(ids)) : {};
+  return { sections, media };
+}
+
+/** Site settings for public pages (AC-T10), in one language, over today's texts. */
+export async function getSiteSettings(locale: Locale): Promise<PublicSiteSettings> {
+  const [saved, en, hi] = await Promise.all([getCmsSettings(), loadMessages("en"), loadMessages("hi")]);
+  return publicSiteSettings(mergeSiteSettings(saved, siteSettingDefaults(en, hi)), locale);
 }

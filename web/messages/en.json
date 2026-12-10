@@ -85,7 +85,8 @@
     "citiesBody": "Starting in Begusarai, then Patna, Samastipur, Khagaria, Muzaffarpur and Darbhanga.",
     "partnerTitle": "Are you a skilled technician?",
     "partnerBody": "Join GharCare Partner to get regular jobs near you, fair pay and a digital profile.",
-    "partnerCta": "Become a partner"
+    "partnerCta": "Become a partner",
+    "installCta": "Open the app"
   },
   "services": {
     "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",
@@ -111,7 +112,14 @@
     "faq": "FAQ",
     "contact": "Contact us",
     "track": "Track booking",
-    "partner": "Become a partner"
+    "partner": "Become a partner",
+    "followUs": "Follow us",
+    "social": {
+      "facebook": "Facebook",
+      "instagram": "Instagram",
+      "youtube": "YouTube",
+      "x": "X"
+    }
   },
   "app": {
     "homeTitle": "Hello!",
@@ -1917,6 +1925,140 @@
       "keep": "Keep it",
       "inUse": "Used on the website, so it can't be deleted.",
       "close": "Close"
+    },
+    "websiteTabs": {
+      "label": "Website",
+      "home": "Home page",
+      "settings": "Site settings",
+      "media": "Media library"
+    },
+    "homeEditor": {
+      "title": "Home page",
+      "intro": "Change the home page's sections, their order and texts. Drafts save on their own; Publish makes them live.",
+      "sectionsLabel": "Sections",
+      "dragHint": "Drag to reorder, or use the arrows.",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "showOnPage": "Show {name} on the page",
+      "sections": {
+        "hero": "Hero",
+        "trust_badges": "Trust badges",
+        "featured_services": "Featured services",
+        "how_it_works": "How it works",
+        "cities": "Cities served",
+        "partner_cta": "Become a partner",
+        "install_cta": "Install app"
+      },
+      "status": {
+        "default": "Default",
+        "changed": "Unpublished changes",
+        "live": "Live"
+      },
+      "fields": {
+        "eyebrow": "Small heading",
+        "title": "Title",
+        "hero_title": "Headline, line 1",
+        "accent": "Headline, line 2",
+        "body": "Text",
+        "cta": "Button label",
+        "label": "Text",
+        "image": "Image",
+        "imageAlt": "Image alt text (both languages)"
+      },
+      "inEnglish": "{label} (English)",
+      "inHindi": "{label} (Hindi)",
+      "missingHindi": "Hindi missing: fill it in, or clear both to use the default text.",
+      "missingEnglish": "English missing: fill it in, or clear both to use the default text.",
+      "missingSummary": "Some texts have only one language. Publishing needs both.",
+      "usesDefault": "Empty: the default text is shown.",
+      "autoNotes": {
+        "featured_services": "The service cards come from the catalog; edit the headings here.",
+        "cities": "The city list comes from the service areas; edit the headings here."
+      },
+      "noImage": "No image (show the illustration)",
+      "imageHint": "Images come from the Media library.",
+      "openLibrary": "Open Media library",
+      "imageNoAlt": "This image has no alt text yet. Add it in the Media library before publishing.",
+      "item": {
+        "items": "Badge {n}",
+        "steps": "Step {n}"
+      },
+      "iconOf": "{item} · Icon",
+      "icons": {
+        "calendar-check": "Calendar",
+        "user-check": "Verified person",
+        "clipboard-check": "Checklist",
+        "star": "Star",
+        "badge-check": "Badge",
+        "indian-rupee": "Rupee",
+        "shield-check": "Shield",
+        "map-pinned": "Map pin",
+        "wrench": "Wrench",
+        "clock": "Clock",
+        "thumbs-up": "Thumbs up",
+        "phone": "Phone"
+      },
+      "addItem": "Add badge",
+      "removeItem": "Remove {item}",
+      "backToDefault": "Back to default",
+      "saveNow": "Save draft",
+      "saving": "Saving…",
+      "savedAt": "Saved {time}",
+      "unsaved": "Unsaved changes",
+      "previewEn": "Preview English",
+      "previewHi": "Preview Hindi",
+      "previewHint": "Preview opens the page with your drafts in a new tab. Open it on a phone to see the mobile layout.",
+      "noPublish": "You can save drafts; someone with publish rights makes them live.",
+      "publish": "Publish",
+      "publishTitle": "Publish the home page?",
+      "publishBody": "Every section with unpublished changes goes live. The page shows it on the next visit.",
+      "note": "Note (optional)",
+      "confirmPublish": "Publish now",
+      "cancel": "Cancel",
+      "close": "Close",
+      "published": "Published. The live home page shows it on the next visit.",
+      "nothingToPublish": "Nothing to publish: the live page already matches.",
+      "incomplete": "Fix these before publishing:",
+      "versions": "Versions",
+      "noVersions": "Not published yet.",
+      "liveVersion": "live",
+      "restore": "Restore as draft",
+      "restored": "Restored as a draft. Publish to make it live.",
+      "by": "by {name}"
+    },
+    "siteSettings": {
+      "title": "Site settings",
+      "intro": "Tagline, contact details, social links, footer text and default SEO. Saving makes them live at once.",
+      "groups": {
+        "site": "Brand",
+        "contact": "Contact",
+        "social": "Social links",
+        "footer": "Footer",
+        "seo": "Default SEO"
+      },
+      "fields": {
+        "tagline": "Tagline",
+        "email": "Email",
+        "address": "Office address",
+        "hours": "Opening hours",
+        "facebook": "Facebook",
+        "instagram": "Instagram",
+        "youtube": "YouTube",
+        "x": "X (Twitter)",
+        "text": "Footer text",
+        "title": "Default page title (≤ 60)",
+        "description": "Default description (≤ 160)",
+        "ogImageId": "Share image"
+      },
+      "inEnglish": "{label} (English)",
+      "inHindi": "{label} (Hindi)",
+      "phoneNote": "Support phone and WhatsApp are in Settings → Contact (owner only).",
+      "noImage": "No image",
+      "ogHint": "Shown when a page is shared on WhatsApp or social media. Pick it from the Media library.",
+      "save": "Save and publish",
+      "saved": "Saved. The website shows it on the next visit.",
+      "nothingChanged": "Nothing changed.",
+      "readOnly": "Only staff who can publish may change these."
     }
   },
   "offline": {
@@ -2060,7 +2202,10 @@
     "closedOn": "Closed on {days}",
     "openAllWeek": "Open every day",
     "directions": "Directions",
-    "call": "Call"
+    "call": "Call",
+    "email": "Email",
+    "address": "Address",
+    "officeHours": "Office hours"
   },
   "addresses": {
     "title": "My addresses",
@@ -2230,7 +2375,8 @@
     "CONTENT_CHANGED": "Someone else saved this meanwhile. Reload to see their changes, then edit again.",
     "MEDIA_IN_USE": "This image is used on the website. Remove it from there first.",
     "FILE_TOO_LARGE": "This image is too large. Pick a smaller one.",
-    "FILE_TYPE_NOT_ALLOWED": "This file can't be used. Pick a photo (JPG, PNG or WebP)."
+    "FILE_TYPE_NOT_ALLOWED": "This file can't be used. Pick a photo (JPG, PNG or WebP).",
+    "CONTENT_INCOMPLETE": "Some texts are missing a language, or an image has no alt text. Fix them and publish again."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -2712,5 +2858,9 @@
     "enquiryTitle": "Not ready to register? Leave your number",
     "enquiryBody": "Our team will call you, answer your questions and help you sign up.",
     "paused": "Partner registration is paused for now. Leave your details below and our team will contact you when it opens."
+  },
+  "preview": {
+    "on": "Preview: you are seeing unpublished changes.",
+    "exit": "Exit preview"
   }
 }

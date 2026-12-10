@@ -417,14 +417,41 @@
 
 ---
 
-### [ ] AC-T10 · CMS: site settings & home page editor · `M` · Schedule with: **Phase 7**
+### [~] AC-T10 · CMS: site settings & home page editor · `M` · Schedule with: **Phase 7**
 **Steps:**
 - Site settings form (contact, hours, social, footer, default SEO, OG image).
 - Home page editor (spec §7.4): sections list with drag-to-reorder + visibility; per-section forms (hero, how it works, trust badges, partner CTA, install CTA; auto sections show settings only); autosave draft; preview; publish; versions + restore.
 - The public home page (P0-T08) reads from the CMS, with code defaults as a fallback.
 
 **Done when:**
-- [ ] A content editor changes the hero headline (en + hi), previews it on mobile, publishes, and the live home page updates within a minute; Lighthouse is still ≥ 90
+- [~] A content editor changes the hero headline (en + hi), previews it on mobile, publishes, and the live home page updates within a minute; Lighthouse is still ≥ 90 — *everything passes except a real Lighthouse score: Lighthouse isn't installed here, so "still" is shown as no regression against AC-T09 (below). The absolute ≥ 90 is P0-T08's open item (PageSpeed Insights on real hosting).*
+
+> **Built 2026-12-10.**
+> - **Specs first:** 09 §7.3 "How AC-T10 builds it" (Website tabs, the sections table, defaults, editor, publish checks, site settings, `cms:media`, Draft Mode log noise), 08 route line for `/admin/website/*`.
+> - **Home page from the CMS:**
+>   - `lib/cms/home.ts`: the seven section types (hero, trust badges, featured services, how it works, cities, partner CTA, install CTA — hidden by default) with their fields, a strict schema per section, defaults from `messages/*.json`, `missingLanguages`, `buildHome` (published blocks over the defaults; an empty text uses the default).
+>   - `getHomeContent(locale)` (`'use cache'`, tags `cms:home` + `cms:media`; drafts in Draft Mode) → `<HomeSections>` (Server Components; the hero shows a library image with `fetchpriority="high"` and its size, otherwise the illustration). An empty CMS shows exactly today's page.
+>   - `saveBlockDraft` checks home sections against their schema. `publishBlocks` for `home` refuses `CONTENT_INCOMPLETE` (new code, en + hi) when a text has one language only, or the hero image is missing or lacks alt text in either language; the error names the fields.
+> - **Site settings:** `lib/cms/site-settings.ts` (groups site / contact / social / footer / seo, https-only social links, title ≤ 60, description ≤ 160, OG image id) and `lib/services/site-settings.ts` (`cms.publish`, per-group optimistic lock, only changed groups written, audit `cms.settings` before/after). The footer (tagline, text, contact lines, social links), the contact page (email, address, hours) and the default title / description / OG image read them through `getSiteSettings(locale)`. Support phone and WhatsApp stay in Settings → Contact.
+> - **Screens:**
+>   - Website tabs: Home page · Site settings · Media library; `/admin/website` opens Home page.
+>   - Home editor: sections with drag and Move up / down, show / hide, Live / Unpublished changes / Default; the section form in English + Hindi with missing-language hints; hero image picker with thumbnail and a no-alt warning; badges add / remove (1–4); Back to default; autosave 10 s after the last change (and before Preview / Publish / Restore) with the lock; Preview English / Hindi in a new tab; Publish with a note (fields to fix listed); versions with Restore as draft.
+>   - Preview bar on public pages in Draft Mode with **Exit preview**.
+>   - Site settings form: only changed groups are sent; read-only without `cms.publish`.
+> - **Checks:**
+>   - Unit: 135 files / 977 tests at 100% coverage. New: home sections, site settings, home editor (21 tests: reorder by buttons and drag, visibility, hints, image picker, badges, autosave timing and the lock, a save during a save, Preview saving first, publish success / nothing / incomplete / refusals, versions, server refresh), site settings form + tabs; CMS actions (`cms:settings`, `cms:media`, `CONTENT_INCOMPLETE` detail).
+>   - `test:db`: 47 files / 422 tests. New `451-cms-home` (puts back whatever home blocks and settings the database had): defaults when empty, section validation, publish refused for one-language texts and for a missing image / missing Hindi alt, then published with image info; Draft Mode order and visibility; editor lists need `cms.edit`; site settings permission, bad input, lock (`CONTENT_CHANGED` naming the group), unchanged groups not written, audit, public values with fallbacks.
+>   - Lint, typecheck and i18n (2398 keys) are clean. Both builds pass (the normal build hit the known MySQL connect timeout on `/sitemap.xml` a few times, then passed).
+> - **E2E (no retries):** new `admin-home-editor` (desktop):
+>   - A content editor opens Website from the sidebar, edits headline line 1 in English and Hindi, saves the draft; a visitor still sees the live headline.
+>   - **Preview Hindi** opens a new tab, set to 390 × 844: the draft headline and the preview bar show, nothing scrolls sideways; Exit preview goes back to the live page and removes the Draft Mode cookie.
+>   - Publish with a note: the visitor's `/en` and `/hi` show the new headline within a minute (seconds in practice); the section shows Live and the version with the note.
+>   - **Only the home page's cache is expired:** before publishing, `/en` and `/en/services/geyser-repair` are cached (`x-nextjs-cache: HIT`); after it, `/en` has a new ETag and the service page is still a HIT with the same ETag.
+>   - Site settings: a contact email shows in the footer and on the contact page; then the email is cleared and the hero is put back to default and published.
+>   - Runs: passed 1, then 2 with `--repeat-each=2 --workers=1`. `admin-media` updated for the tabs (Website now opens Home page). Related: smoke, staff-roles, admin kit, dashboard, media, customer-home, leads, support, top-loader, settings: 46 passed, 23 skipped; the one failure ("Target crashed" in the dashboard login) passed alone.
+> - **Performance (no Lighthouse installed):** a Lighthouse-like mobile run with Playwright (412 px, 4× CPU slowdown, Slow 4G, cold cache, median of 3), same machine, AC-T09 build vs this one: `/en` LCP 3.4 s → 2.0 s, `/hi` 5.5 s → 3.0 s, service page 2.9 s → 2.0 s, CLS 0 → 0, JS 170 KB → 170 KB. The machine's load makes the times noisy, but nothing got worse, and the home page ships no new client JS (every new public piece is a Server Component).
+> - **Found on the way:** while a staff member is in preview, Next logs `Unexpected cache miss after cache warming phase` for routes that read cached values (Draft Mode skips the cache). Narrowed down with builds with and without each change: visitors never trigger it, and pages render correctly; Exit preview stops it. Written in 09 §7.3.
+> - **CI for AC-T09 (29438f9):** web and database passed; e2e failed while installing Playwright's system fonts (`apt` couldn't find the packages — a runner mirror problem, not the code). The next push runs it again.
 
 **Depends on:** AC-T09 · **Refs:** spec §7.1, §7.2
 

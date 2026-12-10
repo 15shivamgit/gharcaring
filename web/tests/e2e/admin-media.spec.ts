@@ -49,6 +49,8 @@ test("a content editor uploads a site image, describes it, sees where it is used
   await loginWithTestOtp(page, editor.phone);
   await expect(page).toHaveURL(/\/en\/admin$/);
   await page.getByRole("complementary").getByRole("link", { name: "Website" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/website\/home$/);
+  await page.getByRole("navigation", { name: "Website" }).filter({ visible: true }).getByRole("link", { name: "Media library" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/website\/media$/);
   await expect(page.getByRole("heading", { name: "Media library" })).toBeVisible();
 
@@ -86,7 +88,7 @@ test("a content editor uploads a site image, describes it, sees where it is used
   await expect(page).toHaveURL(new RegExp(`q=at\\+work\\+${RAND}`));
   await expect(page.locator("[data-media]").filter({ visible: true })).toHaveCount(1);
 
-  // Used in a block draft (the block editor comes with AC-T10): delete is blocked.
+  // Used in a block draft: delete is blocked.
   const blockId = randomUUID();
   await queryDb("INSERT INTO cms_blocks (id, page, type, draft, status, updated_by) VALUES (?, ?, 'hero', ?, 'draft', ?)", [
     blockId,

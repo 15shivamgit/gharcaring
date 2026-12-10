@@ -58,6 +58,8 @@ export const errorCodes = [
   // CMS & media library (AC-T09)
   "CONTENT_CHANGED",
   "MEDIA_IN_USE",
+  // Home page editor & site settings (AC-T10)
+  "CONTENT_INCOMPLETE",
   // Feature flags (AC-T07)
   "BOOKINGS_PAUSED",
   "NEW_CUSTOMERS_PAUSED",

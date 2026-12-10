@@ -615,6 +615,42 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
 - **Markdown** (`lib/cms/markdown.ts` + `<Markdown>`, a Server Component): our own small parser, no package. Headings (shifted: `#` → h2 … h4 at most), paragraphs, line breaks, bold, italic, lists (bulleted / numbered), quotes, inline code and links. Raw HTML is shown as text, never rendered. Links may be `https://`, `http://`, `mailto:`, `tel:` or a path on our site; anything else (e.g. `javascript:`) becomes plain text. External links open with `rel="noopener noreferrer nofollow"`. It renders React elements (no HTML strings), so nothing can inject markup.
 - **Sidebar:** **Website** goes live with the Media library; the editors add their tabs later.
 
+**How AC-T10 builds it (site settings + home page editor):**
+- **Website tabs:** Home page · Site settings · Media library (`/admin/website` opens Home page).
+- **Home sections** (`cms_blocks`, page `home`; one block per type; the code list in `lib/cms/home.ts` is the only place a section type exists):
+
+  | Type | Kind | Fields (en + hi) |
+  |---|---|---|
+  | `hero` | content | eyebrow, headline (two lines: `title` + `accent`), subtext, CTA label, image (media library; optional — without one the illustration stays) |
+  | `trust_badges` | content | up to 4 × (icon, text) |
+  | `featured_services` | auto | eyebrow, title (the cards come from the catalog) |
+  | `how_it_works` | content | eyebrow, title, 4 × (icon, title, text) |
+  | `cities` | auto | eyebrow, title, text (the chips come from the city list) |
+  | `partner_cta` | content | title, text, button label |
+  | `install_cta` | content | title, text, button label (hidden by default; the button opens the customer app) |
+
+  - Icons come from a fixed list (no uploads), so they stay crisp and accessible.
+  - Testimonials and FAQ preview sections arrive with AC-T12.
+- **Defaults:** every section has code defaults built from `messages/*.json` (today's texts). The public page uses a section's published block when there is one. Any empty text falls back to the default, and a section never saved keeps its default place and visibility. So an empty CMS shows today's page, and the site never breaks.
+- **Editor** (`/admin/website/home`, `cms.edit`):
+  - The left column lists the sections: drag to reorder, plus **Move up / Move down** buttons (keyboard and phone), and a visibility switch.
+  - The right column has the selected section's form, with English · हिंदी fields side by side. The hero image is picked from the media library. **Back to default** refills a section with the code defaults.
+  - Each section shows its state: **Live**, **Unpublished changes** or **Default**.
+  - **Autosave:** changes are saved as drafts 10 s after the last edit (and before Preview, Publish or Restore), with a "Saving… / Saved hh:mm / Unsaved changes" indicator. Each block carries the `updatedAt` it loaded (optimistic lock). If someone else saved meanwhile → `CONTENT_CHANGED` and "Reload to see their changes".
+  - **Preview:** "Preview English" / "Preview Hindi" open `/api/cms/preview?path=/en|/hi` in a new tab. Public pages are not framed (`X-Frame-Options: DENY` stays), so "mobile preview" means opening the same link on a phone, or making the window narrow. A **preview bar** on public pages in Draft Mode says drafts are shown and has **Exit preview** (a POST back to the same page).
+  - **Publish** (`cms.publish`, optional note): first saves pending edits, then publishes the home page's changed blocks (`cms:home` only). Before publishing, every changed block is checked:
+    - Each text is filled in both languages, or left empty in both (empty = the default text). Otherwise → `CONTENT_INCOMPLETE`, naming the fields.
+    - The hero image exists and has alt text in both languages.
+  - **Versions** of the selected section: published versions (who, when, note) with **Restore as draft**.
+- **Site settings** (`/admin/website/settings`): saving needs `cms.publish`, because the values go live at once.
+  - Stored in `cms_settings` as one row per group: `site` (tagline), `contact` (email, address, opening hours), `social` (Facebook, Instagram, YouTube, X links), `footer` (text), `seo` (default title ≤ 60, description ≤ 160, OG image from the media library).
+  - The schemas and defaults live in `lib/cms/site-settings.ts` (defaults = today's texts or empty).
+  - One form with a per-group optimistic lock (`CONTENT_CHANGED`) and audit `cms.settings`. Saving expires `cms:settings`.
+  - The public footer (tagline, text, contact details, social links), the contact page (email, address, hours) and the default page title, description and OG image read these values.
+  - Support phone and WhatsApp stay in **Settings → Contact** (owner, `settings.edit`): bookings, SMS and the WhatsApp button already use them.
+- **Media used by the home page:** the hero image's size and alt text are read with the home content. Editing or deleting an image expires `cms:media`, which the cached home content also carries.
+- **Known Next.js log noise in Draft Mode:** while a staff member is in preview, their browser's prefetches render pages with the Draft Mode cookie. Draft Mode skips the cache, so Next logs `Unexpected cache miss after cache warming phase` for routes that read cached values (home, service pages, and every route through the default SEO metadata). The pages still render correctly for that staff member, and visitors without the cookie are not affected (checked: none of these warnings without preview). **Exit preview** stops them.
+
 ### 7.4 CMS editor UX (wireframe — Home page)
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
