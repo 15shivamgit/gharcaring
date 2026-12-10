@@ -99,7 +99,7 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 | Distance-from-pin values in `booking_events` | 1 year | Payload field nulled |
 | Booking photos | 90 days after completion | Deleted from storage |
 | Mechanic ID documents | While account active + 90 days after closure (or as required by law) | Deleted |
-| Bookings, payments, invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
+| Bookings, payments (with the `webhook_events` log), invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
 | Push subscriptions | Until unsubscribed or 410 Gone from the push service | Deleted |
 | `analytics_events` (no personal data) | 180 days | Deleted (aggregates kept) |
 | Admin audit log | 3 years | Archived |

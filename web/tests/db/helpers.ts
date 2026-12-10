@@ -27,6 +27,7 @@ import {
   mechanics,
   notifications,
   payments,
+  webhookEvents,
   profiles,
   pushSubscriptions,
   smsMessages,
@@ -117,6 +118,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));
     await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
     await db.delete(estimates).where(inArray(estimates.bookingId, bookingIds));
+    await db.delete(webhookEvents).where(inArray(webhookEvents.bookingId, bookingIds));
     await db.delete(payments).where(inArray(payments.bookingId, bookingIds));
     // Warranty re-visits point at their original booking (AC-T06 tests): unlink before deleting both.
     await db.update(bookings).set({ parentBookingId: null }).where(inArray(bookings.id, bookingIds));

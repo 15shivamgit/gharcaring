@@ -57,7 +57,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 
 Every transition inserts into `booking_events` and sets the matching timestamp column **in the same transaction**, together with the recipients' `notifications` rows (§13). After commit the push goes out; a cron retry catches any that failed (`02-architecture.md §6.4`).
 
-**Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair or reject).
+**Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). Razorpay webhooks (P7-T03, 05 §6.3) add `payment_recorded` (actor `system`), `refunded` (refund id, amount) and the staff-only `payment_failed` (Razorpay's error code and reason). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair or reject).
 
 ## 3. Time slots
 
@@ -245,7 +245,7 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
 | `completed` (the technician records the payment) | `job_completed` "Job done — how was it?" (a tap opens the rate page) | — | — |
 | `completed` with "Customer pays online" (P7-T02) | `payment_due` "Job done — pay ₹X" (a tap opens the booking) | — | — |
-| `payment_recorded` by the customer (paid online, P7-T02) | — | `payment_received` "Paid online: ₹X" | — |
+| `payment_recorded` by the customer or the Razorpay webhook (paid online, P7-T02/T03) | — | `payment_received` "Paid online: ₹X" | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
 | `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
 | `slot_reminder` (cron `booking-reminders`, 03 §7: an hour before an `assigned` booking's slot) | `visit_reminder` "Technician visit today, {slot}" | the assigned one: `job_reminder` "Job today, {slot}" | — |

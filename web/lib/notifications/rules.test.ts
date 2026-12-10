@@ -27,6 +27,9 @@ describe("noticesFor", () => {
     ["completed", { actor: "mechanic", payOnline: true }, ["customer:payment_due"]],
     ["payment_recorded", { actor: "customer" }, ["mechanic:payment_received"]],
     ["payment_recorded", { actor: "customer", hasMechanic: false }, []],
+    // P7-T03: Razorpay's webhook settled it.
+    ["payment_recorded", { actor: "system" }, ["mechanic:payment_received"]],
+    ["payment_recorded", { actor: "admin" }, []],
     ["cancelled", { actor: "customer" }, ["mechanic:job_cancelled"]],
     ["cancelled", { actor: "customer", hasMechanic: false }, []],
     ["cancelled", { actor: "admin" }, ["customer:booking_cancelled", "mechanic:job_cancelled"]],

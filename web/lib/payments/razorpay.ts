@@ -60,6 +60,7 @@ export function createRazorpay(config: RazorpayConfig, { fetchImpl = fetch }: { 
     name: "razorpay",
     mode: config.mode,
     keyId: config.keyId,
+    webhooksOn: config.webhookSecret !== null,
 
     async createOrder({ bookingId, amountPaise, notes }): Promise<PaymentsResult<Order>> {
       if (!UUID.test(bookingId)) return { ok: false, error: "invalid_booking" };

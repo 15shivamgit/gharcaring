@@ -4,5 +4,6 @@
 export const E2E_RAZORPAY = {
   keyId: "rzp_test_E2eOnlyNotReal01",
   secret: "e2eOnlyNotARealRazorpaySecret01",
+  webhookSecret: "e2e-only-webhook-secret-not-real",
   port: 3299,
 } as const;

@@ -20,6 +20,8 @@ export interface PaymentsProvider {
   readonly mode: PaymentsMode;
   /** Public key id for Checkout in the browser. */
   readonly keyId: string;
+  /** A webhook secret is set, so webhooks can be checked (P7-T03). */
+  readonly webhooksOn: boolean;
   createOrder(input: { bookingId: string; amountPaise: number; notes?: Notes }): Promise<PaymentsResult<Order>>;
   verifyPayment(input: CheckoutResult): boolean;
   verifyWebhook(rawBody: string | Uint8Array, signature: unknown): boolean;

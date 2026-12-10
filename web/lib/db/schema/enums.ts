@@ -86,6 +86,12 @@ export type PaymentTxnStatus = (typeof paymentTxnStatuses)[number];
 export const paymentPayees = ["mechanic", "company"] as const;
 export type PaymentPayee = (typeof paymentPayees)[number];
 
+/** `webhook_events` (P7-T03, 05 §6.3): who sent it, and whether it changed anything. */
+export const webhookProviders = ["razorpay"] as const;
+export type WebhookProvider = (typeof webhookProviders)[number];
+export const webhookOutcomes = ["applied", "ignored"] as const;
+export type WebhookOutcome = (typeof webhookOutcomes)[number];
+
 // Store opening hours (P3-T15): the days a store is shut.
 export const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof weekdays)[number];

@@ -59,7 +59,8 @@ describe("getPaymentsProvider", () => {
   it("is null when payments are off, otherwise Razorpay with the public key id", () => {
     expect(getPaymentsProvider({})).toBeNull();
     const provider = getPaymentsProvider({ RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: SECRET });
-    expect(provider).toMatchObject({ name: "razorpay", mode: "test", keyId: KEY_ID });
+    expect(provider).toMatchObject({ name: "razorpay", mode: "test", keyId: KEY_ID, webhooksOn: false });
+    expect(getPaymentsProvider({ RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: "hook" })?.webhooksOn).toBe(true);
   });
 
   it("reads the real environment by default", () => {

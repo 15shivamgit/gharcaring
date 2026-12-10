@@ -578,7 +578,9 @@
         "other": "Updated",
         "sms_sent": "SMS sent",
         "payment_recorded": "Payment received",
-        "flagged": "Flagged for review"
+        "flagged": "Flagged for review",
+        "payment_failed": "Online payment failed",
+        "refunded": "Refund processed"
       },
       "actors": {
         "customer": "customer",

@@ -578,7 +578,9 @@
         "other": "बदलाव",
         "sms_sent": "SMS भेजा गया",
         "payment_recorded": "भुगतान मिला",
-        "flagged": "जाँच के लिए चिह्नित"
+        "flagged": "जाँच के लिए चिह्नित",
+        "payment_failed": "ऑनलाइन भुगतान नहीं हुआ",
+        "refunded": "रिफ़ंड हो गया"
       },
       "actors": {
         "customer": "ग्राहक",

@@ -58,6 +58,7 @@ export default defineConfig({
         // Pay online (P7-T02): e2e-only test keys and the fake API above. Overrides any key in .env.local.
         RAZORPAY_KEY_ID: E2E_RAZORPAY.keyId,
         RAZORPAY_KEY_SECRET: E2E_RAZORPAY.secret,
+        RAZORPAY_WEBHOOK_SECRET: E2E_RAZORPAY.webhookSecret,
         RAZORPAY_API_URL: `http://127.0.0.1:${E2E_RAZORPAY.port}/v1`,
         RAZORPAY_LIVE: "",
       },

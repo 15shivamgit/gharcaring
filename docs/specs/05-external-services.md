@@ -282,6 +282,26 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **Razorpay account setting:** payments must be **captured automatically** (Dashboard → Account & Settings → Payment capture → Automatic). A signed Checkout result then means the money is taken.
 - **E2E without Razorpay:** the e2e server gets test keys made for the tests and `RAZORPAY_API_URL=http://127.0.0.1:3299/v1`, a small fake Razorpay (`tests/e2e/fake-razorpay.mjs`) that creates orders. `RAZORPAY_API_URL` is accepted only with a `rzp_test_` key and only for `http://127.0.0.1` / `http://localhost`, so production always talks to Razorpay. The test serves its own `checkout.js` that signs the result with the test secret; a tampered result is refused. A real test-mode UPI and card payment needs real `rzp_test_` keys in `.env.local` (guides/01) and is checked by hand.
 
+### 6.3 How P7-T03 handles webhooks
+- **Route:** `POST /api/webhooks/razorpay` (outside the locale proxy, no session). In the Razorpay dashboard: Webhooks → URL `https://<domain>/api/webhooks/razorpay`, a secret (→ `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`.
+- **Checks, in order:** payments on and a webhook secret set (else `503`, Razorpay retries); body ≤ 64 KB (`413`); `X-Razorpay-Signature` = HMAC of the **raw** body (§6.1, else `400`); JSON with an `event` (else `400`). The event id is the `X-Razorpay-Event-Id` header (the same on Razorpay's retries); without it, the SHA-256 of the body.
+- **Idempotent:** each event is handled in one transaction that also inserts its `webhook_events` row (unique event id). A repeat finds the row and answers `200 {duplicate: true}` with no change. A crash rolls both back, so Razorpay's retry (it retries any non-2xx for 24 h) does the work again. A refund is also applied once per refund id (`rfnd_…`), even under another event id.
+- **`payment.captured`** — the `payments` row is found by `order_id` (an order we made, P7-T02). The amount must be the row's amount in INR; otherwise nothing changes (outcome `ignored`, note `amount_mismatch`).
+  - Row `created` or `failed` (a later try in the same Checkout succeeded): becomes `captured` (payment id, `captured_at`). The booking is handled as in P7-T02 confirm: unpaid with the same total → `paid` + `payment_recorded` (actor `system`; the technician gets `payment_received`); already paid another way → `double_payment` flag; other total → `payment_mismatch` flag.
+  - Row already `captured` with this payment id (Checkout confirmed it first): nothing to do (`ignored`, note `already_captured`).
+  - Captured with a different payment id (a second payment on the same order): a new `captured` row records that money too, and the booking is flagged `double_payment` (note `other_payment`).
+  - The payment id is already on another row: `ignored` (`payment_id_used`).
+- **`payment.failed`** — a `created` row becomes `failed` (the next tap makes a new order; a later success on the same order still settles it, from the webhook or Checkout). Each failed try gives the booking a staff-only `payment_failed` event with Razorpay's error code and reason. The booking stays unpaid, and Cash / UPI or another try remain open.
+- **`refund.processed`** — the row is found by `payment_id`. `payments.refunded_paise` += the refund (never past the amount); fully refunded → row `refunded`. The booking's status follows the money it still holds (captured minus refunded, over all its rows):
+  - still ≥ the total due (e.g. one of two payments refunded) → stays `paid`;
+  - nothing left → `refunded`;
+  - otherwise → `partially_refunded`;
+  - an unpaid booking stays `unpaid`.
+  - The booking gets a `refunded` event (refund id, amount). The refund itself is started by staff in P7-T08.
+- **Anything else** (other event types, an order or payment we don't know): `200`, outcome `ignored` with a note, so Razorpay stops retrying.
+- **Stored:** `payments.raw` keeps only `{ event, id, status, method, amount, currency, order_id, error_code, error_reason }`: never the email, phone, VPA or card details in Razorpay's payload. Logs carry the event id, the booking code and the outcome, never the body.
+- **Logged failures:** a bad signature or body is logged with no content (`console.warn`); `payment.failed` and `ignored` events stay in `webhook_events` (note); a processing error is logged and answered `500`.
+
 ## 7. Sentry & real-user Web Vitals
 
 - **Sentry:** Next.js SDK, source maps uploaded in CI, alerts on new errors. Mask phone numbers and addresses in breadcrumbs (`beforeSend`).

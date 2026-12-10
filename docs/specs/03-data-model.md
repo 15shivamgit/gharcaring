@@ -335,11 +335,29 @@ Only one `pending` estimate per booking at a time (the unique generated column +
 | collected_by | char(36) null → profiles | Mechanic, for cash/UPI-direct |
 | paid_to | payment_payee | Whose account got the money (P3-T10): cash → `mechanic`; UPI-direct → `company` (paid to GharCare's UPI ID, `company_upi_id`) or `mechanic` (their own UPI); Razorpay → `company` (Phase 7). The Phase 7 ledger uses it: money the mechanic holds → they owe the commission; money GharCare holds → GharCare owes the earning |
 | razorpay_order_id / razorpay_payment_id | varchar(40) ascii null | Phase 7. Unique on payment_id (idempotency) |
-| raw | json null | Webhook payload (Phase 7) |
+| raw | json null | The last Razorpay facts (P7-T03): event, id, status, method, amount, currency, order id, error code / reason — never contact, email, VPA or card details |
+| refunded_paise | int unsigned default 0 | Refunded so far (P7-T03 `refund.processed`); = `amount_paise` → status `refunded` |
 | captured_at | datetime(3) null | When the money was received (P7-T02): the receipt's "Paid on". Cash / UPI rows: the time they were recorded; Razorpay: the verified Checkout result (or the webhook). Null while `created` |
 | created_at | datetime(3) | |
 
-Index `(booking_id)`. v1 (P3-T07): `completeJob` / `recordPayment` insert one `captured` row for the cash or UPI-direct money the mechanic collected.
+Index `(booking_id)`, `(razorpay_order_id)` (P7-T03: webhooks find the row by order). v1 (P3-T07): `completeJob` / `recordPayment` insert one `captured` row for the cash or UPI-direct money the mechanic collected.
+
+### `webhook_events` (P7-T03)
+One row per payment-provider webhook handled — the idempotency log (05 §6.3). Written in the same transaction as the change it caused.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| provider | ENUM('razorpay') | |
+| event_id | varchar(64) ascii | `X-Razorpay-Event-Id` (or the body's SHA-256). Unique with `provider` — a repeat is skipped |
+| event | varchar(40) ascii | `payment.captured`, `payment.failed`, `refund.processed`, … |
+| entity_id | varchar(40) ascii null | `pay_…` / `rfnd_…`. A refund id is applied once |
+| booking_id | char(36) null → bookings | When the event matched one of our payments |
+| outcome | ENUM('applied','ignored') | `ignored` = nothing changed (unknown event or order, already done, amount mismatch) |
+| note | varchar(100) ascii null | A short code for why (`unknown_order`, `amount_mismatch`, `already_captured`, Razorpay's error code…) — never the payload |
+| received_at | datetime(3) | |
+
+Index `(event, entity_id)`, `(booking_id)`, `(received_at)`. Kept with the payments (8 years, guides/05 §6).
 
 ### `reviews`
 One per booking: the customer's rating of the technician (P6-T06, rules in 06 §14).

@@ -59,6 +59,7 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "not_started_alert",
   "reviewed",
   "sms_sent",
+  "payment_failed",
 ];
 
 /** The start OTP goes to the customer once a technician is assigned, until it is used (06 §5). */

@@ -40,6 +40,7 @@ function fakeProvider(over: { createOrder?: PaymentsProvider["createOrder"] } = 
     name: "razorpay",
     mode: "test",
     keyId: KEY_ID,
+    webhooksOn: false,
     createOrder:
       over.createOrder ??
       (async ({ bookingId, amountPaise }): Promise<PaymentsResult<Order>> => {

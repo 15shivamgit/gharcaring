@@ -30,6 +30,8 @@ import {
   paymentTxnStatuses,
   photoKinds,
   timeSlots,
+  webhookOutcomes,
+  webhookProviders,
 } from "./enums";
 import { profiles } from "./profiles";
 import { mechanics } from "./mechanics";
@@ -288,11 +290,40 @@ export const payments = mysqlTable(
     razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
     razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),
     raw: json("raw").$type<Record<string, unknown>>(),
+    // Refunded so far (P7-T03 `refund.processed`); equal to the amount → status `refunded`.
+    refundedPaise: int("refunded_paise", { unsigned: true }).notNull().default(0),
     // When the money was received (P7-T02): the receipt's "Paid on". Null while `created`.
     capturedAt: dt("captured_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("payments_booking_idx").on(t.bookingId)],
+  (t) => [index("payments_booking_idx").on(t.bookingId), index("payments_order_idx").on(t.razorpayOrderId)],
 );
 
 export type Payment = typeof payments.$inferSelect;
+
+/** Payment-provider webhooks handled (P7-T03, 05 §6.3): the idempotency log, written with the change. */
+export const webhookEvents = mysqlTable(
+  "webhook_events",
+  {
+    id: uuidColumn("id").primaryKey(),
+    provider: mysqlEnum("provider", webhookProviders).notNull(),
+    // X-Razorpay-Event-Id (the same on Razorpay's retries), or the body's SHA-256.
+    eventId: asciiVarchar("event_id", { length: 64 }).notNull(),
+    event: asciiVarchar("event", { length: 40 }).notNull(),
+    // pay_… / rfnd_…: a refund is applied once per refund id.
+    entityId: asciiVarchar("entity_id", { length: 40 }),
+    bookingId: uuidColumn("booking_id").references(() => bookings.id, { onDelete: "restrict" }),
+    outcome: mysqlEnum("outcome", webhookOutcomes).notNull(),
+    // A short code for why (never the payload).
+    note: asciiVarchar("note", { length: 100 }),
+    receivedAt: dt("received_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("webhook_events_provider_event_uq").on(t.provider, t.eventId),
+    index("webhook_events_entity_idx").on(t.event, t.entityId),
+    index("webhook_events_booking_idx").on(t.bookingId),
+    index("webhook_events_received_idx").on(t.receivedAt),
+  ],
+);
+
+export type WebhookEvent = typeof webhookEvents.$inferSelect;

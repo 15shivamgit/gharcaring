@@ -70,14 +70,32 @@
 
 ---
 
-### [ ] P7-T03 · Razorpay webhooks · `M`
+### [x] P7-T03 · Razorpay webhooks · `M`
 **Steps:**
 - `/api/webhooks/razorpay`: verify `X-Razorpay-Signature`; handle `payment.captured`, `payment.failed`, `refund.processed`; idempotent (unique `razorpay_payment_id`, event id log); update `payments` + `bookings.payment_status`; write `booking_events`.
 
 **Done when:**
-- [ ] Replaying the same webhook twice changes nothing the second time (test); failure paths are logged
+- [x] Replaying the same webhook twice changes nothing the second time (test); failure paths are logged
 
 **Depends on:** P7-T02 · **Refs:** guides/05 §4
+
+> **Done 2026-12-11.**
+> - **Spec first:** 05 §6.3 "How P7-T03 handles webhooks"; 03 `webhook_events` + `payments.refunded_paise` / `raw` / order index; 06 events (`payment_recorded` by `system`, `refunded`, staff-only `payment_failed`) and §13; guides/05 retention, guides/07 dashboard setup (URL, secret, events, automatic capture).
+> - **Route** `POST /api/webhooks/razorpay` → `handleRazorpayWebhook` (`lib/services/payment-webhooks.ts`):
+>   - **Checks, in order:** 503 without a webhook secret; 413 over 64 KB; 400 for a bad signature on the raw body; 400 for a bad body.
+>   - **Event id:** `X-Razorpay-Event-Id`, or the body's SHA-256.
+>   - **One transaction per event**, including its `webhook_events` row (unique provider + event id). A replay → `200 {duplicate: true}`, no change; two deliveries at once → one change, both 200; a crash → both rolled back → Razorpay retries.
+> - **`payment.captured`:**
+>   - Order found by id; amount and INR must match.
+>   - A `created` or `failed` row settles exactly like Checkout's confirm (shared `settleCaptured`): paid + `payment_recorded` (actor system, technician told), or `double_payment` / `payment_mismatch` flags.
+>   - Already confirmed by Checkout → only Razorpay's facts kept. A second payment on the same order → its own captured row + `double_payment`. Unknown order / mismatch / used payment id → `ignored` with a note.
+> - **`payment.failed`:** row `failed` (the next tap makes a new order; a later success on that order still settles, and Checkout's confirm now accepts a `failed` row). Staff-only `payment_failed` event (code, reason), `console.warn`.
+> - **`refund.processed`:** applied once per refund id, even under a new event id. `refunded_paise` is capped at the amount; a full refund makes the row `refunded`. The booking's status follows the money it still holds: paid / partially_refunded / refunded, and unpaid stays unpaid.
+> - **Privacy:** `payments.raw` keeps only event, id, status, method, amount, currency, order id and error code / reason (never email, phone, VPA or card details). Logs carry the event id, booking code and outcome, never the body.
+> - **Tests:**
+>   - **DB:** `tests/db/470-payment-webhooks.test.ts`, 12 tests: checks; captured + **replay changes nothing** (rows, booking, events, notifications, one log row); both orders with Checkout; double payments; every ignored case with its warn log; hash ids; concurrent delivery; failed (+ log, replay, retry success, late failure); refunds (partial → full, same refund under a new id, cap, the extra of a double payment, unpaid).
+>   - **Unit:** rules (system → technician told), `webhooksOn`.
+>   - **E2E:** `razorpay-webhook.spec.ts` on the real route: unsigned and forged calls → 400; signed → paid; retry → duplicate, one event, no PII in `raw`.
 
 ---
 

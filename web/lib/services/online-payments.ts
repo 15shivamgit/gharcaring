@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookings, payments, profiles, type Booking } from "@/lib/db/schema";
+import { bookingEvents, bookings, payments, profiles, type Booking, type Payment } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { getPaymentsProvider, type PaymentsProvider } from "@/lib/payments/provider";
@@ -132,15 +132,52 @@ export async function startOnlinePayment(actor: Actor, bookingId: string, deps: 
   );
 }
 
+/** Who settled the payment: the customer's Checkout result, or Razorpay's webhook (P7-T03). */
+export type Settler = { type: "customer"; id: string } | { type: "system"; id: null };
+
 /** Staff-only `flagged` event + the booking flag, once (06 §2: staff review it). */
-async function flag(tx: Tx, booking: Booking, actor: Actor, name: string, detail: Record<string, unknown>) {
+export async function flagBooking(tx: Tx, booking: Booking, by: Settler, name: string, detail: Record<string, unknown>) {
   if (!booking.flags.includes(name)) {
     await tx
       .update(bookings)
       .set({ flags: [...booking.flags, name] })
       .where(eq(bookings.id, booking.id));
   }
-  await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: "customer", actorId: actor.userId, event: "flagged", payload: { flag: name, ...detail } });
+  await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: by.type, actorId: by.id, event: "flagged", payload: { flag: name, ...detail } });
+}
+
+/**
+ * An online payment arrived for `row` (`created` or `failed`; the booking is locked): the row
+ * becomes `captured`; an unpaid booking owing the same amount becomes `paid` and the technician
+ * is told; otherwise the booking is flagged for staff (`double_payment` / `payment_mismatch`).
+ */
+export async function settleCaptured(
+  tx: Tx,
+  booking: Booking,
+  row: Payment,
+  by: Settler,
+  razorpayPaymentId: string,
+  now: Date,
+  raw: Record<string, unknown>,
+): Promise<{ paid: boolean }> {
+  await tx
+    .update(payments)
+    .set({ status: "captured", razorpayPaymentId, capturedAt: now, raw })
+    .where(eq(payments.id, row.id));
+  const detail = { paymentId: row.id, amountPaise: row.amountPaise };
+  if (booking.paymentStatus !== "unpaid") {
+    await flagBooking(tx, booking, by, "double_payment", detail);
+    return { paid: false };
+  }
+  if (row.amountPaise !== booking.totalDuePaise) {
+    await flagBooking(tx, booking, by, "payment_mismatch", { ...detail, totalDuePaise: booking.totalDuePaise });
+    return { paid: false };
+  }
+  await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, booking.id));
+  const payload = { paymentId: row.id, method: "razorpay", amountPaise: row.amountPaise, paidTo: "company" };
+  await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: by.type, actorId: by.id, event: "payment_recorded", payload });
+  await notifyBookingEvent(tx, { bookingId: booking.id, event: "payment_recorded", actor: by.type, payload });
+  return { paid: true };
 }
 
 export async function confirmOnlinePayment(actor: Actor, bookingId: string, input: unknown, deps: Deps = {}): Promise<ConfirmedPayment> {
@@ -167,32 +204,16 @@ export async function confirmOnlinePayment(actor: Actor, bookingId: string, inpu
         .for("update");
       // An order of another booking (or none of ours): the signature is real but not for this bill.
       if (!row) throw new AppError("PAYMENT_INVALID", "order not on this booking");
-      if (row.status !== "created") {
+      // `failed`: an earlier try on this order failed (webhook, P7-T03); a later one succeeded.
+      if (row.status !== "created" && row.status !== "failed") {
         if (row.razorpayPaymentId === result.paymentId) return { paid: booking.paymentStatus === "paid", repeat: true };
         throw new AppError("PAYMENT_INVALID", `order already ${row.status}`);
       }
       const [used] = await tx.select({ id: payments.id }).from(payments).where(eq(payments.razorpayPaymentId, result.paymentId)).limit(1);
       if (used) throw new AppError("PAYMENT_INVALID", "payment id used");
 
-      await tx
-        .update(payments)
-        .set({ status: "captured", razorpayPaymentId: result.paymentId, capturedAt: now, raw: { source: "checkout" } })
-        .where(eq(payments.id, row.id));
-
-      const detail = { paymentId: row.id, amountPaise: row.amountPaise };
-      if (booking.paymentStatus !== "unpaid") {
-        await flag(tx, booking, actor, "double_payment", detail);
-        return { paid: false, repeat: false };
-      }
-      if (row.amountPaise !== booking.totalDuePaise) {
-        await flag(tx, booking, actor, "payment_mismatch", { ...detail, totalDuePaise: booking.totalDuePaise });
-        return { paid: false, repeat: false };
-      }
-      await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, booking.id));
-      const payload = { paymentId: row.id, method: "razorpay", amountPaise: row.amountPaise, paidTo: "company" };
-      await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: "customer", actorId: actor.userId, event: "payment_recorded", payload });
-      await notifyBookingEvent(tx, { bookingId: booking.id, event: "payment_recorded", actor: "customer", payload });
-      return { paid: true, repeat: false };
+      const { paid } = await settleCaptured(tx, booking, row, { type: "customer", id: actor.userId }, result.paymentId, now, { source: "checkout" });
+      return { paid, repeat: false };
     }),
   );
 }
