@@ -206,7 +206,44 @@
       "latestShown": "आपके आख़िरी {n} पूरे काम दिख रहे हैं।"
     },
     "earningsTitle": "कमाई",
-    "earningsEmpty": "आपकी कमाई यहाँ दिखेगी।",
+    "earnings": {
+      "balanceLabel": "आपका बैलेंस",
+      "owesYou": "GharCare को आपको देना है",
+      "youOwe": "आपको GharCare को देना है",
+      "settled": "सब हिसाब बराबर",
+      "owesYouWhy": "GharCare को मिले पेमेंट में आपका हिस्सा।",
+      "youOweWhy": "आपके लिए गए कैश और UPI पर कमीशन।",
+      "settleNext": "अगले पेआउट में हिसाब होगा।",
+      "unpaid": "पेमेंट बाकी वाले काम: {jobs} ({amount})। ग्राहक के पेमेंट करने पर ये जुड़ेंगे।",
+      "periodsLabel": "अवधि",
+      "periods": {
+        "today": "आज",
+        "week": "इस हफ़्ते",
+        "month": "इस महीने"
+      },
+      "jobsCount": "काम",
+      "collected": "रकम",
+      "commission": "कमीशन",
+      "share": "आपका हिस्सा",
+      "holders": "आपने लिए {kept} · GharCare को मिले {company}",
+      "chartTitle": "पिछले 7 दिन",
+      "chartAria": "{day}: आपका हिस्सा {amount}",
+      "jobsTitle": "काम",
+      "jobsEmpty": "इस अवधि में कोई पेमेंट वाला काम नहीं।",
+      "method": {
+        "cash": "कैश",
+        "upiOwn": "आपको UPI",
+        "upiCompany": "GharCare को UPI",
+        "online": "ऑनलाइन"
+      },
+      "jobLine": "{amount} · {method}",
+      "latestShown": "सबसे नए {n} दिख रहे हैं।",
+      "settlementsTitle": "पेआउट और एडजस्टमेंट",
+      "settlementsEmpty": "अभी कोई पेआउट नहीं।",
+      "paidToYou": "आपको दिया गया",
+      "paidByYou": "आपने दिया",
+      "adjustment": "एडजस्टमेंट"
+    },
     "profileTitle": "प्रोफ़ाइल",
     "onb": {
       "title": "GharCare पार्टनर बनें",

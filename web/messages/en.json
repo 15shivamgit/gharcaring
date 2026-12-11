@@ -206,7 +206,44 @@
       "latestShown": "Showing your latest {n} completed jobs."
     },
     "earningsTitle": "Earnings",
-    "earningsEmpty": "Your earnings will appear here.",
+    "earnings": {
+      "balanceLabel": "Your balance",
+      "owesYou": "GharCare owes you",
+      "youOwe": "You owe GharCare",
+      "settled": "All settled",
+      "owesYouWhy": "Your share of the payments GharCare received.",
+      "youOweWhy": "Commission on the cash and UPI you collected.",
+      "settleNext": "Settled in the next payout.",
+      "unpaid": "Jobs waiting for payment: {jobs} ({amount}). They count once the customer pays.",
+      "periodsLabel": "Period",
+      "periods": {
+        "today": "Today",
+        "week": "This week",
+        "month": "This month"
+      },
+      "jobsCount": "Jobs",
+      "collected": "Amount",
+      "commission": "Commission",
+      "share": "Your share",
+      "holders": "You collected {kept} · GharCare collected {company}",
+      "chartTitle": "Last 7 days",
+      "chartAria": "{day}: your share {amount}",
+      "jobsTitle": "Jobs",
+      "jobsEmpty": "No paid jobs in this period.",
+      "method": {
+        "cash": "Cash",
+        "upiOwn": "UPI to you",
+        "upiCompany": "UPI to GharCare",
+        "online": "Online"
+      },
+      "jobLine": "{amount} · {method}",
+      "latestShown": "Showing the latest {n}.",
+      "settlementsTitle": "Payouts & adjustments",
+      "settlementsEmpty": "No payouts yet.",
+      "paidToYou": "Paid to you",
+      "paidByYou": "Paid by you",
+      "adjustment": "Adjustment"
+    },
     "profileTitle": "Profile",
     "onb": {
       "title": "Join GharCare Partner",

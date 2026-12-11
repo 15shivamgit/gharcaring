@@ -7,7 +7,7 @@ import type { BookingStatus } from "@/lib/db/schema/enums";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
-import { getLedgerBalancesForAdmin, getMyLedger } from "@/lib/data/ledger";
+import { getLedgerBalancesForAdmin, getMyEarnings, getMyLedger } from "@/lib/data/ledger";
 import { completeJob, recordPayment } from "@/lib/services/jobs";
 import { commissionOf } from "@/lib/services/ledger";
 import { confirmOnlinePayment, startOnlinePayment } from "@/lib/services/online-payments";
@@ -258,6 +258,68 @@ describe("job entries", () => {
     for (const id of [cash, toUs, online.id]) expect(await entriesOf(id)).toEqual([]);
     expect(await sumOf(m.userId)).toBe(0);
     await rejects(getMyLedger(m), "NOT_ALLOWED");
+  });
+});
+
+describe("getMyEarnings (P7-T05)", () => {
+  // Thursday 10 Dec 2026, 18:00 IST: the week began Monday 7 Dec, the chart covers 4–10 Dec.
+  const NOW = new Date("2026-12-10T12:30:00Z");
+  const at = (date: string, time = "12:00") => new Date(`${date}T${time}:00+05:30`);
+
+  it("balance, today / week / month, the 7-day bars, the period's jobs, unpaid jobs and payouts", async () => {
+    const m = await partner();
+    const cash = await bookingAt(m, "in_repair", 100_000);
+    await completeJob(m, cash, "cash", 100_000, undefined, { now: at("2026-12-10", "09:00") });
+    const online = await paidOnline(m, 250_000, at("2026-12-08"));
+    const own = await bookingAt(m, "in_repair", 45_000);
+    await completeJob(m, own, "upi_direct", 45_000, "mechanic", { now: at("2026-12-02") });
+    const old = await bookingAt(m, "in_repair", 15_000); // last month: balance only
+    await completeJob(m, old, "upi_direct", 15_000, "company", { now: at("2026-11-29") });
+    const waiting = await bookingAt(m, "in_repair", 30_000); // "Customer pays online", not paid yet
+    await completeJob(m, waiting, "razorpay", 30_000, undefined, { now: at("2026-12-10", "10:00") });
+    await db.insert(mechanicLedger).values({ id: uuidv7(), mechanicId: m.userId, entryType: "payout", amountPaise: -50_000, note: "UTR 4417", createdAt: at("2026-12-09") });
+
+    const week = await getMyEarnings(m, { period: "week", now: NOW });
+    expect(week.balancePaise).toBe(-20_000 + 200_000 - 9_000 + 12_000 - 50_000);
+    expect(week.balancePaise).toBe((await getMyLedger(m)).balancePaise);
+    expect(week.totals).toEqual({
+      today: { jobs: 1, amountPaise: 100_000, commissionPaise: 20_000, sharePaise: 80_000, keptPaise: 100_000, companyPaise: 0 },
+      week: { jobs: 2, amountPaise: 350_000, commissionPaise: 70_000, sharePaise: 280_000, keptPaise: 100_000, companyPaise: 250_000 },
+      month: { jobs: 3, amountPaise: 395_000, commissionPaise: 79_000, sharePaise: 316_000, keptPaise: 145_000, companyPaise: 250_000 },
+    });
+    expect(week.jobs.map((j) => [j.bookingId, j.method, j.paidTo, j.amountPaise, j.commissionPaise, j.sharePaise])).toEqual([
+      [cash, "cash", "mechanic", 100_000, 20_000, 80_000],
+      [online.id, "razorpay", "company", 250_000, 50_000, 200_000],
+    ]);
+    expect(week.jobs[0]).toMatchObject({ category: { nameEn: "AC Repair" }, paidAt: at("2026-12-10", "09:00") });
+    expect(week.days.map((d) => [d.date, d.sharePaise])).toEqual([
+      ["2026-12-04", 0],
+      ["2026-12-05", 0],
+      ["2026-12-06", 0],
+      ["2026-12-07", 0],
+      ["2026-12-08", 200_000],
+      ["2026-12-09", 0],
+      ["2026-12-10", 80_000],
+    ]);
+    expect(week.unpaid).toEqual({ jobs: 1, amountPaise: 30_000 });
+    expect(week.settlements.map((s) => [s.entryType, s.amountPaise, s.note])).toEqual([["payout", -50_000, "UTR 4417"]]);
+
+    expect((await getMyEarnings(m, { period: "today", now: NOW })).jobs.map((j) => j.bookingId)).toEqual([cash]);
+    expect((await getMyEarnings(m, { period: "month", now: NOW })).jobs.map((j) => j.bookingId)).toEqual([cash, online.id, own]);
+  });
+
+  it("a partner with nothing yet; only partners", async () => {
+    const m = await partner();
+    expect(await getMyEarnings(m, { period: "today", now: NOW })).toMatchObject({
+      balancePaise: 0,
+      jobs: [],
+      unpaid: { jobs: 0, amountPaise: 0 },
+      settlements: [],
+      totals: { month: { jobs: 0, sharePaise: 0 } },
+    });
+    await rejects(getMyEarnings(c, { period: "today" }), "FORBIDDEN");
+    await db.update(mechanics).set({ employmentType: "in_house" }).where(eq(mechanics.id, m.userId));
+    await rejects(getMyEarnings(m, { period: "today" }), "NOT_ALLOWED");
   });
 });
 

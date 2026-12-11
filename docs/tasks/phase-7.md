@@ -139,14 +139,32 @@
 
 ---
 
-### [ ] P7-T05 · Partner earnings screen · `M`
+### [x] P7-T05 · Partner earnings screen · `M`
 **Steps:**
 - `/partner/earnings`: today / week / month totals, per-job list (amount, method, commission, net), current balance ("GharCare owes you ₹X" / "You owe GharCare ₹Y"), payout history.
 
 **Done when:**
-- [ ] Numbers match the ledger; a lightweight chart only if it fits the JS budget (else a simple bar list)
+- [x] Numbers match the ledger; a lightweight chart only if it fits the JS budget (else a simple bar list)
 
 **Depends on:** P7-T04 · **Refs:** FR-M-14
+
+> **Done 2026-12-11.**
+> - **Spec first:** 08 §1.4.1 (the screen's six parts, India-time periods with weeks Monday–Sunday, no client JS).
+> - **Screen** `/partner/earnings` (`components/partner/earnings-view.tsx`, a Server Component; in-house technicians still go to Home):
+>   - **Balance card:** "GharCare owes you ₹X" (green) / "You owe GharCare ₹Y" (amber, commission on cash and UPI collected) / "All settled".
+>   - **Not paid yet:** completed, unpaid jobs ("Jobs waiting for payment: N (₹X)"), which join the ledger once the money comes in.
+>   - **Period tabs** Today / This week / This month as `?period=` links, with the period's summary: jobs, amount, commission, your share, and who holds the money.
+>   - **Last 7 days:** plain CSS bars of your share, **no chart library** (no JS added).
+>   - **Jobs:** newest first, up to 100: service, code, paid time, amount + method, commission, share; a row opens the job.
+>   - **Payouts & adjustments:** latest 20; P7-T06 writes them.
+> - **Code:**
+>   - `lib/partner/earnings.ts` (pure, 100 % covered): periods, jobs from ledger entries, totals, the 7 days, bar widths, method names.
+>   - `getMyEarnings` in `lib/data/ledger.ts`: one read of the needed ledger window joined to payments, bookings and services, plus balance, unpaid and payouts. Partner only.
+> - **Tests:**
+>   - **Unit:** `lib/partner/earnings.test.ts` (7).
+>   - **DB:** `480-mechanic-ledger` + 2: today / week / month totals, the bars, the jobs, unpaid and the payout for mixed cash / online / UPI data at a fixed clock; the balance equals `getMyLedger`; empty partner; access.
+>   - **E2E:** `partner-earnings.spec.ts`: empty → two jobs collected in the app → balance, summary, rows and shares equal the ledger rows; payout row; tabs; a row opens its job; Hindi.
+>   - **Browser check:** screenshots (phone, en + hi) of the empty screen and of today / this week with a cash job, an online job, an unpaid job and a payout. Balance ₹180.20 = −819.80 + 2,000 − 1,000. Two fixes came from it: the unpaid line's wording, and "−₹819.80" no longer breaks after the minus in Hindi.
 
 ---
 

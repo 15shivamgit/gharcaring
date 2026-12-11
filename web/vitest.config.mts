@@ -25,7 +25,8 @@ export default defineConfig({
     // reminders' timing (P6-T05), the review rules, input and rating maths (P6-T06), the rating
     // screens' components (P6-T07), the offline copy of bookings, the service worker's private-cache
     // rules, the offline page's parts and the offline banner (P6-T08), and the top navigation loader
-    // (P6-T12), and staff roles: permissions, adminAction, the admin menus and <Can> (AC-T01).
+    // (P6-T12), staff roles: permissions, adminAction, the admin menus and <Can> (AC-T01), and the
+    // partner earnings maths (P7-T05).
     coverage: {
       provider: "v8",
       include: [
@@ -40,6 +41,7 @@ export default defineConfig({
         "components/partner/journey-tracker.tsx",
         "lib/hooks/use-wake-lock.ts",
         "lib/partner/journey-state.ts",
+        "lib/partner/earnings.ts",
         "lib/validation/push.ts",
         "lib/push/*.ts",
         "lib/hooks/use-push.ts",
