@@ -242,6 +242,7 @@
       "settlementsEmpty": "No payouts yet.",
       "paidToYou": "Paid to you",
       "paidByYou": "Paid by you",
+      "payoutUpTo": "for jobs up to {date}",
       "adjustment": "Adjustment"
     },
     "profileTitle": "Profile",
@@ -1795,6 +1796,7 @@
       "notSeen": "Not seen yet"
     },
     "qualityNav": "Quality",
+    "payouts": "Payouts",
     "comms": {
       "title": "Communication",
       "intro": "Change the texts of notifications and send broadcasts to customers or partners.",
@@ -2107,6 +2109,61 @@
       "saved": "Saved. The website shows it on the next visit.",
       "nothingChanged": "Nothing changed.",
       "readOnly": "Only staff who can publish may change these."
+    },
+    "po": {
+      "title": "Payouts",
+      "intro": "Pay partners what GharCare owes them, and record what they pay in. Jobs up to the cut-off count; anything paid or received already is taken off.",
+      "filtersLabel": "Payout filters",
+      "until": "Jobs up to",
+      "search": "Search",
+      "searchPlaceholder": "Name or mobile",
+      "apply": "Apply",
+      "summaryPay": "To pay: {n} · {amount}",
+      "summaryCollect": "To collect: {n} · {amount}",
+      "tabsLabel": "Direction",
+      "tabs": {
+        "pay": "To pay",
+        "collect": "To collect",
+        "all": "All"
+      },
+      "empty": {
+        "pay": "Nothing to pay for jobs up to {date}.",
+        "collect": "Nothing to collect for jobs up to {date}.",
+        "all": "Everyone is settled for jobs up to {date}."
+      },
+      "noName": "(no name)",
+      "upi": "UPI: {id}",
+      "noUpi": "No UPI ID on file",
+      "bank": "Bank: {name} ••{last4} · {ifsc}",
+      "duePay": "GharCare pays",
+      "dueCollect": "Partner pays",
+      "balanceNow": "Balance now {amount} (with later jobs)",
+      "amount": "Amount (₹)",
+      "reference": "Reference / UTR",
+      "referenceHint": "4–40 letters, digits, - or _",
+      "markPaid": "Mark paid",
+      "markReceived": "Mark received",
+      "saving": "Saving…",
+      "saved": "Recorded",
+      "badAmount": "Enter an amount up to {max}.",
+      "badReference": "Enter the bank / UPI reference (4–40 letters, digits, - or _).",
+      "recentTitle": "Recent payouts",
+      "recentEmpty": "No payouts recorded yet.",
+      "colDate": "Date",
+      "colPartner": "Partner",
+      "colDirection": "Direction",
+      "colAmount": "Amount",
+      "colReference": "Reference",
+      "colBy": "Recorded by",
+      "paid": "Paid to partner",
+      "received": "Received from partner",
+      "exportCsv": "Export CSV",
+      "exporting": "Exporting…",
+      "exported": "Exported {n} rows.",
+      "exportCapped": "Exported the first {n} rows.",
+      "exportFailed": "The export didn't work. Try again.",
+      "dashDue": "{n} partners · {amount}",
+      "dashNone": "Nobody to pay"
     }
   },
   "offline": {
@@ -2428,7 +2485,9 @@
     "PAYMENTS_OFF": "Online payment isn't available right now. Please pay your technician by cash or UPI.",
     "PAYMENT_PROVIDER_ERROR": "We couldn't start the payment. Please try again in a minute.",
     "PAYMENT_INVALID": "We couldn't confirm this payment. If money left your account, call support with your booking ID.",
-    "ALREADY_PAID": "This booking is already paid."
+    "ALREADY_PAID": "This booking is already paid.",
+    "PAYOUT_TOO_MUCH": "That's more than is due. Reload the list and check the amount.",
+    "PAYOUT_REFERENCE_USED": "This reference (UTR) is already recorded for this partner."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

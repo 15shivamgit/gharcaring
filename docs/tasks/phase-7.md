@@ -168,15 +168,36 @@
 
 ---
 
-### [ ] P7-T06 · Admin payouts · `M`
+### [x] P7-T06 · Admin payouts · `M`
 **Steps:**
 - `/admin/payouts`: balances per mechanic for a period, "Mark paid" (creates a `payout` ledger entry with a reference/UTR), CSV export.
 - (Later: RazorpayX/Route automation — PARKING-LOT.)
 
 **Done when:**
-- [ ] A weekly payout run can be done and recorded in < 10 min for 20 mechanics
+- [x] A weekly payout run can be done and recorded in < 10 min for 20 mechanics
 
 **Depends on:** P7-T04 · **Refs:** FR-D-11
+
+> **Done 2026-12-11.**
+> - **Spec first:** 09 §6.5 (the run, directions, cut-off, reference, CSV, Finance card), 03 §mechanic_ledger (`reference`, `created_by`, unique `(mechanic_id, reference)`, `recordPayout`), 08 `/admin/payouts`.
+> - **Migration 0031:** `mechanic_ledger.reference` (UTR, ≤ 40) and `created_by` (staff), unique per partner.
+> - **Screen** `/admin/payouts` (`payout.manage`: finance and super admin; the staff member's cities):
+>   - **Cut-off** "Jobs up to" an IST date, default last Sunday (payouts run on Mondays). Due = job entries up to the end of that day + every payout / adjustment, so a recorded payout clears the row while later jobs wait for next week ("Balance now" shows them).
+>   - **Tabs** To pay / To collect / All, search by name or mobile, a summary of both directions; biggest first; UPI ID and bank (last 4 + IFSC) on each row.
+>   - **Mark paid / Mark received** per row: amount (starts at the full due; less = part payment) + reference, Enter submits; the row leaves the list when settled.
+>   - **Recent payouts** (latest 50) with direction, reference and who recorded it; **Export CSV** of the list as filtered (10-digit phones, bank details, direction, rupees, cut-off).
+>   - **Dashboard:** the Finance card's "Payouts due" shows partners and amount at this week's cut-off, linking to the run. Menu: Payouts (Finance).
+> - **Partner earnings:** a payout row now says "for jobs up to Sun, 6 Dec" in the partner's language (the ledger note stays "up to 2026-12-06").
+> - **Code:**
+>   - `lib/payouts/rules.ts` (pure, 100 % covered): tabs, default / parsed cut-off, cut-off instant, the payout note and its date, reference pattern, input schema, rupees typed by staff.
+>   - `lib/data/payouts.ts`: `dueAt`, `listPayoutsDue`, `listRecentPayouts`.
+>   - `lib/services/payouts.ts` `recordPayout`: one transaction, the partner row locked `FOR UPDATE`, due recomputed; nothing due → `NOT_ALLOWED`, more than due → `PAYOUT_TOO_MUCH`, a used reference → `PAYOUT_REFERENCE_USED`, a future cut-off → `VALIDATION`, in-house / other city → `NOT_FOUND`; the entry is −amount when GharCare pays, +amount when the partner pays; audit `payout.record`.
+>   - `lib/export/payouts.ts` (audit `payout.export`), `lib/actions/admin-payouts.ts`, `components/admin/payout-row-form.tsx`.
+> - **Tests:**
+>   - **Unit:** `lib/payouts/rules.test.ts` (9), `components/admin/payout-row-form.test.tsx` (3), `lib/export/payouts.test.ts` (2), admin nav + 1.
+>   - **DB:** `tests/db/490-payouts.test.ts` (10): due at a cut-off, list / tabs / totals / search / city scope, part payment then the rest, too much, used reference (another partner may reuse it), money in from a partner, recent payouts, the partner's earnings show it, bad input / in-house / other city / unknown, permissions, CSV + audit.
+>   - **E2E:** `admin-payouts.spec.ts`: finance staff, 20 partners owed + 1 who kept cash, set in MySQL; menu and Finance card; search; summary; a missing reference pointed out; all 20 marked paid, then ₹100 + ₹200 received from the cash partner; **the whole run took 12 s** (limit 10 min); the ledger has 22 payouts with the right signs and 22 audit rows.
+>   - **Browser check:** screenshots of Payouts (desktop + phone, en + hi), the amount error, the Finance card ("7 partners · ₹8,480") and the partner's earnings with a payout. Two fixes came from it: the summary's two halves ran together (now two coloured parts), and the earnings payout line showed the raw English note with an ISO date.
 
 ---
 

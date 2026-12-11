@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  Banknote,
   ClipboardList,
   Gauge,
   Globe,
@@ -37,6 +38,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },
     { href: `${base}/leads`, label: t.admin.leads, Icon: Inbox, permission: "lead.view", ready: true },
     { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage", ready: true },
+    { href: `${base}/payouts`, label: t.admin.payouts, Icon: Banknote, permission: "payout.manage", ready: true },
     { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit", ready: true },
     { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit", ready: true },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: true },

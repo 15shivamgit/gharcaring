@@ -197,7 +197,18 @@ export function FieldAgentCard({ data, t, locale }: { data: Awaited<ReturnType<t
   );
 }
 
-export function FinanceCard({ data, t, locale }: { data: Awaited<ReturnType<typeof getCollectionsToday>>; t: Messages; locale: Locale }) {
+export function FinanceCard({
+  data,
+  payoutsDue = null,
+  t,
+  locale,
+}: {
+  data: Awaited<ReturnType<typeof getCollectionsToday>>;
+  /** Partners GharCare owes at this week's cut-off (P7-T06); null without `payout.manage`. */
+  payoutsDue?: { partners: number; paise: number } | null;
+  t: Messages;
+  locale: Locale;
+}) {
   const d = t.admin.dash;
   const total = data.reduce((s, r) => s + r.paise, 0);
   return (
@@ -229,12 +240,22 @@ export function FinanceCard({ data, t, locale }: { data: Awaited<ReturnType<type
         </table>
       )}
       <dl className="grid grid-cols-2 gap-2 text-sm">
-        {[d.refundsPending, d.payoutsDue].map((label) => (
-          <div key={label} className="rounded-md bg-navy-50 p-2">
-            <dt className="font-medium">{label}</dt>
-            <dd className="text-xs text-ink-muted">{d.phase7}</dd>
+        <div className="rounded-md bg-navy-50 p-2">
+          <dt className="font-medium">{d.refundsPending}</dt>
+          <dd className="text-xs text-ink-muted">{d.phase7}</dd>
+        </div>
+        {payoutsDue ? (
+          <div className="rounded-md bg-navy-50 p-2" data-testid="finance-payouts">
+            <dt className="font-medium">
+              <Link href={`/${locale}/admin/payouts`} className="text-navy-700 hover:underline">
+                {d.payoutsDue}
+              </Link>
+            </dt>
+            <dd className="text-xs text-ink-muted">
+              {payoutsDue.partners > 0 ? fmt(t.admin.po.dashDue, { n: payoutsDue.partners, amount: formatINR(payoutsDue.paise, locale) }) : t.admin.po.dashNone}
+            </dd>
           </div>
-        ))}
+        ) : null}
       </dl>
     </Card>
   );

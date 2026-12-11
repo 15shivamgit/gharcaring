@@ -212,7 +212,7 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
   - on time: of bookings whose first `arrived` event is in those days, the share that arrived before the slot ended;
   - average assignment time: minutes from `created_at` to the first event with `to_status = assigned`, for bookings first assigned in those days.
 - **Field agent:** my onboardings this week (technicians with `onboarded_by` = me created since Monday, IST, with their status) and how many applications in their cities have documents waiting for review (link to Partners → Pending review).
-- **Finance:** today's collections by method (count and amount of captured payments), "Refunds pending" and "Payouts due" say they arrive with online payments (Phase 7); SMS usage stays.
+- **Finance:** today's collections by method (count and amount of captured payments); **Payouts due** (P7-T06): partners GharCare owes at the default cut-off and the total, linking to `/admin/payouts`; "Refunds pending" arrives with P7-T08; SMS usage stays.
 - **Content editor:** a card saying website editing arrives with the CMS (AC-T10); drafts, live banners and the last publish fill in then.
 - **Refresh:** the whole page re-renders every 15 s while visible (`AutoRefresh`), so Needs attention and Recent activity are never more than 15 s old.
 - **Mobile (< 1024 px):** KPI tiles scroll sideways; quick actions (New booking, Dispatch queue, Onboard partner, by permission); a bottom bar on every admin page: Dashboard · Bookings · Dispatch · More (opens the menu). A page with its own bottom buttons (the partner form steps, the service form) marks them `data-own-bottom-bar`, and the bar hides there (CSS `:has`, no JS).
@@ -414,7 +414,24 @@ Existing phase tasks are referenced; new work is in the AC track.
 
 ### 6.5 Money — *P7-T06, P7-T08, AC-T15*
 - **Payments:** list (method, status, amount, booking, Razorpay ids), failed-payment follow-up, refund action (finance).
-- **Payouts:** balances per mechanic, mark paid with UTR, history, CSV.
+- **Payouts (P7-T06):** `/admin/payouts`, `payout.manage` (finance, super admin), the staff's cities. Menu: Money → Payouts.
+  - **Cut-off:** "Jobs up to" an IST date, inclusive (`?until=YYYY-MM-DD`). Default: last Sunday, because payouts run weekly every Monday (PARKING-LOT Q9). A future date is refused (back to the default).
+  - **What is due** per partner = job entries (`job_earning`, `commission`, `collected`) before the end of that day + every `payout` / `adjustment` whenever it was made. So a payout recorded today clears the row, and jobs after the cut-off wait for the next run.
+  - **List** (partners only, due ≠ 0). Tabs: **To pay** (GharCare owes, default) · **To collect** (the partner owes) · **All**. Search by name or phone.
+    - Each row shows the partner (name, phone masked unless the role sees full phones, city), payout details on file (UPI ID; bank name, ••last 4, IFSC), the amount due and the balance now (with later jobs).
+    - Each row has its own form: **Amount** (₹, starts at the full due; a smaller amount = a partial payout) + **Reference / UTR** (required, 4–40 letters, digits, `-` or `_`) + **Mark paid** (To pay) / **Mark received** (To collect). Enter submits.
+    - Over the list: "N partners · ₹X to pay · ₹Y to collect".
+  - **`recordPayout`** (`lib/services/payouts.ts`), one transaction:
+    - lock the `mechanics` row; partner and in the staff's cities (else `NOT_FOUND`);
+    - recompute what is due at the cut-off; due 0 → `NOT_ALLOWED`; amount 1 paisa – |due| (else `PAYOUT_TOO_MUCH` / `VALIDATION`);
+    - reference unique per partner (`PAYOUT_REFERENCE_USED`);
+    - write a `payout` entry: **−amount** when GharCare paid the partner, **+amount** when the partner paid GharCare, with `reference`, `created_by` and note "up to <date>";
+    - audit `payout.record`.
+    The partner's Earnings screen (P7-T05) shows it at once.
+  - **Recent payouts:** the latest 50 (date, partner, paid / received, amount, reference, by whom).
+  - **CSV** of the list as filtered (for the bank's bulk transfer and checking): partner id, name, phone (masked like the screen), city, UPI ID, bank name, last 4, IFSC, direction, due ₹, cut-off. Audit `payout.export`.
+  - **Speed:** a row is type the UTR + Enter, and the row leaves the list. 20 partners take a few minutes (the e2e test does 20).
+  - **Later:** full bank account numbers (only the last 4 are stored), RazorpayX automation (PARKING-LOT), undoing a wrong payout (an `adjustment`, AC-T15 / P7-T08).
 - **Invoices:** search by number/booking, re-download, void/credit note (later).
 - **Exports:** monthly GST-ready CSV (invoice no., date, taxable value, tax, total, customer state) — format to be confirmed with the CA (Q11).
 

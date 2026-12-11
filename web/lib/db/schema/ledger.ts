@@ -1,7 +1,8 @@
 import { datetime, index, int, mysqlEnum, mysqlTable, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
-import { uuidColumn } from "./columns";
+import { asciiVarchar, uuidColumn } from "./columns";
 import { ledgerEntryTypes } from "./enums";
 import { mechanics } from "./mechanics";
+import { profiles } from "./profiles";
 import { bookings, payments } from "./bookings";
 
 /**
@@ -22,13 +23,18 @@ export const mechanicLedger = mysqlTable(
     paymentId: uuidColumn("payment_id").references(() => payments.id, { onDelete: "restrict" }),
     entryType: mysqlEnum("entry_type", ledgerEntryTypes).notNull(),
     amountPaise: int("amount_paise").notNull(),
-    // Commission: the percent applied ("20%"); payouts / adjustments: staff text (P7-T06).
+    // Commission: the percent applied ("20%"); payouts: "up to <date>" (P7-T06).
     note: varchar("note", { length: 200 }),
+    // Payouts: the bank / UPI reference (UTR), unique per partner (P7-T06).
+    reference: asciiVarchar("reference", { length: 40 }),
+    // The staff member who recorded a payout / adjustment.
+    createdBy: uuidColumn("created_by").references(() => profiles.id, { onDelete: "restrict" }),
     // The money's time (capture), set by the service so earnings group by the right day.
     createdAt: datetime("created_at", { mode: "date", fsp: 3 }).notNull(),
   },
   (t) => [
     uniqueIndex("mechanic_ledger_payment_type_uq").on(t.paymentId, t.entryType),
+    uniqueIndex("mechanic_ledger_reference_uq").on(t.mechanicId, t.reference),
     index("mechanic_ledger_mechanic_created_idx").on(t.mechanicId, t.createdAt),
     index("mechanic_ledger_booking_idx").on(t.bookingId),
   ],

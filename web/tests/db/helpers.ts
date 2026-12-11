@@ -104,7 +104,11 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   const bookingIds = owned.map((b) => b.id);
   await db
     .delete(mechanicLedger)
-    .where(bookingIds.length ? or(inArray(mechanicLedger.mechanicId, ids), inArray(mechanicLedger.bookingId, bookingIds)) : inArray(mechanicLedger.mechanicId, ids));
+    .where(
+      bookingIds.length
+        ? or(inArray(mechanicLedger.mechanicId, ids), inArray(mechanicLedger.createdBy, ids), inArray(mechanicLedger.bookingId, bookingIds))
+        : or(inArray(mechanicLedger.mechanicId, ids), inArray(mechanicLedger.createdBy, ids)),
+    );
   await db
     .delete(notifications)
     .where(bookingIds.length ? or(inArray(notifications.userId, ids), inArray(notifications.bookingId, bookingIds)) : inArray(notifications.userId, ids));

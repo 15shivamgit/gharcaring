@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { barPercent, EARNINGS_PERIODS, methodKey } from "@/lib/partner/earnings";
+import { payoutCutoffOf } from "@/lib/payouts/rules";
 import { formatDateIST, formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { cn } from "@/lib/utils/cn";
@@ -167,22 +168,26 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface" data-testid="earnings-settlements">
-            {data.settlements.map((s) => (
-              <li key={s.id} className="flex items-start justify-between gap-3 p-3 text-sm">
-                <div className="min-w-0">
-                  <p className="font-medium">{s.entryType === "adjustment" ? e.adjustment : s.amountPaise < 0 ? e.paidToYou : e.paidByYou}</p>
-                  <p className="text-xs text-ink-muted">
-                    {formatDateIST(s.createdAt, locale)}
-                    {s.note ? ` · ${s.note}` : ""}
+            {data.settlements.map((s) => {
+              const cutoff = s.entryType === "payout" ? payoutCutoffOf(s.note) : null;
+              const note = cutoff ? fmt(e.payoutUpTo, { date: formatDayIST(cutoff, locale) }) : s.note;
+              return (
+                <li key={s.id} className="flex items-start justify-between gap-3 p-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{s.entryType === "adjustment" ? e.adjustment : s.amountPaise < 0 ? e.paidToYou : e.paidByYou}</p>
+                    <p className="text-xs text-ink-muted">
+                      {formatDateIST(s.createdAt, locale)}
+                      {note ? ` · ${note}` : ""}
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-semibold tabular-nums" data-testid="earnings-settlement-amount">
+                    {/* A payout's direction is in its label; an adjustment shows + (for you) or − (against). */}
+                    {s.entryType === "adjustment" ? (s.amountPaise < 0 ? "−" : "+") : ""}
+                    {money(Math.abs(s.amountPaise))}
                   </p>
-                </div>
-                <p className="shrink-0 font-semibold tabular-nums" data-testid="earnings-settlement-amount">
-                  {/* A payout's direction is in its label; an adjustment shows + (for you) or − (against). */}
-                  {s.entryType === "adjustment" ? (s.amountPaise < 0 ? "−" : "+") : ""}
-                  {money(Math.abs(s.amountPaise))}
-                </p>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

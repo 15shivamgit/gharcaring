@@ -50,6 +50,9 @@ export const errorCodes = [
   "PAYMENT_PROVIDER_ERROR",
   "PAYMENT_INVALID",
   "ALREADY_PAID",
+  // Payouts (P7-T06, 09 §6.5)
+  "PAYOUT_TOO_MUCH",
+  "PAYOUT_REFERENCE_USED",
   // Dispatch (P4-T07)
   "OFFER_NO_LONGER_AVAILABLE",
   // Staff offer from the dispatch queue (AC-T04)

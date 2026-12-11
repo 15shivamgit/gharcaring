@@ -118,7 +118,7 @@ Customer- and partner-side additions:
 | `/admin/services` | CRUD service categories |
 | `/admin/areas` | Service areas (map circle editor, Phase 4) |
 | `/admin/settings` | `app_settings` form (P4-T10), generated from the registry (09 §7.7): sections Dispatch (offer timeout, radius, max attempts, in-house first, score weights), Bookings & fees (slots, late-cancel fee, warranty days), Contact (support phone, WhatsApp number, WhatsApp greeting en/hi), Partners & payments (commission %, review days, GharCare UPI ID). Each field has a hint and a field-level error. Save sends only the changed keys with the values they were loaded with: if someone else changed one of them meanwhile, nothing is saved and the form lists those settings with a Reload button. Saved → "Settings saved". Money is typed in rupees, stored in paise |
-| `/admin/payouts` | Phase 7 |
+| `/admin/payouts` | (P7-T06, 09 §6.5) Cut-off date, To pay / To collect / All, a row form per partner (amount + UTR → Mark paid / received), recent payouts, CSV |
 | `/admin/complaints` | Phase 8 |
 
 ---
