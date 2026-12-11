@@ -99,16 +99,43 @@
 
 ---
 
-### [ ] P7-T04 · Mechanic ledger & commission · `M`
+### [x] P7-T04 · Mechanic ledger & commission · `M`
 **Steps:**
-- Migration `mechanic_ledger`; on `completed` (inside the `completeJob` transaction): `job_earning` (+ total) and `commission` (− commission %) entries. For online payments the company holds the money (the mechanic is owed the earning); for cash the mechanic holds the money (they owe the commission). Model both with signed entries and a clear balance query (`lib/data/ledger.ts`).
+- Migration `mechanic_ledger`; when the booking becomes paid (inside the `completeJob` / `recordPayment` transaction for cash and UPI, inside `settleCaptured` for online): `job_earning` (+ total), `commission` (− commission %) and, when the technician kept the money, `collected` (− total) entries (03 §`mechanic_ledger`). For online payments the company holds the money (the mechanic is owed the earning); for cash the mechanic holds the money (they owe the commission). Model both with signed entries and a clear balance query (`lib/data/ledger.ts`).
 - In-house technicians (`employment_type = 'in_house'`, ADR-028) get no ledger entries: they are salaried and never hold their own UPI money (P3-T15). Their cash is handed in at the store (cash handover report later).
 - `test:db` for the cash vs online scenarios, and an in-house job that writes no ledger entry.
 
 **Done when:**
-- [ ] Balances are correct for mixed cash/online test data
+- [x] Balances are correct for mixed cash/online test data
 
 **Depends on:** P3-T10 · **Refs:** 06-module-booking §8
+
+> **Done 2026-12-11.**
+> - **Spec first:** 03 §`mechanic_ledger` (columns, sign convention, the three job entries, unique key, indexes) and the `ledger_entry` enum (+ `collected`); 06 §8 (entries are written when the booking becomes paid, partners only).
+> - **Decision: entries follow the money, not the status.** Cash / UPI are paid at completion, so they post in `completeJob` / `recordPayment`. "Customer pays online" posts only when the payment is captured (`settleCaptured`, via Checkout confirm or webhook), so GharCare never owes a share of money it hasn't received. A `double_payment` or `payment_mismatch` posts nothing.
+> - **Model:** balance = `SUM(amount_paise)`. Positive → GharCare owes the partner; negative → the partner owes GharCare.
+>   - `job_earning` + total.
+>   - `commission` − round(total × `commission_percent` / 100); the setting is read in the transaction and the percent is kept in `note`.
+>   - `collected` − total, when `paid_to = mechanic` (cash, or UPI to their own account).
+>   - Online / UPI to GharCare → + earning; cash → − commission.
+>   - Nothing is posted for in-house technicians, a job without a technician, or a 0 total.
+> - **Migration 0030:** `mechanic_ledger` (signed int; `payment_id` FK with unique `(payment_id, entry_type)` so a payment posts once; `(mechanic_id, created_at)` and `booking_id` indexes). `created_at` is the money's time from the service clock.
+> - **Code:**
+>   - `lib/services/ledger.ts`: `postJobLedger`, `commissionOf`.
+>   - `lib/data/ledger.ts`:
+>     - `getMyLedger` (the partner only: balance + newest entries with booking code; in-house → `NOT_ALLOWED`; optional `until` cut-off);
+>     - `getLedgerBalancesForAdmin` (`payout.manage`, the staff's cities; for P7-T06).
+> - **Tests:**
+>   - **DB:** `tests/db/480-mechanic-ledger.test.ts`, 11 tests:
+>     - rounding;
+>     - cash, UPI to the technician, UPI to GharCare, and online (nothing at completion; posted at capture, once, a repeat confirm adds nothing);
+>     - `recordPayment`; an online payment after cash (`double_payment`, cash entries only);
+>     - percent changes, 0 % and a 0 total;
+>     - in-house writes nothing;
+>     - **mixed cash / online balance** with cut-offs;
+>     - access and city scope; the unique key.
+>   - **E2E:** `partner-payment` (UPI to GharCare, cash fee) and `pay-online` now also check the ledger rows. The percent comes from the entry's note, because `admin-settings.spec` may change the setting meanwhile.
+>   - **Browser check:** a cash completion on the phone; screenshots of the collect sheet, the completed job and the customer's receipt. Ledger for ₹4,099 at 20 %: +409 900, −81 980, −409 900 → balance −81 980.
 
 ---
 

@@ -41,7 +41,7 @@ payment_txn_status ENUM('created','captured','failed','refunded')        -- paym
 actor_type       ENUM('customer','mechanic','admin','system')
 booking_source   ENUM('app','phone','whatsapp','walk_in')
 photo_kind       ENUM('problem','before','after')
-ledger_entry     ENUM('job_earning','commission','payout','adjustment')
+ledger_entry     ENUM('job_earning','commission','collected','payout','adjustment')
 push_app         ENUM('customer','partner')
 push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
 sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
@@ -376,8 +376,28 @@ One per booking: the customer's rating of the technician (P6-T06, rules in 06 §
 Index `(mechanic_id, created_at)` (the technician's list and the rating recompute). FKs RESTRICT.
 `submitReview` and `setReviewHidden` recompute `mechanics.rating_avg/rating_count` from the visible rows in the same transaction — this replaces the trigger.
 
-### `mechanic_ledger` (Phase 7)
-`id`, `mechanic_id`, `booking_id null`, `entry_type ledger_entry` (`job_earning` | `commission` | `payout` | `adjustment`), `amount_paise int` (+/−), `note`, `created_at`. Balance = sum.
+### `mechanic_ledger` (Phase 7, P7-T04)
+What GharCare and a **partner** technician owe each other. **Balance = sum of `amount_paise`**: positive → GharCare owes the technician; negative → the technician owes GharCare. In-house technicians (ADR-028) never get entries.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | |
+| mechanic_id | uuid FK mechanics | |
+| booking_id | uuid null FK bookings | Set on job entries |
+| payment_id | uuid null FK payments | Set on job entries: the payment that paid the booking |
+| entry_type | ledger_entry | See below |
+| amount_paise | int (signed) | |
+| note | varchar(200) null | Commission: the percent applied (`20%`); payouts / adjustments: staff text (P7-T06) |
+| created_at | datetime(3) | |
+
+Entries written by `postJobLedger` (`lib/services/ledger.ts`) in the transaction that makes the booking `paid` — `completeJob` / `recordPayment` (cash, UPI) or `settleCaptured` (online, P7-T02/T03):
+- `job_earning` **+ total** (the whole amount paid);
+- `commission` **− round(total × commission_percent / 100)** (setting read in the transaction; skipped when 0);
+- `collected` **− total**, only when the technician kept the money (`payments.paid_to = 'mechanic'`: cash or UPI to their own account).
+
+So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a cash job leaves **− commission** (the technician owes it). A job paid 0 writes nothing. Later: `payout` (money that moved to settle: GharCare paid the technician → −, the technician paid GharCare → +) and `adjustment` (staff, signed, with a note) — P7-T06/T08. Refunds don't change the ledger by themselves; staff add an adjustment when the technician's share should change.
+
+Unique `(payment_id, entry_type)` (a payment is posted once; payouts and adjustments have no payment). Indexes `(mechanic_id, created_at)` (balance, earnings list), `booking_id`. FKs RESTRICT.
 
 ### `notifications`
 One in-app notification per recipient; it is also the **outbox** for its push copy (P6-T01, sent from P6-T03).

@@ -1,0 +1,47 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import type { Tx } from "@/lib/db/client";
+import { uuidv7 } from "@/lib/db/ids";
+import { appSettings, mechanicLedger, mechanics, type Booking } from "@/lib/db/schema";
+import type { PaymentPayee } from "@/lib/db/schema/enums";
+import { resolveSetting } from "@/lib/settings/registry";
+
+/*
+ * The partner ledger's job entries (P7-T04, 03-data-model §mechanic_ledger, 06 §8). Called inside
+ * the transaction that makes a booking `paid` (the booking row is locked):
+ *
+ *   job_earning  + total                                   the whole amount paid
+ *   commission   − round(total × commission_percent / 100)  GharCare's share (skipped when 0)
+ *   collected    − total                                   only when the technician kept the money
+ *
+ * Online / UPI-to-GharCare → balance + earning (GharCare owes it); cash / UPI to the technician →
+ * balance − commission (they owe it). In-house technicians (ADR-028) and a 0 total write nothing.
+ * Unique (payment_id, entry_type): a payment is posted once.
+ */
+
+export type PostedPayment = { id: string; amountPaise: number; paidTo: PaymentPayee };
+
+export function commissionOf(totalPaise: number, percent: number): number {
+  return Math.round((totalPaise * percent) / 100);
+}
+
+async function commissionPercent(tx: Tx): Promise<number> {
+  const [row] = await tx.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, "commission_percent")).limit(1);
+  return resolveSetting("commission_percent", row?.value);
+}
+
+/** Writes the job's entries; returns how many (0 for in-house, no technician or nothing paid). */
+export async function postJobLedger(tx: Tx, booking: Booking, payment: PostedPayment, now: Date): Promise<number> {
+  if (!booking.mechanicId || payment.amountPaise <= 0) return 0;
+  const [mechanic] = await tx.select({ employmentType: mechanics.employmentType }).from(mechanics).where(eq(mechanics.id, booking.mechanicId));
+  if (!mechanic || mechanic.employmentType !== "partner") return 0;
+
+  const percent = await commissionPercent(tx);
+  const commission = commissionOf(payment.amountPaise, percent);
+  const base = { mechanicId: booking.mechanicId, bookingId: booking.id, paymentId: payment.id, createdAt: now };
+  const rows: (typeof mechanicLedger.$inferInsert)[] = [{ ...base, id: uuidv7(), entryType: "job_earning", amountPaise: payment.amountPaise }];
+  if (commission > 0) rows.push({ ...base, id: uuidv7(), entryType: "commission", amountPaise: -commission, note: `${percent}%` });
+  if (payment.paidTo === "mechanic") rows.push({ ...base, id: uuidv7(), entryType: "collected", amountPaise: -payment.amountPaise });
+  await tx.insert(mechanicLedger).values(rows);
+  return rows.length;
+}

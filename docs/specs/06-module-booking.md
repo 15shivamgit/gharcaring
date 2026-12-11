@@ -161,7 +161,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 - `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`.
 - A **cancelled** booking owes only its `cancellation_fee_paise` (nothing else was delivered), so `cancelBooking` sets `total_due_paise = cancellation_fee_paise`. Any charge for work done before a staff cancel is an admin adjustment (Phase 7).
-- Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` on completion — for partners only. In-house technicians are salaried (ADR-028): no ledger entries; they collect cash or UPI to GharCare, never UPI to themselves (P3-T15).
+- Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` (03 §`mechanic_ledger`) in the transaction that makes the booking **paid** — at completion for cash / UPI, when the payment is captured for online (GharCare never owes a share of money it hasn't received) — for partners only. When the technician kept the money (cash, UPI to their own account) a `collected` entry takes it back, so the balance shows the commission they owe. In-house technicians are salaried (ADR-028): no ledger entries; they collect cash or UPI to GharCare, never UPI to themselves (P3-T15).
 - GST handling and invoice numbering: Phase 7 (business must confirm GST registration status).
 
 ## 9. Edge cases checklist

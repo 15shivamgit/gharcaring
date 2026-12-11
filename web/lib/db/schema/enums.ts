@@ -92,6 +92,10 @@ export type WebhookProvider = (typeof webhookProviders)[number];
 export const webhookOutcomes = ["applied", "ignored"] as const;
 export type WebhookOutcome = (typeof webhookOutcomes)[number];
 
+/** `mechanic_ledger.entry_type` (P7-T04, 03 §mechanic_ledger): signed; balance > 0 = GharCare owes the partner. */
+export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment"] as const;
+export type LedgerEntryType = (typeof ledgerEntryTypes)[number];
+
 // Store opening hours (P3-T15): the days a store is shut.
 export const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof weekdays)[number];

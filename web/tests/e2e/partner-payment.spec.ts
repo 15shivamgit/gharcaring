@@ -5,6 +5,7 @@ import { approvedPartner, loginWithTestOtp, queryDb, seedBooking } from "./helpe
  * P3-T10: the partner collects the money on the job page — Complete job after the repair, Record
  * payment for the fee after a rejected estimate — and the customer then sees the receipt. Job
  * states and the company UPI ID are set in MySQL (the earlier steps have their own specs).
+ * P7-T04: each payment also writes the partner's ledger entries.
  */
 
 test.skip(({ isMobile }) => !isMobile, "the partner app is used on a phone");
@@ -35,6 +36,24 @@ async function customerOn(browser: Browser, phone: string, id: string) {
   await loginWithTestOtp(page, phone, `/en/app/bookings/${id}`);
   await expect(page).toHaveURL(new RegExp(`/en/app/bookings/${id}$`));
   return { context, page };
+}
+
+/**
+ * The booking's ledger entries (P7-T04) next to what they should be for `total`. The commission
+ * percent is read from the entry's note: admin-settings.spec may change the setting meanwhile.
+ */
+async function ledgerOf(bookingId: string, total: number, kept: boolean) {
+  const rows = await queryDb<{ entry_type: string; amount_paise: number; note: string | null }>(
+    "SELECT entry_type, amount_paise, note FROM mechanic_ledger WHERE booking_id = ? ORDER BY entry_type",
+    [bookingId],
+  );
+  const percent = Number(rows.find((r) => r.entry_type === "commission")?.note?.replace("%", "") ?? 0);
+  const expected = [
+    { entry_type: "job_earning", amount_paise: total },
+    ...(percent > 0 ? [{ entry_type: "commission", amount_paise: -Math.round((total * percent) / 100) }] : []),
+    ...(kept ? [{ entry_type: "collected", amount_paise: -total }] : []),
+  ];
+  return { actual: rows.map(({ entry_type, amount_paise }) => ({ entry_type, amount_paise })), expected };
 }
 
 const status = (page: Page) => page.getByTestId("job-status");
@@ -80,6 +99,9 @@ test("Complete job: UPI to GharCare, a changed total is caught, and the customer
   expect(pay).toEqual({ amount_paise: 419900, method: "upi_direct", paid_to: "company", status: "captured", collected_by: mechanicId });
   const [b] = await queryDb<{ status: string; payment_status: string }>("SELECT status, payment_status FROM bookings WHERE id = ?", [id]);
   expect(b).toEqual({ status: "completed", payment_status: "paid" });
+  // GharCare holds the money: the partner is owed the earning (no `collected` entry).
+  const ledger = await ledgerOf(id, 419900, false);
+  expect(ledger.actual).toEqual(ledger.expected);
 
   const customer = await customerOn(browser, phone, id);
   try {
@@ -127,6 +149,9 @@ test("Record payment: the inspection fee in cash after a rejected estimate", asy
     [id],
   );
   expect(pay).toEqual({ amount_paise: 19900, method: "cash", paid_to: "mechanic" });
+  // The partner kept the cash: it is taken back, leaving the commission they owe.
+  const ledger = await ledgerOf(id, 19900, true);
+  expect(ledger.actual).toEqual(ledger.expected);
 
   const after = await customerOn(browser, phone, id);
   try {

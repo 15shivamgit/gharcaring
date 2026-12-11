@@ -28,6 +28,7 @@ import {
   notifications,
   payments,
   webhookEvents,
+  mechanicLedger,
   profiles,
   pushSubscriptions,
   smsMessages,
@@ -101,6 +102,9 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .from(bookings)
     .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids), inArray(bookings.createdBy, ids)));
   const bookingIds = owned.map((b) => b.id);
+  await db
+    .delete(mechanicLedger)
+    .where(bookingIds.length ? or(inArray(mechanicLedger.mechanicId, ids), inArray(mechanicLedger.bookingId, bookingIds)) : inArray(mechanicLedger.mechanicId, ids));
   await db
     .delete(notifications)
     .where(bookingIds.length ? or(inArray(notifications.userId, ids), inArray(notifications.bookingId, bookingIds)) : inArray(notifications.userId, ids));

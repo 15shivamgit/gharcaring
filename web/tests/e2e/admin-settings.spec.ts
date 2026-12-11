@@ -26,7 +26,7 @@ async function restore(key: string, value: unknown) {
 
 test("admin edits settings: a bad value is pointed out, a good one saved, a change made meanwhile caught", async ({ page }) => {
   test.slow();
-  // Commission isn't used until Phase 7, so other tests running now don't notice the change.
+  // Commission only sizes ledger entries (P7-T04), which no other e2e test checks, so tests running now don't notice the change.
   const before = await stored("commission_percent");
   try {
     await loginWithTestOtp(page, DEMO_ADMIN);

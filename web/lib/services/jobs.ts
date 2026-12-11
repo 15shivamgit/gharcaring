@@ -15,6 +15,7 @@ import { ARRIVAL_RADIUS_M, journeyOpensAt, MAX_OTP_ATTEMPTS } from "@/lib/bookin
 import { distanceKm } from "@/lib/utils/geo";
 import { getPaymentsProvider } from "@/lib/payments/provider";
 import { notifyBookingEvent } from "./notify";
+import { postJobLedger } from "./ledger";
 import {
   collectedPaymentInput,
   positionInput,
@@ -38,6 +39,8 @@ import {
  *   completeJob      in_repair → completed        records the cash/UPI collected (and who got it),
  *                                                 or "customer pays online" (stays unpaid, P7-T02)
  *   recordPayment    completed (unpaid)           cash/UPI after a rejected estimate or instead of online
+ *
+ * Paying the booking also writes the partner's ledger entries (postJobLedger, P7-T04).
  *
  * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
  * other status), plus NOT_ALLOWED, MECHANIC_NOT_APPROVED, OTP_INVALID, OTP_LOCKED,
@@ -379,6 +382,7 @@ export async function completeJob(
       const booking = await lockJob(tx, actor, bookingId, "in_repair");
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await move(tx, booking, "completed", actor, "completed", { completedAt: now, paymentStatus: "paid" }, { paymentId, ...pay });
+      await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
       await countCompleted(tx, actor.userId);
       return { id: bookingId, status: "completed" as const, paymentId, ...pay };
     }),
@@ -402,6 +406,7 @@ export async function recordPayment(
       if (booking.paymentStatus !== "unpaid") throw new AppError("NOT_ALLOWED", `payment ${booking.paymentStatus}`);
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, bookingId));
+      await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
       await tx.insert(bookingEvents).values({
         bookingId,
         actorType: "mechanic",

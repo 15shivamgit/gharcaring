@@ -10,6 +10,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { getPaymentsProvider, type PaymentsProvider } from "@/lib/payments/provider";
 import { MAX_ORDER_PAISE, MIN_ORDER_PAISE } from "@/lib/payments/razorpay";
 import { notifyBookingEvent } from "./notify";
+import { postJobLedger } from "./ledger";
 
 /*
  * Pay online (P7-T02; 05 §6.2, 06 §2, 02 §6.5). The customer pays a completed, unpaid booking
@@ -149,7 +150,8 @@ export async function flagBooking(tx: Tx, booking: Booking, by: Settler, name: s
 /**
  * An online payment arrived for `row` (`created` or `failed`; the booking is locked): the row
  * becomes `captured`; an unpaid booking owing the same amount becomes `paid` and the technician
- * is told; otherwise the booking is flagged for staff (`double_payment` / `payment_mismatch`).
+ * is told and the partner's ledger entries are written (P7-T04); otherwise the booking is flagged
+ * for staff (`double_payment` / `payment_mismatch`) and the ledger is untouched.
  */
 export async function settleCaptured(
   tx: Tx,
@@ -174,6 +176,7 @@ export async function settleCaptured(
     return { paid: false };
   }
   await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, booking.id));
+  await postJobLedger(tx, booking, { id: row.id, amountPaise: row.amountPaise, paidTo: "company" }, now);
   const payload = { paymentId: row.id, method: "razorpay", amountPaise: row.amountPaise, paidTo: "company" };
   await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: by.type, actorId: by.id, event: "payment_recorded", payload });
   await notifyBookingEvent(tx, { bookingId: booking.id, event: "payment_recorded", actor: by.type, payload });

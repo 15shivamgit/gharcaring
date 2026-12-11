@@ -127,6 +127,17 @@ test("Customer pays online: the order is the database's amount, tampering is ref
   expect(b?.payment_status).toBe("paid");
   const [told] = await queryDb<{ user_id: string }>("SELECT user_id FROM notifications WHERE booking_id = ? AND type = 'payment_received'", [id]);
   expect(told?.user_id).toBe(mechanicId);
+  // P7-T04: GharCare holds the money → the partner is owed it less the commission (the percent
+  // from the entry's note: admin-settings.spec may change the setting meanwhile).
+  const ledger = await queryDb<{ entry_type: string; amount_paise: number; note: string | null }>(
+    "SELECT entry_type, amount_paise, note FROM mechanic_ledger WHERE booking_id = ? ORDER BY entry_type",
+    [id],
+  );
+  const percent = Number(ledger.find((r) => r.entry_type === "commission")?.note?.replace("%", "") ?? 0);
+  expect(ledger.map(({ entry_type, amount_paise }) => [entry_type, amount_paise])).toEqual([
+    ["job_earning", 409900],
+    ...(percent > 0 ? [["commission", -Math.round((409900 * percent) / 100)]] : []),
+  ]);
 
   // The technician sees it was paid.
   await page.reload();
