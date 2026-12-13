@@ -42,8 +42,9 @@ test("support number from app_settings: help sheet with the booking code, FAQ, W
     for (const h of ["Booking", "Prices and fees", "Start code (OTP)", "Cancelling", "Payment and warranty", "Safety"]) {
       await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
     }
-    await page.getByText("Can I cancel a booking?").click();
-    await expect(page.getByText(/a fee of ₹\d+ applies/)).toBeVisible();
+    // The home page (with its own "Common questions") stays mounted, hidden, after the footer link.
+    await page.getByText("Can I cancel a booking?").filter({ visible: true }).click();
+    await expect(page.getByText(/a fee of ₹\d+ applies/).filter({ visible: true })).toBeVisible();
     // The FAQ is prerendered too: it may need one more load to pick up the new number.
     const call = page.getByRole("link", { name: /Call support · \+91 99999 11111/ });
     await expect(async () => {
@@ -58,8 +59,13 @@ test("support number from app_settings: help sheet with the booking code, FAQ, W
     const phone = await customerWithAddress(page);
     await bookAc(page);
     const code = (await bookingsOf(phone))[0]!.code;
-    await page.getByRole("button", { name: "Help & support" }).click();
+    // Like the FAQ, a settings cache warmed by an earlier spec may answer once with the old (empty) number.
     const sheet = page.getByRole("dialog", { name: "Help & support" });
+    await expect(async () => {
+      if (await sheet.isVisible()) await page.reload();
+      await page.getByRole("button", { name: "Help & support" }).click();
+      await expect(sheet.getByRole("link", { name: /Call support/ })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000, intervals: [1_000] });
     await expect(sheet.getByRole("link", { name: /Call support/ })).toHaveAttribute("href", `tel:${SUPPORT}`);
     const wa = new URL((await sheet.getByTestId("help-whatsapp").getAttribute("href"))!);
     expect(wa.pathname).toBe("/919999911111");
