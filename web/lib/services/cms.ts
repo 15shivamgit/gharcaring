@@ -1,16 +1,19 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, mediaAssets, type BlockContent, type PageContent } from "@/lib/db/schema";
+import { adminAuditLog, cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, cmsSettings, mediaAssets, type BlockContent, type CmsPage, type PageContent } from "@/lib/db/schema";
+import type { Tx } from "@/lib/db/client";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { HOME_PAGE, missingLanguages, sectionDef, sectionSchema } from "@/lib/cms/home";
 import { sameJson } from "@/lib/cms/json";
-import { blockTag, isBlockPage, isPageSlug, pageTag } from "@/lib/cms/tags";
-import { blockDraftInput, pageDraftInput, publishNote, uuid } from "@/lib/validation/cms";
+import { blockTag, CMS_CONSENT_TAG, CMS_PAGES_TAG, isBlockPage, isPageSlug, pageTag } from "@/lib/cms/tags";
+import { fixedPage, pageProblems, PARTNER_TERMS, slugProblem } from "@/lib/cms/pages";
+import { CONSENT_SETTINGS_KEY, nextConsentVersion, parseConsentState, withBump } from "@/lib/legal/consent";
+import { blockDraftInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "@/lib/validation/cms";
 import { writeAudit } from "./audit";
 
 /*
@@ -102,7 +105,8 @@ export async function saveBlockDraft(actor: Actor, input: unknown, { now = new D
   }
 }
 
-export type Published = { count: number; tag: string };
+/** What was published and the cache tag to expire (`also`: more tags, e.g. the page list or consent). */
+export type Published = { count: number; tag: string; also?: string[] };
 
 /** Publishes every block of `page` with unpublished changes. */
 export async function publishBlocks(actor: Actor, page: unknown, note?: unknown, { now = new Date() }: { now?: Date } = {}): Promise<Published> {
@@ -152,6 +156,8 @@ export async function restoreBlockVersion(actor: Actor, versionId: unknown, { no
 export async function savePageDraft(actor: Actor, input: unknown, { now = new Date() }: { now?: Date } = {}): Promise<SavedDraft> {
   can(actor, "cms.edit");
   const { slug, type, content, loaded } = parse(pageDraftInput, input);
+  const fixed = fixedPage(slug);
+  if (fixed && type !== fixed.type) throw new AppError("VALIDATION", "type: a fixed page keeps its type");
   try {
     return await withTxRetry(() =>
       requireDb().transaction(async (tx) => {
@@ -162,6 +168,7 @@ export async function savePageDraft(actor: Actor, input: unknown, { now = new Da
           .for("update");
         if (changedSince(row, loaded)) throw new AppError("CONTENT_CHANGED");
         const draft = content as PageContent;
+        if (!row && !fixed && slugProblem(slug)) throw new AppError("SLUG_TAKEN");
         if (!row) {
           const id = uuidv7();
           await tx.insert(cmsPages).values({ id, slug, type, draft, status: "draft", updatedBy: actor.userId, updatedAt: now, createdAt: now });
@@ -178,22 +185,176 @@ export async function savePageDraft(actor: Actor, input: unknown, { now = new Da
   }
 }
 
-/** Publishes a content page's draft (nothing to do when it is already live). */
-export async function publishPage(actor: Actor, slug: unknown, note?: unknown, { now = new Date() }: { now?: Date } = {}): Promise<Published> {
+/** A legal page published with "Requires users to re-accept": the new consent version. */
+async function bumpConsent(tx: Tx, slug: string, by: string, now: Date) {
+  const [current] = await tx.select({ value: cmsSettings.value }).from(cmsSettings).where(eq(cmsSettings.key, CONSENT_SETTINGS_KEY)).for("update");
+  const state = parseConsentState(current?.value);
+  const value = withBump(state, { version: nextConsentVersion(state, now), slug, partnersOnly: slug === PARTNER_TERMS });
+  await tx.insert(cmsSettings).values({ key: CONSENT_SETTINGS_KEY, value, updatedBy: by, updatedAt: now }).onDuplicateKeyUpdate({ set: { value, updatedBy: by, updatedAt: now } });
+}
+
+/**
+ * Copies a locked page's draft to published (09 §7.3): checked first, a version row, the schedule
+ * cleared, and the re-consent bump when asked. Answers the cache tags to expire.
+ */
+async function publishPageRow(tx: Tx, row: CmsPage, by: string, now: Date, note: string | null, reconsent: boolean): Promise<string[]> {
+  const problems = pageProblems(row.draft);
+  if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
+  await tx
+    .update(cmsPages)
+    .set({ published: row.draft, status: "published", publishedAt: now, updatedAt: now, publishAt: null, scheduledBy: null, scheduledNote: null, requiresReconsent: reconsent })
+    .where(eq(cmsPages.id, row.id));
+  await tx.insert(cmsPageVersions).values({ id: uuidv7(), pageId: row.id, data: row.draft, publishedBy: by, publishedAt: now, note, reconsent });
+  const tags = [pageTag(row.slug)];
+  if (!fixedPage(row.slug)) tags.push(CMS_PAGES_TAG);
+  if (reconsent) {
+    await bumpConsent(tx, row.slug, by, now);
+    tags.push(CMS_CONSENT_TAG);
+  }
+  return tags;
+}
+
+const asPublished = (tags: string[]): Published => (tags.length > 1 ? { count: 1, tag: tags[0]!, also: tags.slice(1) } : { count: 1, tag: tags[0]! });
+
+/**
+ * Publishes a content page's draft (nothing to do when it is already live). `reconsent` (legal
+ * pages only) asks every customer — or every partner, for the partner terms — to accept again.
+ */
+export async function publishPage(
+  actor: Actor,
+  slug: unknown,
+  note?: unknown,
+  { now = new Date(), reconsent = false }: { now?: Date; reconsent?: unknown } = {},
+): Promise<Published> {
   can(actor, "cms.publish");
   if (!isPageSlug(slug)) throw new AppError("NOT_FOUND");
   const text = parse(publishNote, note) || null;
+  const again = reconsent === true;
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const [row] = await tx.select({ id: cmsPages.id, status: cmsPages.status, draft: cmsPages.draft }).from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
+      const [row] = await tx.select().from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
       if (!row) throw new AppError("NOT_FOUND");
+      if (again && row.type !== "legal") throw new AppError("VALIDATION", "reconsent");
       if (row.status !== "draft") return { count: 0, tag: pageTag(slug) };
-      await tx.update(cmsPages).set({ published: row.draft, status: "published", publishedAt: now, updatedAt: now }).where(eq(cmsPages.id, row.id));
-      await tx.insert(cmsPageVersions).values({ id: uuidv7(), pageId: row.id, data: row.draft, publishedBy: actor.userId, publishedAt: now, note: text });
-      await writeAudit(tx, actor, { action: "cms.publish", targetTable: "cms_pages", targetId: row.id, payload: { slug, note: text } });
-      return { count: 1, tag: pageTag(slug) };
+      const tags = await publishPageRow(tx, row, actor.userId, now, text, again);
+      await writeAudit(tx, actor, { action: "cms.publish", targetTable: "cms_pages", targetId: row.id, payload: { slug, note: text, reconsent: again } });
+      return asPublished(tags);
     }),
   );
+}
+
+/**
+ * A new custom page (AC-T11): its slug must not be a fixed page, an app route or another page
+ * (SLUG_TAKEN). Starts as a draft with the English title only.
+ */
+export async function createPage(actor: Actor, input: unknown, { now = new Date() }: { now?: Date } = {}): Promise<{ slug: string }> {
+  can(actor, "cms.edit");
+  const { slug, type, titleEn } = parse(newPageInput, input);
+  if (slugProblem(slug) === "taken") throw new AppError("SLUG_TAKEN");
+  try {
+    await requireDb()
+      .insert(cmsPages)
+      .values({ id: uuidv7(), slug, type, draft: { titleEn, titleHi: "", bodyEn: "", bodyHi: "" }, status: "draft", updatedBy: actor.userId, updatedAt: now, createdAt: now });
+  } catch (error) {
+    if (isDuplicate(error)) throw new AppError("SLUG_TAKEN");
+    throw error;
+  }
+  return { slug };
+}
+
+/** The furthest a page may be scheduled ahead. */
+const SCHEDULE_MAX_MS = 366 * 24 * 60 * 60 * 1000;
+
+/**
+ * "Publish at <time>" (09 §7.2): the cron publishes the draft as it is then, in this staff
+ * member's name. The draft must already pass the publish checks; the time is in the future.
+ */
+export async function schedulePagePublish(actor: Actor, input: unknown, { now = new Date() }: { now?: Date } = {}): Promise<{ slug: string; at: Date }> {
+  can(actor, "cms.publish");
+  const { slug, at, note, reconsent } = parse(schedulePageInput, input);
+  const when = new Date(at);
+  if (when.getTime() <= now.getTime() || when.getTime() - now.getTime() > SCHEDULE_MAX_MS) throw new AppError("VALIDATION", "at");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const [row] = await tx.select().from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
+      if (!row) throw new AppError("NOT_FOUND");
+      if (reconsent && row.type !== "legal") throw new AppError("VALIDATION", "reconsent");
+      const problems = pageProblems(row.draft);
+      if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
+      await tx
+        .update(cmsPages)
+        .set({ publishAt: when, scheduledBy: actor.userId, scheduledNote: note || null, requiresReconsent: reconsent, updatedAt: row.updatedAt })
+        .where(eq(cmsPages.id, row.id));
+      await writeAudit(tx, actor, { action: "cms.schedule", targetTable: "cms_pages", targetId: row.id, payload: { slug, at: when.toISOString(), note: note || null, reconsent } });
+      return { slug, at: when };
+    }),
+  );
+}
+
+/** Cancels a page's scheduled publish (nothing to do when there is none). */
+export async function unschedulePagePublish(actor: Actor, slug: unknown): Promise<{ slug: string }> {
+  can(actor, "cms.publish");
+  if (!isPageSlug(slug)) throw new AppError("NOT_FOUND");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const [row] = await tx.select({ id: cmsPages.id, publishAt: cmsPages.publishAt, updatedAt: cmsPages.updatedAt }).from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
+      if (!row) throw new AppError("NOT_FOUND");
+      if (!row.publishAt) return { slug };
+      await tx.update(cmsPages).set({ publishAt: null, scheduledBy: null, scheduledNote: null, updatedAt: row.updatedAt }).where(eq(cmsPages.id, row.id));
+      await writeAudit(tx, actor, { action: "cms.unschedule", targetTable: "cms_pages", targetId: row.id, payload: { slug } });
+      return { slug };
+    }),
+  );
+}
+
+/** Pages one cron run publishes at most (each in its own transaction). */
+const DUE_BATCH = 20;
+
+/**
+ * Cron `cms-publish` (AC-T11): publishes the pages whose time has come, in the name of whoever
+ * scheduled them, and answers the cache tags to expire. A draft that no longer passes the checks
+ * is not published: its schedule is cleared and the audit log says why. Safe to run twice.
+ */
+export async function publishDuePages({ now = new Date() }: { now?: Date } = {}): Promise<{ published: number; tags: string[] }> {
+  const due = await requireDb()
+    .select({ id: cmsPages.id })
+    .from(cmsPages)
+    .where(and(isNotNull(cmsPages.publishAt), lte(cmsPages.publishAt, now)))
+    .orderBy(asc(cmsPages.publishAt))
+    .limit(DUE_BATCH);
+  let published = 0;
+  const tags = new Set<string>();
+  for (const { id } of due) {
+    const done = await withTxRetry(() =>
+      requireDb().transaction(async (tx) => {
+        const [row] = await tx.select().from(cmsPages).where(eq(cmsPages.id, id)).for("update");
+        if (!row?.publishAt || row.publishAt > now) return null;
+        const clear = () => tx.update(cmsPages).set({ publishAt: null, scheduledBy: null, scheduledNote: null, updatedAt: row.updatedAt }).where(eq(cmsPages.id, row.id));
+        const by = row.scheduledBy;
+        // Nobody to publish it as (a time set outside the editor), or nothing changed since the last publish.
+        if (!by || (row.status !== "draft" && !row.requiresReconsent)) {
+          await clear();
+          return null;
+        }
+        const audit = (action: string, payload: Record<string, unknown>) =>
+          tx.insert(adminAuditLog).values({ adminId: by, action, targetTable: "cms_pages", targetId: row.id, payload: { slug: row.slug, scheduled: true, ...payload } });
+        const problems = pageProblems(row.draft);
+        if (problems.length) {
+          await clear();
+          await audit("cms.schedule_failed", { problems });
+          return null;
+        }
+        const pageTags = await publishPageRow(tx, row, by, now, row.scheduledNote, row.type === "legal" && row.requiresReconsent);
+        await audit("cms.publish", { note: row.scheduledNote, reconsent: row.type === "legal" && row.requiresReconsent });
+        return pageTags;
+      }),
+    );
+    if (done) {
+      published++;
+      for (const tag of done) tags.add(tag);
+    }
+  }
+  return { published, tags: [...tags] };
 }
 
 /** Copies a published version of a page back into its draft. Answers the page's slug. */

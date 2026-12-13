@@ -3,7 +3,19 @@
 import { refresh, updateTag } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
 import { isAppError, type ErrorCode } from "@/lib/errors";
-import { publishBlocks, publishPage, restoreBlockVersion, restorePageVersion, saveBlockDraft, savePageDraft, type SavedDraft } from "@/lib/services/cms";
+import {
+  createPage,
+  publishBlocks,
+  publishPage,
+  restoreBlockVersion,
+  restorePageVersion,
+  saveBlockDraft,
+  savePageDraft,
+  schedulePagePublish,
+  unschedulePagePublish,
+  type Published,
+  type SavedDraft,
+} from "@/lib/services/cms";
 import { deleteMedia, updateMedia, uploadMedia, type UploadedMedia } from "@/lib/services/media";
 import { saveSiteSettings } from "@/lib/services/site-settings";
 import { CMS_MEDIA_TAG, CMS_SETTINGS_TAG } from "@/lib/cms/tags";
@@ -31,11 +43,14 @@ async function run<T>(work: () => Promise<T>, again = true): Promise<{ ok: true;
   return { ok: true, value };
 }
 
-/** Expires the one tag of what was published (nothing published → nothing expires) and logs it. */
-function expire({ count, tag }: { count: number; tag: string }) {
+/**
+ * Expires the tag of what was published (nothing published → nothing expires) and logs it; a page
+ * may also expire the custom-page list or the re-consent versions (`also`).
+ */
+function expire({ count, tag, also = [] }: Published) {
   if (!count) return;
-  updateTag(tag);
-  console.info(`[cms] published ${count} → expired cache tag ${tag}`);
+  for (const t of [tag, ...also]) updateTag(t);
+  console.info(`[cms] published ${count} → expired cache tag ${[tag, ...also].join(", ")}`);
 }
 
 export const saveBlockDraftAction = adminAction("cms.edit", (actor, input: unknown) => run<SavedDraft>(() => saveBlockDraft(actor, input), false));
@@ -52,15 +67,21 @@ export const restoreBlockVersionAction = adminAction("cms.edit", (actor, version
 
 export const savePageDraftAction = adminAction("cms.edit", (actor, input: unknown) => run<SavedDraft>(() => savePageDraft(actor, input), false));
 
-export const publishPageAction = adminAction("cms.publish", (actor, slug: unknown, note?: unknown) =>
+export const publishPageAction = adminAction("cms.publish", (actor, slug: unknown, note?: unknown, reconsent?: unknown) =>
   run(async () => {
-    const published = await publishPage(actor, slug, note);
+    const published = await publishPage(actor, slug, note, { reconsent });
     expire(published);
     return published.count;
   }),
 );
 
 export const restorePageVersionAction = adminAction("cms.edit", (actor, versionId: unknown) => run(() => restorePageVersion(actor, versionId)));
+
+export const createPageAction = adminAction("cms.edit", (actor, input: unknown) => run(() => createPage(actor, input), false));
+
+export const schedulePageAction = adminAction("cms.publish", (actor, input: unknown) => run(async () => (await schedulePagePublish(actor, input)).at.toISOString()));
+
+export const unschedulePageAction = adminAction("cms.publish", (actor, slug: unknown) => run(() => unschedulePagePublish(actor, slug)));
 
 export const uploadMediaAction = adminAction("cms.edit", async (actor, formData: FormData) => {
   const file = formData.get("file");

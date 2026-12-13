@@ -74,6 +74,7 @@ export async function SiteFooter() {
             {[
               { href: `/${locale}/track`, label: t.footer.track },
               { href: `/${locale}/faq`, label: t.footer.faq },
+              { href: `/${locale}/about`, label: t.footer.aboutLink },
               { href: `/${locale}/contact`, label: t.footer.contact },
               { href: `/${locale}/become-a-partner`, label: t.footer.partner },
             ].map((l) => (
@@ -100,6 +101,25 @@ export async function SiteFooter() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-280 flex-col gap-2 px-4 py-5 text-xs text-[#c1d0df] md:flex-row md:justify-between md:px-6">
+          {/* Legal pages from the CMS (AC-T11). */}
+          <nav aria-label={t.footer.legal} className="md:order-last">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {(
+                [
+                  ["privacy", t.footer.privacy],
+                  ["terms", t.footer.terms],
+                  ["refund-policy", t.footer.refundPolicy],
+                  ["partner-terms", t.footer.partnerTerms],
+                ] as const
+              ).map(([slug, label]) => (
+                <li key={slug}>
+                  <Link href={`/${locale}/${slug}`} prefetch={false} className="hover:text-white hover:underline">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <p>{t.footer.note}</p>
           <p>{fmt(t.footer.rights, { year })}</p>
         </div>

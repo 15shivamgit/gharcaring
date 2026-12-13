@@ -48,9 +48,10 @@ export const pageDraftInput = z
     type: z.enum(cmsPageTypes),
     content: z
       .object({
-        titleEn: required(120),
+        // A draft may be unfinished; publishing checks both languages (lib/cms/pages.ts).
+        titleEn: trimmed(120),
         titleHi: trimmed(120),
-        bodyEn: required(50_000),
+        bodyEn: trimmed(50_000),
         bodyHi: trimmed(50_000),
         seoTitleEn: trimmed(70).optional(),
         seoTitleHi: trimmed(70).optional(),
@@ -64,6 +65,25 @@ export const pageDraftInput = z
 export type PageDraftInput = z.output<typeof pageDraftInput>;
 
 export const publishNote = trimmed(200).optional();
+
+/** "New page" (AC-T11): a custom page's slug, type and English title. */
+export const newPageInput = z
+  .object({
+    slug: z.string().trim().toLowerCase().refine(isPageSlug, "slug"),
+    type: z.enum(cmsPageTypes),
+    titleEn: required(120),
+  })
+  .strict();
+
+/** "Publish at <time>" (AC-T11): an ISO time, an optional note and the re-consent choice. */
+export const schedulePageInput = z
+  .object({
+    slug: z.string().refine(isPageSlug, "slug"),
+    at: z.iso.datetime({ offset: true }),
+    note: trimmed(200).optional(),
+    reconsent: z.boolean(),
+  })
+  .strict();
 
 export const mediaDetailsInput = z
   .object({

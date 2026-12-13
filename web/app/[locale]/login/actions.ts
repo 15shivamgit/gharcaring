@@ -5,7 +5,8 @@ import { getSession } from "@/lib/auth/session";
 import { postLoginPath, safeNextPath } from "@/lib/auth/next-url";
 import { setRole } from "@/lib/services/profiles";
 import { updateOwnProfile } from "@/lib/data/profiles";
-import { CONSENT_VERSION } from "@/lib/legal/consent";
+import { consentAudience } from "@/lib/legal/consent";
+import { currentVersionFor } from "@/lib/services/consent";
 import { isAppError } from "@/lib/errors";
 import { isLocale } from "@/lib/i18n/config";
 
@@ -67,7 +68,8 @@ export async function saveProfileAction(
     // The language they onboarded in becomes their saved preference (FR-A-03).
     profile = await updateOwnProfile(session.actor, {
       fullName,
-      consentVersion: CONSENT_VERSION,
+      // The current notice for their app (a CMS re-consent publish may have moved it on, AC-T11).
+      consentVersion: await currentVersionFor(consentAudience(session.profile.role) ?? "customer"),
       preferredLocale: locale,
     });
   } catch {

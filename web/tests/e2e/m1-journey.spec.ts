@@ -122,7 +122,9 @@ test("cancellation rules once the technician has set off", async ({ browser }, t
   const confirm = customer.getByRole("dialog", { name: "Cancel this booking?" });
   await expect(confirm).toContainText("a cancellation fee of ₹49 applies");
   await confirm.getByRole("button", { name: "Cancel and pay ₹49" }).click();
-  await expect(customer.getByText("Cancellation fee due: ₹49")).toBeVisible();
+  // Online payment is on by default (P7-T08): the fee is paid online on the cancelled booking.
+  await expect(customer.getByText("Late-cancel fee: ₹49. You can pay it online here.")).toBeVisible();
+  await expect(customer.getByRole("button", { name: "Pay ₹49 online" })).toBeVisible();
 
   // The job has started (inspecting): no cancel for the customer, and no start code any more.
   await moveTo(startedId, "inspecting");
@@ -148,7 +150,7 @@ test("cancellation rules once the technician has set off", async ({ browser }, t
 
   await customer.reload();
   await expect(customer.getByTestId("booking-status")).toHaveText("Cancelled");
-  await expect(customer.getByText(/Cancellation fee due/)).toHaveCount(0);
+  await expect(customer.getByText(/Cancellation fee due|Late-cancel fee/)).toHaveCount(0);
 
   const rows = await bookingsOf(phone);
   expect(rows.find((b) => b.id === arrivedId)).toMatchObject({ status: "cancelled", cancellation_fee_paise: 4900 });

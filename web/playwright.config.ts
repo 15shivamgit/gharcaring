@@ -20,11 +20,14 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /feature-flags\.spec\.ts/ },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /feature-flags\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /(feature-flags|consent)\.spec\.ts/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /(feature-flags|consent)\.spec\.ts/ },
     // Site-wide switches (AC-T07: auto-dispatch off, maintenance mode) would break tests running at the
     // same time, so they run alone, after everything else. On its own: `playwright test --project=flags --no-deps`.
     { name: "flags", use: { ...devices["Desktop Chrome"], channel }, testMatch: /feature-flags\.spec\.ts/, dependencies: ["mobile", "desktop"] },
+    // A re-consent publish (AC-T11) puts the sheet in front of every customer and partner: last of all.
+    // On its own: `playwright test --project=consent --no-deps`.
+    { name: "consent", use: { ...devices["Desktop Chrome"], channel }, testMatch: /consent\.spec\.ts/, dependencies: ["flags"] },
   ],
   // Tests run against the production build (service worker on, like real users).
   webServer: [

@@ -27,7 +27,7 @@ export default defineConfig({
     // rules, the offline page's parts and the offline banner (P6-T08), and the top navigation loader
     // (P6-T12), staff roles: permissions, adminAction, the admin menus and <Can> (AC-T01), and the
     // partner earnings maths (P7-T05), the payout run's rules (P7-T06), invoices (P7-T07) and the
-    // refund / waive forms (P7-T08).
+    // refund / waive forms (P7-T08), and the CMS pages and re-consent (AC-T11).
     coverage: {
       provider: "v8",
       include: [
@@ -135,6 +135,15 @@ export default defineConfig({
         "components/admin/home-editor.tsx",
         "components/admin/site-settings-form.tsx",
         "components/admin/website-tabs.tsx",
+        // Pages (AC-T11): fixed pages and slugs, version diffs, re-consent versions; the page editor,
+        // Markdown field, New page form and the re-consent sheet.
+        "lib/cms/pages.ts",
+        "lib/cms/diff.ts",
+        "lib/legal/consent.ts",
+        "components/admin/page-editor.tsx",
+        "components/admin/markdown-field.tsx",
+        "components/admin/new-page-form.tsx",
+        "components/legal/consent-sheet.tsx",
         // payments provider: Razorpay settings, signatures, orders and refunds (P7-T01)
         "lib/payments/*.ts",
         // Pay online: the customer's button and Checkout loader (P7-T02)

@@ -37,6 +37,8 @@ export function ProfileSettings({
     { href: `/${locale}/contact`, label: t.help, Icon: LifeBuoy },
     { href: `/${locale}/privacy`, label: t.privacy, Icon: ShieldCheck },
     { href: `/${locale}/terms`, label: t.terms, Icon: FileText },
+    // Partners also agreed to the partner terms (AC-T11).
+    ...(profile.role === "mechanic" ? [{ href: `/${locale}/partner-terms`, label: t.partnerTerms, Icon: FileText }] : []),
   ];
 
   return (

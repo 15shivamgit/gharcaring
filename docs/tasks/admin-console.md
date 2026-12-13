@@ -457,7 +457,7 @@
 
 ---
 
-### [ ] AC-T11 · CMS: pages (legal & info) with versioning · `M` · Schedule with: **Phase 7** (before pilot — the L1–L3 pages are published here)
+### [x] AC-T11 · CMS: pages (legal & info) with versioning · `M` · Schedule with: **Phase 7** (before pilot — the L1–L3 pages are published here)
 **Steps:**
 - Pages list + editor (Markdown en/hi with toolbar + preview, SEO fields, type, scheduled publish).
 - Version history with diff view; restore.
@@ -465,7 +465,25 @@
 - Public routes `/[locale]/[slug]` for info pages, plus the fixed legal routes, rendered from the CMS.
 
 **Done when:**
-- [ ] Privacy, Terms, Refund, Partner terms, About and Contact are managed in the CMS; publishing a legal version with re-accept triggers the re-consent sheet
+- [x] Privacy, Terms, Refund, Partner terms, About and Contact are managed in the CMS; publishing a legal version with re-accept triggers the re-consent sheet
+
+> **Built 2026-12-13.**
+> - **Specs first:** 09 §7.3 "How AC-T11 builds it" (fixed pages, custom pages and reserved addresses, editor, scheduled publish, re-consent, public route); §8 `cms_pages.scheduled_by / scheduled_note`, `cms_page_versions.reconsent`; 08 routes; 03 + guides/07 cron `cms-publish`; P8-T01 note in phase-8.
+> - **Pages:** About, Contact, Privacy, Terms, Refund policy and Partner terms are fixed pages (`lib/cms/pages.ts`) with their default text in `messages/*.json` (`cmsPages.*`) until the first publish. Custom pages live at `/{locale}/{slug}`; app routes (admin, app, login, track, …) and the fixed slugs are refused (`SLUG_TAKEN`). A publish needs title + text in both languages and SEO texts within 60 / 160 characters (`CONTENT_INCOMPLETE` names the fields).
+> - **Public:** one route `app/[locale]/(marketing)/[slug]` (the old privacy / terms routes removed); "Last updated" on published legal pages; contact keeps its own page with its title and intro from the CMS; footer About link and a Legal row (Privacy, Terms, Refund policy, Partner terms); Partner terms on the partner's profile; sitemap lists fixed + live custom pages. `ensureStatic = "navigation"` keeps unknown addresses a real 404 (found by the smoke test: with streaming they answered 200).
+> - **Admin:** Website → **Pages** tab: list (built in / custom, state incl. "Scheduled …", last published) and a New page form. Editor: type (fixed for built-in pages), English + Hindi title, Markdown text with toolbar and Write / Preview, search title / description with counters; autosave 10 s with the lock; Preview English / Hindi (Draft Mode); Publish now or at a time (India time) with a note and, on legal pages, **Requires users to re-accept**; the schedule shows who set it and can be cancelled; versions with a line diff of each field and Restore as draft.
+> - **Scheduled publish:** `schedulePagePublish` / `unschedulePagePublish` (future, ≤ 366 days, checks first; audit) and the cron `GET|POST /api/cron/cms-publish` (`x-cron-secret`, every 5 min): publishes due pages in the scheduler's name; an unchanged page is skipped, a page that no longer passes the checks is dropped with `cms.schedule_failed` in the audit log. Migration 0034.
+> - **Re-consent:** a legal publish with re-accept adds a version to `cms_settings.consent` (UTC time to the second, never repeating; Partner terms = partners only). Customers and partners whose `consent_version` is older see a sheet over the app (`ConsentGate` in RoleGate / ApprovedPartnerGate) with links to the changed pages (new tab), **I agree** (`acceptConsentAction` stores the current version) or Sign out; Escape doesn't close it. New users get the current version at sign-up.
+> - **Checks:**
+>   - Unit: 155 files, 1122 tests, 100% coverage. New: pages, consent, diff, markdown field, new page form, page editor (19), consent sheet (incl. Strict Mode), CMS actions.
+>   - `test:db`: 54 files, 496 tests. New `452-cms-pages` (puts back the fixed pages and the consent row): reserved / taken slugs, type kept, publish checks, re-consent versions incl. the same second and partners only, accept, schedule rules, the cron (publish, skip, drop with reason, no scheduler, legal re-accept without text change), readers and permissions. `450-cms` updated. One unrelated timeout under load (`270-settings-alerts`) passed alone.
+>   - Lint, typecheck, i18n (2709 keys) clean; both builds pass.
+> - **E2E (no retries):**
+>   - New `admin-pages` (desktop): app address refused, new page → real 404 before publish, English + Hindi, publish, visitors see it (h1, Markdown, title) in both languages, a change scheduled for tomorrow stays hidden, cron 401 without the secret, `{published: 0}` early, then `{published: 1}` when due; footer legal links.
+>   - New `consent` (own Playwright project after `flags`, since every customer is asked): a customer uses the app; the editor publishes Privacy with re-accept; the customer sees the sheet, Escape keeps it, the link opens the updated page, I agree stores the version and the sheet is gone; Partner terms with re-accept doesn't ask the customer. Pages and consent row put back.
+>   - Related: smoke, home editor, media, leads, profile, assisted booking, onboard partner, login: all pass (onboard partner on mobile failed once from a slow load, then passed).
+> - **Also fixed:** `m1-journey` still expected the pre-P7-T08 text "Cancellation fee due" (CI for 5353ab5 failed there twice); it now checks "Late-cancel fee: ₹49. You can pay it online here." and the Pay online button.
+> - **Owner:** `pnpm db:migrate` on the server (0034); add the hPanel cron `cms-publish` every 5 minutes (guides/07). The legal texts themselves are P8-L1–L3 (lawyer review), now edited here.
 
 **Depends on:** AC-T09 · **Refs:** spec §7, P8-L1–L3
 

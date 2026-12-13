@@ -8,6 +8,12 @@ export const CMS_SETTINGS_TAG = "cms:settings";
 /** Carried by cached content that shows site images (their size and alt text): expired when one changes. */
 export const CMS_MEDIA_TAG = "cms:media";
 
+/** The list of published custom pages (sitemap, static params): expired when one is published. */
+export const CMS_PAGES_TAG = "cms:pages";
+
+/** The re-consent versions (AC-T11): expired when a legal page is published with re-accept. */
+export const CMS_CONSENT_TAG = "cms:consent";
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BLOCK_PAGE = /^(?:home|service:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const BLOCK_TYPE = /^[a-z][a-z0-9_]*$/;

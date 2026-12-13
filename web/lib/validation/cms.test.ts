@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_DATA_MAX_CHARS, blockDraftInput, mediaDetailsInput, pageDraftInput, publishNote, uuid } from "./cms";
+import { BLOCK_DATA_MAX_CHARS, blockDraftInput, mediaDetailsInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "./cms";
 
 // AC-T09 (09 §7): CMS draft, publish note and media detail inputs.
 
@@ -28,12 +28,30 @@ describe("blockDraftInput", () => {
 });
 
 describe("pageDraftInput", () => {
-  it("trims texts; English title and body are required, Hindi may wait", () => {
+  it("trims texts; a draft may be unfinished (publishing checks both languages, AC-T11)", () => {
     expect(pageDraftInput.parse(page).content).toEqual({ titleEn: "Privacy", titleHi: "", bodyEn: "# Text", bodyHi: "" });
-    expect(pageDraftInput.safeParse({ ...page, content: { ...page.content, titleEn: " " } }).success).toBe(false);
+    expect(pageDraftInput.parse({ ...page, content: { ...page.content, titleEn: " ", bodyEn: "" } }).content).toMatchObject({ titleEn: "", bodyEn: "" });
+    expect(pageDraftInput.safeParse({ ...page, content: { ...page.content, titleEn: "x".repeat(121) } }).success).toBe(false);
     expect(pageDraftInput.safeParse({ ...page, content: { ...page.content, seoDescriptionEn: "x".repeat(161) } }).success).toBe(false);
     expect(pageDraftInput.safeParse({ ...page, slug: "Privacy" }).success).toBe(false);
     expect(pageDraftInput.safeParse({ ...page, type: "blog" }).success).toBe(false);
+  });
+});
+
+describe("newPageInput, schedulePageInput (AC-T11)", () => {
+  it("a new page: lowercased slug, a type and the English title", () => {
+    expect(newPageInput.parse({ slug: " Careers ", type: "info", titleEn: " Careers " })).toEqual({ slug: "careers", type: "info", titleEn: "Careers" });
+    expect(newPageInput.safeParse({ slug: "two words", type: "info", titleEn: "x" }).success).toBe(false);
+    expect(newPageInput.safeParse({ slug: "careers", type: "info", titleEn: " " }).success).toBe(false);
+    expect(newPageInput.safeParse({ slug: "careers", type: "info", titleEn: "x", extra: 1 }).success).toBe(false);
+  });
+
+  it("a schedule: an ISO time with its offset, a short note and the re-consent choice", () => {
+    const ok = { slug: "privacy", at: "2026-12-14T09:00:00+05:30", note: " v2 ", reconsent: true };
+    expect(schedulePageInput.parse(ok)).toEqual({ ...ok, note: "v2" });
+    expect(schedulePageInput.safeParse({ ...ok, at: "tomorrow" }).success).toBe(false);
+    expect(schedulePageInput.safeParse({ ...ok, reconsent: "yes" }).success).toBe(false);
+    expect(schedulePageInput.safeParse({ ...ok, note: "x".repeat(201) }).success).toBe(false);
   });
 });
 

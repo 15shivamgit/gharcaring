@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
-import { getSiteSettings } from "@/lib/cms/cached";
+import { getPage, getSiteSettings } from "@/lib/cms/cached";
+import { pageDefault } from "@/lib/cms/pages";
+import { Markdown } from "@/components/cms/markdown";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getPublicStores } from "@/lib/stores/cached";
 import { directionsHref, hoursLines } from "@/lib/stores/hours";
@@ -8,19 +10,21 @@ import { formatPhoneDisplay, telHref } from "@/lib/support/links";
 import { LeadForm } from "@/components/leads/lead-form";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.contact.title };
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const page = await getPage("contact", locale);
+  return { title: page?.seoTitle ?? page?.title ?? pageDefault("contact", t)!.title, ...(page?.seoDescription ? { description: page.seoDescription } : {}) };
 }
 
 /**
- * Contact. The contact form (AC-T23 → leads, 09 §6.7b); "Our stores" lists the active stores
+ * Contact. The heading and intro come from Website → Pages → Contact (AC-T11). The contact form (AC-T23 → leads, 09 §6.7b); "Our stores" lists the active stores
  * (P3-T15, cached under `stores`). Call/WhatsApp buttons and the grievance officer arrive with the
  * website pages (08-screens §1).
  */
 export default async function ContactPage() {
   const [t, locale, stores] = await Promise.all([getDictionary(), getLocale(), getPublicStores()]);
   // Email, office address and hours: Website → Site settings → Contact (AC-T10).
-  const site = await getSiteSettings(locale);
+  const [site, cms] = await Promise.all([getSiteSettings(locale), getPage("contact", locale)]);
+  const intro = cms ?? pageDefault("contact", t)!;
   const c = t.contact;
   const details = [
     { key: "email", Icon: Mail, value: site.email, href: site.email ? `mailto:${site.email}` : null, label: c.email },
@@ -30,8 +34,8 @@ export default async function ContactPage() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-10 md:px-6">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold text-ink">{c.title}</h1>
-        <p className="text-lg text-ink">{c.body}</p>
+        <h1 className="text-3xl font-bold text-ink">{intro.title}</h1>
+        <Markdown source={intro.body} className="text-lg text-ink" />
         {details.length ? (
           <ul className="space-y-2" data-testid="contact-details">
             {details.map(({ key, Icon, value, href, label }) => (

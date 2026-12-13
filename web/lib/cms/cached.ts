@@ -2,14 +2,15 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { getDb } from "@/lib/db/client";
-import { readBlocks, readCmsSettings, readMediaInfo, readPage, type MediaInfo } from "@/lib/data/cms";
+import { readBlocks, readCmsSettings, readConsentValue, readMediaInfo, readPage, readPublishedPageSlugs, type MediaInfo } from "@/lib/data/cms";
+import { parseConsentState, type ConsentState } from "@/lib/legal/consent";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import type { Locale } from "@/lib/i18n/config";
 import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_MEDIA_TAG, CMS_SETTINGS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_CONSENT_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, pageTag } from "./tags";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -57,6 +58,22 @@ export async function getCmsSettings(): Promise<Record<string, unknown>> {
   cacheLife("settings");
   cacheTag(CMS_SETTINGS_TAG);
   return getDb() ? readCmsSettings() : {};
+}
+
+/** The custom pages that are live (AC-T11): static params and the sitemap. */
+export async function getPublishedPageSlugs(): Promise<string[]> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_PAGES_TAG);
+  return getDb() ? readPublishedPageSlugs() : [];
+}
+
+/** The re-consent versions (AC-T11), compared on every customer and partner app page. */
+export async function getConsentState(): Promise<ConsentState> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_CONSENT_TAG);
+  return parseConsentState(getDb() ? await readConsentValue() : null);
 }
 
 export type HomeContent = { sections: HomeSection[]; media: Record<string, MediaInfo> };

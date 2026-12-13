@@ -16,6 +16,9 @@ const cms = vi.hoisted(() => ({
   savePageDraft: vi.fn(),
   publishPage: vi.fn(),
   restorePageVersion: vi.fn(),
+  createPage: vi.fn(),
+  schedulePagePublish: vi.fn(),
+  unschedulePagePublish: vi.fn(),
 }));
 vi.mock("@/lib/services/cms", () => cms);
 const media = vi.hoisted(() => ({ uploadMedia: vi.fn(), updateMedia: vi.fn(), deleteMedia: vi.fn() }));
@@ -48,6 +51,14 @@ describe("publishing", () => {
     expect(cache.updateTag).toHaveBeenLastCalledWith("cms:page:privacy");
   });
 
+  it("a page with re-consent also expires the consent versions (AC-T11)", async () => {
+    cms.publishPage.mockResolvedValue({ count: 1, tag: "cms:page:privacy", also: ["cms:consent"] });
+    expect(await actions.publishPageAction("privacy", "v2", true)).toEqual({ ok: true, value: 1 });
+    expect(cms.publishPage).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), "privacy", "v2", { reconsent: true });
+    expect(cache.updateTag.mock.calls).toEqual([["cms:page:privacy"], ["cms:consent"]]);
+    expect(info).toHaveBeenCalledWith("[cms] published 1 → expired cache tag cms:page:privacy, cms:consent");
+  });
+
   it("nothing to publish: no tag expires", async () => {
     cms.publishBlocks.mockResolvedValue({ count: 0, tag: "cms:home" });
     cms.publishPage.mockResolvedValue({ count: 0, tag: "cms:page:privacy" });
@@ -61,6 +72,28 @@ describe("publishing", () => {
     as("ops_agent");
     expect(await actions.publishBlocksAction("home")).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(cms.publishBlocks).not.toHaveBeenCalled();
+  });
+});
+
+describe("pages (AC-T11)", () => {
+  it("New page: no refresh (the form opens the editor); Schedule answers the time; Cancel schedule refreshes", async () => {
+    cms.createPage.mockResolvedValue({ slug: "careers" });
+    expect(await actions.createPageAction({ slug: "careers" })).toEqual({ ok: true, value: { slug: "careers" } });
+    expect(cache.refresh).not.toHaveBeenCalled();
+    as("ops_manager");
+    expect(await actions.createPageAction({ slug: "careers" })).toEqual({ ok: false, code: "FORBIDDEN" });
+    as("content_editor");
+    cms.schedulePagePublish.mockResolvedValue({ slug: "privacy", at: new Date("2026-12-20T03:30:00Z") });
+    expect(await actions.schedulePageAction({ slug: "privacy" })).toEqual({ ok: true, value: "2026-12-20T03:30:00.000Z" });
+    cms.unschedulePagePublish.mockResolvedValue({ slug: "privacy" });
+    expect(await actions.unschedulePageAction("privacy")).toEqual({ ok: true, value: { slug: "privacy" } });
+    expect(cache.refresh).toHaveBeenCalledTimes(2);
+    expect(cache.updateTag).not.toHaveBeenCalled();
+  });
+
+  it("an incomplete page names its fields", async () => {
+    cms.schedulePagePublish.mockRejectedValue(new AppError("CONTENT_INCOMPLETE", "titleHi,bodyHi"));
+    expect(await actions.schedulePageAction({ slug: "privacy" })).toEqual({ ok: false, code: "CONTENT_INCOMPLETE", detail: "titleHi,bodyHi" });
   });
 });
 

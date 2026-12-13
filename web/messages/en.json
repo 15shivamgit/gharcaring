@@ -119,7 +119,13 @@
       "instagram": "Instagram",
       "youtube": "YouTube",
       "x": "X"
-    }
+    },
+    "aboutLink": "About us",
+    "legal": "Legal",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "refundPolicy": "Refund policy",
+    "partnerTerms": "Partner terms"
   },
   "app": {
     "homeTitle": "Hello!",
@@ -2058,6 +2064,7 @@
     "websiteTabs": {
       "label": "Website",
       "home": "Home page",
+      "pages": "Pages",
       "settings": "Site settings",
       "media": "Media library"
     },
@@ -2154,6 +2161,106 @@
       "restore": "Restore as draft",
       "restored": "Restored as a draft. Publish to make it live.",
       "by": "by {name}"
+    },
+    "pages": {
+      "title": "Pages",
+      "intro": "About, Contact, the legal pages and your own pages, in English and Hindi. Changes go live when you publish.",
+      "slug": "Web address",
+      "type": "Type",
+      "titleEn": "Title (English)",
+      "create": "New page",
+      "slugRule": "Use lowercase letters, numbers and dashes, e.g. careers.",
+      "slugTaken": "This web address is already used by a page or a screen of the app.",
+      "titleRequired": "Enter the English title.",
+      "types": {
+        "info": "Info page",
+        "legal": "Legal page"
+      },
+      "colTitle": "Page",
+      "colType": "Type",
+      "colState": "State",
+      "colPublished": "Last published",
+      "fixed": "built in",
+      "state": {
+        "default": "Default text",
+        "live": "Live",
+        "changed": "Unpublished changes",
+        "archived": "Hidden",
+        "scheduled": "Scheduled {when}"
+      }
+    },
+    "pageEditor": {
+      "title": "Edit page",
+      "back": "All pages",
+      "typeFixed": "{type} · built in, the type can't change.",
+      "type": "Type",
+      "types": {
+        "info": "Info page",
+        "legal": "Legal page"
+      },
+      "english": "English",
+      "hindi": "हिंदी",
+      "fields": {
+        "title": "Title",
+        "body": "Text",
+        "seoTitle": "Search title",
+        "seoDescription": "Search description"
+      },
+      "seo": "Search results (optional)",
+      "count": "{n} / {max}",
+      "markdown": {
+        "write": "Write",
+        "preview": "Preview",
+        "toolbar": "Formatting",
+        "empty": "Nothing to show yet.",
+        "tools": {
+          "heading": "Heading",
+          "bold": "Bold",
+          "italic": "Italic",
+          "list": "Bulleted list",
+          "numbered": "Numbered list",
+          "quote": "Quote",
+          "link": "Link"
+        }
+      },
+      "saveNow": "Save draft",
+      "saving": "Saving…",
+      "savedAt": "Saved {time}",
+      "unsaved": "Unsaved changes",
+      "previewEn": "Preview English",
+      "previewHi": "Preview Hindi",
+      "status": {
+        "default": "Default text",
+        "changed": "Unpublished changes",
+        "live": "Live",
+        "scheduled": "Scheduled {when}"
+      },
+      "incomplete": "Fill these in before publishing:",
+      "pickFuture": "Pick a date and time in the future (India time).",
+      "scheduledDone": "Scheduled. The page goes live at that time.",
+      "published": "Published. The live page updates within a minute.",
+      "nothingToPublish": "Nothing new to publish.",
+      "publishTitle": "Publish",
+      "scheduledFor": "Goes live {when} · set by {by}",
+      "reconsentShort": "Users asked to re-accept",
+      "unschedule": "Cancel schedule",
+      "unscheduled": "Schedule cancelled.",
+      "note": "Note (optional)",
+      "reconsent": "Requires users to re-accept",
+      "reconsentHint": "Every customer and partner sees a sheet with this page and must tap I agree to keep using the app.",
+      "reconsentPartners": "Every partner sees a sheet with this page and must tap I agree to keep using the app.",
+      "when": "When",
+      "publishNow": "Now",
+      "publishLater": "At a time",
+      "atLabel": "Date and time (India time)",
+      "schedule": "Schedule",
+      "publish": "Publish",
+      "versions": "Versions",
+      "noVersions": "Not published yet.",
+      "changes": "Changes",
+      "restore": "Restore as draft",
+      "restored": "Restored as a draft. Publish to make it live.",
+      "noChanges": "Same as the version before."
     },
     "siteSettings": {
       "title": "Site settings",
@@ -2333,12 +2440,6 @@
       "partnersPaused": "Technician registration is paused for now. Please try again later."
     }
   },
-  "privacy": {
-    "title": "Privacy Policy",
-    "summary": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.",
-    "placeholder": "The full privacy policy is being finalised and will be published here before launch.",
-    "version": "Notice version: {version}"
-  },
   "profile": {
     "title": "Profile",
     "detailsTitle": "Your details",
@@ -2371,15 +2472,47 @@
     "help": "Help & support",
     "privacy": "Privacy Policy",
     "terms": "Terms of Service",
+    "partnerTerms": "Partner terms",
     "signOut": "Sign out"
   },
-  "terms": {
-    "title": "Terms of Service",
-    "placeholder": "The full terms of service are being finalised and will be published here before launch."
+  "cmsPages": {
+    "about": {
+      "title": "About GharCare",
+      "body": "GharCare connects you with verified local technicians for home appliance repair and service in Bihar.\n\n## How it works\n- Book a visit in the app, on the website or by phone.\n- A verified technician comes at the time you chose and checks the problem for a fixed inspection fee.\n- You see the repair estimate and approve it before any work starts.\n- Pay in cash, by UPI or online, and get an invoice.\n\n## Our technicians\nEvery GharCare partner's identity and documents are checked before they get jobs. Customers rate every visit, and we use the ratings to keep the work good."
+    },
+    "contact": {
+      "title": "Help & support",
+      "body": "Have a question about a booking or your account? Our team is here to help."
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "body": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.\n\nThe full privacy policy is being finalised and will be published here before launch."
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "body": "The full terms of service are being finalised and will be published here before launch."
+    },
+    "refundPolicy": {
+      "title": "Refund & Cancellation Policy",
+      "body": "## Cancelling a booking\n- You can cancel free of charge until the technician sets off for your visit.\n- If you cancel after the technician has set off, a late-cancel fee applies. The app shows the amount before you confirm.\n\n## Inspection fee\nThe inspection fee pays for the technician's visit and check. It is not refunded once the visit has happened.\n\n## Refunds\n- If you paid online and are owed money back, we refund it to the same UPI, card or bank account. It reaches you in 5–7 working days.\n- If you paid the technician in cash or by UPI, our team arranges the refund with you.\n\nThe full policy is being finalised and will be published here before launch."
+    },
+    "partnerTerms": {
+      "title": "Partner Terms",
+      "body": "These terms apply to technicians who work with GharCare as partners.\n\nThe full partner agreement is being finalised and will be published here before launch. Until then, ask our team about commission, payouts or jobs."
+    }
+  },
+  "legalPage": {
+    "lastUpdated": "Last updated {date}"
+  },
+  "consent": {
+    "title": "We've updated our terms",
+    "body": "Please read what changed. To keep using GharCare, tap I agree.",
+    "newTab": "(opens in a new tab)",
+    "failed": "Couldn't save. Check your connection and try again.",
+    "agree": "I agree",
+    "signOut": "Sign out"
   },
   "contact": {
-    "title": "Help & support",
-    "body": "Have a question about a booking or your account? Our team is here to help.",
     "placeholder": "Support phone and WhatsApp numbers, hours and the grievance officer's details will be listed here before launch.",
     "storesTitle": "Our stores",
     "hours": "{open} – {close}",

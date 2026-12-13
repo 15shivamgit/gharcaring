@@ -24,6 +24,7 @@
 ### [ ] P8-T01 · Consent versioning & re-consent · `S`
 **Steps:**
 - When `consent_version` changes, show a re-consent sheet on next login. Separate opt-ins: marketing messages, notifications.
+- *AC-T11 already built the sheet and the version bump from the CMS (09 §7.3 "How AC-T11 builds it"); this task adds the separate opt-ins and stores the choices.*
 
 **Done when:**
 - [ ] Bumping the version prompts all users once; choices are stored

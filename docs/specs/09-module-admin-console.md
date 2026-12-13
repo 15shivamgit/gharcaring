@@ -668,6 +668,38 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
 - **Media used by the home page:** the hero image's size and alt text are read with the home content. Editing or deleting an image expires `cms:media`, which the cached home content also carries.
 - **Known Next.js log noise in Draft Mode:** while a staff member is in preview, their browser's prefetches render pages with the Draft Mode cookie. Draft Mode skips the cache, so Next logs `Unexpected cache miss after cache warming phase` for routes that read cached values (home, service pages, and every route through the default SEO metadata). The pages still render correctly for that staff member, and visitors without the cookie are not affected (checked: none of these warnings without preview). **Exit preview** stops them.
 
+**How AC-T11 builds it (pages: legal & info, with versions and re-consent):**
+- **Pages in code** (`lib/cms/pages.ts`, the only list): six fixed pages are always there, with code defaults (en + hi, from `messages/*.json`) until their first publish:
+
+  | Slug | Type | Public URL | Notes |
+  |---|---|---|---|
+  | `about` | info | `/about` | |
+  | `contact` | info | `/contact` | The CMS title and body are the page's heading and intro; email / address / hours (Site settings), the contact form and the stores stay below |
+  | `privacy` | legal | `/privacy` | Linked from sign-up's consent checkbox |
+  | `terms` | legal | `/terms` | |
+  | `refund-policy` | legal | `/refund-policy` | |
+  | `partner-terms` | legal | `/partner-terms` | For partners only (re-consent below) |
+
+  - The defaults say honestly that the full text is being prepared (the lawyer-reviewed texts are P8-L1 – L3); the refund policy states the rules the app already follows, without amounts (live amounts arrive as tokens with AC-T24).
+  - **Custom pages** ("Careers"…): slug `a-z0-9-` (≤ 80), type `info` or `legal`, served at `/{locale}/{slug}`. A slug may not be a fixed page or any route that already exists under `/{locale}` (`app`, `admin`, `partner`, `login`, `services`, `faq`, `track`, `become-a-partner`…; a unit test compares the list with the `app/[locale]` folders), so a page can never hide or be hidden by a screen. Fixed pages keep their type; a custom page's type can change.
+- **Public rendering:** one route `app/[locale]/(marketing)/[slug]` serves every page except contact (`generateStaticParams` = the fixed slugs + the published custom slugs; unknown → 404). The page sets `ensureStatic = "navigation"`: an unlisted slug waits for the whole page instead of streaming the App Shell first, so an unknown address answers a real HTTP 404 (with streaming it would be "Page not found" with status 200), and a new custom page is stored as static after its first visit. It shows the title (h1), "Last updated <date>" on legal pages once published, and the Markdown body (§7.3 renderer). Metadata: SEO title / description, else the title and the site default. Cached by `getPage` (tag `cms:page:<slug>`); the published custom slugs by `getPublishedPageSlugs` (tag `cms:pages`), which the sitemap also reads.
+  - The footer gets **About** in its links and a legal row: Privacy · Terms · Refund policy · Partner terms. The partner app's profile also links Partner terms.
+- **Editor** (`/admin/website/pages`, `cms.edit`; Website tab **Pages**):
+  - **List:** every fixed page and custom page: title, URL, type, state (**Default** / **Live** / **Unpublished changes** / **Scheduled <IST time>**), last published. **New page** (slug, type, English title) creates the draft and opens it.
+  - **Edit** (`/admin/website/pages/{slug}`): type (custom pages), title, body and SEO title / description, each English · हिंदी side by side; SEO counters (title ≤ 60, description ≤ 160).
+    - The body is a textarea with a small toolbar (heading, bold, italic, bulleted / numbered list, quote, link) that wraps the selection in Markdown, and **Write · Preview** (the same renderer as the site, in the browser).
+    - Autosave 10 s after the last change (and before Preview / Publish / Schedule / Restore), with `updatedAt` as the lock (`CONTENT_CHANGED`), like the home editor. **Preview English / Hindi** opens the real page in Draft Mode.
+  - **Publish** (`cms.publish`): a note; for legal pages the checkbox **Requires users to re-accept**. **Publish now**, or **Schedule** with an IST date + time in the future (the cron publishes the draft as it is then; **Cancel schedule** removes it). Publishing now clears a schedule.
+    - Checked first (`CONTENT_INCOMPLETE`, naming the fields): title and body in both languages; SEO title ≤ 60 and description ≤ 160 characters.
+  - **Versions:** the last 20 published versions (who, when, note, "Users asked to re-accept") with **Changes** (a line diff of each field against the version before it; the first against the default) and **Restore as draft**.
+- **Scheduled publish:** `cms_pages.publish_at` + `scheduled_by` + `scheduled_note` (+ `requires_reconsent` = the choice made). Cron `/api/cron/cms-publish` (every 5 min, `x-cron-secret`) publishes due pages in the scheduler's name (a version row, audit `cms.publish` with `scheduled: true`), clears the schedule and expires the page's tags with `revalidateTag(tag, { expire: 0 })` (route handlers can't use `updateTag`). Answers `{ published }`; safe to run twice (each page is locked).
+- **Re-consent** (the rest — separate marketing / notification opt-ins — is P8-T01):
+  - `cms_settings` row `consent`: `{ bumps: [{ version, slug, partnersOnly }] }` (newest last, the last 20 kept). Publishing a legal page with **Requires users to re-accept** adds a bump in the same transaction: `version` = the publish time in UTC (`2026-12-13T10:15:30Z`, fits `profiles.consent_version`), `partnersOnly` for `partner-terms`. It expires `cms:consent`.
+  - The current version for **customers** is the newest bump that isn't partners-only; for **partners** the newest bump. With no bump it is `CONSENT_VERSION` (`lib/legal/consent.ts`), the one sign-ups accepted so far. Sign-up (the profile step) now stores the current version for the role.
+  - Customer app and partner app pages (inside `RoleGate` / `ApprovedPartnerGate`) compare the signed-in user's `consent_version` with their current version. Different → a **re-consent sheet** over the page that can't be dismissed: "We've updated our terms", links to each page changed since their version (new tab), **I agree** (stores the current version and `consent_at`, then the page reloads its data) and **Sign out**. Staff (admin) aren't asked.
+- **Tables:** migration 0034 adds `cms_pages.scheduled_by` (→ profiles) and `scheduled_note`, and `cms_page_versions.reconsent`.
+- **Audit:** `cms.publish` (payload: slug, note, `reconsent`, `scheduled`), `cms.schedule` / `cms.unschedule`, `cms.restore`.
+
 ### 7.4 CMS editor UX (wireframe — Home page)
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
@@ -827,8 +859,8 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `cms_settings` | `key PK`, `value json`, `updated_by`, `updated_at` |
 | `cms_blocks` | `id`, `page` (`home`, `service:<slug>`), `type` (`hero`, `how_it_works`…), `draft json` and `published json null` (each `{ sort, visible, data }`), `status`, `updated_by`, `updated_at`, `published_at` — unique (page, type) |
 | `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |
-| `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `draft json` and `published json null` (title, body Markdown and SEO in both languages), `status`, `publish_at`, `requires_reconsent bool`, `updated_by`, `published_at`, timestamps |
-| `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note` |
+| `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `draft json` and `published json null` (title, body Markdown and SEO in both languages), `status`, `publish_at`, `scheduled_by null`, `scheduled_note null` (AC-T11), `requires_reconsent bool`, `updated_by`, `published_at`, timestamps |
+| `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note`, `reconsent bool` (AC-T11) |
 | `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published` |
 | `cms_testimonials` | `id`, `name`, `city`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort` |
 | `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |

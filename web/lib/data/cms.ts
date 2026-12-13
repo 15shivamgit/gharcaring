@@ -6,6 +6,7 @@ import type { CmsPageType } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
+import { CONSENT_SETTINGS_KEY } from "@/lib/legal/consent";
 
 /*
  * CMS reads (AC-T09, 09 §7). Public pages go through lib/cms/cached.ts, which asks these readers
@@ -97,15 +98,101 @@ export async function listBlockVersions(actor: Actor, blockId: string): Promise<
     .orderBy(desc(cmsBlockVersions.publishedAt), desc(cmsBlockVersions.id));
 }
 
-/** A page's published versions, newest first (`cms.edit`). */
-export async function listPageVersions(actor: Actor, pageId: string): Promise<ContentVersion[]> {
+export type PageVersion = ContentVersion & { reconsent: boolean; data: PageContent };
+
+/** How many of a page's versions the editor lists. */
+export const PAGE_VERSIONS_SHOWN = 20;
+
+/** A page's published versions, newest first, with their content for "Changes" (`cms.edit`). */
+export async function listPageVersions(actor: Actor, pageId: string): Promise<PageVersion[]> {
   if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
   return requireDb()
-    .select({ id: cmsPageVersions.id, publishedAt: cmsPageVersions.publishedAt, note: cmsPageVersions.note, by: profiles.fullName })
+    .select({
+      id: cmsPageVersions.id,
+      publishedAt: cmsPageVersions.publishedAt,
+      note: cmsPageVersions.note,
+      by: profiles.fullName,
+      reconsent: cmsPageVersions.reconsent,
+      data: cmsPageVersions.data,
+    })
     .from(cmsPageVersions)
     .leftJoin(profiles, eq(profiles.id, cmsPageVersions.publishedBy))
     .where(eq(cmsPageVersions.pageId, pageId))
-    .orderBy(desc(cmsPageVersions.publishedAt), desc(cmsPageVersions.id));
+    .orderBy(desc(cmsPageVersions.publishedAt), desc(cmsPageVersions.id))
+    .limit(PAGE_VERSIONS_SHOWN);
+}
+
+export type AdminPageRow = {
+  slug: string;
+  type: CmsPageType;
+  titleEn: string;
+  status: "draft" | "published" | "archived";
+  publishAt: Date | null;
+  publishedAt: Date | null;
+};
+
+/** Every saved content page for the Pages list (`cms.edit`); fixed pages never saved aren't rows yet. */
+export async function listPagesForAdmin(actor: Actor): Promise<AdminPageRow[]> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  const rows = await requireDb()
+    .select({ slug: cmsPages.slug, type: cmsPages.type, draft: cmsPages.draft, status: cmsPages.status, publishAt: cmsPages.publishAt, publishedAt: cmsPages.publishedAt })
+    .from(cmsPages)
+    .orderBy(asc(cmsPages.slug));
+  return rows.map(({ draft, ...row }) => ({ ...row, titleEn: draft.titleEn }));
+}
+
+export type EditorPage = {
+  id: string;
+  slug: string;
+  type: CmsPageType;
+  draft: PageContent;
+  status: "draft" | "published" | "archived";
+  publishAt: Date | null;
+  scheduledNote: string | null;
+  scheduledBy: string | null;
+  requiresReconsent: boolean;
+  publishedAt: Date | null;
+  updatedAt: Date;
+};
+
+/** A page as the editor loads it, with its schedule and who set it (`cms.edit`); null when not saved yet. */
+export async function readPageForEditor(actor: Actor, slug: string): Promise<EditorPage | null> {
+  if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
+  const [row] = await requireDb()
+    .select({
+      id: cmsPages.id,
+      slug: cmsPages.slug,
+      type: cmsPages.type,
+      draft: cmsPages.draft,
+      status: cmsPages.status,
+      publishAt: cmsPages.publishAt,
+      scheduledNote: cmsPages.scheduledNote,
+      scheduledBy: profiles.fullName,
+      requiresReconsent: cmsPages.requiresReconsent,
+      publishedAt: cmsPages.publishedAt,
+      updatedAt: cmsPages.updatedAt,
+    })
+    .from(cmsPages)
+    .leftJoin(profiles, eq(profiles.id, cmsPages.scheduledBy))
+    .where(eq(cmsPages.slug, slug))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The slugs of the custom pages that are live (public: sitemap, static params). */
+export async function readPublishedPageSlugs(): Promise<string[]> {
+  const rows = await requireDb()
+    .select({ slug: cmsPages.slug })
+    .from(cmsPages)
+    .where(and(isNotNull(cmsPages.published), inArray(cmsPages.status, ["draft", "published"])))
+    .orderBy(asc(cmsPages.slug));
+  return rows.map((r) => r.slug);
+}
+
+/** The stored re-consent versions (public: every app page compares with it). */
+export async function readConsentValue(): Promise<unknown> {
+  const [row] = await requireDb().select({ value: cmsSettings.value }).from(cmsSettings).where(eq(cmsSettings.key, CONSENT_SETTINGS_KEY)).limit(1);
+  return row?.value ?? null;
 }
 
 /** Where a site image is used: a block, page or setting whose draft or published content holds its id. */

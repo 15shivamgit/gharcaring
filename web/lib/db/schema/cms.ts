@@ -81,6 +81,9 @@ export const cmsPages = mysqlTable("cms_pages", {
   status: mysqlEnum("status", cmsStatuses).notNull().default("draft"),
   publishAt: dt("publish_at"),
   requiresReconsent: boolean("requires_reconsent").notNull().default(false),
+  /** Who scheduled `publish_at` and their note: the cron publishes in their name (AC-T11). */
+  scheduledBy: uuidColumn("scheduled_by").references(() => profiles.id, { onDelete: "restrict" }),
+  scheduledNote: varchar("scheduled_note", { length: 200 }),
   updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
   updatedAt: updatedAt(),
   publishedAt: dt("published_at"),
@@ -101,6 +104,8 @@ export const cmsPageVersions = mysqlTable(
       .references(() => profiles.id, { onDelete: "restrict" }),
     publishedAt: dt("published_at").notNull(),
     note: varchar("note", { length: 200 }),
+    /** Users were asked to re-accept with this version (AC-T11). */
+    reconsent: boolean("reconsent").notNull().default(false),
   },
   (t) => [index("cms_page_versions_page_idx").on(t.pageId, t.publishedAt)],
 );

@@ -145,17 +145,18 @@ describe("blocks: draft → publish", () => {
 
 describe("content pages", () => {
   it("draft, publish (its own tag), versions, restore; archived pages are gone", async () => {
-    const content = { titleEn: "Refunds", titleHi: "", bodyEn: "# Rules", bodyHi: "", seoTitleEn: "Refund policy" };
+    const content = { titleEn: "Refunds", titleHi: "रिफ़ंड", bodyEn: "# Rules", bodyHi: "# नियम", seoTitleEn: "Refund policy" };
     const first = await savePageDraft(editor, { slug: SLUG, type: "legal", content, loaded: null });
     expect(await readPage(SLUG, { draft: false })).toBeNull();
     preview.on = false;
     expect(await getPage(SLUG, "en")).toBeNull();
     expect(cache.cacheTag).toHaveBeenCalledWith(`cms:page:${SLUG}`);
     preview.on = true;
-    expect(await getPage(SLUG, "hi")).toMatchObject({ title: "Refunds", body: "# Rules", seoTitle: "Refund policy", seoDescription: null, publishedAt: null });
+    expect(await getPage(SLUG, "hi")).toMatchObject({ title: "रिफ़ंड", body: "# नियम", seoTitle: "Refund policy", seoDescription: null, publishedAt: null });
     preview.on = false;
 
-    expect(await publishPage(editor, SLUG, "v1")).toEqual({ count: 1, tag: `cms:page:${SLUG}` });
+    // A custom page: the page list (sitemap, static params) changes too.
+    expect(await publishPage(editor, SLUG, "v1")).toEqual({ count: 1, tag: `cms:page:${SLUG}`, also: ["cms:pages"] });
     expect(await publishPage(editor, SLUG)).toEqual({ count: 0, tag: `cms:page:${SLUG}` });
     const live = await getPage(SLUG, "en");
     expect(live).toMatchObject({ slug: SLUG, type: "legal", title: "Refunds" });

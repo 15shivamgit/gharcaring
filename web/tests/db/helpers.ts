@@ -147,6 +147,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   const blockIds = (await db.select({ id: cmsBlocks.id }).from(cmsBlocks).where(inArray(cmsBlocks.updatedBy, ids))).map((b) => b.id);
   await db.delete(cmsBlockVersions).where(blockIds.length ? or(inArray(cmsBlockVersions.publishedBy, ids), inArray(cmsBlockVersions.blockId, blockIds)) : inArray(cmsBlockVersions.publishedBy, ids));
   if (blockIds.length) await db.delete(cmsBlocks).where(inArray(cmsBlocks.id, blockIds));
+  await db.update(cmsPages).set({ publishAt: null, scheduledBy: null, scheduledNote: null }).where(inArray(cmsPages.scheduledBy, ids));
   const pageIds = (await db.select({ id: cmsPages.id }).from(cmsPages).where(inArray(cmsPages.updatedBy, ids))).map((p) => p.id);
   await db.delete(cmsPageVersions).where(pageIds.length ? or(inArray(cmsPageVersions.publishedBy, ids), inArray(cmsPageVersions.pageId, pageIds)) : inArray(cmsPageVersions.publishedBy, ids));
   if (pageIds.length) await db.delete(cmsPages).where(inArray(cmsPages.id, pageIds));
