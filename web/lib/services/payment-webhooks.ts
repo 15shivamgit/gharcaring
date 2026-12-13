@@ -1,17 +1,19 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookings, payments, webhookEvents, type Booking, type Payment } from "@/lib/db/schema";
-import type { PaymentStatus, WebhookOutcome } from "@/lib/db/schema/enums";
+import { bookingEvents, bookings, payments, refunds, webhookEvents, type Booking, type Payment, type Refund } from "@/lib/db/schema";
+import type { WebhookOutcome } from "@/lib/db/schema/enums";
 import { getPaymentsProvider, type PaymentsProvider } from "@/lib/payments/provider";
 import { flagBooking, settleCaptured, type Settler } from "./online-payments";
+import { applyRefund } from "./refunds";
 
 /*
- * Razorpay webhooks (P7-T03, 05 §6.3): `payment.captured`, `payment.failed`, `refund.processed`.
+ * Razorpay webhooks (P7-T03, 05 §6.3): `payment.captured`, `payment.failed`, `refund.processed`,
+ * `refund.failed` (P7-T08, 05 §6.4: matched to our `refunds` row by id or its `gc_refund` note).
  * Signature first (raw body, webhook secret), then ONE transaction per event that also writes its
  * `webhook_events` row — unique per event id, so a repeat changes nothing and a crash rolls both
  * back for Razorpay's retry. Unknown events, orders and payments are answered 200 ("ignored") so
@@ -39,7 +41,12 @@ const refundEntity = z.object({
   id: z.string().regex(/^rfnd_[A-Za-z0-9]{8,32}$/),
   payment_id: z.string().regex(/^pay_[A-Za-z0-9]{8,32}$/),
   amount: z.number().int().positive(),
+  // An object, or [] when empty.
+  notes: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).nullish(),
+  error_code: z.string().max(60).nullish(),
 });
+type RefundEntity = z.output<typeof refundEntity>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const envelope = z.object({
   event: z.string().min(1).max(40),
   payload: z
@@ -144,43 +151,57 @@ async function onFailed(tx: Tx, event: string, p: PaymentEntity): Promise<Handle
   return { outcome: "applied", note: note(p.error_code) ?? "failed", bookingId: booking.id, entityId: p.id };
 }
 
-/** What the booking's money adds up to after a refund (another payment may still cover it). */
-async function statusAfterRefund(tx: Tx, booking: Booking): Promise<PaymentStatus> {
-  if (booking.paymentStatus === "unpaid") return "unpaid";
-  const rows = await tx
-    .select({ amount: payments.amountPaise, refunded: payments.refundedPaise })
-    .from(payments)
-    .where(and(eq(payments.bookingId, booking.id), inArray(payments.status, ["captured", "refunded"])));
-  const kept = rows.reduce((sum, r) => sum + r.amount - r.refunded, 0);
-  if (kept >= booking.totalDuePaise) return "paid";
-  return kept === 0 ? "refunded" : "partially_refunded";
+/**
+ * Our refund row for Razorpay's refund, locked: by its `rfnd_…` id, else by our `gc_refund` note
+ * (the API answer was lost). Locking reads see what `startRefund` committed a moment ago.
+ */
+async function refundRow(tx: Tx, refund: RefundEntity): Promise<Refund | undefined> {
+  const [byId] = await tx.select().from(refunds).where(eq(refunds.razorpayRefundId, refund.id)).limit(1).for("update");
+  if (byId) return byId;
+  const ref = refund.notes && !Array.isArray(refund.notes) ? refund.notes.gc_refund : undefined;
+  if (typeof ref !== "string" || !UUID.test(ref)) return undefined;
+  const [byNote] = await tx.select().from(refunds).where(and(eq(refunds.id, ref), isNull(refunds.razorpayRefundId))).limit(1).for("update");
+  return byNote;
 }
 
-async function onRefund(tx: Tx, refund: z.output<typeof refundEntity>): Promise<Handled> {
-  const [done] = await tx
-    .select({ id: webhookEvents.id })
-    .from(webhookEvents)
-    .where(and(eq(webhookEvents.event, "refund.processed"), eq(webhookEvents.entityId, refund.id), eq(webhookEvents.outcome, "applied")))
-    .limit(1);
+async function onRefund(tx: Tx, refund: RefundEntity, now: Date): Promise<Handled> {
   const [found] = await tx.select().from(payments).where(eq(payments.razorpayPaymentId, refund.payment_id)).limit(1);
   if (!found) return ignored("unknown_payment", null, refund.id);
-  if (done) return ignored("already_refunded", found.bookingId, refund.id);
   const { booking, row } = await lockPair(tx, found.id, found.bookingId);
-  const refundedPaise = Math.min(row.amountPaise, row.refundedPaise + refund.amount);
-  const applied = refundedPaise - row.refundedPaise;
-  await tx
-    .update(payments)
-    .set({ refundedPaise, ...(refundedPaise >= row.amountPaise ? { status: "refunded" as const } : {}) })
-    .where(eq(payments.id, row.id));
-  const paymentStatus = await statusAfterRefund(tx, booking);
-  if (paymentStatus !== booking.paymentStatus) await tx.update(bookings).set({ paymentStatus }).where(eq(bookings.id, booking.id));
+  let mine = await refundRow(tx, refund);
+  if (mine) {
+    if (mine.status === "processed") return ignored("already_refunded", booking.id, refund.id);
+    if (mine.paymentId !== row.id) return ignored("refund_mismatch", booking.id, refund.id);
+    // Razorpay's amount is what went back (normally the same as asked).
+    await tx.update(refunds).set({ razorpayRefundId: refund.id, amountPaise: refund.amount }).where(eq(refunds.id, mine.id));
+    mine = { ...mine, razorpayRefundId: refund.id, amountPaise: refund.amount };
+  } else {
+    // Made in Razorpay's dashboard: record it, then apply it like ours.
+    const id = uuidv7();
+    await tx.insert(refunds).values({ id, paymentId: row.id, bookingId: booking.id, amountPaise: refund.amount, status: "pending", razorpayRefundId: refund.id, createdAt: now });
+    [mine] = await tx.select().from(refunds).where(eq(refunds.id, id));
+  }
+  const applied = await applyRefund(tx, { booking, payment: row, refund: mine!, by: SYSTEM, now });
+  return { outcome: "applied", note: row.refundedPaise + applied >= row.amountPaise ? "full" : "partial", bookingId: booking.id, entityId: refund.id };
+}
+
+async function onRefundFailed(tx: Tx, refund: RefundEntity): Promise<Handled> {
+  const [found] = await tx.select().from(payments).where(eq(payments.razorpayPaymentId, refund.payment_id)).limit(1);
+  if (!found) return ignored("unknown_payment", null, refund.id);
+  const { booking } = await lockPair(tx, found.id, found.bookingId);
+  const mine = await refundRow(tx, refund);
+  if (!mine) return ignored("unknown_refund", booking.id, refund.id);
+  if (mine.status === "processed" || mine.status === "failed") return ignored(`already_${mine.status}`, booking.id, refund.id);
+  const error = note(refund.error_code) ?? "failed";
+  await tx.update(refunds).set({ status: "failed", razorpayRefundId: refund.id, error: error.slice(0, 60) }).where(eq(refunds.id, mine.id));
   await tx.insert(bookingEvents).values({
     bookingId: booking.id,
     actorType: "system",
-    event: "refunded",
-    payload: { paymentId: row.id, refundId: refund.id, amountPaise: applied },
+    event: "refund_failed",
+    payload: { refundId: refund.id, amountPaise: mine.amountPaise, error },
   });
-  return { outcome: "applied", note: refundedPaise >= row.amountPaise ? "full" : "partial", bookingId: booking.id, entityId: refund.id };
+  console.warn("[webhooks] refund failed", booking.code, error);
+  return { outcome: "applied", note: "refund_failed", bookingId: booking.id, entityId: refund.id };
 }
 
 async function handle(tx: Tx, event: string, payload: z.output<typeof envelope>["payload"], now: Date): Promise<Handled> {
@@ -191,9 +212,11 @@ async function handle(tx: Tx, event: string, payload: z.output<typeof envelope>[
       if (!p.success) return ignored("bad_entity");
       return event === "payment.captured" ? onCaptured(tx, event, p.data, now) : onFailed(tx, event, p.data);
     }
-    case "refund.processed": {
+    case "refund.processed":
+    case "refund.failed": {
       const r = refundEntity.safeParse(payload?.refund?.entity);
-      return r.success ? onRefund(tx, r.data) : ignored("bad_entity");
+      if (!r.success) return ignored("bad_entity");
+      return event === "refund.processed" ? onRefund(tx, r.data, now) : onRefundFailed(tx, r.data);
     }
     default:
       return ignored("unhandled_event");

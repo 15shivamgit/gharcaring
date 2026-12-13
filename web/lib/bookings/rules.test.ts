@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isValidDate, slotProblem, startOfDayIST } from "./slots";
 import { bookableDays } from "@/lib/booking/days";
-import { canCancel, canReschedule, canTransition, cancellationFeeFor } from "./state";
+import { canCancel, canReschedule, canTransition, cancellationFeeFor, feePayableOnline } from "./state";
 
 const enabled = ["09_12", "12_15", "15_18"] as const;
 // 10 Dec 2026, 13:10 IST
@@ -57,6 +57,15 @@ describe("state machine (06 §2, §7)", () => {
     expect(cancellationFeeFor("assigned", "customer", 4900)).toBe(0);
     expect(cancellationFeeFor("on_the_way", "customer", 4900)).toBe(4900);
     expect(cancellationFeeFor("arrived", "admin", 4900)).toBe(0);
+  });
+
+  it("a late-cancel fee is paid online on the cancelled booking only while it isn't carried (P7-T08)", () => {
+    const fee = { status: "cancelled" as const, cancellationFeePaise: 4900, feeCarriedTo: null };
+    expect(feePayableOnline(fee, false)).toBe(true);
+    expect(feePayableOnline(fee, true)).toBe(false); // the setting carries it to the next booking
+    expect(feePayableOnline({ ...fee, feeCarriedTo: "b2" }, false)).toBe(false);
+    expect(feePayableOnline({ ...fee, cancellationFeePaise: 0 }, false)).toBe(false);
+    expect(feePayableOnline({ ...fee, status: "completed" }, false)).toBe(false);
   });
 
   it("reschedule only before the journey", () => {

@@ -408,3 +408,13 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ✅ Nothing reaches the client: the package and fonts stay on the server.
   - ❌ ~1.2 MB of font files in the repo and one more server dependency (owner approved).
   - ❌ Layout is drawn by code (coordinates), not HTML/CSS; a template change bumps the template version so cached PDFs are remade.
+
+## ADR-035 — Refunds through Razorpay; the late-cancel fee paid online by default (P7-T08)
+- **Status:** Accepted (2026-12-13)
+- **Context:** Staff need to give money back (paid twice, a complaint, a goodwill discount), and the late-cancel fee (06 §7) was only recorded. The roadmap allows two ways to collect the fee: a payment on the cancelled booking or adding it to the next booking.
+- **Decision:**
+  - **Refunds:** only for online (Razorpay) payments, full or partial, by `payment.refund` staff in the booking's city with a reason. The amount is reserved in a `refunds` row before Razorpay is called (no lock held during the call), so two staff can't refund more than was paid; the webhook finishes it and a dashboard refund is recorded too (05 §6.4). Cash / UPI is given back outside the app.
+  - **Refunds change neither the invoice nor the partner ledger**: a credit note comes later (09 §6.5); a change to the technician's share is a staff adjustment (AC-T15).
+  - **Late-cancel fee:** a setting, `late_cancel_fee_next_booking`, **off by default** = the customer pays it online on the cancelled booking (nothing to remember at the next visit, no surprise on the next bill); on = it is added to the next booking, shown before Confirm. Staff can waive an unpaid fee.
+  - A paid late-cancel fee is posted to the partner ledger like any paid booking (the partner who made the trip gets their share).
+- **Consequences:** a new table `refunds`, `bookings.fee_carried_to`, Razorpay's `refund.failed` webhook. The owner can switch the fee to "next booking" in Settings → Bookings & fees, or decide later that GharCare keeps the whole fee (one line in `postJobLedger`).

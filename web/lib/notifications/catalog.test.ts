@@ -162,6 +162,7 @@ describe("push settings per type", () => {
     expect(noticeAudience("journey_started")).toBe("customer");
     expect(noticeAudience("broadcast_partner")).toBe("mechanic");
     expect(noticeAudience("otp_locked")).toBe("admin");
+    expect(noticeAudience("refund_processed")).toBe("customer");
   });
 
   it("topic and tag: the booking, else the type", () => {

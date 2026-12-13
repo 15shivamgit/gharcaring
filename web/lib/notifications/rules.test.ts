@@ -30,6 +30,9 @@ describe("noticesFor", () => {
     // P7-T03: Razorpay's webhook settled it.
     ["payment_recorded", { actor: "system" }, ["mechanic:payment_received"]],
     ["payment_recorded", { actor: "admin" }, []],
+    // P7-T08: a refund went back — the customer hears, whoever started it.
+    ["refunded", { actor: "admin" }, ["customer:refund_processed"]],
+    ["refunded", { actor: "system" }, ["customer:refund_processed"]],
     ["cancelled", { actor: "customer" }, ["mechanic:job_cancelled"]],
     ["cancelled", { actor: "customer", hasMechanic: false }, []],
     ["cancelled", { actor: "admin" }, ["customer:booking_cancelled", "mechanic:job_cancelled"]],

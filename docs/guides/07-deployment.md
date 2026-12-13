@@ -24,7 +24,7 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 1. hPanel → Websites → add a **Node.js app** from the GitHub repo. Root/app directory: `web`. Node 24. Build `pnpm build`, start `pnpm start`.
 2. Branch: `main` for staging, `production` for prod. Auto-deploy on push.
 3. Env vars in hPanel (see `01-getting-started.md §3`): `DATABASE_URL` (the hPanel DB, app user), `BETTER_AUTH_SECRET`/`BETTER_AUTH_URL`, `UPLOADS_DIR`, `CRON_SECRET`, MSG91 (auth key, OTP template, the status SMS template ids — 05 §3.1), Razorpay, VAPID, Sentry. Production values differ from staging values.
-   - Razorpay dashboard (per mode: test for staging, live for production): **Payment capture → Automatic**; **Webhooks → Add** URL `https://<domain>/api/webhooks/razorpay`, a long random secret (= `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed` (05 §6.3).
+   - Razorpay dashboard (per mode: test for staging, live for production): **Payment capture → Automatic**; **Webhooks → Add** URL `https://<domain>/api/webhooks/razorpay`, a long random secret (= `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` (05 §6.3).
 4. Domains: `<domain>` + `www` (prod), `staging.<domain>` (staging). Each domain runs its own process and counts against the 120-process limit **(P0-T13 measures this)**. HTTPS via the free SSL in hPanel.
 5. Private upload folder outside `public/` (e.g. `~/gharcare-files/<env>/`), path set in `UPLOADS_DIR`. Not inside the deploy directory, so redeploys don't wipe it.
 6. Add the Sentry integration (DSN + auth token for source maps).

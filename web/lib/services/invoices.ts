@@ -79,6 +79,7 @@ export async function issueInvoice(tx: Tx, booking: Booking, payment: PaidPaymen
     bookingCode: booking.code,
     service: { en: category?.nameEn ?? "", hi: category?.nameHi ?? "" },
     completedAt: booking.completedAt ?? issuedAt,
+    cancelled: booking.status === "cancelled",
     inspectionFeePaise: booking.inspectionFeePaise,
     cancellationFeePaise: booking.cancellationFeePaise,
     approvedEstimatePaise: booking.approvedEstimatePaise,

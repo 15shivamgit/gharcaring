@@ -618,7 +618,11 @@
         "payment_recorded": "Payment received",
         "flagged": "Flagged for review",
         "payment_failed": "Online payment failed",
-        "refunded": "Refund processed"
+        "refunded": "Refund processed",
+        "refund_started": "Refund started",
+        "refund_failed": "Refund failed",
+        "fee_carried": "Late-cancel fee added to the next booking",
+        "fee_waived": "Late-cancel fee waived"
       },
       "actors": {
         "customer": "customer",
@@ -790,7 +794,61 @@
       "source": "Source",
       "inHouse": "In-house",
       "customerChip": "Customer",
-      "sortLabel": "Sort"
+      "sortLabel": "Sort",
+      "pay": {
+        "title": "Payments",
+        "none": "No payments yet.",
+        "methods": {
+          "cash": "Cash",
+          "upi_direct": "UPI",
+          "razorpay": "Online"
+        },
+        "statuses": {
+          "created": "Started",
+          "captured": "Received",
+          "failed": "Failed",
+          "refunded": "Refunded"
+        },
+        "payees": {
+          "mechanic": "to the technician",
+          "company": "to GharCare"
+        },
+        "refunded": "Refunded {amount}",
+        "razorpayId": "Razorpay ID",
+        "refundsTitle": "Refunds",
+        "refundStatuses": {
+          "requested": "Starting",
+          "pending": "On its way",
+          "processed": "Refunded",
+          "failed": "Failed"
+        },
+        "fromDashboard": "Made in Razorpay's dashboard",
+        "amountLabel": "Refund amount (₹)",
+        "amountProblem": "Enter an amount from ₹1 up to {amount}.",
+        "refundable": "Can still be refunded: {amount}",
+        "refundButton": "Refund…",
+        "confirmTitle": "Refund {amount} to the customer?",
+        "confirmBody": "The money goes back to the customer's UPI, card or bank account in 5–7 working days. This can't be undone. The invoice and the technician's earnings don't change.",
+        "reasonLabel": "Reason (staff only)",
+        "reasonNeeded": "Write a reason of at least 5 characters.",
+        "confirm": "Refund",
+        "keep": "Go back",
+        "pending": "Refunding…",
+        "close": "Close",
+        "started": "Refund of {amount} started. It shows as refunded when Razorpay confirms.",
+        "done": "Refund of {amount} done.",
+        "feeTitle": "Late-cancel fee",
+        "feeOwed": "{fee} not paid yet.",
+        "feeCarried": "Added to booking {code}.",
+        "waiveButton": "Waive fee…",
+        "waiveTitle": "Waive the {amount} late-cancel fee?",
+        "waiveBody": "The customer won't owe it any more. Use it when the fee wasn't fair, e.g. they called before the technician left.",
+        "waiveConfirm": "Waive fee",
+        "waiving": "Waiving…",
+        "waived": "Fee waived.",
+        "eventAmount": "Amount: {amount}",
+        "eventTo": "To booking {code}"
+      }
     },
     "svc": {
       "title": "Services",
@@ -1230,6 +1288,11 @@
           "label": "Late-cancel fee (₹)",
           "help": "Charged when a customer cancels after the technician has set off.",
           "error": "Enter ₹0 to ₹1,000, no more than the lowest inspection fee."
+        },
+        "late_cancel_fee_next_booking": {
+          "label": "Add unpaid late-cancel fees to the next booking",
+          "help": "Off: the customer pays the fee online on the cancelled booking. On: it is added to the bill of their next booking.",
+          "error": "Choose on or off."
         },
         "warranty_days": {
           "label": "Repair warranty (days)",
@@ -2447,7 +2510,8 @@
     "blockedBody": "New bookings are paused on your account. Please call our support team and we'll help you.",
     "blockedCall": "Call support: {phone}",
     "blockedHome": "Back to home",
-    "pausedTitle": "Bookings are paused"
+    "pausedTitle": "Bookings are paused",
+    "carriedFee": "Your unpaid {fee} late-cancel fee from an earlier booking will be added to this booking's bill."
   },
   "errors": {
     "AREA_NOT_SERVICEABLE": "We don't serve this area yet. We are expanding soon.",
@@ -2502,6 +2566,8 @@
     "PAYMENT_PROVIDER_ERROR": "We couldn't start the payment. Please try again in a minute.",
     "PAYMENT_INVALID": "We couldn't confirm this payment. If money left your account, call support with your booking ID.",
     "ALREADY_PAID": "This booking is already paid.",
+    "REFUND_TOO_MUCH": "This is more than can still be refunded. Reload the page and check the amount.",
+    "REFUND_UNSURE": "Razorpay didn't answer. Open this payment in Razorpay's dashboard before trying again — the refund may have gone through.",
     "PAYOUT_TOO_MUCH": "That's more than is due. Reload the list and check the amount.",
     "PAYOUT_REFERENCE_USED": "This reference (UTR) is already recorded for this partner."
   },
@@ -2604,7 +2670,13 @@
       "opening": "Opening payment…",
       "confirming": "Confirming payment…",
       "paySuccess": "Payment successful. Thank you!",
-      "payFailed": "Payment didn't go through. If money left your account, it comes back by itself. Try again, or pay your technician."
+      "payFailed": "Payment didn't go through. If money left your account, it comes back by itself. Try again, or pay your technician.",
+      "refunded": "Refunded {amount}",
+      "refundPending": "Refund of {amount} on its way — it reaches your account in 5–7 working days.",
+      "feeOnline": "Late-cancel fee: {fee}. You can pay it online here.",
+      "feeNext": "Late-cancel fee: {fee}. It will be added to your next booking.",
+      "feeCarried": "Late-cancel fee {fee} was added to booking {code}.",
+      "feeHint": "UPI, card or net banking — secured by Razorpay."
     }
   },
   "help": {
@@ -2898,6 +2970,10 @@
     "payment_due": {
       "title": "Job done — pay {amount}",
       "body": "Your {service} booking is complete. Pay online in the app (UPI or card), or pay {name} by cash or UPI."
+    },
+    "refund_processed": {
+      "title": "Refund of {amount} processed",
+      "body": "Your refund for {code} is on its way. It reaches your account in 5–7 working days."
     },
     "payment_received": {
       "title": "Paid online: {amount}",

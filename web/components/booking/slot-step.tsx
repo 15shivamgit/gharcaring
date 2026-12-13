@@ -32,6 +32,8 @@ type Props = {
   t: Messages["book"];
   te: Messages["errors"];
   feeLabel: string;
+  /** "Your unpaid ₹49 late-cancel fee … will be added to this booking's bill" (P7-T08, 06 §7), when one will be carried. */
+  carriedNote?: string | null;
 };
 
 type Problem = keyof Messages["errors"] | "needSlot";
@@ -43,7 +45,7 @@ export function SlotStep(props: Props) {
   return <SlotForm {...props} />;
 }
 
-function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel }: Props) {
+function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote }: Props) {
   const router = useRouter();
   const offline = useOffline(); // P6-T08: booking needs the network
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
@@ -154,6 +156,11 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
           <span className="text-lg font-bold">{service.fee}</span>
         </div>
         <p className="text-xs text-ink-muted">{t.feeNote}</p>
+        {carriedNote ? (
+          <p className="rounded-md bg-orange-50 p-2 text-sm font-medium text-orange-700" data-testid="carried-fee">
+            {carriedNote}
+          </p>
+        ) : null}
       </section>
 
       <div className="sticky bottom-20 z-10 space-y-2 bg-bg/95 pt-2 pb-1 md:bottom-4">

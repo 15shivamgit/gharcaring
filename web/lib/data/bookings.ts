@@ -30,6 +30,7 @@ import type { AdminBookingSort } from "@/lib/admin/booking-filters";
 import { getMechanicPublic } from "./mechanics";
 import { getSetting } from "./settings";
 import { invoiceNumberOf } from "./invoices";
+import { carriedToOf, paymentsForAdmin, refundSummaryOf } from "./refunds";
 
 /*
  * Booking reads (03-data-model §3a). Writes never happen here — only lib/services.
@@ -101,6 +102,7 @@ const partyColumns = {
   cancelledBy: bookings.cancelledBy,
   cancelReason: bookings.cancelReason,
   cancellationFeePaise: bookings.cancellationFeePaise,
+  feeCarriedTo: bookings.feeCarriedTo,
   isWarrantyRevisit: bookings.isWarrantyRevisit,
   assignedAt: bookings.assignedAt,
   journeyStartedAt: bookings.journeyStartedAt,
@@ -198,7 +200,10 @@ async function visibleEstimate(bookingId: string, categoryId: string): Promise<E
   };
 }
 
-/** The money received for a booking (P3-T10): the latest captured payment — the receipt. `createdAt` = when it was received (P7-T02). */
+/**
+ * The money received for a booking (P3-T10): the latest captured payment — the receipt; still
+ * shown once refunded (P7-T08). `createdAt` = when it was received (P7-T02).
+ */
 export type PaymentReceipt = { id: string; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee; createdAt: Date };
 
 async function receiptFor(bookingId: string): Promise<PaymentReceipt | null> {
@@ -212,8 +217,9 @@ async function receiptFor(bookingId: string): Promise<PaymentReceipt | null> {
       createdAt: payments.createdAt,
     })
     .from(payments)
-    .where(and(eq(payments.bookingId, bookingId), eq(payments.status, "captured")))
-    .orderBy(desc(payments.id))
+    .where(and(eq(payments.bookingId, bookingId), inArray(payments.status, ["captured", "refunded"])))
+    // Money still held first: a refunded double payment isn't the receipt (P7-T08).
+    .orderBy(sql`${payments.status} = 'captured' desc`, desc(payments.id))
     .limit(1);
   if (!row) return null;
   const { capturedAt, ...rest } = row;
@@ -300,8 +306,12 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
     mechanicPhone: mechanicId && mechanicPhone && phonesVisible(row.status, row.completedAt, now) ? mechanicPhone : null,
     startOtp: otpRow?.otp ?? null,
     estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
-    payment: row.paymentStatus === "paid" ? await receiptFor(id) : null,
-    invoiceNumber: row.paymentStatus === "paid" ? await invoiceNumberOf(id) : null,
+    // Paid, or partly / fully refunded since (P7-T08): the receipt stays, with the refunds.
+    payment: row.paymentStatus !== "unpaid" ? await receiptFor(id) : null,
+    invoiceNumber: row.paymentStatus !== "unpaid" ? await invoiceNumberOf(id) : null,
+    refunds: row.paymentStatus !== "unpaid" ? await refundSummaryOf(id) : null,
+    /** P7-T08: the later booking this cancelled booking's late-cancel fee was added to. */
+    feeCarriedTo: await carriedToOf(row.feeCarriedTo),
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };
@@ -732,6 +742,9 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     /** P7-T07: for `payment.view` in the city once the booking is paid; `number` null = issued on the first download. */
     invoice:
       row.booking.paymentStatus !== "unpaid" && hasPermission(actor, "payment.view", row.booking.city) ? { number: await invoiceNumberOf(id) } : null,
+    /** P7-T08: payments with their refunds, for `payment.view` in the city (else null). */
+    payments: await paymentsForAdmin(actor, row.booking),
+    feeCarriedTo: await carriedToOf(row.booking.feeCarriedTo),
   };
 }
 

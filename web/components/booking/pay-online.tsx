@@ -28,12 +28,15 @@ const STALE = new Set(["ALREADY_PAID", "INVALID_TRANSITION", "PAYMENT_MISMATCH"]
 export function PayOnline({
   bookingId,
   amount,
+  hint,
   t,
   te,
 }: {
   bookingId: string;
   /** The amount due, formatted ("₹4,099"); the server uses its own number. */
   amount: string;
+  /** Under the button; default: online or pay the technician (a late-cancel fee has no technician to pay, P7-T08). */
+  hint?: string;
   t: Messages["bookings"]["payment"];
   te: Messages["errors"];
 }) {
@@ -100,7 +103,7 @@ export function PayOnline({
         {working ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CreditCard aria-hidden="true" />}
         {phase === "opening" ? t.opening : phase === "confirming" ? t.confirming : fmt(t.payOnline, { amount })}
       </Button>
-      <p className="text-xs text-ink-muted">{t.payOnlineHint}</p>
+      <p className="text-xs text-ink-muted">{hint ?? t.payOnlineHint}</p>
       {phase === "done" ? (
         <p role="status" className="flex items-center gap-2 rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700" data-testid="pay-online-done">
           <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />

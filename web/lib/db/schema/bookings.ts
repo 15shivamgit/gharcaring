@@ -28,6 +28,7 @@ import {
   paymentPayees,
   paymentStatuses,
   paymentTxnStatuses,
+  refundStatuses,
   photoKinds,
   timeSlots,
   webhookOutcomes,
@@ -87,7 +88,10 @@ export const bookings = mysqlTable(
     paymentStatus: mysqlEnum("payment_status", paymentStatuses).notNull().default("unpaid"),
     cancelledBy: mysqlEnum("cancelled_by", actorTypes),
     cancelReason: text("cancel_reason"),
+    // Cancelled: its late-cancel fee. Otherwise: fees carried over from earlier cancelled bookings (P7-T08, 06 §7).
     cancellationFeePaise: int("cancellation_fee_paise", { unsigned: true }).notNull().default(0),
+    // P7-T08: this cancelled booking's unpaid fee was added to that later booking (owed there now).
+    feeCarriedTo: uuidColumn("fee_carried_to").references((): AnyMySqlColumn => bookings.id, { onDelete: "restrict" }),
     assignedAt: dt("assigned_at"),
     journeyStartedAt: dt("journey_started_at"),
     arrivedAt: dt("arrived_at"),
@@ -290,7 +294,7 @@ export const payments = mysqlTable(
     razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
     razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),
     raw: json("raw").$type<Record<string, unknown>>(),
-    // Refunded so far (P7-T03 `refund.processed`); equal to the amount → status `refunded`.
+    // Refunded so far, processed refunds only (P7-T03, P7-T08); equal to the amount → status `refunded`.
     refundedPaise: int("refunded_paise", { unsigned: true }).notNull().default(0),
     // When the money was received (P7-T02): the receipt's "Paid on". Null while `created`.
     capturedAt: dt("captured_at"),
@@ -327,3 +331,30 @@ export const webhookEvents = mysqlTable(
 );
 
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
+
+/** Refunds of online payments (P7-T08, 05 §6.4): staff's, or made in Razorpay's dashboard (webhook). */
+export const refunds = mysqlTable(
+  "refunds",
+  {
+    // Also sent to Razorpay as the note `gc_refund`, so a webhook finds the row if the API answer was lost.
+    id: uuidColumn("id").primaryKey(),
+    paymentId: uuidColumn("payment_id")
+      .notNull()
+      .references(() => payments.id, { onDelete: "restrict" }),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    amountPaise: int("amount_paise", { unsigned: true }).notNull(),
+    status: mysqlEnum("status", refundStatuses).notNull(),
+    razorpayRefundId: asciiVarchar("razorpay_refund_id", { length: 40 }).unique(),
+    reason: varchar("reason", { length: 500 }),
+    error: asciiVarchar("error", { length: 60 }),
+    // The staff member; null = made in Razorpay's dashboard.
+    createdBy: uuidColumn("created_by").references(() => profiles.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    processedAt: dt("processed_at"),
+  },
+  (t) => [index("refunds_payment_idx").on(t.paymentId), index("refunds_booking_idx").on(t.bookingId)],
+);
+
+export type Refund = typeof refunds.$inferSelect;

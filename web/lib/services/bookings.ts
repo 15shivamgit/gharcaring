@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import type { z } from "zod";
-import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { and, count, eq, gt, gte, inArray, isNull } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
@@ -196,6 +196,10 @@ export async function insertBookingTx(
 
   await args.beforeInsert?.();
 
+  // P7-T08 (06 §7): with the setting on, the customer's unpaid late-cancel fees ride on this booking.
+  const owed = (await getSetting("late_cancel_fee_next_booking")) ? await owedLateFees(tx, args.customerId, { lock: true }) : [];
+  const carriedPaise = owed.reduce((sum, b) => sum + b.feePaise, 0);
+
   const snapshot: AddressSnapshot = {
     label: address.label,
     line1: address.line1,
@@ -222,7 +226,8 @@ export async function insertBookingTx(
     issueTags: data.issueTags,
     issueNote: data.issueNote,
     inspectionFeePaise: category.fee,
-    totalDuePaise: category.fee,
+    cancellationFeePaise: carriedPaise,
+    totalDuePaise: category.fee + carriedPaise,
     clientRequestId: data.clientRequestId,
     source: args.source,
     createdBy: args.createdBy,
@@ -236,10 +241,47 @@ export async function insertBookingTx(
     actorId: args.actor.id,
     toStatus: "pending",
     event: "created",
-    payload: args.source === "app" ? { code } : { code, source: args.source },
+    payload: { code, ...(args.source === "app" ? {} : { source: args.source }), ...(carriedPaise > 0 ? { carriedFeePaise: carriedPaise } : {}) },
   });
+  if (owed.length > 0) {
+    await tx
+      .update(bookings)
+      .set({ feeCarriedTo: id })
+      .where(inArray(bookings.id, owed.map((b) => b.id)));
+    await tx.insert(bookingEvents).values(
+      owed.map((b) => ({
+        bookingId: b.id,
+        actorType: args.actor.type,
+        actorId: args.actor.id,
+        event: "fee_carried",
+        payload: { toBookingId: id, toCode: code, amountPaise: b.feePaise },
+      })),
+    );
+  }
   await notifyBookingEvent(tx, { bookingId: id, event: "created", actor: args.actor.type, now });
   return { id, code, duplicate: false };
+}
+
+/**
+ * Late-cancel fees the customer still owes (06 §7, P7-T08): cancelled, unpaid, fee > 0, not yet
+ * carried to another booking. `lock` (inside the booking transaction, customer already locked)
+ * locks those rows so the fee is carried once.
+ */
+export async function owedLateFees(tx: Tx, customerId: string, { lock = false } = {}): Promise<{ id: string; code: string; feePaise: number }[]> {
+  const query = tx
+    .select({ id: bookings.id, code: bookings.code, feePaise: bookings.cancellationFeePaise })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.customerId, customerId),
+        eq(bookings.status, "cancelled"),
+        eq(bookings.paymentStatus, "unpaid"),
+        isNull(bookings.feeCarriedTo),
+        gt(bookings.cancellationFeePaise, 0),
+      ),
+    )
+    .orderBy(bookings.id);
+  return lock ? query.for("update") : query;
 }
 
 // ── cancelBooking ─────────────────────────────────────────────────────────────
@@ -265,15 +307,17 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
       await withdrawOpenOffer(tx, id, "cancelled", { type: by, id: actor.userId });
       // Location sharing ends with the trip (07 §7): no live point outlives the cancellation.
       await tx.delete(bookingLiveLocation).where(eq(bookingLiveLocation.bookingId, id));
-      // 06 §8: nothing was delivered on a cancelled booking, so only the cancellation fee is due.
-      const totalDue = fee;
+      // 06 §8: nothing was delivered on a cancelled booking, so only the cancellation fee is due —
+      // its own late fee plus any carried over from an earlier booking (P7-T08), which stays owed.
+      const carried = booking.cancellationFeePaise;
+      const totalDue = carried + fee;
       await tx
         .update(bookings)
         .set({
           status: "cancelled",
           cancelledBy: by,
           cancelReason: why,
-          cancellationFeePaise: fee,
+          cancellationFeePaise: totalDue,
           totalDuePaise: totalDue,
           cancelledAt: new Date(),
         })
@@ -285,7 +329,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
         fromStatus: booking.status,
         toStatus: "cancelled",
         event: "cancelled",
-        payload: { reason: why, feePaise: fee },
+        payload: { reason: why, feePaise: fee, ...(carried > 0 ? { carriedFeePaise: carried } : {}) },
       });
       await notifyBookingEvent(tx, { bookingId: id, event: "cancelled", actor: by });
       if (by === "admin") {
@@ -296,7 +340,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
           payload: { fromStatus: booking.status, reason: why },
         });
       }
-      return { id, status: "cancelled" as const, cancellationFeePaise: fee, totalDuePaise: totalDue };
+      return { id, status: "cancelled" as const, cancellationFeePaise: totalDue, totalDuePaise: totalDue };
     }),
   );
 }

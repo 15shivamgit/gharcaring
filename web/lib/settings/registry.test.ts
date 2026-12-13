@@ -28,6 +28,12 @@ describe("settings registry", () => {
     expect(SETTING_GROUPS).toContain("business");
   });
 
+  it("late-cancel fee collection (P7-T08): paid online by default; a yes/no", () => {
+    expect(defaultSettings().late_cancel_fee_next_booking).toBe(false);
+    expect(resolveSetting("late_cancel_fee_next_booking", true)).toBe(true);
+    expect(resolveSetting("late_cancel_fee_next_booking", "yes")).toBe(false);
+  });
+
   it("flags (AC-T07): safe defaults, first tab; every key needs settings.edit", () => {
     const d = defaultSettings();
     expect(SETTING_GROUPS[0]).toBe("flags");

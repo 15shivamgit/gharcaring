@@ -4,6 +4,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { listOwnAddresses } from "@/lib/data/addresses";
+import { owedLateFeeOf } from "@/lib/data/refunds";
 import { getSetting } from "@/lib/data/settings";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
@@ -24,7 +25,13 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
   const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
   if (!service) notFound();
   const session = await requireRole("customer", locale);
-  const [addresses, enabled] = await Promise.all([listOwnAddresses(session.actor), getSetting("slots_enabled")]);
+  const [addresses, enabled, carryToNext] = await Promise.all([
+    listOwnAddresses(session.actor),
+    getSetting("slots_enabled"),
+    getSetting("late_cancel_fee_next_booking"),
+  ]);
+  // P7-T08 (06 §7): unpaid late-cancel fees ride on this booking — say so before Confirm.
+  const owed = carryToNext ? await owedLateFeeOf(session.actor) : null;
 
   const base = `/${locale}/app/book/${service.slug}`;
   const name = localized(service.name, locale);
@@ -43,6 +50,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
         t={t.book}
         te={t.errors}
         feeLabel={t.common.inspectionFee}
+        carriedNote={owed && owed.totalPaise > 0 ? fmt(t.book.carriedFee, { fee: formatINR(owed.totalPaise, locale) }) : null}
       />
     </div>
   );

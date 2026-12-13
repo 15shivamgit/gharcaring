@@ -92,6 +92,10 @@ export type WebhookProvider = (typeof webhookProviders)[number];
 export const webhookOutcomes = ["applied", "ignored"] as const;
 export type WebhookOutcome = (typeof webhookOutcomes)[number];
 
+/** `refunds.status` (P7-T08, 05 §6.4): requested → pending → processed, or failed. */
+export const refundStatuses = ["requested", "pending", "processed", "failed"] as const;
+export type RefundStatus = (typeof refundStatuses)[number];
+
 /** `mechanic_ledger.entry_type` (P7-T04, 03 §mechanic_ledger): signed; balance > 0 = GharCare owes the partner. */
 export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment"] as const;
 export type LedgerEntryType = (typeof ledgerEntryTypes)[number];

@@ -54,6 +54,9 @@ export function noticesFor(event: string, facts: EventFacts): Notice[] {
     case "payment_recorded":
       // Paid online: the customer's Checkout (P7-T02) or Razorpay's webhook (P7-T03). A technician recording cash knows already.
       return facts.actor !== "mechanic" && facts.actor !== "admin" && facts.hasMechanic ? [mechanic("payment_received")] : [];
+    case "refunded":
+      // A refund went back to the customer (P7-T08: staff in the app, or Razorpay's dashboard).
+      return [customer("refund_processed")];
     case "cancelled":
       return [...(facts.actor === "customer" ? [] : [customer("booking_cancelled")]), ...(facts.hasMechanic ? [mechanic("job_cancelled")] : [])];
     case "slot_reminder":

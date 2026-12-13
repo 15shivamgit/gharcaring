@@ -250,7 +250,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 
 ## 6. Razorpay — payments (Phase 7)
 
-- **What we use:** Orders API + Checkout (UPI, cards, netbanking, wallets), webhooks (`payment.captured`, `payment.failed`, `refund.processed`), Refunds.
+- **What we use:** Orders API + Checkout (UPI, cards, netbanking, wallets), webhooks (`payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`), Refunds.
 - **Later:** **Route** to split payments to mechanics' linked accounts, or **RazorpayX Payouts** (UPI payouts to the mechanic's VPA) for weekly settlements.
   - Fees and taxes must be deducted before Route transfers are created.
   - Linked-account settlement follows its own schedule.
@@ -283,7 +283,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **E2E without Razorpay:** the e2e server gets test keys made for the tests and `RAZORPAY_API_URL=http://127.0.0.1:3299/v1`, a small fake Razorpay (`tests/e2e/fake-razorpay.mjs`) that creates orders. `RAZORPAY_API_URL` is accepted only with a `rzp_test_` key and only for `http://127.0.0.1` / `http://localhost`, so production always talks to Razorpay. The test serves its own `checkout.js` that signs the result with the test secret; a tampered result is refused. A real test-mode UPI and card payment needs real `rzp_test_` keys in `.env.local` (guides/01) and is checked by hand.
 
 ### 6.3 How P7-T03 handles webhooks
-- **Route:** `POST /api/webhooks/razorpay` (outside the locale proxy, no session). In the Razorpay dashboard: Webhooks → URL `https://<domain>/api/webhooks/razorpay`, a secret (→ `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`.
+- **Route:** `POST /api/webhooks/razorpay` (outside the locale proxy, no session). In the Razorpay dashboard: Webhooks → URL `https://<domain>/api/webhooks/razorpay`, a secret (→ `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed`.
 - **Checks, in order:** payments on and a webhook secret set (else `503`, Razorpay retries); body ≤ 64 KB (`413`); `X-Razorpay-Signature` = HMAC of the **raw** body (§6.1, else `400`); JSON with an `event` (else `400`). The event id is the `X-Razorpay-Event-Id` header (the same on Razorpay's retries); without it, the SHA-256 of the body.
 - **Idempotent:** each event is handled in one transaction that also inserts its `webhook_events` row (unique event id). A repeat finds the row and answers `200 {duplicate: true}` with no change. A crash rolls both back, so Razorpay's retry (it retries any non-2xx for 24 h) does the work again. A refund is also applied once per refund id (`rfnd_…`), even under another event id.
 - **`payment.captured`** — the `payments` row is found by `order_id` (an order we made, P7-T02). The amount must be the row's amount in INR; otherwise nothing changes (outcome `ignored`, note `amount_mismatch`).
@@ -297,10 +297,25 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   - nothing left → `refunded`;
   - otherwise → `partially_refunded`;
   - an unpaid booking stays `unpaid`.
-  - The booking gets a `refunded` event (refund id, amount). The refund itself is started by staff in P7-T08.
+  - The booking gets a `refunded` event (refund id, amount). The refund itself is started by staff in P7-T08 (§6.4), which also changes how the row is found.
 - **Anything else** (other event types, an order or payment we don't know): `200`, outcome `ignored` with a note, so Razorpay stops retrying.
 - **Stored:** `payments.raw` keeps only `{ event, id, status, method, amount, currency, order_id, error_code, error_reason }`: never the email, phone, VPA or card details in Razorpay's payload. Logs carry the event id, the booking code and the outcome, never the body.
 - **Logged failures:** a bad signature or body is logged with no content (`console.warn`); `payment.failed` and `ignored` events stay in `webhook_events` (note); a processing error is logged and answered `500`.
+
+### 6.4 How P7-T08 refunds (ADR-035)
+- **Who and where:** staff with `payment.refund` (finance, super admin) in the booking's city, on the admin booking page's **Payments** card (09 §6.1). Only a `captured` **Razorpay** payment can be refunded in the app; cash and UPI paid to the technician or to GharCare's UPI ID are given back outside the app (a ledger adjustment, AC-T15, if the technician's share changes).
+- **`startRefund(paymentId, { amountPaise, reason })`** (`lib/services/refunds.ts`):
+  1. One transaction, booking and payment locked: the checks (03 §4), then a `refunds` row `requested` for the amount and audit `payment.refund`. What can still be refunded = amount − refunded − refunds `requested` / `pending`, so two staff refunding at once can't give back more than was paid.
+  2. `provider.refund({ paymentId: razorpay_payment_id, amountPaise, notes: { gc_refund: <row id>, booking_code } })`, normal speed, outside any lock.
+  3. Second transaction: Razorpay's `rfnd_…` id is saved and the row becomes `pending` (staff-only event `refund_started`: amount, reason), or is applied at once when Razorpay already says `processed`. Refused (`http_4xx`, `bad_response`) or Razorpay says `failed` → row `failed` (the amount can be refunded again), staff-only event `refund_failed`, `PAYMENT_PROVIDER_ERROR`. `timeout` / `network`: the same, but `REFUND_UNSURE`: the screen says to check Razorpay's dashboard before trying again (the refund may have gone through; its webhook then still applies it).
+- **Applying a refund** (`applyRefund`, shared by the service and the webhook, booking locked): `payments.refunded_paise` += the amount (never past the payment); fully refunded → row `refunded`; refund row `processed` + `processed_at`; booking status from the money it still holds (§6.3); a `double_payment` flag is removed once the money kept is no more than the total due; event `refunded` (refund id, amount) → the customer gets `refund_processed` "Refund of ₹X processed — it reaches your account in 5–7 working days" (06 §13).
+- **Webhooks:**
+  - `refund.processed`: the refund row is found by `rfnd_…` id, else by its `gc_refund` note (the API answer was lost); already `processed` → `ignored` (`already_refunded`). None found (a refund made in Razorpay's dashboard) → a new row (no staff, no reason), then applied.
+  - `refund.failed`: the row → `failed` with Razorpay's reason, staff-only `refund_failed`; nothing else changes. Unknown refund → `ignored`.
+  - Dashboard: subscribe to `refund.failed` too (guides/07).
+- **Not changed by a refund:** the invoice (credit notes later, 09 §6.5) and the partner ledger (03 §`mechanic_ledger`: staff add an adjustment when the technician's share should change).
+- **Customer:** the receipt keeps showing (paid / partially refunded / refunded) with "Refunded ₹X" and "Refund of ₹X on its way" for a pending one. Never the staff's reason.
+- **E2E without Razorpay:** the fake Razorpay (`tests/e2e/fake-razorpay.mjs`) answers `POST /v1/payments/{id}/refund` with a `pending` refund; the test then posts a signed `refund.processed` webhook, as Razorpay would.
 
 ## 7. Sentry & real-user Web Vitals
 

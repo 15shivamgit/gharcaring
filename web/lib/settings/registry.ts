@@ -61,6 +61,8 @@ export const SETTINGS = {
   commission_percent: { schema: z.number().min(0).max(100), default: 20, group: "partners", input: "number" },
   // PARKING-LOT Q5: ₹49
   late_cancel_fee_paise: { schema: z.number().int().min(0).max(100_000), default: 4900, group: "bookings", input: "money" },
+  // P7-T08 (06 §7): on = an unpaid late-cancel fee rides on the customer's next booking; off = paid online on the cancelled one.
+  late_cancel_fee_next_booking: { schema: z.boolean(), default: false, group: "bookings", input: "boolean" },
   // Q8: re-visit warranty window
   warranty_days: { schema: z.number().int().min(0).max(365), default: 30, group: "bookings", input: "int" },
   // E.164; empty until the owner sets the support number (P0-T11).

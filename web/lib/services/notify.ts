@@ -185,8 +185,13 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
     return admins;
   };
 
-  // Estimates: the estimate's total; the end of a visit: what is due.
-  const amount = e.event === "estimate_submitted" || e.event === "estimate_approved" ? num(payload.totalPaise) : b.totalDuePaise;
+  // Estimates: the estimate's total; a refund: what went back; the end of a visit: what is due.
+  const amount =
+    e.event === "estimate_submitted" || e.event === "estimate_approved"
+      ? num(payload.totalPaise)
+      : e.event === "refunded"
+        ? num(payload.amountPaise)
+        : b.totalDuePaise;
   const distanceM = num(payload.distanceM);
   const minutes = num(payload.minutesWaiting);
   const params: NotificationParams = {

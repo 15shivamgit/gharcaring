@@ -28,6 +28,7 @@ import {
   notifications,
   payments,
   invoices,
+  refunds,
   webhookEvents,
   mechanicLedger,
   profiles,
@@ -129,11 +130,15 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(estimates).where(inArray(estimates.bookingId, bookingIds));
     await db.delete(webhookEvents).where(inArray(webhookEvents.bookingId, bookingIds));
     await db.delete(invoices).where(inArray(invoices.bookingId, bookingIds));
+    await db.delete(refunds).where(inArray(refunds.bookingId, bookingIds));
     await db.delete(payments).where(inArray(payments.bookingId, bookingIds));
-    // Warranty re-visits point at their original booking (AC-T06 tests): unlink before deleting both.
-    await db.update(bookings).set({ parentBookingId: null }).where(inArray(bookings.id, bookingIds));
+    // Warranty re-visits point at their original booking (AC-T06 tests), a cancelled booking at the one
+    // that carried its fee (P7-T08): unlink before deleting both.
+    await db.update(bookings).set({ parentBookingId: null, feeCarriedTo: null }).where(inArray(bookings.id, bookingIds));
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
+  // Refunds staff started on other people's bookings (P7-T08).
+  await db.delete(refunds).where(inArray(refunds.createdBy, ids));
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
   // Communication (AC-T08): staff-made broadcasts and template versions.
   await db.delete(broadcasts).where(or(inArray(broadcasts.createdBy, ids), inArray(broadcasts.cancelledBy, ids)));

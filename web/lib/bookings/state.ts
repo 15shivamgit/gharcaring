@@ -50,6 +50,17 @@ export function cancellationFeeFor(status: BookingStatus, by: ActorType, lateFee
   return by === "customer" && (status === "on_the_way" || status === "arrived") ? lateFeePaise : 0;
 }
 
+/**
+ * A cancelled booking's late-cancel fee is paid online on that booking (06 §7, P7-T08): a fee,
+ * not carried to a later booking, while `late_cancel_fee_next_booking` is off.
+ */
+export function feePayableOnline(
+  booking: { status: BookingStatus; cancellationFeePaise: number; feeCarriedTo: string | { id: string } | null },
+  carryToNext: boolean,
+): boolean {
+  return booking.status === "cancelled" && booking.cancellationFeePaise > 0 && booking.feeCarriedTo === null && !carryToNext;
+}
+
 /** Date/slot can change only before the technician sets off (06 §2, 03 §4). */
 export function canReschedule(status: BookingStatus): boolean {
   return status === "pending" || status === "assigned";

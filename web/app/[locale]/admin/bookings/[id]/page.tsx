@@ -19,6 +19,9 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { BookingSms } from "@/components/admin/booking-sms";
+import { RefundForm, WaiveFee } from "@/components/admin/refund-actions";
+import { startRefundAction, waiveFeeAction } from "@/lib/actions/admin-refunds";
+import type { AdminPayment } from "@/lib/data/refunds";
 import { smsReady } from "@/lib/sms/config";
 import { isSmsTemplate, resendableTemplates, SMS_TEMPLATES } from "@/lib/sms/templates";
 
@@ -35,7 +38,12 @@ type Payload = {
   to?: { date?: string; slot?: string };
   feePaise?: number;
   template?: string;
+  amountPaise?: number;
+  toCode?: string;
 };
+
+/** Events about money that carry an amount (P7-T08). */
+const AMOUNT_EVENTS = new Set(["refunded", "refund_started", "refund_failed", "fee_waived", "fee_carried"]);
 
 /** One line of extra detail per event: who got assigned, why, the note text… */
 function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: Messages, locale: Locale): string[] {
@@ -50,6 +58,8 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
   if (p.reason) out.push(fmt(b.reason, { reason: p.reason }));
   if (e.event === "cancelled" && p.feePaise) out.push(`${b.cancellationFee}: ${formatINR(p.feePaise, locale)}`);
   if (e.event === "sms_sent" && p.template && isSmsTemplate(p.template)) out.push(t.admin.sms.templates[p.template]);
+  if (AMOUNT_EVENTS.has(e.event) && typeof p.amountPaise === "number") out.push(fmt(b.pay.eventAmount, { amount: formatINR(p.amountPaise, locale) }));
+  if (e.event === "fee_carried" && p.toCode) out.push(fmt(b.pay.eventTo, { code: p.toCode }));
   return out;
 }
 
@@ -129,6 +139,16 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
               ))}
             </ol>
           </section>
+
+          {booking.payments ? (
+            <PaymentsCard
+              booking={booking}
+              payments={booking.payments}
+              canRefund={hasPermission(session.actor, "payment.refund", booking.city)}
+              t={t}
+              locale={locale}
+            />
+          ) : null}
 
           <section aria-labelledby="admin-issue" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="admin-issue" className="font-semibold">
@@ -262,5 +282,96 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Payments & refunds (P7-T08, 09 §6.1 / §6.5): each payment with its refunds; for `payment.refund`
+ * a Refund form on an online payment that can still be refunded, and Waive on a cancelled
+ * booking's unpaid late-cancel fee.
+ */
+function PaymentsCard({
+  booking,
+  payments,
+  canRefund,
+  t,
+  locale,
+}: {
+  booking: { id: string; status: BookingStatus; paymentStatus: string; cancellationFeePaise: number; feeCarriedTo: { id: string; code: string } | null };
+  payments: AdminPayment[];
+  canRefund: boolean;
+  t: Messages;
+  locale: Locale;
+}) {
+  const p = t.admin.bk.pay;
+  const owedFee = booking.status === "cancelled" && booking.paymentStatus === "unpaid" && booking.cancellationFeePaise > 0;
+  const fee = formatINR(booking.cancellationFeePaise, locale);
+  return (
+    <section aria-labelledby="admin-payments" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="admin-payments">
+      <h2 id="admin-payments" className="font-semibold">
+        {p.title}
+      </h2>
+      {payments.length === 0 ? <p className="text-sm text-ink-muted">{p.none}</p> : null}
+      <ul className="space-y-4">
+        {payments.map((pay) => (
+          <li key={pay.id} className="space-y-2 border-t border-border pt-3 text-sm first:border-t-0 first:pt-0" data-testid="admin-payment" data-status={pay.status}>
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span>
+                <span className="font-semibold">{p.methods[pay.method]}</span> · {p.payees[pay.paidTo]} · {p.statuses[pay.status]}
+              </span>
+              <span className="font-semibold tabular-nums">{formatINR(pay.amountPaise, locale)}</span>
+            </p>
+            <p className="text-xs text-ink-subtle">
+              {formatDateTimeIST(pay.capturedAt ?? pay.createdAt, locale)}
+              {pay.razorpayPaymentId ? ` · ${p.razorpayId} ${pay.razorpayPaymentId}` : ""}
+            </p>
+            {pay.refundedPaise > 0 ? (
+              <p className="font-medium text-orange-700" data-testid="admin-payment-refunded">
+                {fmt(p.refunded, { amount: formatINR(pay.refundedPaise, locale) })}
+              </p>
+            ) : null}
+            {pay.refunds.length > 0 ? (
+              <ul className="space-y-1 rounded-md bg-navy-50 p-2" aria-label={p.refundsTitle}>
+                {pay.refunds.map((r) => (
+                  <li key={r.id} data-testid="admin-refund" data-status={r.status}>
+                    <p className="flex justify-between gap-3">
+                      <span className="font-medium">{p.refundStatuses[r.status]}</span>
+                      <span className="tabular-nums">{formatINR(r.amountPaise, locale)}</span>
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {[r.reason, r.by ?? (r.reason === null ? p.fromDashboard : null), formatDateTimeIST(r.processedAt ?? r.createdAt, locale), r.razorpayRefundId, r.error]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {canRefund && pay.refundablePaise > 0 ? (
+              <RefundForm paymentId={pay.id} refundablePaise={pay.refundablePaise} action={startRefundAction} locale={locale} t={p} te={t.errors} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (
+        <div className="space-y-2 border-t border-border pt-3 text-sm" data-testid="admin-late-fee">
+          <p>
+            <span className="font-semibold">{p.feeTitle}</span> · {fee}
+          </p>
+          {booking.feeCarriedTo ? (
+            <p>
+              <Link href={`/${locale}/admin/bookings/${booking.feeCarriedTo.id}`} className="font-medium text-navy-700 hover:underline">
+                {fmt(p.feeCarried, { code: booking.feeCarriedTo.code })}
+              </Link>
+            </p>
+          ) : owedFee ? (
+            <>
+              <p className="text-ink-muted">{fmt(p.feeOwed, { fee })}</p>
+              {canRefund ? <WaiveFee bookingId={booking.id} feeText={fee} action={waiveFeeAction} t={p} te={t.errors} /> : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }

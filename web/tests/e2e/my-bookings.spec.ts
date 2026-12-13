@@ -92,7 +92,10 @@ test("once the technician is on the way: start code shown, no reschedule, cancel
   const confirm = page.getByRole("dialog", { name: "Cancel this booking?" });
   await expect(confirm).toContainText("a cancellation fee of ₹49 applies");
   await confirm.getByRole("button", { name: "Cancel and pay ₹49" }).click();
-  await expect(page.getByText("Cancellation fee due: ₹49")).toBeVisible();
+  // P7-T08 (06 §7): the fee can be paid online right here (the e2e server has test keys).
+  const lateFee = page.getByTestId("late-fee").filter({ visible: true });
+  await expect(lateFee).toContainText("Late-cancel fee: ₹49. You can pay it online here.");
+  await expect(lateFee.getByTestId("pay-online-button")).toHaveText("Pay ₹49 online");
   await expect(page.getByTestId("start-otp")).toHaveCount(0);
 
   const [after] = await bookingsOf(phone);

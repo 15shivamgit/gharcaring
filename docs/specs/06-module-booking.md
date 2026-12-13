@@ -155,7 +155,12 @@ The in-house bonus uses salaried capacity first; partners fill the gaps. Until d
 | Any time | Mechanic | Can only "drop" while `assigned`. The booking goes back to `pending`; drops lower the mechanic's reliability |
 | Any time | Admin | Any non-final state, with a reason |
 
-In v1 the late-cancel fee is recorded only (cash is collected at the next booking or waived). Online collection comes in Phase 7.
+In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the setting `late_cancel_fee_next_booking` (Settings → Bookings & fees):
+- **Off (default): pay online.** The cancelled booking shows "Late-cancel fee ₹49" with **Pay ₹49 online** while online payments are on (the same Checkout as a job, 05 §6.2); paid → receipt + invoice with the one late-cancel line. Payments off → "Late-cancel fee ₹49 is due" only.
+- **On: added to the next booking.** When the customer (or staff for them, §11) books again, every unpaid late-cancel fee of theirs not yet carried is added to the new booking (`cancellation_fee_paise`, `total_due_paise`); the old bookings get `fee_carried_to` and a staff-only `fee_carried` event, and show "₹49 added to booking GC…". Step 3 of the booking wizard says so before Confirm ("Your unpaid ₹49 late-cancel fee from an earlier booking will be added to this booking's bill"). The technician collects it with the job (or the customer pays it online with the job) and the invoice has a "Late-cancel fee" line. If the new booking is cancelled too, the carried fee stays on it (plus its own late fee, if any) and moves on to the next one.
+- A fee already carried stays carried when the setting is changed; a paid fee is never carried.
+- **Waive:** staff with `payment.refund` can waive an unpaid, uncarried fee on a cancelled booking (reason required; `waiveCancellationFee`, staff-only `fee_waived`, audit) — e.g. the customer called before the technician left.
+- The partner ledger treats a paid late-cancel fee like any paid booking (P7-T04): the partner on the cancelled booking (who made the trip) gets their share; a carried fee goes with the booking that collected it.
 
 ## 8. Pricing & money
 
@@ -180,7 +185,7 @@ In v1 the late-cancel fee is recorded only (cash is collected at the next bookin
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -245,7 +250,8 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
 | `completed` (the technician records the payment) | `job_completed` "Job done — how was it?", the body also says the invoice is ready (P7-T07; a tap opens the rate page, which leads back to the booking and its invoice) | — | — |
 | `completed` with "Customer pays online" (P7-T02) | `payment_due` "Job done — pay ₹X" (a tap opens the booking) | — | — |
-| `payment_recorded` by the customer or the Razorpay webhook (paid online, P7-T02/T03) | — | `payment_received` "Paid online: ₹X" | — |
+| `payment_recorded` by the customer or the Razorpay webhook (paid online, P7-T02/T03) | — | `payment_received` "Paid online: ₹X" (not for a cancelled booking's late-cancel fee, P7-T08) | — |
+| `refunded` (a refund processed, P7-T08) | `refund_processed` "Refund of ₹X processed — it reaches your account in 5–7 working days" | — | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |
 | `cancelled` by staff | `booking_cancelled` | the assigned one: `job_cancelled` | — |
 | `slot_reminder` (cron `booking-reminders`, 03 §7: an hour before an `assigned` booking's slot) | `visit_reminder` "Technician visit today, {slot}" | the assigned one: `job_reminder` "Job today, {slot}" | — |

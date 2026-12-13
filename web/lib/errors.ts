@@ -50,6 +50,9 @@ export const errorCodes = [
   "PAYMENT_PROVIDER_ERROR",
   "PAYMENT_INVALID",
   "ALREADY_PAID",
+  // Refunds (P7-T08, 05 §6.4)
+  "REFUND_TOO_MUCH",
+  "REFUND_UNSURE",
   // Payouts (P7-T06, 09 §6.5)
   "PAYOUT_TOO_MUCH",
   "PAYOUT_REFERENCE_USED",

@@ -11,7 +11,7 @@ import { getOwnReview } from "@/lib/data/reviews";
 import { reviewBlock } from "@/lib/reviews/rules";
 import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
-import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
+import { canCancel, canReschedule, cancellationFeeFor, feePayableOnline, isFinal } from "@/lib/bookings/state";
 import { buildTimeline } from "@/lib/bookings/timeline";
 import { labelledBookableDays } from "@/lib/booking/days";
 import { isAppError } from "@/lib/errors";
@@ -71,10 +71,11 @@ async function load(actor: Parameters<typeof getBookingForCustomer>[0], id: stri
 export default async function BookingDetailPage({ params, searchParams }: PageProps<"/[locale]/app/bookings/[id]">) {
   const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
   const session = await requireRole("customer", locale);
-  const [booking, lateFee, enabled] = await Promise.all([
+  const [booking, lateFee, enabled, carryToNext] = await Promise.all([
     load(session.actor, id),
     getSetting("late_cancel_fee_paise"),
     getSetting("slots_enabled"),
+    getSetting("late_cancel_fee_next_booking"),
   ]);
   const [help, live, review] = await Promise.all([
     helpSheetProps(locale, booking.code),
@@ -98,6 +99,10 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
   const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
   // Pay online (P7-T02): a completed, unpaid booking while Razorpay keys are set.
   const payOnline = due && booking.status === "completed" && getPaymentsProvider() !== null;
+  // A cancelled booking's late-cancel fee (P7-T08, 06 §7): paid online here, or carried to the next booking.
+  const feeOwed = booking.status === "cancelled" && booking.paymentStatus === "unpaid" && booking.cancellationFeePaise > 0;
+  const feePayOnline = feeOwed && feePayableOnline(booking, carryToNext) && getPaymentsProvider() !== null;
+  const feeText = formatINR(booking.cancellationFeePaise, locale);
   const pushKey = isFinal(booking.status) ? null : vapidPublicKey();
   const address = `${a.line1}, ${a.area}, ${a.city} ${a.pincode}`;
   const snapshot = snapshotOf(booking, { address, mechanicName: booking.mechanic?.fullName ?? null, mechanicPhone: booking.mechanicPhone ?? null });
@@ -220,6 +225,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           inspectionFeePaise={booking.inspectionFeePaise}
           approvedEstimatePaise={booking.approvedEstimatePaise}
           cancellationFeePaise={booking.cancellationFeePaise}
+          cancelled={booking.status === "cancelled"}
+          refunds={booking.refunds}
           bookingId={booking.id}
           invoiceNumber={booking.invoiceNumber}
           locale={locale}
@@ -228,10 +235,19 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         />
       ) : null}
 
-      {booking.status === "cancelled" && booking.cancellationFeePaise > 0 ? (
-        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
-          {fmt(tb.cancelledFee, { fee: formatINR(booking.cancellationFeePaise, locale) })}
+      {booking.status === "cancelled" && booking.cancellationFeePaise > 0 && booking.feeCarriedTo ? (
+        <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="late-fee">
+          <Link href={`/${locale}/app/bookings/${booking.feeCarriedTo.id}`} className="font-medium text-navy-700 hover:underline">
+            {fmt(tb.payment.feeCarried, { fee: feeText, code: booking.feeCarriedTo.code })}
+          </Link>
         </p>
+      ) : feeOwed ? (
+        <div className="space-y-3" data-testid="late-fee">
+          <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
+            {fmt(feePayOnline ? tb.payment.feeOnline : carryToNext ? tb.payment.feeNext : tb.cancelledFee, { fee: feeText })}
+          </p>
+          {feePayOnline ? <PayOnline bookingId={booking.id} amount={feeText} hint={tb.payment.feeHint} t={tb.payment} te={t.errors} /> : null}
+        </div>
       ) : null}
 
       <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
@@ -261,6 +277,13 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <dt className="font-semibold">{t.book.detailFee}</dt>
           <dd className="text-base font-bold">{formatINR(booking.inspectionFeePaise, locale)}</dd>
         </div>
+        {booking.status !== "cancelled" && booking.cancellationFeePaise > 0 ? (
+          // A late-cancel fee carried over from an earlier booking (P7-T08, 06 §7).
+          <div className="flex items-baseline justify-between" data-testid="carried-fee-line">
+            <dt className="text-ink-muted">{tb.payment.lateCancelFee}</dt>
+            <dd className="font-semibold tabular-nums">{feeText}</dd>
+          </div>
+        ) : null}
       </dl>
 
       {booking.photos.length > 0 ? (

@@ -93,6 +93,20 @@ describe("buildInvoiceDetails", () => {
     expect(buildInvoiceDetails(source({ approvedEstimatePaise: 0 })).lines).toHaveLength(1);
   });
 
+  it("a cancelled booking (P7-T08): only its late-cancel fee, no job date, no repair lines", () => {
+    const d = buildInvoiceDetails(
+      source({
+        cancelled: true,
+        cancellationFeePaise: 4_900,
+        approvedEstimatePaise: 10_000,
+        estimateItems: [{ kind: "labour", name: "Fix", amount_paise: 10_000, key: null }],
+        payment: { method: "razorpay", paidTo: "company", amountPaise: 4_900, paidAt: new Date("2026-12-10T08:05:00Z") },
+      }),
+    );
+    expect(d.lines).toEqual([{ kind: "late_cancel", label: null, text: null, amount_paise: 4_900 }]);
+    expect(d.completedAt).toBeNull();
+  });
+
   it("refuses lines that don't add up to the money received", () => {
     expect(() => buildInvoiceDetails(source({ payment: { method: "cash", paidTo: "mechanic", amountPaise: 20_000, paidAt: new Date() } }))).toThrow(/≠ payment/);
   });

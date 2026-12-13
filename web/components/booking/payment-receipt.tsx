@@ -20,6 +20,8 @@ export function PaymentReceipt({
   inspectionFeePaise,
   approvedEstimatePaise,
   cancellationFeePaise,
+  cancelled = false,
+  refunds = null,
   bookingId,
   invoiceNumber,
   locale,
@@ -31,6 +33,10 @@ export function PaymentReceipt({
   inspectionFeePaise: number;
   approvedEstimatePaise: number | null;
   cancellationFeePaise: number;
+  /** A cancelled booking's late-cancel fee was paid: that is the only line (P7-T08). */
+  cancelled?: boolean;
+  /** Money given back / on its way back (P7-T08). */
+  refunds?: { refundedPaise: number; pendingPaise: number } | null;
   bookingId: string;
   /** Null for a booking paid before invoices existed: the download issues it. */
   invoiceNumber: string | null;
@@ -42,8 +48,8 @@ export function PaymentReceipt({
   const how =
     payment.method === "cash" ? t.viaCash : payment.method === "razorpay" ? t.viaOnline : payment.paidTo === "company" ? t.viaUpiCompany : t.viaUpiTechnician;
   const lines: [string, number][] = [
-    [t.inspectionFee, inspectionFeePaise],
-    ...(approvedEstimatePaise ? [[t.repair, approvedEstimatePaise] as [string, number]] : []),
+    ...(cancelled ? [] : [[t.inspectionFee, inspectionFeePaise] as [string, number]]),
+    ...(approvedEstimatePaise && !cancelled ? [[t.repair, approvedEstimatePaise] as [string, number]] : []),
     ...(cancellationFeePaise > 0 ? [[t.lateCancelFee, cancellationFeePaise] as [string, number]] : []),
   ];
 
@@ -79,6 +85,12 @@ export function PaymentReceipt({
           <dd className="font-semibold tabular-nums">{code}</dd>
         </div>
       </dl>
+      {refunds && (refunds.refundedPaise > 0 || refunds.pendingPaise > 0) ? (
+        <div className="space-y-1 border-t border-border pt-3 text-sm" data-testid="receipt-refunds">
+          {refunds.refundedPaise > 0 ? <p className="font-semibold text-orange-700">{fmt(t.refunded, { amount: formatINR(refunds.refundedPaise, locale) })}</p> : null}
+          {refunds.pendingPaise > 0 ? <p className="text-ink-muted">{fmt(t.refundPending, { amount: formatINR(refunds.pendingPaise, locale) })}</p> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3" data-testid="invoice-actions">
         {invoiceNumber ? (
           <p className="w-full text-sm text-ink-muted" data-testid="invoice-number">

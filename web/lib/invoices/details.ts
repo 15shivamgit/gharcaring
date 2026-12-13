@@ -78,6 +78,8 @@ export type InvoiceSource = {
   bookingCode: string;
   service: { en: string; hi: string };
   completedAt: Date | null;
+  /** A cancelled booking: only its late-cancel fee is billed (P7-T08, 06 §7). */
+  cancelled?: boolean;
   inspectionFeePaise: number;
   cancellationFeePaise: number;
   /** The approved repair amount on the booking (null: no approved estimate). */
@@ -92,14 +94,15 @@ export type InvoiceSource = {
 /**
  * The frozen invoice details for a paid booking: inspection fee, the approved estimate's lines
  * (rate-card names in both languages; one "repair" line if they don't add up to the approved
- * amount), a late-cancel fee carried over. Throws when the lines don't add up to the payment — an
+ * amount), a late-cancel fee carried over; a cancelled booking only its late-cancel fee. Throws when the lines don't add up to the payment — an
  * invoice must never show a different total from the money received.
  */
 export function buildInvoiceDetails(src: InvoiceSource): InvoiceDetails {
   const byKey = new Map(src.rateCard.map((r) => [r.key, r]));
-  const lines: InvoiceLine[] = [{ kind: "inspection", label: null, text: null, amount_paise: src.inspectionFeePaise }];
-  const items = src.estimateItems ?? [];
-  const approved = src.approvedEstimatePaise ?? 0;
+  const lines: InvoiceLine[] = src.cancelled ? [] : [{ kind: "inspection", label: null, text: null, amount_paise: src.inspectionFeePaise }];
+  // Nothing was delivered on a cancelled booking (06 §8): no repair lines.
+  const items = src.cancelled ? [] : (src.estimateItems ?? []);
+  const approved = src.cancelled ? 0 : (src.approvedEstimatePaise ?? 0);
   if (items.length > 0 && items.reduce((sum, i) => sum + i.amount_paise, 0) === approved) {
     for (const item of items) {
       const rate = item.key ? byKey.get(item.key) : undefined;
@@ -117,7 +120,7 @@ export function buildInvoiceDetails(src: InvoiceSource): InvoiceDetails {
     seller: src.seller,
     bookingCode: src.bookingCode,
     service: src.service,
-    completedAt: src.completedAt?.toISOString() ?? null,
+    completedAt: src.cancelled ? null : (src.completedAt?.toISOString() ?? null),
     lines,
     payment: { method: src.payment.method, paidTo: src.payment.paidTo, paidAt: src.payment.paidAt.toISOString() },
     warrantyDays: src.warrantyDays,

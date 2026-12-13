@@ -274,7 +274,7 @@ Existing phase tasks are referenced; new work is in the AC track.
   - **Dispatch** — offers history with distances and responses.
   - **Notes & SMS log.**
   - **Audit.**
-- Actions: assign / reassign / unassign, cancel (reason), reschedule, add note, resend SMS, force-start (override), approve estimate on behalf (override, with call confirmation), refund (finance), approve warranty re-visit.
+- Actions: assign / reassign / unassign, cancel (reason), reschedule, add note, resend SMS, force-start (override), approve estimate on behalf (override, with call confirmation), refund and waive a late-cancel fee (finance, P7-T08), approve warranty re-visit.
 - **New booking (phone/WhatsApp)** — 06-module-booking §11.
 - **v1 (P2-T10, built):** list with filters (status, city, service, date range), search by code / mobile and 25-row pages; detail = the Overview content on one page (no tabs yet); actions: assign / reassign / unassign, cancel, add note. Saved views, the other tabs and the other actions come with their own tasks.
 - **SMS (P6-T10, built):**
@@ -413,7 +413,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 - Slots, fees & dispatch rules: slots enabled, booking window (days), late-cancel fee, warranty days, offer timeout, radius, max attempts, score weights.
 
 ### 6.5 Money — *P7-T06, P7-T08, AC-T15*
-- **Payments:** list (method, status, amount, booking, Razorpay ids), failed-payment follow-up, refund action (finance).
+- **Payments:** list (method, status, amount, booking, Razorpay ids), failed-payment follow-up (AC-T15). **Refunds (P7-T08, 05 §6.4):** on the booking page's Payments card, `payment.refund` (finance, super admin) in the booking's city: full or partial refund of a captured online payment, reason required, audited (`payment.refund`); the state follows Razorpay (pending → processed by webhook, or failed). Cash / UPI money is given back outside the app. Late-cancel fee: **Waive fee** on a cancelled, unpaid booking (`booking.fee_waive`).
 - **Payouts (P7-T06):** `/admin/payouts`, `payout.manage` (finance, super admin), the staff's cities. Menu: Money → Payouts.
   - **Cut-off:** "Jobs up to" an IST date, inclusive (`?until=YYYY-MM-DD`). Default: last Sunday, because payouts run weekly every Monday (PARKING-LOT Q9). A future date is refused (back to the default).
   - **What is due** per partner = job entries (`job_earning`, `commission`, `collected`) before the end of that day + every `payout` / `adjustment` whenever it was made. So a payout recorded today clears the row, and jobs after the cut-off wait for the next run.

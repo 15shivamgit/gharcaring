@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   "estimate_ready",
   "job_completed",
   "payment_due",
+  "refund_processed",
   "booking_cancelled",
   "visit_reminder",
   // technician
@@ -64,6 +65,7 @@ const SPECS: Record<NotificationType, Spec> = {
   estimate_ready: { audience: "customer", ttl: "long" },
   job_completed: { audience: "customer", ttl: "long", page: "review" }, // asks for a rating (P6-T07)
   payment_due: { audience: "customer", ttl: "long" }, // "Customer pays online" (P7-T02): opens the booking to pay
+  refund_processed: { audience: "customer", ttl: "long" }, // a refund went back (P7-T08)
   booking_cancelled: { audience: "customer", ttl: "long" },
   visit_reminder: { audience: "customer", ttl: "short" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },

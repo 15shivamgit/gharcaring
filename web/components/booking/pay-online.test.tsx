@@ -66,6 +66,13 @@ describe("PayOnline", () => {
     expect(checkout.load).not.toHaveBeenCalled();
   });
 
+  it("a late-cancel fee (P7-T08) has its own hint: no technician to pay", () => {
+    render(<PayOnline bookingId="b1" amount="₹49" hint={t.feeHint} t={t} te={en.errors} />);
+    expect(button()).toHaveTextContent("Pay ₹49 online");
+    expect(screen.getByText(t.feeHint)).toBeInTheDocument();
+    expect(screen.queryByText(t.payOnlineHint)).not.toBeInTheDocument();
+  });
+
   it("opens Checkout with the server's order (only the booking id is sent), then confirms the signed answer", async () => {
     view();
     await tap();

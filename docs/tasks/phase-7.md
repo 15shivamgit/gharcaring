@@ -228,13 +228,27 @@
 
 ---
 
-### [ ] P7-T08 · Refunds & cancellation-fee collection · `S`
+### [x] P7-T08 · Refunds & cancellation-fee collection · `S`
 **Steps:**
 - Admin refund action (full/partial) through the provider → webhook updates the status.
 - Late-cancel fee: an online payment link on the cancelled booking, or added to the next booking (configurable).
 
 **Done when:**
-- [ ] A test-mode refund updates the payment + booking status and appears in the timeline
+- [x] A test-mode refund updates the payment + booking status and appears in the timeline
+
+> **Done 2026-12-13.**
+> - **Spec first:** 03 (§refunds, `bookings.fee_carried_to`, `payments.refunded_paise`, the `late_cancel_fee_next_booking` setting, `startRefund` / `waiveCancellationFee`, createBooking / cancelBooking / startOnlinePayment), 05 §6.4 + the webhook event list (`refund.failed` added, also in guide 07), 06 §7 (collection) / §10 (`REFUND_TOO_MUCH`, `REFUND_UNSURE`) / §13 (`refund_processed`), 08 (wizard step 3, customer booking detail, admin Payments card), 09 §6.1 / §6.5; **ADR-035** (refunds through Razorpay; the late-cancel fee is paid online by default; a refund changes neither the invoice nor the partner ledger).
+> - **Migration 0033:** `refunds` (payment, booking, amount, `requested → pending → processed | failed`, unique `razorpay_refund_id`, reason, error code, who, when) and `bookings.fee_carried_to`.
+> - **Refund flow (`lib/services/refunds.ts`):** `startRefund` (finance `payment.refund`, city-scoped; ops manager sees payments but can't refund) locks the booking and payment, checks the amount is ₹1 (Razorpay's minimum) up to what's still refundable (locking reads, so two staff can't both refund the last rupees), saves a `requested` row + audit `payment.refund`, then calls Razorpay outside the transaction with the row id in the notes. Razorpay says no → row `failed` + staff event `refund_failed`; a timeout → `REFUND_UNSURE` (the webhook settles it later by the note); otherwise `pending` + event `refund_started`, or applied at once if Razorpay already processed it. `applyRefund` (shared with the webhook): payment `refunded_paise` / `refunded`, booking `partially_refunded` / `refunded` from the money it still holds, the `double_payment` flag cleared when the extra is back, event `refunded` and the customer's `refund_processed` notification. Webhook: `refund.processed` matches by refund id or note (a dashboard refund gets its own row), a replay changes nothing; `refund.failed` marks the row failed.
+> - **Late-cancel fee:** setting **off (default)** — the cancelled booking shows "Late-cancel fee: ₹49. You can pay it online here." with **Pay ₹49 online** (Checkout allows a cancelled booking's fee; no "payment received" message for it; paying a fee already carried is flagged `double_payment`). Setting **on** — creating the customer's next booking adds every unpaid, uncarried fee to it (`cancellation_fee_paise`, total due), the old booking says "added to booking GC…", step 3 of the wizard tells the customer before Confirm, and cancelling that booking keeps the carried part. Finance can **Waive fee…** with a reason (`waiveCancellationFee`, event `fee_waived`, audit `booking.fee_waive`). A paid fee posts to the ledger like any job (the partner gets their share); the invoice of a cancelled booking has only the late-cancel line.
+> - **Screens:** admin booking detail **Payments** card (each payment, refunds with status / reason / who / rfnd id, refund amount + **Refund…** with a reason confirm, late-cancel fee + **Waive fee…**), timeline lines with amounts; customer receipt "Refunded ₹100" / "Refund of ₹100 on its way"; Settings → Bookings & fees switch.
+> - **Code:** `lib/services/refunds.ts`, `lib/data/refunds.ts`, `lib/actions/admin-refunds.ts`, `components/admin/refund-actions.tsx` (100 % covered), changes in `payment-webhooks.ts`, `online-payments.ts`, `bookings.ts` (`owedLateFees`), `lib/bookings/state.ts` (`feePayableOnline`), invoices, notifications.
+> - **Tests:**
+>   - **Unit:** `feePayableOnline`, cancelled invoice lines, `refunded` notification rule + catalog, the setting, `pay-online` hint, `refund-actions.test.tsx` (5). Coverage 100 %, 1075 tests.
+>   - **DB:** `tests/db/510-refunds.test.ts` (11): full refund + webhook + replay, partial + two at once, processed at once, refused, timeout then a late webhook by note, `refund.failed`, a dashboard refund, double payment clears the flag, permissions (other city, ops manager, ops agent, cash, < ₹1), fee off / on (carry, cancel keeps it, carried again), waive. Cleanup deletes refunds and unlinks `fee_carried_to`.
+>   - **E2E:** `refunds.spec.ts`: finance refunds ₹100 of an online payment → pending → signed `refund.processed` → partially refunded, in the timeline, on the customer's receipt and in their notifications; the customer sees Pay ₹49 online on a late-cancelled booking and finance waives it. The fake Razorpay answers `POST /v1/payments/{id}/refund`. `my-bookings.spec.ts` now expects the fee block.
+>   - **Browser check:** admin Payments card, refund dialog, started state, the Hindi page after the webhook, the waive card, Settings; customer receipt (en + hi), cancelled booking fee (en + hi, off and on), wizard step 3 (en + hi). Fix from it: the step-3 note said "Includes ₹49…" under "Inspection fee ₹199", which read as if the ₹199 included it; now "Your unpaid ₹49 late-cancel fee from an earlier booking will be added to this booking's bill."
+> - **Owner to do:** in the Razorpay dashboard webhook, also tick **refund.failed**.
 
 **Depends on:** P7-T03 · **Refs:** 06-module-booking §7
 
