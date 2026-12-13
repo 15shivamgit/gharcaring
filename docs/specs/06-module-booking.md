@@ -243,7 +243,7 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `estimate_submitted` | `estimate_ready` "Estimate ₹X — please review" | — | — |
 | `estimate_approved` | — | `estimate_approved` "Customer approved ₹X" | — |
 | `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
-| `completed` (the technician records the payment) | `job_completed` "Job done — how was it?" (a tap opens the rate page) | — | — |
+| `completed` (the technician records the payment) | `job_completed` "Job done — how was it?", the body also says the invoice is ready (P7-T07; a tap opens the rate page, which leads back to the booking and its invoice) | — | — |
 | `completed` with "Customer pays online" (P7-T02) | `payment_due` "Job done — pay ₹X" (a tap opens the booking) | — | — |
 | `payment_recorded` by the customer or the Razorpay webhook (paid online, P7-T02/T03) | — | `payment_received` "Paid online: ₹X" | — |
 | `cancelled` by the customer | — | the assigned one: `job_cancelled` | — |

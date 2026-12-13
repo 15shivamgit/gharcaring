@@ -346,7 +346,7 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
         inputMode={input === "int" ? "numeric" : input === "phone" ? "tel" : input === "text" ? "text" : "decimal"}
         type={input === "phone" ? "tel" : "text"}
-        maxLength={input === "text" ? 100 : 20}
+        maxLength={input === "text" ? 250 : 20}
         className={cn(inputClass, input === "text" || input === "phone" ? "max-w-sm" : "max-w-40 tabular-nums")}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}

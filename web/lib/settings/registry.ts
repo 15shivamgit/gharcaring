@@ -12,9 +12,12 @@ import type { Permission } from "@/lib/auth/permissions";
  * messages/*.json (`admin.set.keys.<key>`), like every UI string.
  */
 
-export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "quality", "sms"] as const;
+export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "business", "quality", "sms"] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText" | "cities";
+
+/** 15 characters: state code, PAN, entity number, Z, check character. */
+export const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const localizedText = (max: number) => z.object({ en: z.string().trim().min(1).max(max), hi: z.string().trim().min(1).max(max) }).strict();
 
@@ -75,6 +78,11 @@ export const SETTINGS = {
   partner_review_days: { schema: z.number().int().min(1).max(14), default: 2, group: "partners", input: "int" },
   // GharCare's UPI ID for "UPI to GharCare" on the complete sheet (P3-T10); empty = not offered.
   company_upi_id: { schema: z.union([z.literal(""), z.string().regex(UPI_ID)]), default: "", group: "partners", input: "text" },
+  // ── Business & invoices (P7-T07): the seller block, frozen into each new invoice. ──
+  business_name: { schema: z.string().trim().min(1).max(120), default: "GharCare", group: "business", input: "text" },
+  business_address: { schema: z.string().trim().max(250), default: "", group: "business", input: "text" },
+  // Only once registered (Q6/Q11); empty = no GSTIN line.
+  business_gstin: { schema: z.union([z.literal(""), z.string().regex(GSTIN)]), default: "", group: "business", input: "text" },
   slots_enabled: {
     schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
     default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],

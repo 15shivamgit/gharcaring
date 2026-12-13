@@ -18,6 +18,16 @@ describe("settings registry", () => {
     expect(resolveSetting("commission_percent", undefined)).toBe(20);
   });
 
+  it("business details for invoices (P7-T07): a name, an optional address, a GSTIN only in its 15-character shape", () => {
+    const d = defaultSettings();
+    expect([d.business_name, d.business_address, d.business_gstin]).toEqual(["GharCare", "", ""]);
+    expect(resolveSetting("business_gstin", "10ABCDE1234F1Z5")).toBe("10ABCDE1234F1Z5");
+    expect(resolveSetting("business_gstin", "10abcde1234f1z5")).toBe("");
+    expect(resolveSetting("business_gstin", "10ABCDE1234F1Y5")).toBe("");
+    expect(resolveSetting("business_name", "  ")).toBe("GharCare");
+    expect(SETTING_GROUPS).toContain("business");
+  });
+
   it("flags (AC-T07): safe defaults, first tab; every key needs settings.edit", () => {
     const d = defaultSettings();
     expect(SETTING_GROUPS[0]).toBe("flags");

@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
     useOffline: true,
   },
   poweredByHeader: false,
+  // Invoice PDFs (P7-T07, ADR-034): pdfkit reads its own data files at runtime, so it runs from node_modules.
+  serverExternalPackages: ["pdfkit"],
   images: {
     formats: ["image/avif", "image/webp"],
   },

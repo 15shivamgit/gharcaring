@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Phone } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileDown, Phone } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
@@ -225,6 +225,27 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                 <span className="tabular-nums">{formatINR(booking.totalDuePaise, locale)}</span>
               </dd>
             </div>
+            {booking.invoice ? (
+              <div className="space-y-1 border-t border-border pt-3" data-testid="admin-invoice">
+                <dt className="text-ink-muted">{t.invoice.title}</dt>
+                {booking.invoice.number ? <dd className="font-semibold tabular-nums">{booking.invoice.number}</dd> : null}
+                <dd className="flex flex-wrap gap-x-4 gap-y-1">
+                  {(["en", "hi"] as const).map((lang) => (
+                    <a
+                      key={lang}
+                      href={`/api/bookings/${booking.id}/invoice?lang=${lang}`}
+                      target="_blank"
+                      rel="noopener"
+                      lang={lang}
+                      className="inline-flex items-center gap-1 font-medium text-navy-700 hover:underline"
+                    >
+                      <FileDown aria-hidden="true" className="size-3.5" />
+                      {lang === "en" ? t.invoice.adminPdfEn : t.invoice.adminPdfHi}
+                    </a>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
             {booking.flags.length > 0 ? (
               <div>
                 <dt className="text-ink-muted">{b.flags}</dt>

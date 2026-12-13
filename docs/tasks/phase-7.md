@@ -201,15 +201,30 @@
 
 ---
 
-### [ ] P7-T07 · Invoices (PDF) · `M`
+### [x] P7-T07 · Invoices (PDF) · `M`
 **Steps:**
 - Invoice numbering (`GC/INV/2026-27/00001`, financial-year sequence), business details from `app_settings` (name, address, GSTIN if registered — Q6), line items (inspection fee, estimate items), payment method, warranty note (Q8).
 - Generate on the server (route handler, lightweight PDF lib) and cache in the private upload folder (served via an authorised route); customer download/share button; included in the completion notification.
 
 **Done when:**
-- [ ] The PDF renders Hindi + English correctly (embedded Devanagari font) and is under 200 KB
+- [x] The PDF renders Hindi + English correctly (embedded Devanagari font) and is under 200 KB
 
 **Depends on:** P3-T10 · **Refs:** FR-C-20
+
+> **Done 2026-12-13.**
+> - **Spec first:** 03 §invoices + §invoice_counters, the access rule, `issueInvoice` / `ensureInvoice`, §6 (invoice PDFs are a cache in the private folder), the `business_*` settings; 08 booking detail + admin booking; 09 (Business settings tab, booking detail); 06 §13 (`job_completed` mentions the invoice); **ADR-034** (pdfkit + Noto fonts).
+> - **Library (owner approved):** `pdfkit` + `@types/pdfkit`. Tried first in a scratch project: `pdf-lib` crashed while shaping Devanagari; pdfkit matched the browser's Hindi (ि before the consonant, क्ष, श्र, द्ध, the reph). Fonts: Noto Sans + Noto Sans Devanagari, Regular + Bold, in `web/assets/fonts/` with the OFL licence; embedded as subsets. `serverExternalPackages: ["pdfkit"]`.
+> - **Migration 0032:** `invoices` (one per booking; number, FY, seq, amount, frozen `details` json, `issued_at`) and `invoice_counters` (per FY, the `LAST_INSERT_ID` counter like booking codes).
+> - **Issuing:** `issueInvoice` runs in the transaction that makes the booking paid, next to `postJobLedger` (complete with cash / UPI, record payment, online capture by Checkout or webhook): `GC/INV/2026-27/00001`, no gaps within a year, a new year starts at 1 (31 Mar → 1 Apr IST). Details frozen: seller (business name, address, GSTIN if set, support phone), service in en + hi, inspection fee, the approved estimate's lines with rate-card names in both languages (one "Repair" line if they're missing or don't add up), a carried-over late-cancel fee, payment method + time, warranty days. Lines that don't match the money are logged and the payment goes through without an invoice, so a payment is never blocked. A booking paid before this task gets its invoice on its first download (`ensureInvoice`). The customer's name and address are read when the PDF is made, not copied.
+> - **PDF** `GET /api/bookings/{id}/invoice?lang=en|hi`: the booking's customer and `payment.view` staff in its city; anyone else, signed out or unpaid gets 404. Made once per invoice and language, then served from `UPLOADS_DIR/invoices/…` (`private, no-store`, file name `GC-INV-2026-27-00001.pdf`). A4: seller, title / number / date, billed to, booking ID / service / job date, lines, total paid, payment, the labour warranty "until <date>" (only when there's labour), footer; Hindi runs use the Devanagari font on the Latin baseline; 20+ lines flow onto a second page headed with the number. **Sizes: about 11 KB (en) and 18 KB (hi)**, well under 200 KB.
+> - **Screens:** the customer's receipt card shows "Invoice GC/INV/…", **Download invoice (PDF)** in the page's language and **Share** (the phone's share sheet with the PDF, only where the browser can share files). Admin booking detail: an Invoice block with the number and English / हिंदी PDF for `payment.view`. Settings: a **Business** tab (business name, address, GSTIN with a format check). The `job_completed` notification now says the invoice is ready in the app.
+> - **Code:** `lib/invoices/details.ts` (numbering, FY, schema, lines), `scripts.ts` (script runs), `view.ts` (every word on the PDF), `pdf.ts` (drawing) — all 100 % covered; `lib/services/invoices.ts`, `lib/data/invoices.ts`, `components/booking/invoice-share.tsx`.
+> - **Tests:**
+>   - **Unit:** `lib/invoices/*.test.ts` (19, incl. real en / hi / 2-page renders checked for size and embedded fonts), settings registry + tabs.
+>   - **DB:** `tests/db/500-invoices.test.ts` (9): cash after an approved estimate, consecutive numbers and the FY change, record payment after a rejected estimate, online, settings frozen at issue, a repair line, a mismatch never blocks the payment, `ensureInvoice`, who may read it (customer, finance, city-scoped ops manager; another customer, the technician, another city's finance, ops agent → not found). Test cleanup deletes invoices before payments.
+>   - **E2E:** `invoice.spec.ts`: the partner records cash; the customer sees the number and downloads the English and Hindi PDFs (200, PDF, < 200 KB, fonts embedded, same bytes the second time); signed out and the partner get 404; finance staff open it from the admin booking page.
+>   - **Browser check:** the receipt card (en + hi, phone), the admin Invoice block, the Settings tab (en + hi) and the server-made PDFs rendered with pdf.js. Fixes from it: Hindi sat higher than Latin on the same line (baseline fixed), page 2 had no heading (now the number), and the English tab row pushed SMS out of view (tab renamed "Business" / "व्यवसाय").
+> - **Not done here (needs the CA, Q11):** tax lines on the invoice. With a GSTIN set it is printed, but no GST is worked out; credit notes for refunds come later (09 §6.5).
 
 ---
 

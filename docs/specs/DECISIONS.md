@@ -392,3 +392,19 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ✅ The same URL filters drive the table, the chips, saved views and the export.
   - ❌ Sorting and column changes do a server round-trip instead of an instant client re-sort.
   - ❌ The export is held in memory as one string, which is fine at the 10,000-row cap (a few MB).
+
+## ADR-034 — Invoice PDFs: pdfkit on the server with embedded Noto fonts (P7-T07)
+- **Status:** Accepted (2026-12-13)
+- **Context:**
+  - FR-C-20 needs a PDF invoice that shows Hindi and English correctly and stays under 200 KB. Hindi needs real text shaping: ि goes before its consonant, conjuncts (क्ष, श्र, द्ध), the reph.
+  - Hostinger web hosting has no headless browser, so printing HTML to PDF (Chromium) is out.
+  - Tried in a scratch project with Noto Sans + Noto Sans Devanagari: `pdf-lib` (+ `@pdf-lib/fontkit`) throws while shaping Devanagari; **pdfkit** (fontkit's shaping) matched the browser's rendering line for line, and the test page with four fonts was 15 KB (fonts are subset).
+- **Decision:**
+  1. `pdfkit` (pure JavaScript) makes invoices in a route handler, Node runtime only; `serverExternalPackages: ["pdfkit"]` so Next doesn't bundle it (it reads its own font data files).
+  2. Fonts: Noto Sans (Latin, ₹) and Noto Sans Devanagari, Regular + Bold, static TTF in `web/assets/fonts/` (SIL OFL, licence file alongside). Text is split into script runs; each run uses the matching font.
+  3. A PDF is made once per invoice and language, from the frozen `invoices.details`, and cached in the private upload folder (03 §6).
+- **Consequences:**
+  - ✅ Correct Hindi with no browser, a small file, no external service.
+  - ✅ Nothing reaches the client: the package and fonts stay on the server.
+  - ❌ ~1.2 MB of font files in the repo and one more server dependency (owner approved).
+  - ❌ Layout is drawn by code (coordinates), not HTML/CSS; a template change bumps the template version so cached PDFs are remade.

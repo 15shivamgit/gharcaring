@@ -26,7 +26,7 @@ export default defineConfig({
     // screens' components (P6-T07), the offline copy of bookings, the service worker's private-cache
     // rules, the offline page's parts and the offline banner (P6-T08), and the top navigation loader
     // (P6-T12), staff roles: permissions, adminAction, the admin menus and <Can> (AC-T01), and the
-    // partner earnings maths (P7-T05) and the payout run's rules (P7-T06).
+    // partner earnings maths (P7-T05), the payout run's rules (P7-T06) and invoices (P7-T07).
     coverage: {
       provider: "v8",
       include: [
@@ -43,6 +43,8 @@ export default defineConfig({
         "lib/partner/journey-state.ts",
         "lib/partner/earnings.ts",
         "lib/payouts/rules.ts",
+        // Invoices (P7-T07): numbering, frozen details, script runs, the words on the PDF and drawing it.
+        "lib/invoices/*.ts",
         "lib/validation/push.ts",
         "lib/push/*.ts",
         "lib/hooks/use-push.ts",

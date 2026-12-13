@@ -74,6 +74,7 @@ user (Better Auth) 1─* session · 1─* account
                           │ 1─1 reviews
 profiles 1─* notifications · profiles 1─* push_subscriptions · profiles 1─* files (owner)
 service_areas (standalone) · app_settings (key/value) · admin_audit_log · booking_code_counters
+bookings 1─0..1 invoices (P7-T07) · invoice_counters (one row per financial year)
 ```
 
 ## 3. Tables
@@ -401,6 +402,26 @@ So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a
 
 Unique `(payment_id, entry_type)` (a payment is posted once; payouts and adjustments have no payment) and `(mechanic_id, reference)` (a UTR is recorded once per partner). Indexes `(mechanic_id, created_at)` (balance, earnings list), `booking_id`. FKs RESTRICT.
 
+### `invoices` (P7-T07, FR-C-20)
+One per paid booking. `issueInvoice` (`lib/services/invoices.ts`) writes it in the transaction that makes the booking `paid`, next to `postJobLedger` (`completeJob` / `recordPayment` / `settleCaptured`). The number never changes and is never reused. A booking paid before invoices existed gets its invoice on the first download (`ensureInvoice`, booking locked).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| booking_id | char(36) unique → bookings | |
+| payment_id | char(36) → payments | The payment that paid the booking |
+| number | varchar(32) ascii unique | `GC/INV/<FY>/<seq, 5 digits>`, e.g. `GC/INV/2026-27/00001`. FY = the Indian financial year (1 April – 31 March, IST) of `issued_at` |
+| financial_year | char(7) ascii | `2026-27` |
+| seq | int unsigned | From `invoice_counters` |
+| amount_paise | int unsigned | = the payment's amount |
+| details | json | Frozen at issue (zod `invoiceDetails`): seller (`business_name`, `business_address`, `business_gstin`, `support_phone` at that moment), booking code, service name `{en, hi}`, completed at, lines `[{ kind: "inspection" \| "part" \| "labour" \| "repair" \| "late_cancel", label: {en, hi} \| null, text: string \| null, amount_paise }]` (estimate lines: the rate-card name in both languages, else the technician's own text; one `repair` line for the approved amount if the approved estimate's lines can't be found or don't add up to it), payment (method, paid_to, paid_at), `warranty_days` |
+| issued_at | datetime(3) | = when the money was received |
+
+The customer's name and address are **not** copied: the PDF reads them from `profiles` and `bookings.address_snapshot` when it is made, so the Phase 8 account-deletion anonymiser covers them (it must also delete the booking's cached PDFs, `invoices/{booking_id}/`, §6). Refunds don't change an invoice (credit notes later, 09 §6.5). Kept 8 years with the payments (guides/05 §6). FKs RESTRICT.
+
+### `invoice_counters` (P7-T07)
+`financial_year char(7) PK`, `last_seq int unsigned`. Same one-statement `LAST_INSERT_ID` counter as `booking_code_counters`: the row stays locked until the paying transaction commits, so numbers are consecutive per year without gaps (a payment that rolls back takes its number back too).
+
 ### `notifications`
 One in-app notification per recipient; it is also the **outbox** for its push copy (P6-T01, sent from P6-T03).
 
@@ -455,7 +476,7 @@ Indexes `(status, created_at)` (the retry cron) and `(booking_id, created_at)` (
 
 ### `app_settings`
 `key varchar(100) PK`, `value json`, `updated_at`. Keys, zod schemas and defaults are defined in code (`lib/settings/registry.ts`); the table stores overrides, and a missing/invalid value falls back to the default. Examples:
-`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `dispatch_score_weights: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 }` (06 §4 score; P4-T07), `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `sms_status_updates_enabled: true` (status SMS to customers push can't reach, P6-T10), `sms_price_paise: 25` (one SMS, for the dashboard's monthly estimate), `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
+`offer_timeout_seconds: 90`, `dispatch_radius_km: 10`, `max_dispatch_attempts: 5`, `dispatch_score_weights: { distance: 0.6, rating: 0.3, acceptance: 0.1, inHouse: 0.2 }` (06 §4 score; P4-T07), `commission_percent: 20`, `late_cancel_fee_paise: 4900`, `warranty_days: 30`, `support_phone: "+91…"`, `support_whatsapp: ""` (empty = same as `support_phone`), `whatsapp_greeting: { en, hi }` (first message from the website's WhatsApp button), `slots_enabled: ["09_12","12_15","15_18"]`, `sms_status_updates_enabled: true` (status SMS to customers push can't reach, P6-T10), `sms_price_paise: 25` (one SMS, for the dashboard's monthly estimate), `partner_review_days: 2` (working days the partner status screen says a review usually takes; P3-T04), `company_upi_id: ""` (GharCare's UPI ID, e.g. `gharcare@okaxis`; empty = the complete sheet offers no "UPI to GharCare"; P3-T10), `business_name: "GharCare"`, `business_address: ""`, `business_gstin: ""` (the seller block on invoices, P7-T07; the GSTIN only once GharCare is registered — Q6/Q11; empty = no GSTIN line), `dispatch_prefer_in_house: true` (in-house technicians first: listed first in the assign picker now, a score bonus in dispatch from P4-T07; ADR-028, P3-T15).
 Public pages read the support contact, late-cancel fee and warranty days through `lib/settings/cached.ts` (cache tag `settings`, ≤ 1 h). Whoever changes them in the app expires that tag. Staff edit every key on `/admin/settings` (P4-T10, `saveSettings`); `pnpm db:seed --set key=value` still writes a value from the command line.
 
 ### `analytics_events` (ADR-018)
@@ -512,6 +533,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `booking_offers` | Mechanic: own offers. The partner app reads only the live one (`getOpenOfferForMechanic`, P4-T08): service, area and city (not the exact address), distance, date + slot, inspection fee and time left. Never the customer's name, phone or exact address before accepting. Staff (`booking.view`) | Service functions only |
 | `booking_events` | Customer and mechanic of the booking: events not in the internal list. Staff: all | Insert inside services only; nobody updates/deletes |
 | `booking_photos` / `estimates` / `payments` | Booking parties + staff (`booking.view`; payments also `payment.view`) | Photos: booking's customer/mechanic. Estimates/payments: services only |
+| `invoices` | The booking's customer; staff (`payment.view`, the booking's city). The PDF only through `GET /api/bookings/{id}/invoice` (§6); anyone else gets 404 | `issueInvoice` inside the paying transaction; `ensureInvoice` for a paid booking without one (P7-T07) |
 | `reviews` | Its author (the booking's customer). The rated technician: their visible reviews (not hidden), without the customer's phone. Staff (`partner.view`): all. Nobody else in v1 (no public reviews) | `submitReview` (the booking's customer) and `setReviewHidden` (staff) only (06 §14) |
 | `notifications` / `push_subscriptions` | Own (`lib/data/notifications.ts`) | Own: mark read; subscribe / unsubscribe. New notifications: `notifyBookingEvent` / `queueNotifications` (`lib/services/notify.ts`) only, inside the transaction that writes the booking event (06 §13). The push sender and its cron update the `push_*` columns and delete gone subscriptions |
 | `analytics_events` | Staff (`reports.view`) | `/api/events` only |
@@ -561,6 +583,8 @@ Common rules for every function:
 | `completeJob(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `in_repair`; method `cash`/`upi_direct`, or `razorpay` while online payments are on (`PAYMENTS_OFF`; P7-T02: no `payments` row, `payment_status` stays unpaid) (`VALIDATION`); amount = `total_due_paise` (`PAYMENT_MISMATCH`); `paidTo` `mechanic` (default) or `company` — `company` only with `upi_direct` and only while `company_upi_id` is set (`VALIDATION`). In-house technicians take no UPI to their own account: `upi_direct` + `mechanic` → `VALIDATION` (P3-T15) | booking → mechanic | in_repair → completed, `completed_at`, `payment_status` = paid, `payments` row (`captured`, `collected_by`, `paid_to`), `jobs_completed`+1, event `completed` |
 | `recordPayment(bookingId, paymentMethod, amountPaise, paidTo?)` | mechanic | Assigned; status `completed` (else `INVALID_TRANSITION`); `payment_status` unpaid (else `NOT_ALLOWED`); method (`cash`/`upi_direct`), amount and `paidTo` as `completeJob` | booking | `payments` row, `payment_status` = paid, event `payment_recorded` (no status change) |
 | `recordPayout({mechanicId, until, amountPaise, reference})` — `lib/services/payouts.ts` (P7-T06, 09 §6.5) | admin (`payout.manage`) | Partner in the staff's cities (`NOT_FOUND`); `until` a past or today IST date; due at the cut-off ≠ 0 (`NOT_ALLOWED`); amount 1 – |due| paise (`VALIDATION` / `PAYOUT_TOO_MUCH`); reference 4–40 `[A-Za-z0-9_-]`, new for this partner (`PAYOUT_REFERENCE_USED`) | mechanic | `payout` ledger entry (−amount GharCare paid / +amount partner paid), audit `payout.record` |
+| `issueInvoice(tx, booking, payment, now)` — `lib/services/invoices.ts` (P7-T07) | the paying transaction (`completeJob`, `recordPayment`, `settleCaptured`) | The booking has no invoice yet (unique `booking_id`); details from the booking, its approved estimate, the category and the settings, checked by the `invoiceDetails` schema | (booking already locked) `invoice_counters` row of the FY | `invoices` row |
+| `ensureInvoice(bookingId)` — same file | `GET /api/bookings/{id}/invoice`, after the read check | Paid (or refunded) booking with a captured payment and no invoice — one paid before P7-T07 (`NOT_FOUND` otherwise) | booking | `invoices` row, issued now |
 | `startOnlinePayment(bookingId)` — `lib/services/online-payments.ts` (P7-T02, 05 §6.2) | customer | Online payments on (`PAYMENTS_OFF`); owner (`NOT_FOUND`); status `completed` (`INVALID_TRANSITION`); unpaid (`ALREADY_PAID`); total due ₹1 – ₹5,00,000 (`VALIDATION`). Razorpay order failed → `PAYMENT_PROVIDER_ERROR` | booking (after the API call, re-checked) | Reuses the newest `created` row with the same amount younger than 12 h, else a new Razorpay order + `payments` row (`created`, `razorpay`, `company`, `razorpay_order_id`). Answers key id, order id, amount, booking code, name + phone to prefill |
 | `confirmOnlinePayment(bookingId, { orderId, paymentId, signature })` | customer | Online payments on; ids well-formed (`VALIDATION`); signature valid and the order one of this booking's rows (`PAYMENT_INVALID`); owner | booking → payment row | Row → `captured` (`razorpay_payment_id`, `captured_at`); unpaid booking with the same total → `paid` + event `payment_recorded` (actor customer, notifies the technician); already paid → flag `double_payment`, amount ≠ total → `payment_mismatch` (+ `flagged` events). The same payment id again → no change |
 | `submitReview(bookingId, { rating, tags, comment })` — `lib/services/reviews.ts` (P6-T06) | customer | Owner (else `NOT_FOUND`); booking `completed` (else `NOT_ALLOWED`); within 30 days of `completed_at` (else `REVIEW_WINDOW_CLOSED`); no review yet (else `ALREADY_REVIEWED`); input per 06 §14 | booking → mechanic | `reviews`, recomputed `rating_avg`/`rating_count`, event `reviewed` (staff only, payload `rating`) |
@@ -615,6 +639,8 @@ Files live on the hosting disk under `UPLOADS_DIR` (env). This folder is outside
 | `cms_media` | `site-media/{id}.webp` (`.jpg` for JPEG) | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
 
 Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size. **Avatars** are centre-cropped to a square, max 512 px, ≤ 100 KB (`lib/files/limits.ts`). Browsers that can't encode WebP (Safari) send JPEG instead; the server accepts `image/webp` and `image/jpeg` for avatars, detected from the bytes, and the stored file gets the matching extension (`.webp` / `.jpg`). Unknown or private file ids both answer 404. In production `UPLOADS_DIR` must be set (the app refuses to guess).
+
+**Invoice PDFs (P7-T07)** are a cache, not uploads: `invoices/{booking_id}/{invoice_id}-v{template}-{en|hi}.pdf` under `UPLOADS_DIR`, with no `files` row. `GET /api/bookings/{id}/invoice?lang=en|hi` checks who may read it (the booking's customer; staff with `payment.view` in the booking's city; anyone else 404, like a booking without an invoice), then sends the cached file or makes it from the `invoices` row (pdfkit, ADR-034) and saves it. `private, no-store`, `Content-Disposition: inline` with the invoice number as the file name. Deleting the folder is safe: the next download makes the PDFs again; a new template version (`v{template}`) does the same.
 
 ## 7. Scheduled jobs (Hostinger cron → `/api/cron/<job>`)
 

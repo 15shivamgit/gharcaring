@@ -29,6 +29,7 @@ import { todayIST } from "@/lib/utils/dates";
 import type { AdminBookingSort } from "@/lib/admin/booking-filters";
 import { getMechanicPublic } from "./mechanics";
 import { getSetting } from "./settings";
+import { invoiceNumberOf } from "./invoices";
 
 /*
  * Booking reads (03-data-model §3a). Writes never happen here — only lib/services.
@@ -300,6 +301,7 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
     startOtp: otpRow?.otp ?? null,
     estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
     payment: row.paymentStatus === "paid" ? await receiptFor(id) : null,
+    invoiceNumber: row.paymentStatus === "paid" ? await invoiceNumberOf(id) : null,
     events: (await eventsFor(id, false)) as PublicBookingEvent[],
     photos: await photosFor(id),
   };
@@ -727,6 +729,9 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     /** Display names for everyone the events mention (actors + assigned/previous mechanics). */
     names: await namesFor(events),
     photos: await photosFor(id),
+    /** P7-T07: for `payment.view` in the city once the booking is paid; `number` null = issued on the first download. */
+    invoice:
+      row.booking.paymentStatus !== "unpaid" && hasPermission(actor, "payment.view", row.booking.city) ? { number: await invoiceNumberOf(id) } : null,
   };
 }
 

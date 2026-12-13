@@ -1191,6 +1191,7 @@
         "bookings": "Bookings & fees",
         "contact": "Contact",
         "partners": "Partners & payments",
+        "business": "Business",
         "quality": "Quality",
         "sms": "SMS"
       },
@@ -1334,6 +1335,21 @@
           "label": "Minimum count before judging",
           "help": "A rate is checked only after this many offers, jobs, arrivals or reviews, so one bad day doesn't flag a new technician.",
           "error": "Enter a whole number from 1 to 100."
+        },
+        "business_name": {
+          "label": "Business name",
+          "help": "The seller name on new invoices.",
+          "error": "Enter a name (up to 120 characters)."
+        },
+        "business_address": {
+          "label": "Business address",
+          "help": "Printed under the name on new invoices. Leave empty until it is final.",
+          "error": "Up to 250 characters."
+        },
+        "business_gstin": {
+          "label": "GSTIN",
+          "help": "Only once GharCare is registered for GST. Empty = no GSTIN on invoices.",
+          "error": "Enter a 15-character GSTIN like 10ABCDE1234F1Z5, or leave empty."
         }
       },
       "weights": {
@@ -2710,6 +2726,37 @@
     "statusRejected": "Not approved",
     "rejectedDue": "Estimate not approved. Only the {fee} inspection fee is due."
   },
+  "invoice": {
+    "title": "Invoice",
+    "number": "Invoice no.",
+    "date": "Date",
+    "from": "Service by",
+    "billedTo": "Billed to",
+    "customer": "Customer",
+    "bookingId": "Booking ID",
+    "service": "Service",
+    "completedOn": "Job done on",
+    "description": "Description",
+    "amount": "Amount",
+    "total": "Total",
+    "totalPaid": "Total paid",
+    "inspection": "Inspection fee",
+    "lateCancel": "Late-cancel fee (an earlier booking)",
+    "payment": "Payment",
+    "paidAt": "{method} · {date}",
+    "warranty": "Labour warranty: {days} days from the job date, until {date}.",
+    "phone": "Phone: {phone}",
+    "gstin": "GSTIN: {gstin}",
+    "computerGenerated": "This is a computer-generated invoice and needs no signature.",
+    "thanks": "Thank you for choosing GharCare.",
+    "label": "Invoice {number}",
+    "download": "Download invoice (PDF)",
+    "share": "Share",
+    "shareTitle": "GharCare invoice {number}",
+    "shareFailed": "Couldn't share the invoice. Download it instead.",
+    "adminPdfEn": "English PDF",
+    "adminPdfHi": "हिंदी PDF"
+  },
   "push": {
     "cardTitle": "Get booking updates",
     "cardBody": "We'll let you know when a technician is assigned, is on the way and has arrived — even when the app is closed.",
@@ -2774,7 +2821,7 @@
     },
     "job_completed": {
       "title": "Job done — how was it?",
-      "body": "Your {service} booking is complete. Tap to rate {name} — it takes a few seconds."
+      "body": "Your {service} booking is complete and your invoice is ready in the app. Tap to rate {name} — it takes a few seconds."
     },
     "booking_cancelled": {
       "title": "Booking cancelled",

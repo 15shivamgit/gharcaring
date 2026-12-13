@@ -270,7 +270,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 - List: code, customer (masked phone), service, city, slot, status chip, source, mechanic, amount, flags. Saved views.
 - Detail tabs:
   - **Overview** — timeline, parties, address with map, issue + photos.
-  - **Estimate & payment** — estimates history, payments, invoice.
+  - **Estimate & payment** — estimates history, payments, invoice (P7-T07: its number and the PDF in English / Hindi, for `payment.view`).
   - **Dispatch** — offers history with distances and responses.
   - **Notes & SMS log.**
   - **Audit.**
@@ -739,7 +739,7 @@ Every visible part of the public site and apps, and where staff change it. Anyth
 - The admin **Settings** screen is generated from the registry (tabs = groups). Adding a setting takes ~2 lines of code and needs no new UI.
 - **v2 (AC-T07):**
   - **Registry entry:** `{ schema, default, group, input }` plus optional `permission` (default `settings.edit`; the page only shows, and the save only accepts, keys the staff member may edit) — so a new setting is still ~2 lines plus its two message strings. New input types: `lines`-style `cities` (tick boxes from the active service areas). Keys keep their v1 flat names (no rename migration); the namespaced groups below arrive with the features that use them.
-  - **Groups now:** Flags, Dispatch, Bookings & fees, Contact, Partners & payments, SMS — shown as **tabs** (one form; Save covers every tab; a refused save opens the tab of the first highlighted setting, and a tab with a highlighted setting shows a dot).
+  - **Groups now:** Flags, Dispatch, Bookings & fees, Contact, Partners & payments, Business (P7-T07: `business_name`, `business_address`, `business_gstin` — the seller block of new invoices), SMS — shown as **tabs** (one form; Save covers every tab; a refused save opens the tab of the first highlighted setting, and a tab with a highlighted setting shows a dot).
   - **Later groups, with their tasks:** Site & SEO defaults (AC-T10 / AC-T14), Theme (AC-T20), Tracking tags (AC-T22), Payment env status (AC-T16, Integrations health), Business & grievance (AC-T24), Notifications (AC-T08).
   - **Read path:** `getPublicSettings()` (`lib/settings/cached.ts`, tag `settings`) is the "site info" for pages: support contact, fees text, maintenance banner, partner sign-ups open. Services read `getSetting` / `getAllSettings` uncached, so a flag takes effect on the next request.
 - **v1 (P4-T10):** the `app_settings` keys of `lib/settings/registry.ts` gain `group` and `input` (`int | number | money | boolean | phone | text | slots | weights | localizedText`); labels and hints live in `messages/*.json` (`admin.settings.keys.<key>`), like every UI string. One page with a section per group (no tabs while there are four). Concurrency is per key: the form sends each changed key's loaded value, and the save is refused if any of them changed since (`SETTINGS_CHANGED`). Only admins (`settings.edit` comes with staff roles, AC-T01).

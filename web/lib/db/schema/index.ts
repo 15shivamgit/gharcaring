@@ -18,3 +18,4 @@ export * from "./customers";
 export * from "./leads";
 export * from "./comms";
 export * from "./cms";
+export * from "./invoices";

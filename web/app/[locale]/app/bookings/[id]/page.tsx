@@ -220,8 +220,11 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           inspectionFeePaise={booking.inspectionFeePaise}
           approvedEstimatePaise={booking.approvedEstimatePaise}
           cancellationFeePaise={booking.cancellationFeePaise}
+          bookingId={booking.id}
+          invoiceNumber={booking.invoiceNumber}
           locale={locale}
           t={tb.payment}
+          ti={t.invoice}
         />
       ) : null}
 

@@ -1,13 +1,18 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, FileDown } from "lucide-react";
 import type { PaymentReceipt as Receipt } from "@/lib/data/bookings";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { formatDateTimeIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
+import { fmt } from "@/lib/i18n/format";
+import { invoiceFileName } from "@/lib/invoices/details";
+import { buttonVariants } from "@/components/ui/button";
+import { InvoiceShare } from "./invoice-share";
 
 /**
  * "Payment received" on the customer's booking (P3-T10, FR-C-18): amount, how it was paid, when,
- * the booking ID and what it was for. The PDF invoice comes in Phase 7.
+ * the booking ID and what it was for. Under it the invoice (P7-T07): its number, Download (the
+ * page's language) and Share where the phone can share files.
  */
 export function PaymentReceipt({
   payment,
@@ -15,17 +20,25 @@ export function PaymentReceipt({
   inspectionFeePaise,
   approvedEstimatePaise,
   cancellationFeePaise,
+  bookingId,
+  invoiceNumber,
   locale,
   t,
+  ti,
 }: {
   payment: Receipt;
   code: string;
   inspectionFeePaise: number;
   approvedEstimatePaise: number | null;
   cancellationFeePaise: number;
+  bookingId: string;
+  /** Null for a booking paid before invoices existed: the download issues it. */
+  invoiceNumber: string | null;
   locale: Locale;
   t: Messages["bookings"]["payment"];
+  ti: Messages["invoice"];
 }) {
+  const invoiceHref = `/api/bookings/${bookingId}/invoice?lang=${locale}`;
   const how =
     payment.method === "cash" ? t.viaCash : payment.method === "razorpay" ? t.viaOnline : payment.paidTo === "company" ? t.viaUpiCompany : t.viaUpiTechnician;
   const lines: [string, number][] = [
@@ -66,6 +79,18 @@ export function PaymentReceipt({
           <dd className="font-semibold tabular-nums">{code}</dd>
         </div>
       </dl>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3" data-testid="invoice-actions">
+        {invoiceNumber ? (
+          <p className="w-full text-sm text-ink-muted" data-testid="invoice-number">
+            {fmt(ti.label, { number: invoiceNumber })}
+          </p>
+        ) : null}
+        <a href={invoiceHref} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="invoice-download">
+          <FileDown aria-hidden="true" />
+          {ti.download}
+        </a>
+        {invoiceNumber ? <InvoiceShare href={invoiceHref} fileName={invoiceFileName(invoiceNumber)} number={invoiceNumber} t={ti} /> : null}
+      </div>
     </section>
   );
 }
