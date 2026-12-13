@@ -1,57 +1,16 @@
-import { createHmac } from "node:crypto";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { approvedPartner, loginWithTestOtp, queryDb, seedBooking } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { customerWithCheckout, opened } from "./fake-checkout";
+import { approvedPartner, queryDb, seedBooking } from "./helpers";
 import { E2E_RAZORPAY } from "./razorpay-test-keys";
 
 /*
  * P7-T02 (05 §6.2): the technician completes with "Customer pays online"; the customer pays in
  * the app. The server makes the order with the amount from MySQL (at the fake Razorpay API, see
- * playwright.config.ts); this spec serves its own checkout.js that hands back a result signed
- * here with the e2e test secret — or closes, fails, or is tampered with.
+ * playwright.config.ts); the fake Checkout (fake-checkout.ts) hands back a result signed with the
+ * e2e test secret — or closes, fails, or is tampered with.
  */
 
 test.skip(({ isMobile }) => !isMobile, "the partner app and the customer app are used on a phone");
-
-const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
-// Stands in for Razorpay's popup: records what it was opened with, then asks the test what happens.
-const FAKE_CHECKOUT = `window.Razorpay = function (o) {
-  var failed = null;
-  this.on = function (event, cb) { if (event === "payment.failed") failed = cb; };
-  this.open = function () {
-    window.__rzpOpened = { key: o.key, amount: o.amount, currency: o.currency, order: o.order_id, contact: o.prefill && o.prefill.contact };
-    window.__rzpPay(o.order_id).then(function (r) {
-      if (r === "dismiss") return o.modal.ondismiss();
-      if (r === "failed") { if (failed) failed({ error: { code: "BAD_REQUEST_ERROR" } }); return o.modal.ondismiss(); }
-      o.handler(r);
-    });
-  };
-};`;
-
-type Mode = "dismiss" | "failed" | "tampered" | "pay";
-let n = 0;
-const paymentId = () => `pay_E2e${Date.now().toString(36)}${(n++).toString(36)}`.slice(0, 22);
-const sign = (secret: string, orderId: string, payment: string) => createHmac("sha256", secret).update(`${orderId}|${payment}`).digest("hex");
-
-async function customerWithCheckout(browser: Browser, phone: string, id: string) {
-  const state = { mode: "pay" as Mode, paid: null as null | { orderId: string; paymentId: string } };
-  // Blocked service worker: page.route only sees requests the page makes itself (checkout.js).
-  const context = await browser.newContext({ serviceWorkers: "block" });
-  const page = await context.newPage();
-  await page.route(CHECKOUT_SRC, (route) => route.fulfill({ contentType: "application/javascript", body: FAKE_CHECKOUT }));
-  await page.exposeFunction("__rzpPay", (orderId: string) => {
-    const pay = paymentId();
-    if (state.mode === "dismiss" || state.mode === "failed") return state.mode;
-    // The attacker can't sign: they changed the amount in the browser and forged the signature.
-    if (state.mode === "tampered") return { razorpay_order_id: orderId, razorpay_payment_id: pay, razorpay_signature: sign("a-guessed-secret", orderId, pay) };
-    state.paid = { orderId, paymentId: pay };
-    return { razorpay_order_id: orderId, razorpay_payment_id: pay, razorpay_signature: sign(E2E_RAZORPAY.secret, orderId, pay) };
-  });
-  await loginWithTestOtp(page, phone, `/en/app/bookings/${id}`);
-  await expect(page).toHaveURL(new RegExp(`/en/app/bookings/${id}$`));
-  return { context, page, state };
-}
-
-const opened = (page: Page) => page.evaluate(() => (window as unknown as { __rzpOpened?: Record<string, unknown> }).__rzpOpened ?? null);
 
 test("Customer pays online: the order is the database's amount, tampering is refused, then paid", async ({ page, browser }) => {
   test.slow();
@@ -76,7 +35,7 @@ test("Customer pays online: the order is the database's amount, tampering is ref
   const [due] = await queryDb<{ type: string }>("SELECT type FROM notifications WHERE booking_id = ? AND type = 'payment_due'", [id]);
   expect(due?.type).toBe("payment_due");
 
-  const customer = await customerWithCheckout(browser, phone, id);
+  const customer = await customerWithCheckout(browser, phone, `/en/app/bookings/${id}`);
   const c = customer.page;
   const button = c.getByTestId("pay-online-button");
   try {

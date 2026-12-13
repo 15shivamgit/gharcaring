@@ -33,6 +33,7 @@ Each test file creates its own users/rows (or runs in a transaction that is roll
 7. **Language toggle** persists across reloads.
 8. **Cancellation** rules (free before journey, fee after).
 9. **Auto-dispatch** (Phase 4, three contexts: customer + two online technicians at different distances): the booking is offered to the nearest one; Accept → the customer sees them assigned; Reject → the next nearest is asked. Until the map picker (P4-T04) the test pins the address in MySQL.
+10. **Online payment** (Phase 7, `tests/e2e/online-payment.spec.ts`, against the fake Razorpay: orders from `fake-razorpay.mjs`, Checkout from `fake-checkout.ts`, the webhook signed with the e2e secret and posted to the real route): pay → webhook → paid → invoice, both ways round. (a) The phone never hears back from Checkout: Razorpay's `payment.captured` alone makes the booking paid, a retry of the event changes nothing, and the receipt shows the invoice and the PDF downloads. (b) Checkout's confirm first, then the webhook: answered `already_captured`; one payment, one `payment_recorded` event, one invoice, one ledger earning, one notification to the technician. `pay-online.spec.ts` covers close / fail / tamper, `refunds.spec.ts` refunds.
 
 Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) before the e2e run in CI. Tests must not depend on each other.
 
@@ -117,3 +118,13 @@ Check what only a real phone shows:
 - **Call** opens the dialer on both phones; **Navigate** opens Google Maps;
 - the pages keep updating while the screen is on;
 - B's installed app opens straight into the job list.
+
+### Online payment in Razorpay test mode (P7-T02, P7-T09)
+The e2e runs against a fake Razorpay; this run checks the real one, by hand, once before going live and after any payments change. It needs **staging** (Razorpay must reach the webhook URL; it can't reach a laptop) with **test-mode** keys: `RAZORPAY_KEY_ID` = `rzp_test_…`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and in the Razorpay dashboard (test mode) **Payment capture → Automatic** and the webhook `https://<staging>/api/webhooks/razorpay` with `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` (guides/07 §2). Use Razorpay's own test UPI ID and test cards from their "Test card details" page; no real money moves.
+1. A completed, unpaid job (the technician chose "Customer pays online"). The customer's booking shows **Pay ₹X online**; Checkout opens with the same amount.
+2. **UPI:** pay with the test UPI ID (success). The receipt shows "Paid online" and **Invoice GC/INV/…**; the PDF opens in English and Hindi. Razorpay dashboard → the payment is *captured*; Webhooks → the `payment.captured` delivery answered 200. Admin booking → Payments card shows it with the Razorpay ID; the timeline has "Payment received" once. The technician's job says "Collected ₹X"; their earnings show the job.
+3. **Card:** another job, pay with the test card (success, then the bank's test OTP page). Same checks.
+4. **Phone closes after paying:** another job; open Checkout, pay with the test UPI ID and close the browser at once (before the page answers). Wait a minute and reopen the booking: paid by the webhook, with the invoice. The timeline's "Payment received" is by System.
+5. **Failure:** pay with the test UPI ID / card that fails → "Payment didn't go through", still unpaid, **Pay online** still there; the dashboard webhook delivery for `payment.failed` answered 200.
+6. **Refund:** finance staff refund ₹1 of step 2's payment (Payments card → Refund…). It shows "On its way", then "Refunded" once Razorpay's `refund.processed` arrives; the customer's receipt shows "Refunded ₹1".
+7. Note the payment and refund ids and the invoice numbers in the PR / task note.

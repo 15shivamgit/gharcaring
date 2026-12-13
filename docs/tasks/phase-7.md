@@ -254,11 +254,21 @@
 
 ---
 
-### [ ] P7-T09 · E2E: online payment · `S`
+### [~] P7-T09 · E2E: online payment · `S`
 **Done when:**
-- [ ] Playwright with Razorpay test mode (or a mocked provider in CI + a manual test-mode run) covers pay → webhook → paid → invoice
+- [~] Playwright with Razorpay test mode (or a mocked provider in CI + a manual test-mode run) covers pay → webhook → paid → invoice — *the mocked-provider half runs in CI. Still to do: the manual test-mode run (guides/06 §5 "Online payment in Razorpay test mode"). It needs staging with `rzp_test_` keys and the dashboard webhook, because Razorpay can't reach a laptop; it also covers P7-T02's hand payment.*
 
 **Depends on:** P7-T07 · **Refs:** guides/06
+
+> **Done 2026-12-13 (except the manual test-mode run above).**
+> - **No app code changed:** the flow already worked (P7-T02 Checkout, P7-T03 webhook, P7-T04 ledger, P7-T07 invoice). This task tests it end to end.
+> - **`tests/e2e/fake-checkout.ts`:** the fake Checkout moved out of `pay-online.spec.ts` so every payment spec shares it, plus a `lost` mode (Razorpay takes the money, the page never hears back) and `capturedWebhook()` (Razorpay's `payment.captured` body, signed with the e2e webhook secret).
+> - **`tests/e2e/online-payment.spec.ts` (phone):** a completed ₹4,099 job of a fresh partner.
+>   - *The phone never hears back:* the customer pays; Razorpay has it but the booking is still unpaid with no invoice. The signed webhook → `applied / paid`; Razorpay's retry of the same event → `duplicate`. Then one captured payment, one `payment_recorded` event, one invoice for ₹4,099 (`GC/INV/…`), one ledger earning for the partner, one `payment_received` notification to them. The customer reopens the booking: "Paid online", **Invoice GC/INV/…**, and the PDF downloads (200, `application/pdf`, the invoice file name). The partner's job says "Collected ₹4,099".
+>   - *Confirm first, then the webhook:* paid by Checkout's confirm, then the webhook for the same payment → `ignored / already_captured`; the same single payment, event, invoice (same number), earning and notification; receipt and PDF as above.
+>   - Passed on the first run and twice more with `--repeat-each=2`; `pay-online.spec.ts` still passes on the shared helper.
+> - **Docs:** guides/06 §2 flow 10 (online payment) and §5 **"Online payment in Razorpay test mode"**: a staging checklist with test UPI / card success and failure, closing the phone right after paying (the webhook pays), a ₹1 refund, and what to check in the Razorpay dashboard and the admin. 05 §6.2's e2e note points to both.
+> - **Browser check:** no screen changed; the e2e opens the customer's receipt and the partner's job page.
 
 ---
 
