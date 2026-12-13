@@ -9,9 +9,9 @@ const defaults = homeDefaults(en, hi);
 const def = (type: string) => sectionDef(type)!;
 
 describe("sections and their shapes", () => {
-  it("knows the seven sections; anything else is unknown", () => {
-    expect(HOME_SECTIONS.map((d) => d.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "partner_cta", "install_cta"]);
-    expect(sectionDef("testimonials")).toBeNull();
+  it("knows the nine sections; anything else is unknown", () => {
+    expect(HOME_SECTIONS.map((d) => d.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta", "install_cta"]);
+    expect(sectionDef("reviews_wall")).toBeNull();
   });
 
   it("every default passes its own draft rule", () => {
@@ -66,7 +66,10 @@ describe("defaults and the public merge", () => {
 
   it("an empty CMS shows today's page: default order, install app hidden", () => {
     const sections = buildHome([], defaults, "en");
-    expect(sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "partner_cta"]);
+    expect(sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta"]);
+    // AC-T12: the two list sections only carry their headings.
+    expect(sections[5]!.data).toEqual({ eyebrow: en.home.testimonialsEyebrow, title: en.home.testimonialsTitle });
+    expect(sections[6]!.data).toEqual({ eyebrow: en.home.faqEyebrow, title: en.home.faqTitle });
     expect(sections[0]!.data).toEqual({ eyebrow: en.home.eyebrow, title: en.home.heroTitle, accent: en.home.heroTitleAccent, body: en.home.heroBody, cta: en.common.bookService, imageId: "" });
   });
 
@@ -77,7 +80,7 @@ describe("defaults and the public merge", () => {
       { type: "cities", content: { sort: 4, visible: false, data: defaults.cities } },
     ];
     const sections = buildHome(blocks, defaults, "hi");
-    expect(sections.map((s) => s.type)).toEqual(["install_cta", "trust_badges", "featured_services", "hero", "how_it_works", "partner_cta"]);
+    expect(sections.map((s) => s.type)).toEqual(["install_cta", "trust_badges", "featured_services", "hero", "how_it_works", "testimonials", "faq_preview", "partner_cta"]);
     expect(sections.find((s) => s.type === "hero")!.data.title).toBe("आज ठीक");
     expect(sections[0]!.data.cta).toBe(hi.home.installCta);
   });

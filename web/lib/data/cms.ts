@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, like, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, cmsSettings, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
+import { cmsBlocks, cmsBlockVersions, cmsPages, cmsPageVersions, cmsSettings, cmsTestimonials, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -209,7 +209,7 @@ export async function readConsentValue(): Promise<unknown> {
 }
 
 /** Where a site image is used: a block, page or setting whose draft or published content holds its id. */
-export type MediaUse = { kind: "block" | "page" | "setting"; name: string; live: boolean };
+export type MediaUse = { kind: "block" | "page" | "setting" | "testimonial"; name: string; live: boolean };
 
 /**
  * Uses of each id. CMS content is small (tens of rows), so the JSON is read once and searched
@@ -219,15 +219,22 @@ export async function mediaUsage(ids: string[]): Promise<Map<string, MediaUse[]>
   const usage = new Map<string, MediaUse[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return usage;
   const db = requireDb();
-  const [blocks, pages, settings] = await Promise.all([
+  const [blocks, pages, settings, testimonials] = await Promise.all([
     db.select({ page: cmsBlocks.page, type: cmsBlocks.type, draft: cmsBlocks.draft, published: cmsBlocks.published }).from(cmsBlocks).orderBy(asc(cmsBlocks.page), asc(cmsBlocks.type)),
     db.select({ slug: cmsPages.slug, draft: cmsPages.draft, published: cmsPages.published }).from(cmsPages).orderBy(asc(cmsPages.slug)),
     db.select({ key: cmsSettings.key, value: cmsSettings.value }).from(cmsSettings).orderBy(asc(cmsSettings.key)),
+    db
+      .select({ name: cmsTestimonials.name, photo: cmsTestimonials.photoAssetId, live: cmsTestimonials.isPublished })
+      .from(cmsTestimonials)
+      .where(isNotNull(cmsTestimonials.photoAssetId))
+      .orderBy(asc(cmsTestimonials.sort)),
   ]);
   const sources = [
     ...blocks.map((b) => ({ kind: "block" as const, name: `${b.page} · ${b.type}`, draft: JSON.stringify(b.draft), live: JSON.stringify(b.published ?? null) })),
     ...pages.map((p) => ({ kind: "page" as const, name: p.slug, draft: JSON.stringify(p.draft), live: JSON.stringify(p.published ?? null) })),
     ...settings.map((s) => ({ kind: "setting" as const, name: s.key, draft: "", live: JSON.stringify(s.value) })),
+    // A testimonial's photo (AC-T12): live while the testimonial is published.
+    ...testimonials.map((t) => ({ kind: "testimonial" as const, name: t.name || "—", draft: t.live ? "" : t.photo!, live: t.live ? t.photo! : "" })),
   ];
   for (const id of ids) {
     for (const s of sources) {

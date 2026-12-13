@@ -58,7 +58,7 @@ test("a content editor changes the hero headline, previews it on a phone, publis
   await page.getByRole("complementary").getByRole("link", { name: "Website" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/website\/home$/);
   const editor = page.getByTestId("home-editor").filter({ visible: true });
-  await expect(editor.getByTestId("home-sections").getByRole("listitem")).toHaveCount(7);
+  await expect(editor.getByTestId("home-sections").getByRole("listitem")).toHaveCount(9);
 
   // Edit both languages; Save draft (autosave would do it after 10 s).
   await editor.getByLabel("Headline, line 1 (English)").fill(TITLE_EN);

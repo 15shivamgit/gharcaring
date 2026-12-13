@@ -489,13 +489,29 @@
 
 ---
 
-### [ ] AC-T12 · CMS: FAQs & testimonials · `S` · Schedule with: **Phase 7**
+### [x] AC-T12 · CMS: FAQs & testimonials · `S` · Schedule with: **Phase 7**
 **Steps:**
 - FAQ manager (categories, en/hi, order, "show on" home/FAQ/service pages) + the public `/faq` page and service pages read from it (replaces the static FAQ from P2-T12). Add `FAQPage` JSON-LD.
 - Testimonials manager (consent checkbox required to publish, optional link to a real review, photo from the media library) + the home section reads the published ones.
 
 **Done when:**
-- [ ] FAQs and testimonials are editable and appear on the right pages after publishing
+- [x] FAQs and testimonials are editable and appear on the right pages after publishing
+
+> **Built 2026-12-13.**
+> - **Specs first:** 09 §7.3 "How AC-T12 builds it" (draft = unpublished row, live rows need publish rights, checks, built-in FAQs, review link, places, cache tags); home section table gains `testimonials` and `faq_preview`; §8 `cms_faqs` / `cms_testimonials`; token `inspection_fee_from`.
+> - **Data:** migration 0036 (`cms_faqs`: category, en/hi question ≤ 200 and Markdown answer ≤ 1500, show on FAQ page / home / service pages, optional service, order, live; `cms_testimonials`: name ≤ 60, city, en/hi text ≤ 400, rating 1–5, photo from the media library, linked review, consent, live, order). `lib/services/cms-lists.ts`: an unpublished row is the draft (`cms.edit`); publishing, or changing, moving or deleting a live row needs `cms.publish`; `updatedAt` lock (`CONTENT_CHANGED`); publish checks (`CONTENT_INCOMPLETE`: both languages, a place, tokens, no [OWNER: …]; testimonials: name, both texts, consent); a linked review must be visible and 4–5★ and gives the rating; audit `cms.faq_*` / `cms.testimonial_*` with before / after.
+> - **Built-in FAQs:** the questions in `messages/*.json` (answers now use `{{inspection_fee_from}}`, `{{late_cancel_fee}}`, `{{warranty_days}}` and `{{#if payment.online_enabled}}`) show until **Start editing these** copies them as published rows (visitors see no change). No built-in testimonials: the home section stays hidden until one is published.
+> - **Public:** `/faq` grouped by category with Markdown answers and `FAQPage` JSON-LD (plain text); a "Common questions" section on service pages (questions for all services or that one); home sections **What our customers say** and **Common questions** (max 6 each, hidden when empty; order and visibility in the home editor). Cached with `cms:faqs` (+ settings / catalog tags for the tokens) and `cms:testimonials` (+ `cms:media`); Draft Mode shows drafts.
+> - **Admin:** Website → **FAQs** tab (built-in view, list per category with Live / Not published and places, move up / down, form with show-on, service, en/hi question + Markdown answer with Insert token and preview, live, delete with confirm, problems listed) and **Testimonials** tab ("From a review" picks a recent 4–5★ review without customer details and fills rating, text and city; photo picker; consent; live). A testimonial photo counts as a use in the media library (`MEDIA_IN_USE`).
+> - **Checks:**
+>   - Unit: 162 files, 1175 tests, 100% coverage. New: faqs, testimonials, FAQ manager (9), testimonial manager (8), list actions, validation; home / tokens / markdown tests updated.
+>   - `test:db`: 56 files, 508 tests. New `454-cms-lists` (keeps and puts back both tables): built-in → adopt (once), draft vs publish rights, checks with details, lock, service placement, move within category and renumbering, review link rules, photo check and media use, readers and audit. `451-cms-home` expects the two new sections.
+>   - Lint, typecheck, i18n (2849 keys) clean; both builds pass (the normal one after one `/sitemap.xml` MySQL timeout under load, the known flake).
+> - **E2E (no retries):**
+>   - New `admin-faqs` in its own Playwright project `faqs` after `tokens` (both tables are site-wide): start editing the built-in questions, a new question for home + AC repair (not the FAQ page) with `{{warranty_days}}`, published, shows on the home page (answer with today's days) and the Hindi AC page, not on `/faq`; a testimonial is refused without consent and Hindi text, then shows on home with its stars. Tables put back.
+>   - Related: smoke, support, home editor, media, admin-pages, admin-services, customer-home, top-loader pass. Updated for the new content: "Inspection fee" now exact (the FAQ question has it too), home editor has 9 sections, the new fee is checked where visible (closed FAQ answers mention it). Two timeouts under heavy load passed on rerun.
+>   - Browser check: admin FAQs (built-in, form), Testimonials (form, list), home sections and service FAQs on desktop and phone in English and Hindi, Hindi `/faq`.
+> - **Owner:** `pnpm db:migrate` on the server (0036). Real testimonials only with the customer's consent.
 
 **Depends on:** AC-T09 · **Refs:** spec §7.1
 

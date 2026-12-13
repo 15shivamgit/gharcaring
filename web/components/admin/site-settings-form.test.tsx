@@ -116,5 +116,8 @@ describe("WebsiteTabs", () => {
     expect(screen.getByRole("link", { name: en.admin.websiteTabs.home })).toHaveAttribute("href", "/hi/admin/website/home");
     expect(screen.getByRole("link", { name: en.admin.websiteTabs.settings })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: en.admin.websiteTabs.media })).not.toHaveAttribute("aria-current");
+    // AC-T12: FAQs and Testimonials.
+    expect(screen.getByRole("link", { name: en.admin.websiteTabs.faqs })).toHaveAttribute("href", "/hi/admin/website/faqs");
+    expect(screen.getByRole("link", { name: en.admin.websiteTabs.testimonials })).toHaveAttribute("href", "/hi/admin/website/testimonials");
   });
 });

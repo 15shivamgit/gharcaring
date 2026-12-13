@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { isBlockPage, isBlockType, isPageSlug } from "@/lib/cms/tags";
 import { cmsPageTypes } from "@/lib/db/schema/enums";
+import { CITIES } from "@/lib/catalog/cities";
+import { FAQ_A_MAX, FAQ_CATEGORIES, FAQ_PLACES, FAQ_Q_MAX } from "@/lib/cms/faqs";
+import { TESTIMONIAL_NAME_MAX, TESTIMONIAL_TEXT_MAX } from "@/lib/cms/testimonials";
 
 /*
  * Input rules for the CMS foundation (AC-T09, 09 §7): a block draft, a page draft, a publish note
@@ -104,3 +107,41 @@ export const mediaDetailsInput = z
 export type MediaDetailsInput = z.output<typeof mediaDetailsInput>;
 
 export const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+/** An FAQ as the editor saves it (AC-T12): `id` absent for a new one. Empty texts are fine until it is published. */
+export const faqInput = z
+  .object({
+    id: uuid.optional(),
+    category: z.enum(FAQ_CATEGORIES),
+    qEn: trimmed(FAQ_Q_MAX),
+    qHi: trimmed(FAQ_Q_MAX),
+    aEn: trimmed(FAQ_A_MAX),
+    aHi: trimmed(FAQ_A_MAX),
+    showOn: z.array(z.enum(FAQ_PLACES)).max(FAQ_PLACES.length).refine((a) => new Set(a).size === a.length, "duplicate"),
+    serviceId: uuid.nullable(),
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict();
+export type FaqInput = z.output<typeof faqInput>;
+
+/** A testimonial as the editor saves it (AC-T12). */
+export const testimonialInput = z
+  .object({
+    id: uuid.optional(),
+    name: trimmed(TESTIMONIAL_NAME_MAX),
+    city: z.enum(CITIES.map((c) => c.key) as [string, ...string[]]).nullable(),
+    textEn: trimmed(TESTIMONIAL_TEXT_MAX),
+    textHi: trimmed(TESTIMONIAL_TEXT_MAX),
+    rating: z.number().int().min(1).max(5),
+    photoAssetId: uuid.nullable(),
+    reviewId: uuid.nullable(),
+    consent: z.boolean(),
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict();
+export type TestimonialInput = z.output<typeof testimonialInput>;
+
+/** Move up / down in its list. */
+export const moveInput = z.object({ id: uuid, direction: z.enum(["up", "down"]) }).strict();

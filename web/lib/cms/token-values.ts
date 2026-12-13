@@ -47,6 +47,8 @@ export function buildTokenValues({ settings: s, site, services, onlinePayments }
     support_hours: text(site.hours),
     warranty_days: String(s.warranty_days),
     late_cancel_fee: money(s.late_cancel_fee_paise),
+    // The lowest inspection fee ("from ₹149", AC-T12); nothing while the catalog is empty.
+    inspection_fee_from: services.length ? money(Math.min(...services.map((x) => x.inspectionFeePaise))) : null,
     cities_served: CITIES.map((c) => c[locale]).join(", "),
     "business.name": text(s.business_name),
     "business.address": text(s.business_address),

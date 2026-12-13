@@ -253,6 +253,13 @@
       "when": 1797154688533,
       "tag": "0035_cms_legal_review",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1797163759542,
+      "tag": "0036_cms_faqs_testimonials",
+      "breakpoints": true
     }
   ]
 }

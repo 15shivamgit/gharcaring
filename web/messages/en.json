@@ -86,7 +86,13 @@
     "partnerTitle": "Are you a skilled technician?",
     "partnerBody": "Join GharCare Partner to get regular jobs near you, fair pay and a digital profile.",
     "partnerCta": "Become a partner",
-    "installCta": "Open the app"
+    "installCta": "Open the app",
+    "testimonialsEyebrow": "Customer stories",
+    "testimonialsTitle": "What our customers say",
+    "testimonialRating": "{n} out of 5 stars",
+    "faqEyebrow": "Questions",
+    "faqTitle": "Common questions",
+    "faqAll": "See all questions"
   },
   "services": {
     "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",
@@ -100,7 +106,8 @@
     "part": "Part + fitting",
     "labour": "Labour",
     "emptyTitle": "Services are coming soon",
-    "emptyBody": "We are adding services in your city. Please check again shortly."
+    "emptyBody": "We are adding services in your city. Please check again shortly.",
+    "faqTitle": "Common questions"
   },
   "footer": {
     "about": "GharCare connects you with verified local technicians for home appliance repair and service.",
@@ -2060,7 +2067,8 @@
       "kinds": {
         "block": "Block",
         "page": "Page",
-        "setting": "Setting"
+        "setting": "Setting",
+        "testimonial": "Testimonial"
       },
       "edit": "Edit details",
       "editTitle": "Image details",
@@ -2083,7 +2091,9 @@
       "home": "Home page",
       "pages": "Pages",
       "settings": "Site settings",
-      "media": "Media library"
+      "media": "Media library",
+      "faqs": "FAQs",
+      "testimonials": "Testimonials"
     },
     "homeEditor": {
       "title": "Home page",
@@ -2100,7 +2110,9 @@
         "how_it_works": "How it works",
         "cities": "Cities served",
         "partner_cta": "Become a partner",
-        "install_cta": "Install app"
+        "install_cta": "Install app",
+        "testimonials": "Testimonials",
+        "faq_preview": "FAQ preview"
       },
       "status": {
         "default": "Default",
@@ -2126,7 +2138,9 @@
       "usesDefault": "Empty: the default text is shown.",
       "autoNotes": {
         "featured_services": "The service cards come from the catalog; edit the headings here.",
-        "cities": "The city list comes from the service areas; edit the headings here."
+        "cities": "The city list comes from the service areas; edit the headings here.",
+        "testimonials": "Shows up to 6 published testimonials (Website → Testimonials). Left out of the page while there are none.",
+        "faq_preview": "Shows up to 6 FAQs marked \"Home\" (Website → FAQs), with a link to the FAQ page. Left out of the page while there are none."
       },
       "noImage": "No image (show the illustration)",
       "imageHint": "Images come from the Media library.",
@@ -2390,6 +2404,104 @@
       "exportFailed": "The export didn't work. Try again.",
       "dashDue": "{n} partners · {amount}",
       "dashNone": "Nobody to pay"
+    },
+    "faqs": {
+      "title": "FAQs",
+      "intro": "Questions and answers for the FAQ page, the home page and service pages, in English and Hindi. Answers can use live tokens like {{warranty_days}}.",
+      "builtinTitle": "Built-in questions",
+      "builtinBody": "The website shows these questions until you start editing. Start editing copies them here unchanged (visitors see no difference), then you can change, reorder, hide or add questions.",
+      "adopt": "Start editing these",
+      "adoptNoRights": "Someone with publish rights can start editing these.",
+      "adopted": "Copied. The questions are yours to edit now.",
+      "newQuestion": "New question",
+      "newTitle": "New question",
+      "editTitle": "Edit question",
+      "emptyCategory": "No questions here yet.",
+      "untitled": "(no English question yet)",
+      "category": "Category",
+      "showOn": "Show on",
+      "places": {
+        "faq": "FAQ page",
+        "home": "Home",
+        "service": "Service pages"
+      },
+      "service": "Service",
+      "allServices": "All services",
+      "serviceHint": "Only for service pages: one service, or all of them.",
+      "question": "Question",
+      "answer": "Answer",
+      "tokens": "Tokens",
+      "placeholders": "Placeholders [OWNER: …]",
+      "liveHint": "Needs the question and answer in both languages, a place to show it, and no [OWNER: …] placeholders.",
+      "confirmDelete": "Delete this question? This can't be undone.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteYes": "Yes, delete",
+      "keep": "Keep",
+      "deleted": "Deleted.",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moved": "Order saved.",
+      "live": "Live",
+      "notLive": "Not published",
+      "english": "English",
+      "hindi": "हिंदी",
+      "liveLabel": "Live on the website",
+      "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
+      "incomplete": "Fill these in before publishing:"
+    },
+    "testimonials": {
+      "title": "Testimonials",
+      "intro": "Real customers' words for the home page. Publish only with the customer's permission; nothing is shown until one is published.",
+      "newTestimonial": "New testimonial",
+      "newTitle": "New testimonial",
+      "editTitle": "Edit testimonial",
+      "empty": "No testimonials yet. The home page leaves this section out until one is published.",
+      "untitled": "(no name yet)",
+      "fromReview": "From a review",
+      "fromReviewNone": "None (typed in by hand)",
+      "fromReviewHint": "Recent 4–5★ reviews with a comment (customer details are not shown). Picking one fills in the rating and the English text.",
+      "fromReviewChip": "From a review",
+      "name": "Name or initials",
+      "city": "City",
+      "noCity": "—",
+      "rating": "Rating",
+      "ratingLabel": "{n} out of 5 stars",
+      "ratingFromReview": "From the review.",
+      "text": "What they said",
+      "photo": "Photo (optional)",
+      "noPhoto": "No photo",
+      "photoHint": "Upload photos in the",
+      "openLibrary": "Media library",
+      "consent": "The customer agreed that we may show their words (and photo) on our website.",
+      "consentShort": "Customer's consent",
+      "consentGiven": "Consent given",
+      "noConsent": "No consent yet",
+      "liveHint": "Needs the name, the text in both languages and the customer's consent.",
+      "confirmDelete": "Delete this testimonial? This can't be undone.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteYes": "Yes, delete",
+      "keep": "Keep",
+      "deleted": "Deleted.",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moved": "Order saved.",
+      "live": "Live",
+      "notLive": "Not published",
+      "english": "English",
+      "hindi": "हिंदी",
+      "liveLabel": "Live on the website",
+      "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
+      "incomplete": "Fill these in before publishing:"
     }
   },
   "offline": {
@@ -2894,7 +3006,7 @@
         "items": {
           "inspection": {
             "q": "What is the inspection fee?",
-            "a": "A fixed visit charge, from {fee}, shown on each service before you book. The technician checks the appliance and tells you what the repair will cost."
+            "a": "A fixed visit charge, from {{inspection_fee_from}}, shown on each service before you book. The technician checks the appliance and tells you what the repair will cost."
           },
           "estimate": {
             "q": "How is the repair price decided?",
@@ -2920,7 +3032,7 @@
         "items": {
           "how": {
             "q": "Can I cancel a booking?",
-            "a": "Yes, from My bookings. It is free until the technician sets off. After that a fee of {lateFee} applies, because the technician is already on the way."
+            "a": "Yes, from My bookings. It is free until the technician sets off. After that a fee of {{late_cancel_fee}} applies, because the technician is already on the way."
           },
           "tech": {
             "q": "What if the technician can't come?",
@@ -2933,11 +3045,11 @@
         "items": {
           "pay": {
             "q": "How do I pay?",
-            "a": "Pay the technician by cash or UPI after the work is done, for the amount shown in the app. Paying online in the app is coming soon."
+            "a": "Pay the technician by cash or UPI after the work is done, for the amount shown in the app.{{#if payment.online_enabled}} You can also pay online in the app.{{/if}}"
           },
           "warranty": {
             "q": "Is there a warranty?",
-            "a": "Yes. If the same problem comes back within {warranty} days of a repair, contact us and we send a technician back."
+            "a": "Yes. If the same problem comes back within {{warranty_days}} days of a repair, contact us and we send a technician back."
           }
         }
       },

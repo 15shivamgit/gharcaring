@@ -645,9 +645,11 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
   | `cities` | auto | eyebrow, title, text (the chips come from the city list) |
   | `partner_cta` | content | title, text, button label |
   | `install_cta` | content | title, text, button label (hidden by default; the button opens the customer app) |
+  | `faq_preview` | auto | eyebrow, title (up to 6 FAQs marked "Home", AC-T12) |
+  | `testimonials` | auto | eyebrow, title (up to 6 published testimonials, AC-T12) |
 
   - Icons come from a fixed list (no uploads), so they stay crisp and accessible.
-  - Testimonials and FAQ preview sections arrive with AC-T12.
+  - The FAQ preview and testimonials sections were added by AC-T12 (below); each is left out of the page while it has nothing to show.
 - **Defaults:** every section has code defaults built from `messages/*.json` (today's texts). The public page uses a section's published block when there is one. Any empty text falls back to the default, and a section never saved keeps its default place and visibility. So an empty CMS shows today's page, and the site never breaks.
 - **Editor** (`/admin/website/home`, `cms.edit`):
   - The left column lists the sections: drag to reorder, plus **Move up / Move down** buttons (keyboard and phone), and a visibility switch.
@@ -699,6 +701,23 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
   - Customer app and partner app pages (inside `RoleGate` / `ApprovedPartnerGate`) compare the signed-in user's `consent_version` with their current version. Different → a **re-consent sheet** over the page that can't be dismissed: "We've updated our terms", links to each page changed since their version (new tab), **I agree** (stores the current version and `consent_at`, then the page reloads its data) and **Sign out**. Staff (admin) aren't asked.
 - **Tables:** migration 0034 adds `cms_pages.scheduled_by` (→ profiles) and `scheduled_note`, and `cms_page_versions.reconsent`.
 - **Audit:** `cms.publish` (payload: slug, note, `reconsent`, `scheduled`), `cms.schedule` / `cms.unschedule`, `cms.restore`.
+
+**How AC-T12 builds it (FAQs & testimonials):**
+- **Tables** (migration 0036):
+  - `cms_faqs`: `id`, `category` (fixed list in code: `booking`, `fees`, `otp`, `cancel`, `payment`, `safety`; the headings are the FAQ page's section titles), `q_en`, `q_hi`, `a_en`, `a_hi` (Markdown + live tokens §7.8), `show_on` (JSON array of `faq` / `home` / `service`), `service_id null` (→ service_categories; null = every service page), `sort`, `is_published`, `updated_by`, timestamps.
+  - `cms_testimonials`: `id`, `name` (name or initials, ≤ 60), `city` (a key from the city list, or null), `text_en`, `text_hi` (≤ 400, plain text), `rating` (1–5), `photo_asset_id null` (→ media_assets), `review_id null` (→ reviews.booking_id), `consent bool`, `is_published`, `sort`, `updated_by`, timestamps.
+- **No separate draft copy:** a row that is not published is the draft (anyone with `cms.edit` may write it); a published row is live, so saving it, publishing, unpublishing and deleting it need `cms.publish`. In Draft Mode (staff preview) the public pages show unpublished rows too. Each save carries the `updatedAt` it loaded (`CONTENT_CHANGED` otherwise). Every change is audited (`cms.faq_*`, `cms.testimonial_*`, with before/after).
+- **Publish checks** (`CONTENT_INCOMPLETE`, naming the fields): FAQ — question and answer in both languages, no `[OWNER: …]` placeholder or broken token (`tokensEn/Hi`, `placeholdersEn/Hi`, §7.8), at least one "show on". Testimonial — name, both texts, a rating, and **consent** ticked ("The customer agreed that we may show their words and photo"). A testimonial linked to a review takes that review's rating, and only visible reviews of 4–5★ can be linked (`VALIDATION`). Lengths: question ≤ 200, answer ≤ 1500.
+- **Built-in FAQs:** while `cms_faqs` has no rows, the site shows today's questions from `messages/*.json` (`faq.sections`, now written with tokens: `{{inspection_fee_from}}` — a new token, the lowest inspection fee — `{{late_cancel_fee}}`, `{{warranty_days}}`, and the online-payment line inside `{{#if payment.online_enabled}}`). The FAQs screen shows them with **Start editing these** (`cms.publish`), which copies them into the table as published rows (same text, same places), so nothing changes for visitors. Testimonials have **no** built-in entries: with none published the home section is simply not shown (§1 principle 6).
+- **Where they show:**
+  - `/faq`: the published FAQs with "FAQ page", grouped by category in the fixed order, each group sorted; `FAQPage` JSON-LD from the same questions (answers as plain text).
+  - Service pages: a **Common questions** section with the FAQs marked "Service pages" for every service or for that one (hidden when none).
+  - Home: two new **auto** sections in the home editor (§7.3 AC-T10 table): `faq_preview` (eyebrow, title; up to 6 FAQs marked "Home", and a link to `/faq`) and `testimonials` (eyebrow, title; up to 6 published testimonials: name, city, stars, text, photo). Each is hidden on the page while it has nothing to show. New sections take their default place (before "Become a partner").
+  - Cached as `cms:faqs` / `cms:testimonials` (plus the token tags for FAQs and `cms:media` for photos); every change to a published row (or a publish / unpublish / delete / reorder) expires its tag.
+- **Admin** (Website tabs **FAQs** and **Testimonials**, `cms.edit`):
+  - **FAQs** (`/admin/website/faqs`): grouped by category; each row shows the English question, where it shows (chips), the service if any, **Live** / **Not published**, **Move up / Move down** (within the category) and **Edit**. **New question** and Edit open a form below the list: category, show on (FAQ page / Home / Service pages), service (all or one), question and answer in English · हिंदी (the answer uses the §7.8 Markdown field with **Insert token** and preview), **Live on the website** (needs `cms.publish`), **Save**, **Delete** (with a confirm).
+  - **Testimonials** (`/admin/website/testimonials`): list with name, city, stars, Live / Not published, consent, Move up / down, Edit. Form: **From a review** (optional: recent visible 4–5★ reviews with a comment, shown as stars · comment · service · date — no customer details; picking one fills the rating and the English text), name, city, rating, text English · हिंदी, photo (media library picker, like the home hero), the consent checkbox, Live, Save, Delete.
+  - A media item used by a testimonial shows it under **Used in** and can't be deleted (`MEDIA_IN_USE`).
 
 ### 7.4 CMS editor UX (wireframe — Home page)
 ```
@@ -819,6 +838,7 @@ Every visible part of the public site and apps, and where staff change it. Anyth
   | `business.name`, `business.address`, `business.gstin` | as typed | Settings → Business |
   | `grievance.name`, `grievance.email`, `grievance.phone` | as typed | Settings → Business (**new settings** `grievance_name`, `grievance_email`, `grievance_phone`, default empty) |
   | `fee.<service>` | inspection fee, `₹199` | the catalog |
+  | `inspection_fee_from` | the lowest inspection fee, `₹149` (AC-T12) | the catalog |
   | `rate.<service>.<item>` | rate card range, `₹800 – ₹2,500` (one amount when min = max) | the catalog |
 
   Conditions for `{{#if …}}`: `payment.online_enabled` (a Razorpay key is set, 05 §6.1), `late_cancel_fee.next_booking` (the P7-T08 setting), or any token above (true when it has a value).
@@ -886,8 +906,8 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |
 | `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `draft json` and `published json null` (title, body Markdown and SEO in both languages), `status`, `publish_at`, `scheduled_by null`, `scheduled_note null` (AC-T11), `requires_reconsent bool`, `updated_by`, `published_at`, timestamps |
 | `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note`, `reconsent bool` (AC-T11), `reviewed_by_name`, `reviewed_on date`, `reviewed_marked_by` (AC-T24) |
-| `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published` |
-| `cms_testimonials` | `id`, `name`, `city`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort` |
+| `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published`, `updated_by`, timestamps (AC-T12) |
+| `cms_testimonials` | `id`, `name`, `city null`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort`, `updated_by`, timestamps (AC-T12) |
 | `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |
 | `cms_city_service_content` | `city`, `service_id`, `intro_en/hi`, `areas json array`, `seo json`, `is_published` — PK (city, service_id) |
 | `media_assets` | `file_id PK → files` (kind `cms_media`: path, mime, bytes), `name`, `width`, `height`, `alt_en/hi`, `uploaded_by`, `updated_at`, `created_at` |

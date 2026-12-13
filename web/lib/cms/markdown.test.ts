@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { parseInline, parseMarkdown, safeHref } from "./markdown";
+import { markdownText, parseInline, parseMarkdown, safeHref } from "./markdown";
+
+describe("markdownText (AC-T12: FAQ answers in JSON-LD)", () => {
+  it("keeps the words, drops the marks; blocks on their own lines", () => {
+    expect(markdownText("## Fees\n\nPay **₹199** by `UPI`,\nthen [read more](/faq).\n\n- one\n- *two*\n\n1. first\n\n> quoted")).toBe(
+      "Fees\nPay ₹199 by UPI, then read more.\none\ntwo\nfirst\nquoted",
+    );
+    expect(markdownText("")).toBe("");
+  });
+});
 
 // AC-T09 (09 §7.3): the CMS Markdown subset, parsed to a tree (never to HTML).
 

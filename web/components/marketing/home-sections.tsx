@@ -1,4 +1,9 @@
-import type { HomeContent } from "@/lib/cms/cached";
+import Link from "next/link";
+import { ChevronDown, Star } from "lucide-react";
+import type { HomeContent, TestimonialView } from "@/lib/cms/cached";
+import type { FaqView } from "@/lib/cms/faqs";
+import { fmt } from "@/lib/i18n/format";
+import { Markdown } from "@/components/cms/markdown";
 import type { HomeSection } from "@/lib/cms/home";
 import type { PublicService } from "@/lib/catalog/model";
 import { CITIES } from "@/lib/catalog/cities";
@@ -14,7 +19,7 @@ import { HomeIcon } from "@/components/marketing/home-icon";
  * defaults where nothing is published). Server Components only: no client JS is added.
  */
 
-type Props = { content: HomeContent; services: PublicService[]; locale: Locale; t: Messages };
+type Props = { content: HomeContent; services: PublicService[]; faqs: FaqView[]; testimonials: TestimonialView[]; locale: Locale; t: Messages };
 type Text = Record<string, string>;
 type Item = Record<string, string>;
 
@@ -60,7 +65,70 @@ function Hero({ data, content, locale, t }: { data: Text; content: HomeContent; 
   );
 }
 
-function section({ type, data }: HomeSection, { content, services, locale, t }: Props) {
+/** Published testimonials (AC-T12): stars, the words, name and city, a photo when given. */
+function Testimonials({ items, text, locale, t }: { items: TestimonialView[]; text: Text; locale: Locale; t: Messages }) {
+  return (
+    <section className="pb-12" data-section="testimonials">
+      <p className={eyebrowClass}>{text.eyebrow}</p>
+      <h2 className="mt-1 mb-5 text-2xl font-bold tracking-tight md:text-3xl">{text.title}</h2>
+      <ul className="grid gap-3 md:grid-cols-3">
+        {items.map((item) => (
+          <li key={item.id} className="flex flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-5">
+            <p className="flex gap-0.5 text-orange-500" aria-label={fmt(t.home.testimonialRating, { n: item.rating })} role="img">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star key={n} aria-hidden="true" className={n <= item.rating ? "size-4 fill-current" : "size-4 text-border"} />
+              ))}
+            </p>
+            <blockquote className="flex-1 text-ink">“{item.text}”</blockquote>
+            <div className="flex items-center gap-3">
+              {item.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed in the media library; served by /api/files
+                <img
+                  src={`/api/files/${item.photo.id}`}
+                  alt={locale === "hi" && item.photo.altHi ? item.photo.altHi : item.photo.altEn}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  className="size-12 rounded-full object-cover"
+                />
+              ) : null}
+              <p className="text-sm">
+                <span className="font-semibold">{item.name}</span>
+                {item.city ? <span className="text-ink-muted"> · {item.city}</span> : null}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** FAQs marked "Home" (AC-T12), with a link to the FAQ page. */
+function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; locale: Locale; t: Messages }) {
+  return (
+    <section className="pb-12" data-section="faq_preview">
+      <p className={eyebrowClass}>{text.eyebrow}</p>
+      <h2 className="mt-1 mb-5 text-2xl font-bold tracking-tight md:text-3xl">{text.title}</h2>
+      <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
+        {items.map((item) => (
+          <details key={item.id} className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-medium [&::-webkit-details-marker]:hidden">
+              {item.q}
+              <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
+            </summary>
+            <Markdown source={item.a} className="px-4 pb-4 text-ink-muted" />
+          </details>
+        ))}
+      </div>
+      <Link href={`/${locale}/faq`} className="mt-3 inline-block text-sm font-semibold text-navy-700 hover:underline">
+        {t.home.faqAll}
+      </Link>
+    </section>
+  );
+}
+
+function section({ type, data }: HomeSection, { content, services, faqs, testimonials, locale, t }: Props) {
   const text = data as Text;
   switch (type) {
     case "hero":
@@ -127,6 +195,10 @@ function section({ type, data }: HomeSection, { content, services, locale, t }: 
           </ul>
         </section>
       );
+    case "testimonials":
+      return testimonials.length ? <Testimonials key={type} items={testimonials} text={text} locale={locale} t={t} /> : null;
+    case "faq_preview":
+      return faqs.length ? <FaqPreview key={type} items={faqs} text={text} locale={locale} t={t} /> : null;
     case "partner_cta":
     case "install_cta":
       return (

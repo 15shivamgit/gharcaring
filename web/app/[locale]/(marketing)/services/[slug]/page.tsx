@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Check, ChevronDown, Info } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
+import { getFaqs } from "@/lib/cms/cached";
+import { Markdown } from "@/components/cms/markdown";
 import { localized } from "@/lib/catalog/model";
 import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
@@ -24,12 +26,13 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/services
   return { title: localized(service.name, locale), description: localized(service.description, locale) };
 }
 
-/** Service page (P2-T04, FR-C-23): description, common issues, inspection fee and the rate card. */
+/** Service page (P2-T04, FR-C-23): description, common issues, inspection fee, the rate card and its FAQs (AC-T12). */
 export default async function ServicePage({ params }: PageProps<"/[locale]/services/[slug]">) {
   const { slug } = await params;
   const [service, catalog, t, locale] = await Promise.all([getCatalogService(slug), getCatalog(), getDictionary(), getLocale()]);
   if (!service) notFound();
   const others = catalog.filter((s) => s.slug !== service.slug);
+  const faqs = await getFaqs("service", locale, service.id);
 
   return (
     <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10">
@@ -85,6 +88,25 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
           ) : null}
 
           <RateCard items={service.rateCard} t={t} locale={locale} />
+
+          {faqs.length > 0 ? (
+            <section aria-labelledby="faq-title" data-testid="service-faqs">
+              <h2 id="faq-title" className="mb-3 text-lg font-semibold">
+                {t.services.faqTitle}
+              </h2>
+              <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
+                {faqs.map((item) => (
+                  <details key={item.id} className="group">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-medium [&::-webkit-details-marker]:hidden">
+                      {item.q}
+                      <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <Markdown source={item.a} className="px-4 pb-4 text-ink-muted" />
+                  </details>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
 
         <Card className="h-fit space-y-4 md:sticky md:top-24">

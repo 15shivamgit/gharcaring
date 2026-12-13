@@ -41,7 +41,7 @@ export type SectionDef = {
   visible: boolean;
 };
 
-export const HOME_SECTION_TYPES = ["hero", "trust_badges", "featured_services", "how_it_works", "cities", "partner_cta", "install_cta"] as const;
+export const HOME_SECTION_TYPES = ["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta", "install_cta"] as const;
 export type HomeSectionType = (typeof HOME_SECTION_TYPES)[number];
 
 const eyebrow: TextField = { key: "eyebrow", max: 40 };
@@ -65,6 +65,9 @@ export const HOME_SECTIONS: readonly SectionDef[] = [
     visible: true,
   },
   { type: "cities", kind: "auto", texts: [eyebrow, title, { key: "body", max: 240, multiline: true }], visible: true },
+  // AC-T12: filled from the published testimonials / the FAQs marked "Home"; left out while empty.
+  { type: "testimonials", kind: "auto", texts: [eyebrow, title], visible: true },
+  { type: "faq_preview", kind: "auto", texts: [eyebrow, title], visible: true },
   { type: "partner_cta", kind: "content", texts: [title, { key: "body", max: 200, multiline: true }, { key: "cta", max: 30 }], visible: true },
   { type: "install_cta", kind: "content", texts: [title, { key: "body", max: 200, multiline: true }, { key: "cta", max: 30 }], visible: false },
 ];
@@ -134,6 +137,8 @@ export function homeDefaults(en: Messages, hi: Messages): Record<HomeSectionType
     featured_services: { ...both((m) => m.home.servicesEyebrow, "eyebrow"), ...both((m) => m.home.servicesTitle, "title") },
     how_it_works: { ...both((m) => m.home.howEyebrow, "eyebrow"), ...both((m) => m.home.howTitle, "title"), steps },
     cities: { ...both((m) => m.home.citiesEyebrow, "eyebrow"), ...both((m) => m.home.citiesTitle, "title"), ...both((m) => m.home.citiesBody, "body") },
+    testimonials: { ...both((m) => m.home.testimonialsEyebrow, "eyebrow"), ...both((m) => m.home.testimonialsTitle, "title") },
+    faq_preview: { ...both((m) => m.home.faqEyebrow, "eyebrow"), ...both((m) => m.home.faqTitle, "title") },
     partner_cta: { ...both((m) => m.home.partnerTitle, "title"), ...both((m) => m.home.partnerBody, "body"), ...both((m) => m.home.partnerCta, "cta") },
     install_cta: { ...both((m) => m.install.title, "title"), ...both((m) => m.install.body, "body"), ...both((m) => m.home.installCta, "cta") },
   };

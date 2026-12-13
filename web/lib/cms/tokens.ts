@@ -22,6 +22,7 @@ export const STATIC_TOKENS: readonly TokenInfo[] = [
   { name: "support_hours", en: "Support hours", hi: "सपोर्ट का समय" },
   { name: "warranty_days", en: "Warranty (days)", hi: "वारंटी (दिन)" },
   { name: "late_cancel_fee", en: "Late-cancel fee", hi: "देर से कैंसल करने की फ़ीस" },
+  { name: "inspection_fee_from", en: "Lowest inspection fee", hi: "सबसे कम जाँच फ़ीस" },
   { name: "cities_served", en: "Cities served", hi: "सेवा वाले शहर" },
   { name: "business.name", en: "Business name", hi: "बिज़नेस का नाम" },
   { name: "business.address", en: "Business address", hi: "बिज़नेस का पता" },

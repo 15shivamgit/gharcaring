@@ -11,6 +11,10 @@ export const CMS_MEDIA_TAG = "cms:media";
 /** The list of published custom pages (sitemap, static params): expired when one is published. */
 export const CMS_PAGES_TAG = "cms:pages";
 
+/** Published FAQs and testimonials (AC-T12): expired when a live one changes. */
+export const CMS_FAQS_TAG = "cms:faqs";
+export const CMS_TESTIMONIALS_TAG = "cms:testimonials";
+
 /** The re-consent versions (AC-T11): expired when a legal page is published with re-accept. */
 export const CMS_CONSENT_TAG = "cms:consent";
 

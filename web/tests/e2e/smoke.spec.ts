@@ -23,7 +23,7 @@ test("service page shows the inspection fee", async ({ page }) => {
   await page.goto("/en");
   await page.locator("#services").getByRole("link", { name: /AC Repair/ }).click();
   await expect(page).toHaveURL(/\/en\/services\/ac-repair$/);
-  await expect(page.getByText("Inspection fee")).toBeVisible();
+  await expect(page.getByText("Inspection fee", { exact: true })).toBeVisible();
   await expect(page.getByText("₹199").first()).toBeVisible();
 });
 

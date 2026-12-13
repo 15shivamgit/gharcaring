@@ -17,7 +17,7 @@ test("a slow page change shows the top bar until the new page is in; back leaves
   await page.locator("#services").getByRole("link", { name: /AC Repair/ }).click();
   await expect(loader).toBeVisible();
   await expect(page).toHaveURL(/\/en\/services\/ac-repair$/);
-  await expect(page.getByText("Inspection fee")).toBeVisible();
+  await expect(page.getByText("Inspection fee", { exact: true })).toBeVisible();
   await expect(loader).toHaveCount(0);
 
   // Back to a page the router already has: quick, so no bar at all.

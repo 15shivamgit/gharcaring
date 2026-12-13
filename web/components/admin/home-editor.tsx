@@ -324,7 +324,7 @@ export function HomeEditor({
               {t.backToDefault}
             </Button>
           </div>
-          {def.kind === "auto" ? <p className="text-sm text-ink-muted">{t.autoNotes[selected as "featured_services" | "cities"]}</p> : null}
+          {def.kind === "auto" ? <p className="text-sm text-ink-muted">{t.autoNotes[selected as keyof T["autoNotes"]]}</p> : null}
 
           {def.texts.map((field) => (
             <Bilingual key={field.key} type={selected} field={field} data={current.data} t={t} onChange={(key, value) => update(selected, (d) => ({ ...d, [key]: value }))} />

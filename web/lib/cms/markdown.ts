@@ -185,3 +185,10 @@ export function parseInline(text: string): Inline[] {
   flush();
   return out;
 }
+
+/** The text of some Markdown, without its marks (FAQ answers in JSON-LD, AC-T12): blocks on their own lines. */
+export function markdownText(source: string): string {
+  const inline = (nodes: Inline[]): string => nodes.map((n) => (n.t === "text" || n.t === "code" ? n.v : n.t === "br" ? " " : inline(n.c))).join("");
+  const block = (b: Block): string => (b.t === "ul" || b.t === "ol" ? b.items.map(inline).join("\n") : b.t === "quote" ? b.c.map(block).join("\n") : inline(b.c));
+  return parseMarkdown(source).map(block).join("\n");
+}

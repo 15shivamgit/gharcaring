@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_DATA_MAX_CHARS, blockDraftInput, mediaDetailsInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "./cms";
+import { BLOCK_DATA_MAX_CHARS, blockDraftInput, faqInput, mediaDetailsInput, moveInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, testimonialInput, uuid } from "./cms";
 
 // AC-T09 (09 §7): CMS draft, publish note and media detail inputs.
 
@@ -71,5 +71,33 @@ describe("publishNote, mediaDetailsInput, uuid", () => {
   it("ids are uuids", () => {
     expect(uuid.safeParse("0193a5b2-7c1d-7e00-8000-000000000001").success).toBe(true);
     expect(uuid.safeParse("../etc").success).toBe(false);
+  });
+});
+
+describe("FAQ and testimonial inputs (AC-T12)", () => {
+  const faq = { category: "fees", qEn: " Fee? ", qHi: "", aEn: "From {{inspection_fee_from}}.", aHi: "", showOn: ["faq", "service"], serviceId: null, isPublished: false, loaded: null };
+  const story = { name: "Ravi K.", city: "patna", textEn: "Great.", textHi: "", rating: 5, photoAssetId: null, reviewId: null, consent: true, isPublished: false, loaded: null };
+
+  it("an FAQ: known category and places, each place once, lengths", () => {
+    expect(faqInput.parse(faq)).toEqual({ ...faq, qEn: "Fee?" });
+    expect(faqInput.safeParse({ ...faq, id: "0193a5b2-7c1d-7e00-8000-000000000001", serviceId: "0193a5b2-7c1d-7e00-8000-000000000002" }).success).toBe(true);
+    expect(faqInput.safeParse({ ...faq, category: "misc" }).success).toBe(false);
+    expect(faqInput.safeParse({ ...faq, showOn: ["faq", "faq"] }).success).toBe(false);
+    expect(faqInput.safeParse({ ...faq, showOn: ["blog"] }).success).toBe(false);
+    expect(faqInput.safeParse({ ...faq, qEn: "x".repeat(201) }).success).toBe(false);
+    expect(faqInput.safeParse({ ...faq, extra: 1 }).success).toBe(false);
+  });
+
+  it("a testimonial: a known city or none, a 1–5 rating", () => {
+    expect(testimonialInput.parse(story)).toEqual(story);
+    expect(testimonialInput.safeParse({ ...story, city: null }).success).toBe(true);
+    expect(testimonialInput.safeParse({ ...story, city: "delhi" }).success).toBe(false);
+    expect(testimonialInput.safeParse({ ...story, rating: 6 }).success).toBe(false);
+    expect(testimonialInput.safeParse({ ...story, textEn: "x".repeat(401) }).success).toBe(false);
+  });
+
+  it("a move: an id and up or down", () => {
+    expect(moveInput.safeParse({ id: "0193a5b2-7c1d-7e00-8000-000000000001", direction: "up" }).success).toBe(true);
+    expect(moveInput.safeParse({ id: "0193a5b2-7c1d-7e00-8000-000000000001", direction: "left" }).success).toBe(false);
   });
 });

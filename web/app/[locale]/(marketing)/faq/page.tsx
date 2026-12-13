@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ChevronDown, MessageCircle, Phone } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { fmt } from "@/lib/i18n/format";
-import { getCatalog } from "@/lib/catalog/cached";
 import { getPublicSettings } from "@/lib/settings/cached";
+import { getFaqs } from "@/lib/cms/cached";
+import { groupFaqs } from "@/lib/cms/faqs";
 import { formatPhoneDisplay, telHref, whatsappHref } from "@/lib/support/links";
-import { formatINR } from "@/lib/utils/money";
+import { Markdown } from "@/components/cms/markdown";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -13,28 +13,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * FAQ (P2-T12): static, hi/en. Fees, warranty days and the late-cancel fee come live from the
- * catalog and app_settings (09 §1: numbers are never typed twice). Moves to the CMS in AC-T12.
+ * FAQ (P2-T12; from the CMS since AC-T12): the published FAQs marked "FAQ page", grouped by
+ * category (built-in questions while the CMS has none). Fees, warranty days and the late-cancel
+ * fee are live tokens (09 §1: numbers are never typed twice).
  */
 export default async function FaqPage() {
-  const [t, locale, services, settings] = await Promise.all([getDictionary(), getLocale(), getCatalog(), getPublicSettings()]);
-  const lowestFee = services.length ? Math.min(...services.map((s) => s.inspectionFeePaise)) : 0;
-  const values = {
-    fee: formatINR(lowestFee, locale),
-    lateFee: formatINR(settings.lateCancelFeePaise, locale),
-    warranty: settings.warrantyDays,
-  };
-  const sections = Object.entries(t.faq.sections).map(([key, section]) => ({
-    key,
-    title: section.title,
-    items: Object.entries(section.items).map(([id, item]) => ({ id: `${key}-${id}`, q: item.q, a: fmt(item.a, values) })),
-  }));
+  const [t, locale, settings] = await Promise.all([getDictionary(), getLocale(), getPublicSettings()]);
+  const sections = groupFaqs(await getFaqs("faq", locale)).map(({ category, items }) => ({ key: category, title: t.faq.sections[category].title, items }));
   const { phone, whatsapp, greeting } = settings.support;
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: sections.flatMap((s) => s.items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } }))),
+    mainEntity: sections.flatMap((s) => s.items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.text } }))),
   };
 
   return (
@@ -57,7 +48,7 @@ export default async function FaqPage() {
                   {item.q}
                   <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
                 </summary>
-                <p className="px-4 pb-4 text-ink-muted">{item.a}</p>
+                <Markdown source={item.a} className="px-4 pb-4 text-ink-muted" />
               </details>
             ))}
           </div>

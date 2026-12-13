@@ -17,7 +17,10 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_CONSENT_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_CONSENT_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
+import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
+import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
+import { cityName } from "./testimonials";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -119,4 +122,42 @@ export async function getTokenValues(locale: Locale): Promise<TokenValues> {
   cacheTag(SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
   const [settings, services, site] = await Promise.all([getDb() ? getAllSettings() : defaultSettings(), getCatalog(), getSiteSettings(locale)]);
   return buildTokenValues({ settings, site: { email: site.email, hours: site.hours }, services, onlinePayments: readRazorpayConfig() !== null }, locale);
+}
+
+/**
+ * The FAQs one place shows (AC-T12), in one language with tokens filled: the table's, or the
+ * built-in questions while it is empty. Expired with `cms:faqs` and the token sources.
+ */
+export async function getFaqs(place: FaqPlace, locale: Locale, serviceId: string | null = null): Promise<FaqView[]> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_FAQS_TAG, SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  const { isEnabled } = await draftMode();
+  const [values, en, hi, rows] = await Promise.all([getTokenValues(locale), loadMessages("en"), loadMessages("hi"), getDb() ? readFaqs() : []]);
+  return faqsFor(rows.length ? rows : builtinFaqs(en, hi), place, values, locale, { serviceId, drafts: isEnabled });
+}
+
+export type TestimonialView = { id: string; name: string; city: string | null; text: string; rating: number; photo: ({ id: string } & MediaInfo) | null };
+
+/** Published testimonials (AC-T12; all of them in Draft Mode), in their order, with their photos' size and alt. */
+export async function getTestimonials(locale: Locale): Promise<TestimonialView[]> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_TESTIMONIALS_TAG, CMS_MEDIA_TAG);
+  const { isEnabled } = await draftMode();
+  if (!getDb()) return [];
+  const rows = await readTestimonials({ drafts: isEnabled });
+  const ids = rows.map((r) => r.photoAssetId).filter((id): id is string => id !== null);
+  const media = await readMediaInfo(ids);
+  return rows.map((r) => {
+    const photo = r.photoAssetId ? media.get(r.photoAssetId) : undefined;
+    return {
+      id: r.id,
+      name: r.name,
+      city: cityName(r.city, locale),
+      text: locale === "hi" ? r.textHi : r.textEn,
+      rating: r.rating,
+      photo: photo && r.photoAssetId ? { id: r.photoAssetId, ...photo } : null,
+    };
+  });
 }

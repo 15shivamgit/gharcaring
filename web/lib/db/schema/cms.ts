@@ -1,8 +1,11 @@
-import { boolean, date, datetime, index, json, mysqlEnum, mysqlTable, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, tinyint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 import { cmsPageTypes, cmsStatuses } from "./enums";
 import { files } from "./files";
 import { profiles } from "./profiles";
+import { serviceCategories } from "./catalog";
+import { reviews } from "./reviews";
 
 const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
 
@@ -135,3 +138,56 @@ export const mediaAssets = mysqlTable(
   (t) => [index("media_assets_created_idx").on(t.createdAt)],
 );
 export type MediaAsset = typeof mediaAssets.$inferSelect;
+
+/** Where an FAQ shows (AC-T12): the FAQ page, the home page's FAQ preview, service pages. */
+export type FaqPlace = "faq" | "home" | "service";
+
+/**
+ * FAQs (AC-T12, 09 §7.3 "How AC-T12 builds it"). Not published = the draft; a published row is
+ * live. Answers are Markdown with live tokens (§7.8).
+ */
+export const cmsFaqs = mysqlTable(
+  "cms_faqs",
+  {
+    id: uuidColumn("id").primaryKey(),
+    category: asciiVarchar("category", { length: 20 }).notNull(),
+    qEn: varchar("q_en", { length: 200 }).notNull().default(""),
+    qHi: varchar("q_hi", { length: 200 }).notNull().default(""),
+    aEn: varchar("a_en", { length: 1500 }).notNull().default(""),
+    aHi: varchar("a_hi", { length: 1500 }).notNull().default(""),
+    showOn: json("show_on").$type<FaqPlace[]>().notNull(),
+    // null = every service page (when it shows on service pages).
+    serviceId: uuidColumn("service_id").references(() => serviceCategories.id, { onDelete: "restrict" }),
+    sort: int("sort").notNull().default(0),
+    isPublished: boolean("is_published").notNull().default(false),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cms_faqs_category_sort_idx").on(t.category, t.sort)],
+);
+export type CmsFaq = typeof cmsFaqs.$inferSelect;
+
+/** Testimonials (AC-T12): only consented entries are published; a linked review gives the rating. */
+export const cmsTestimonials = mysqlTable(
+  "cms_testimonials",
+  {
+    id: uuidColumn("id").primaryKey(),
+    name: varchar("name", { length: 60 }).notNull().default(""),
+    // A key from lib/catalog/cities.ts, shown in the page's language.
+    city: asciiVarchar("city", { length: 40 }),
+    textEn: varchar("text_en", { length: 400 }).notNull().default(""),
+    textHi: varchar("text_hi", { length: 400 }).notNull().default(""),
+    rating: tinyint("rating", { unsigned: true }).notNull().default(5),
+    photoAssetId: uuidColumn("photo_asset_id").references(() => mediaAssets.fileId, { onDelete: "restrict" }),
+    reviewId: uuidColumn("review_id").references(() => reviews.bookingId, { onDelete: "restrict" }),
+    consent: boolean("consent").notNull().default(false),
+    isPublished: boolean("is_published").notNull().default(false),
+    sort: int("sort").notNull().default(0),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cms_testimonials_sort_idx").on(t.sort), check("cms_testimonials_rating_range", sql.raw("`rating` BETWEEN 1 AND 5"))],
+);
+export type CmsTestimonial = typeof cmsTestimonials.$inferSelect;

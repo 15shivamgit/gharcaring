@@ -12,6 +12,8 @@ import {
   broadcasts,
   messageTemplates,
   cmsBlocks,
+  cmsFaqs,
+  cmsTestimonials,
   cmsBlockVersions,
   cmsPages,
   cmsPageVersions,
@@ -121,6 +123,11 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   await db
     .delete(bookingOffers)
     .where(bookingIds.length ? or(inArray(bookingOffers.bookingId, bookingIds), inArray(bookingOffers.mechanicId, ids)) : inArray(bookingOffers.mechanicId, ids));
+  // Testimonials (AC-T12) test staff saved, or that quote a test booking's review.
+  await db
+    .delete(cmsTestimonials)
+    .where(bookingIds.length ? or(inArray(cmsTestimonials.updatedBy, ids), inArray(cmsTestimonials.reviewId, bookingIds)) : inArray(cmsTestimonials.updatedBy, ids));
+  await db.delete(cmsFaqs).where(inArray(cmsFaqs.updatedBy, ids));
   if (bookingIds.length) {
     await db.delete(reviews).where(inArray(reviews.bookingId, bookingIds));
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));

@@ -42,6 +42,7 @@ describe("buildTokenValues", () => {
       support_hours: "9 am – 7 pm",
       warranty_days: "45",
       late_cancel_fee: "₹49.50",
+      inspection_fee_from: "₹199",
       cities_served: "Begusarai, Patna, Samastipur, Khagaria, Muzaffarpur, Darbhanga",
       "business.name": "GharCare Services",
       "business.address": null,
@@ -58,5 +59,7 @@ describe("buildTokenValues", () => {
     const hi = buildTokenValues(sources, "hi");
     expect(hi.tokens.cities_served).toBe("बेगूसराय, पटना, समस्तीपुर, खगड़िया, मुज़फ़्फ़रपुर, दरभंगा");
     expect(hi.labels.warranty_days).toBe("वारंटी (दिन)");
+    // No services yet: no "from" fee (AC-T12).
+    expect(buildTokenValues({ ...sources, services: [] }, "en").tokens.inspection_fee_from).toBeNull();
   });
 });

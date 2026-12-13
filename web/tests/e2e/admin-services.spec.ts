@@ -93,7 +93,8 @@ test("admin edits a service and customers see it right away", async ({ page, bro
     }).toPass({ timeout: 20_000, intervals: [1_000] });
     await expect(rates).toContainText("Tank cleaning (e2e)");
     await expect(rates).toContainText("₹400 – ₹600");
-    await expect(visitor.getByText(newFee).first()).toBeVisible();
+    // Visible: the closed "Common questions" answers mention the lowest fee too.
+    await expect(visitor.getByText(newFee).filter({ visible: true }).first()).toBeVisible();
     await visitorContext.close();
   } finally {
     await queryDb(
