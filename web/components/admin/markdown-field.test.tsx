@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import en from "@/messages/en.json";
-import { applyTool, MarkdownField } from "./markdown-field";
+import type { TokenValues } from "@/lib/cms/tokens";
+import { applyTool, insertToken, MarkdownField, type InsertItem } from "./markdown-field";
 
 // AC-T11 (09 §7.3): the page body field — toolbar, Write · Preview.
 
@@ -25,10 +26,31 @@ describe("applyTool", () => {
   });
 });
 
-function Field({ initial = "" }: { initial?: string }) {
+const values: TokenValues = {
+  tokens: { warranty_days: "30", support_phone: null },
+  conditions: { "payment.online_enabled": true },
+  labels: { warranty_days: "Warranty (days)", support_phone: "Support phone" },
+};
+const insert: InsertItem[] = [
+  { name: "warranty_days", label: "Warranty (days)", kind: "token" },
+  { name: "payment.online_enabled", label: "Online payment is on", kind: "condition" },
+];
+
+function Field({ initial = "", tokens = false }: { initial?: string; tokens?: boolean }) {
   const [value, setValue] = useState(initial);
-  return <MarkdownField label="Text" lang="hi" value={value} onChange={setValue} invalid={initial === "bad"} t={t} />;
+  return <MarkdownField label="Text" lang="hi" value={value} onChange={setValue} invalid={initial === "bad"} {...(tokens ? { insert, values } : {})} t={t} />;
 }
+
+describe("insertToken (AC-T24)", () => {
+  it("a token at the caret; a condition around the selection", () => {
+    expect(insertToken("ab", 1, 1, { name: "warranty_days", kind: "token" })).toEqual({ text: "a{{warranty_days}}b", start: 18, end: 18 });
+    expect(insertToken("pay now", 4, 7, { name: "payment.online_enabled", kind: "condition" })).toEqual({
+      text: "pay {{#if payment.online_enabled}}now{{/if}}",
+      start: 34,
+      end: 37,
+    });
+  });
+});
 
 describe("MarkdownField", () => {
   it("toolbar buttons change the text and put the selection back", async () => {
@@ -62,5 +84,35 @@ describe("MarkdownField", () => {
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: " " } });
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.preview })));
     expect(screen.getByTestId("preview-hi")).toHaveTextContent(t.empty);
+  });
+
+  it("with values: Insert token, a preview with today's values, and the problems listed (AC-T24)", async () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    render(<Field initial="Warranty: " tokens />);
+    const area = screen.getByLabelText("Text") as HTMLTextAreaElement;
+    expect(screen.queryByTestId("lint-hi")).toBeNull();
+    area.setSelectionRange(10, 10);
+    const menu = screen.getByRole("combobox", { name: t.insertToken });
+    expect(screen.getByRole("option", { name: "Warranty (days) · {{warranty_days}}" })).toBeInTheDocument();
+    await act(async () => void fireEvent.change(menu, { target: { value: "warranty_days" } }));
+    expect(area.value).toBe("Warranty: {{warranty_days}}");
+    area.setSelectionRange(0, 8);
+    await act(async () => void fireEvent.change(menu, { target: { value: "payment.online_enabled" } }));
+    expect(area.value).toBe("{{#if payment.online_enabled}}Warranty{{/if}}: {{warranty_days}}");
+
+    fireEvent.change(area, { target: { value: `Call {{support_phone}} {{nope}} {{#if x}} {{/if}}{{/if}} {{#if y}}\n${"x".repeat(700)}` } });
+    const lint = screen.getByTestId("lint-hi");
+    expect(lint).toHaveTextContent("Unknown token: nope");
+    expect(lint).toHaveTextContent("Unknown token: x");
+    expect(lint).toHaveTextContent(t.lintStray);
+    expect(lint).toHaveTextContent(t.lintUnclosed);
+    expect(lint).toHaveTextContent("Fill these before publishing: [OWNER: Support phone]");
+    expect(lint).toHaveTextContent("Lines over 600 characters: 1.");
+    fireEvent.change(area, { target: { value: "y".repeat(700) } });
+    expect(screen.getByTestId("lint-hi")).not.toHaveTextContent("Fill these");
+
+    fireEvent.change(area, { target: { value: "{{warranty_days}} days. {{support_phone}}" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.preview })));
+    expect(screen.getByTestId("preview-hi")).toHaveTextContent("30 days. [OWNER: Support phone]");
   });
 });

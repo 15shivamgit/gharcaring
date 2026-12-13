@@ -1,4 +1,4 @@
-import { boolean, datetime, index, json, mysqlEnum, mysqlTable, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { boolean, date, datetime, index, json, mysqlEnum, mysqlTable, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 import { cmsPageTypes, cmsStatuses } from "./enums";
 import { files } from "./files";
@@ -106,6 +106,10 @@ export const cmsPageVersions = mysqlTable(
     note: varchar("note", { length: 200 }),
     /** Users were asked to re-accept with this version (AC-T11). */
     reconsent: boolean("reconsent").notNull().default(false),
+    /** "Legal reviewed on <date> by <name>" (AC-T24): the reviewer (often outside GharCare), the day, and who recorded it. */
+    reviewedByName: varchar("reviewed_by_name", { length: 120 }),
+    reviewedOn: date("reviewed_on", { mode: "string" }),
+    reviewedMarkedBy: uuidColumn("reviewed_marked_by").references(() => profiles.id, { onDelete: "restrict" }),
   },
   (t) => [index("cms_page_versions_page_idx").on(t.pageId, t.publishedAt)],
 );

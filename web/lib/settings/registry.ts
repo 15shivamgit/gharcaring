@@ -85,6 +85,10 @@ export const SETTINGS = {
   business_address: { schema: z.string().trim().max(250), default: "", group: "business", input: "text" },
   // Only once registered (Q6/Q11); empty = no GSTIN line.
   business_gstin: { schema: z.union([z.literal(""), z.string().regex(GSTIN)]), default: "", group: "business", input: "text" },
+  // Grievance officer (IT Rules / DPDP, P8-L3): shown on the legal pages through tokens (AC-T24); empty until named.
+  grievance_name: { schema: z.string().trim().max(120), default: "", group: "business", input: "text" },
+  grievance_email: { schema: z.union([z.literal(""), z.email().max(120)]), default: "", group: "business", input: "text" },
+  grievance_phone: { schema: z.union([z.literal(""), z.string().regex(/^\+91[6-9]\d{9}$/)]), default: "", group: "business", input: "phone" },
   slots_enabled: {
     schema: z.array(z.enum(timeSlots)).min(1).max(timeSlots.length),
     default: ["09_12", "12_15", "15_18"] as (typeof timeSlots)[number][],

@@ -7,12 +7,15 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listPageVersions, readPageForEditor } from "@/lib/data/cms";
-import { fixedPage, pageDefaults } from "@/lib/cms/pages";
+import { canOverridePlaceholders, fixedPage, pageDefaults } from "@/lib/cms/pages";
+import { CONDITIONS } from "@/lib/cms/tokens";
+import { readTokenValues } from "@/lib/data/token-values";
 import { isPageSlug } from "@/lib/cms/tags";
 import { pageDiff } from "@/lib/cms/diff";
-import { formatDateTimeIST } from "@/lib/utils/dates";
+import { formatDateIST, formatDateTimeIST, todayIST } from "@/lib/utils/dates";
 import { WebsiteTabs } from "@/components/admin/website-tabs";
 import { PageEditor, type EditorDraft, type PageVersionView } from "@/components/admin/page-editor";
+import type { InsertItem } from "@/components/admin/markdown-field";
 import type { PageContent } from "@/lib/db/schema/cms";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,12 +37,13 @@ const full = (c: PageContent): EditorDraft => ({
 /**
  * Website → Pages → a page (AC-T11, 09 §7.3). A fixed page never saved starts from its code
  * default; a custom page must exist. `cms.edit`; Publish and Schedule only with `cms.publish`.
+ * AC-T24: today's token values (preview, problems) and the Insert token menu.
  */
 export default async function AdminPageEditorPage({ params }: PageProps<"/[locale]/admin/website/pages/[slug]">) {
   const [{ slug }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
   const { actor } = await requirePermission("cms.edit", locale);
   if (!isPageSlug(slug)) notFound();
-  const [row, en, hi] = await Promise.all([readPageForEditor(actor, slug), loadMessages("en"), loadMessages("hi")]);
+  const [row, en, hi, values] = await Promise.all([readPageForEditor(actor, slug), loadMessages("en"), loadMessages("hi"), readTokenValues()]);
   const fixed = fixedPage(slug);
   const defaults = pageDefaults(slug, en, hi);
   if (!row && !fixed) notFound();
@@ -52,7 +56,12 @@ export default async function AdminPageEditorPage({ params }: PageProps<"/[local
     by: v.by,
     reconsent: v.reconsent,
     changes: pageDiff(versions[i + 1]?.data ?? defaults, v.data),
+    review: v.reviewedByName && v.reviewedOn ? { name: v.reviewedByName, on: v.reviewedOn, onText: formatDateIST(new Date(`${v.reviewedOn}T00:00:00+05:30`), locale) } : null,
   }));
+  const insert: InsertItem[] = [
+    ...Object.entries(values[locale].labels).map(([name, label]) => ({ name, label, kind: "token" as const })),
+    ...CONDITIONS.map((c) => ({ name: c.name, label: c[locale], kind: "condition" as const })),
+  ];
   const draft = full(row?.draft ?? defaults!);
   const type = row?.type ?? fixed!.type;
   const status = !row ? "default" : row.status === "published" ? "live" : "changed";
@@ -85,6 +94,11 @@ export default async function AdminPageEditorPage({ params }: PageProps<"/[local
         versions={views}
         canPublish={hasPermission(actor, "cms.publish")}
         previewHrefs={{ en: `/api/cms/preview?path=/en/${slug}`, hi: `/api/cms/preview?path=/hi/${slug}` }}
+        values={values}
+        insert={insert}
+        defaults={fixed ? full(defaults!) : null}
+        canOverride={canOverridePlaceholders(actor)}
+        today={todayIST()}
         locale={locale}
         t={e}
         te={t.errors}

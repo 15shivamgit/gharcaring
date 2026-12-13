@@ -1,7 +1,11 @@
 import type { PageContent } from "@/lib/db/schema/cms";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import type { Messages } from "@/lib/i18n/messages";
+import type { Actor } from "@/lib/auth/actor";
+import { staffOf } from "@/lib/auth/permissions";
+import type { Locale } from "@/lib/i18n/config";
 import { isPageSlug } from "./tags";
+import { checkTemplate, placeholders, type TokenValues } from "./tokens";
 
 /*
  * Content pages (AC-T11, 09 §7.3): the six fixed pages with their code defaults, the rules for a
@@ -72,3 +76,37 @@ export function pageProblems(c: PageContent): string[] {
   }
   return problems;
 }
+
+/** Placeholder problems a super_admin may publish over on staging (09 §7.8); token errors never. */
+export const PLACEHOLDER_PROBLEMS = ["placeholdersEn", "placeholdersHi"] as const;
+
+/**
+ * The placeholder guard (AC-T24, 09 §7.8): `tokens<Lang>` when the body has an unknown token or a
+ * broken `{{#if}}`, `placeholders<Lang>` when the title or the body (tokens filled in, a missing
+ * value as `[OWNER: …]`) still has a placeholder.
+ */
+export function guardProblems(c: PageContent, values: Record<Locale, TokenValues>): string[] {
+  const problems: string[] = [];
+  for (const [locale, lang] of [["en", "En"], ["hi", "Hi"]] as const) {
+    const check = checkTemplate(c[`body${lang}`], values[locale]);
+    if (check.errors.length) problems.push(`tokens${lang}`);
+    if (check.placeholders.length || placeholders(c[`title${lang}`]).length) problems.push(`placeholders${lang}`);
+  }
+  return problems;
+}
+
+/** How many placeholders and token errors a page has (Pages list, dashboard). */
+export function attentionCount(c: PageContent, values: Record<Locale, TokenValues>): number {
+  let count = 0;
+  for (const [locale, lang] of [["en", "En"], ["hi", "Hi"]] as const) {
+    const check = checkTemplate(c[`body${lang}`], values[locale]);
+    count += check.errors.length + check.placeholders.length + placeholders(c[`title${lang}`]).length;
+  }
+  return count;
+}
+
+/** "Publish anyway" over placeholders: a super_admin, on a server with `CMS_ALLOW_PLACEHOLDERS=on` (staging only, guides/07). */
+export function canOverridePlaceholders(actor: Actor, env: Record<string, string | undefined> = process.env): boolean {
+  return env.CMS_ALLOW_PLACEHOLDERS?.trim() === "on" && staffOf(actor)?.role === "super_admin";
+}
+

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPage, getPublishedPageSlugs } from "@/lib/cms/cached";
+import { getPage, getPublishedPageSlugs, getTokenValues } from "@/lib/cms/cached";
+import { renderTemplate } from "@/lib/cms/tokens";
 import { FIXED_PAGES, fixedPage, pageDefault } from "@/lib/cms/pages";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Messages } from "@/lib/i18n/messages";
@@ -49,6 +50,8 @@ export default async function ContentPage({ params }: PageProps<"/[locale]/[slug
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const page = await pageView(slug, locale, t);
   if (!page) notFound();
+  // Live tokens (AC-T24): today's fees, days and contacts; a missing value shows nothing.
+  const values = await getTokenValues(locale);
   return (
     <article className="mx-auto w-full max-w-2xl space-y-4 px-4 py-10 md:px-6" data-testid="content-page">
       <h1 className="text-3xl font-bold text-ink">{page.title}</h1>
@@ -57,7 +60,7 @@ export default async function ContentPage({ params }: PageProps<"/[locale]/[slug
           {fmt(t.legalPage.lastUpdated, { date: formatDateIST(page.publishedAt, locale) })}
         </p>
       ) : null}
-      <Markdown source={page.body} className="text-ink" />
+      <Markdown source={renderTemplate(page.body, values)} className="text-ink" />
     </article>
   );
 }

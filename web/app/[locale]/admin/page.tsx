@@ -27,6 +27,7 @@ import { vapidPublicKey } from "@/lib/push/vapid";
 import { getSmsUsage } from "@/lib/data/sms";
 import { formatINR } from "@/lib/utils/money";
 import { Sparkline } from "@/components/admin/dashboard-charts";
+import { pagesAttention, pagesNeedingAttention } from "@/lib/cms/attention";
 import { CityFilter, ContentCard, FieldAgentCard, FinanceCard, PartnersNowCard, QuickActions, TodayBreakdownCard, WeeklyCard } from "@/components/admin/dashboard-widgets";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -91,6 +92,8 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
     // P7-T06: who GharCare owes at this week's payout cut-off (not filtered by the city picker).
     show("finance", "payment.view") && can("payout.manage") ? listPayoutsDue(actor, { until: defaultUntil(now), tab: "pay" }).then((r) => r.toPay) : null,
   ]);
+  // AC-T24: pages with placeholders or token errors (the public-launch gate wants zero).
+  const pagesToFix = show("content", "cms.edit") ? pagesNeedingAttention(await pagesAttention(actor)) : 0;
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
   const pushKey = vapidPublicKey();
@@ -149,7 +152,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       ) : null}
       {widgets.has("content") ? (
         <div className="max-w-xl">
-          <ContentCard d={d} />
+          <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} />
         </div>
       ) : null}
 

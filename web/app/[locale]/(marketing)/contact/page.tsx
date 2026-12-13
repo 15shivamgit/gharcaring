@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
-import { getPage, getSiteSettings } from "@/lib/cms/cached";
+import { getPage, getSiteSettings, getTokenValues } from "@/lib/cms/cached";
+import { renderTemplate } from "@/lib/cms/tokens";
 import { pageDefault } from "@/lib/cms/pages";
 import { Markdown } from "@/components/cms/markdown";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ContactPage() {
   const [t, locale, stores] = await Promise.all([getDictionary(), getLocale(), getPublicStores()]);
   // Email, office address and hours: Website → Site settings → Contact (AC-T10).
-  const [site, cms] = await Promise.all([getSiteSettings(locale), getPage("contact", locale)]);
+  const [site, cms, values] = await Promise.all([getSiteSettings(locale), getPage("contact", locale), getTokenValues(locale)]);
   const intro = cms ?? pageDefault("contact", t)!;
   const c = t.contact;
   const details = [
@@ -35,7 +36,7 @@ export default async function ContactPage() {
     <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-10 md:px-6">
       <div className="space-y-4">
         <h1 className="text-3xl font-bold text-ink">{intro.title}</h1>
-        <Markdown source={intro.body} className="text-lg text-ink" />
+        <Markdown source={renderTemplate(intro.body, values)} className="text-lg text-ink" />
         {details.length ? (
           <ul className="space-y-2" data-testid="contact-details">
             {details.map(({ key, Icon, value, href, label }) => (

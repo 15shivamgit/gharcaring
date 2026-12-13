@@ -701,14 +701,16 @@
       "payoutsDue": "Payouts due",
       "phase7": "Arrives with online payments",
       "contentTitle": "Website",
-      "contentBody": "Website editing arrives with the CMS. Drafts, live banners and the last publish will show here.",
       "quickTitle": "Quick actions",
       "quickNew": "New booking",
       "quickDispatch": "Dispatch queue",
       "quickOnboard": "Onboard partner",
       "qualityOne": "1 technician below quality thresholds",
       "qualityMany": "{n} technicians below quality thresholds",
-      "qualityOpen": "Open Quality"
+      "qualityOpen": "Open Quality",
+      "contentPagesToFix": "Pages needing attention: {n}. They have placeholders like [OWNER: …] or token errors and can't be published until fixed.",
+      "contentPagesReady": "Every page is ready: no placeholders or token errors.",
+      "contentOpenPages": "Open Pages"
     },
     "bk": {
       "title": "Bookings",
@@ -1419,6 +1421,21 @@
           "label": "GSTIN",
           "help": "Only once GharCare is registered for GST. Empty = no GSTIN on invoices.",
           "error": "Enter a 15-character GSTIN like 10ABCDE1234F1Z5, or leave empty."
+        },
+        "grievance_name": {
+          "label": "Grievance officer name",
+          "help": "Shown on the Privacy Policy and Terms (token {{grievance.name}}). Pages that use it can't be published while it is empty.",
+          "error": "Up to 120 characters."
+        },
+        "grievance_email": {
+          "label": "Grievance officer email",
+          "help": "Shown on the legal pages (token {{grievance.email}}).",
+          "error": "Enter an email address, or leave empty."
+        },
+        "grievance_phone": {
+          "label": "Grievance officer phone",
+          "help": "Shown on the legal pages (token {{grievance.phone}}).",
+          "error": "Enter a 10-digit Indian mobile number, or leave empty."
         }
       },
       "weights": {
@@ -2187,7 +2204,9 @@
         "changed": "Unpublished changes",
         "archived": "Hidden",
         "scheduled": "Scheduled {when}"
-      }
+      },
+      "colAttention": "Needs attention",
+      "attentionCount": "{n} to fix"
     },
     "pageEditor": {
       "title": "Edit page",
@@ -2204,7 +2223,9 @@
         "title": "Title",
         "body": "Text",
         "seoTitle": "Search title",
-        "seoDescription": "Search description"
+        "seoDescription": "Search description",
+        "tokens": "Tokens",
+        "placeholders": "Placeholders [OWNER: …]"
       },
       "seo": "Search results (optional)",
       "count": "{n} / {max}",
@@ -2221,7 +2242,15 @@
           "numbered": "Numbered list",
           "quote": "Quote",
           "link": "Link"
-        }
+        },
+        "insertToken": "Insert token",
+        "valuesGroup": "Live values",
+        "conditionsGroup": "Show only if…",
+        "lintUnknown": "Unknown token: {name}",
+        "lintUnclosed": "A {{#if …}} has no {{/if}}.",
+        "lintStray": "A {{/if}} has no {{#if …}} before it.",
+        "lintPlaceholders": "Fill these before publishing: {list}",
+        "lintLong": "Lines over {max} characters: {n}. Shorter paragraphs are easier to read on a phone."
       },
       "saveNow": "Save draft",
       "saving": "Saving…",
@@ -2260,7 +2289,18 @@
       "changes": "Changes",
       "restore": "Restore as draft",
       "restored": "Restored as a draft. Publish to make it live.",
-      "noChanges": "Same as the version before."
+      "noChanges": "Same as the version before.",
+      "resetDefault": "Reset to default",
+      "resetDone": "The default text is back in the draft. Publish to make it live.",
+      "publishAnyway": "Publish anyway",
+      "publishAnywayHint": "Staging only: the placeholders will show on this server's page.",
+      "publishedAnyway": "Published with placeholders (staging).",
+      "legalReviewed": "Legal reviewed on {date} by {name}",
+      "markReviewed": "Legal reviewed…",
+      "reviewerName": "Reviewer's name",
+      "reviewedOn": "Review date",
+      "saveReview": "Save",
+      "reviewSaved": "Review saved."
     },
     "siteSettings": {
       "title": "Site settings",
@@ -2478,23 +2518,23 @@
   "cmsPages": {
     "about": {
       "title": "About GharCare",
-      "body": "GharCare connects you with verified local technicians for home appliance repair and service in Bihar.\n\n## How it works\n- Book a visit in the app, on the website or by phone.\n- A verified technician comes at the time you chose and checks the problem for a fixed inspection fee.\n- You see the repair estimate and approve it before any work starts.\n- Pay in cash, by UPI or online, and get an invoice.\n\n## Our technicians\nEvery GharCare partner's identity and documents are checked before they get jobs. Customers rate every visit, and we use the ratings to keep the work good."
+      "body": "GharCare connects you with verified local technicians for home appliance repair and service in Bihar. We serve {{cities_served}}.\n\n## How it works\n- Book a visit in the app, on the website or by phone.\n- A verified technician comes at the time you chose and checks the problem for a fixed inspection fee.\n- You see the repair estimate and approve it before any work starts.\n- Pay in cash, by UPI or online, and get an invoice.\n\n## Our technicians\nEvery GharCare partner's identity and documents are checked before they get jobs. Customers rate every visit, and we use the ratings to keep the work good."
     },
     "contact": {
       "title": "Help & support",
-      "body": "Have a question about a booking or your account? Our team is here to help."
+      "body": "Have a question about a booking or your account? Our team is here to help.{{#if support_phone}} Call us on {{support_phone}}{{#if support_hours}} ({{support_hours}}){{/if}}.{{/if}}"
     },
     "privacy": {
       "title": "Privacy Policy",
-      "body": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.\n\nThe full privacy policy is being finalised and will be published here before launch."
+      "body": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.\n\nThe full privacy policy is being finalised and will be published here before launch.{{#if grievance.name}}\n\n## Grievance officer\n{{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
     },
     "terms": {
       "title": "Terms of Service",
-      "body": "The full terms of service are being finalised and will be published here before launch."
+      "body": "## Cancelling\nYou can cancel free of charge until the technician sets off. After that, a late-cancel fee of {{late_cancel_fee}} applies.\n\n## Warranty\nRepairs carry a {{warranty_days}}-day warranty on the work done. If the same problem comes back within that time, contact us and we send a technician back.\n\nThe full terms of service are being finalised and will be published here before launch."
     },
     "refundPolicy": {
       "title": "Refund & Cancellation Policy",
-      "body": "## Cancelling a booking\n- You can cancel free of charge until the technician sets off for your visit.\n- If you cancel after the technician has set off, a late-cancel fee applies. The app shows the amount before you confirm.\n\n## Inspection fee\nThe inspection fee pays for the technician's visit and check. It is not refunded once the visit has happened.\n\n## Refunds\n- If you paid online and are owed money back, we refund it to the same UPI, card or bank account. It reaches you in 5–7 working days.\n- If you paid the technician in cash or by UPI, our team arranges the refund with you.\n\nThe full policy is being finalised and will be published here before launch."
+      "body": "## Cancelling a booking\n- You can cancel free of charge until the technician sets off for your visit.\n- If you cancel after the technician has set off, a late-cancel fee of {{late_cancel_fee}} applies. The app shows it before you confirm.{{#if late_cancel_fee.next_booking}} If you don't pay it then, it is added to your next booking.{{/if}}\n\n## Inspection fee\nThe inspection fee pays for the technician's visit and check. It is not refunded once the visit has happened.\n\n## Refunds\n{{#if payment.online_enabled}}- If you paid online and are owed money back, we refund it to the same UPI, card or bank account. It reaches you in 5–7 working days.\n{{/if}}- If you paid the technician in cash or by UPI, our team arranges the refund with you.\n\nThe full policy is being finalised and will be published here before launch."
     },
     "partnerTerms": {
       "title": "Partner Terms",

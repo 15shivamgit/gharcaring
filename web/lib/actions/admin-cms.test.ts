@@ -19,6 +19,7 @@ const cms = vi.hoisted(() => ({
   createPage: vi.fn(),
   schedulePagePublish: vi.fn(),
   unschedulePagePublish: vi.fn(),
+  markLegalReviewed: vi.fn(),
 }));
 vi.mock("@/lib/services/cms", () => cms);
 const media = vi.hoisted(() => ({ uploadMedia: vi.fn(), updateMedia: vi.fn(), deleteMedia: vi.fn() }));
@@ -57,6 +58,17 @@ describe("publishing", () => {
     expect(cms.publishPage).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), "privacy", "v2", { reconsent: true });
     expect(cache.updateTag.mock.calls).toEqual([["cms:page:privacy"], ["cms:consent"]]);
     expect(info).toHaveBeenCalledWith("[cms] published 1 → expired cache tag cms:page:privacy, cms:consent");
+  });
+
+  it("Publish anyway passes the override on; a legal review refreshes (AC-T24)", async () => {
+    cms.publishPage.mockResolvedValue({ count: 1, tag: "cms:page:terms" });
+    await actions.publishPageAction("terms", "", false, true);
+    expect(cms.publishPage).toHaveBeenCalledWith(expect.anything(), "terms", "", { reconsent: false, override: true });
+    cms.markLegalReviewed.mockResolvedValue(undefined);
+    const input = { versionId: "v1", name: "Adv. Lal", on: "2026-12-10" };
+    expect(await actions.markLegalReviewedAction(input)).toEqual({ ok: true, value: undefined });
+    expect(cms.markLegalReviewed).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), input);
+    expect(cache.refresh).toHaveBeenCalledTimes(2);
   });
 
   it("nothing to publish: no tag expires", async () => {

@@ -11,9 +11,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { HOME_PAGE, missingLanguages, sectionDef, sectionSchema } from "@/lib/cms/home";
 import { sameJson } from "@/lib/cms/json";
 import { blockTag, CMS_CONSENT_TAG, CMS_PAGES_TAG, isBlockPage, isPageSlug, pageTag } from "@/lib/cms/tags";
-import { fixedPage, pageProblems, PARTNER_TERMS, slugProblem } from "@/lib/cms/pages";
+import { canOverridePlaceholders, fixedPage, guardProblems, pageProblems, PARTNER_TERMS, PLACEHOLDER_PROBLEMS, slugProblem } from "@/lib/cms/pages";
+import type { TokenValues } from "@/lib/cms/tokens";
+import { readTokenValues } from "@/lib/data/token-values";
+import type { Locale } from "@/lib/i18n/config";
 import { CONSENT_SETTINGS_KEY, nextConsentVersion, parseConsentState, withBump } from "@/lib/legal/consent";
-import { blockDraftInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "@/lib/validation/cms";
+import { blockDraftInput, legalReviewInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "@/lib/validation/cms";
+import { todayIST } from "@/lib/utils/dates";
 import { writeAudit } from "./audit";
 
 /*
@@ -193,12 +197,26 @@ async function bumpConsent(tx: Tx, slug: string, by: string, now: Date) {
   await tx.insert(cmsSettings).values({ key: CONSENT_SETTINGS_KEY, value, updatedBy: by, updatedAt: now }).onDuplicateKeyUpdate({ set: { value, updatedBy: by, updatedAt: now } });
 }
 
+/** Everything that keeps a draft from being published: the §7.2 checks and the placeholder guard (§7.8). */
+const allProblems = (c: PageContent, values: Record<Locale, TokenValues>) => [...pageProblems(c), ...guardProblems(c, values)];
+const isPlaceholderProblem = (p: string) => (PLACEHOLDER_PROBLEMS as readonly string[]).includes(p);
+
 /**
- * Copies a locked page's draft to published (09 §7.3): checked first, a version row, the schedule
- * cleared, and the re-consent bump when asked. Answers the cache tags to expire.
+ * Copies a locked page's draft to published (09 §7.3): checked first (placeholders may be let
+ * through with `override`), a version row, the schedule cleared, and the re-consent bump when
+ * asked. Answers the cache tags to expire.
  */
-async function publishPageRow(tx: Tx, row: CmsPage, by: string, now: Date, note: string | null, reconsent: boolean): Promise<string[]> {
-  const problems = pageProblems(row.draft);
+async function publishPageRow(
+  tx: Tx,
+  row: CmsPage,
+  by: string,
+  now: Date,
+  note: string | null,
+  reconsent: boolean,
+  values: Record<Locale, TokenValues>,
+  override = false,
+): Promise<string[]> {
+  const problems = allProblems(row.draft, values).filter((p) => !(override && isPlaceholderProblem(p)));
   if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
   await tx
     .update(cmsPages)
@@ -224,20 +242,29 @@ export async function publishPage(
   actor: Actor,
   slug: unknown,
   note?: unknown,
-  { now = new Date(), reconsent = false }: { now?: Date; reconsent?: unknown } = {},
+  { now = new Date(), reconsent = false, override = false }: { now?: Date; reconsent?: unknown; override?: unknown } = {},
 ): Promise<Published> {
   can(actor, "cms.publish");
   if (!isPageSlug(slug)) throw new AppError("NOT_FOUND");
   const text = parse(publishNote, note) || null;
   const again = reconsent === true;
+  const anyway = override === true;
+  if (anyway && !canOverridePlaceholders(actor)) throw new AppError("FORBIDDEN");
+  const values = await readTokenValues();
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const [row] = await tx.select().from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
       if (!row) throw new AppError("NOT_FOUND");
       if (again && row.type !== "legal") throw new AppError("VALIDATION", "reconsent");
       if (row.status !== "draft") return { count: 0, tag: pageTag(slug) };
-      const tags = await publishPageRow(tx, row, actor.userId, now, text, again);
-      await writeAudit(tx, actor, { action: "cms.publish", targetTable: "cms_pages", targetId: row.id, payload: { slug, note: text, reconsent: again } });
+      const overridden = anyway && guardProblems(row.draft, values).some(isPlaceholderProblem);
+      const tags = await publishPageRow(tx, row, actor.userId, now, text, again, values, anyway);
+      await writeAudit(tx, actor, {
+        action: "cms.publish",
+        targetTable: "cms_pages",
+        targetId: row.id,
+        payload: { slug, note: text, reconsent: again, ...(overridden ? { override: true } : {}) },
+      });
       return asPublished(tags);
     }),
   );
@@ -274,12 +301,13 @@ export async function schedulePagePublish(actor: Actor, input: unknown, { now = 
   const { slug, at, note, reconsent } = parse(schedulePageInput, input);
   const when = new Date(at);
   if (when.getTime() <= now.getTime() || when.getTime() - now.getTime() > SCHEDULE_MAX_MS) throw new AppError("VALIDATION", "at");
+  const values = await readTokenValues();
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const [row] = await tx.select().from(cmsPages).where(eq(cmsPages.slug, slug)).for("update");
       if (!row) throw new AppError("NOT_FOUND");
       if (reconsent && row.type !== "legal") throw new AppError("VALIDATION", "reconsent");
-      const problems = pageProblems(row.draft);
+      const problems = allProblems(row.draft, values);
       if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
       await tx
         .update(cmsPages)
@@ -324,6 +352,7 @@ export async function publishDuePages({ now = new Date() }: { now?: Date } = {})
     .limit(DUE_BATCH);
   let published = 0;
   const tags = new Set<string>();
+  const values = due.length ? await readTokenValues() : null;
   for (const { id } of due) {
     const done = await withTxRetry(() =>
       requireDb().transaction(async (tx) => {
@@ -338,13 +367,13 @@ export async function publishDuePages({ now = new Date() }: { now?: Date } = {})
         }
         const audit = (action: string, payload: Record<string, unknown>) =>
           tx.insert(adminAuditLog).values({ adminId: by, action, targetTable: "cms_pages", targetId: row.id, payload: { slug: row.slug, scheduled: true, ...payload } });
-        const problems = pageProblems(row.draft);
+        const problems = allProblems(row.draft, values!);
         if (problems.length) {
           await clear();
           await audit("cms.schedule_failed", { problems });
           return null;
         }
-        const pageTags = await publishPageRow(tx, row, by, now, row.scheduledNote, row.type === "legal" && row.requiresReconsent);
+        const pageTags = await publishPageRow(tx, row, by, now, row.scheduledNote, row.type === "legal" && row.requiresReconsent, values!);
         await audit("cms.publish", { note: row.scheduledNote, reconsent: row.type === "legal" && row.requiresReconsent });
         return pageTags;
       }),
@@ -355,6 +384,31 @@ export async function publishDuePages({ now = new Date() }: { now?: Date } = {})
     }
   }
   return { published, tags: [...tags] };
+}
+
+/**
+ * "Legal reviewed on <date> by <name>" on a published version of a legal page (AC-T24, 09 §7.8).
+ * The day may not be in the future (IST); recording it again replaces it. Answers the page's slug.
+ */
+export async function markLegalReviewed(actor: Actor, input: unknown, { now = new Date() }: { now?: Date } = {}): Promise<{ slug: string }> {
+  can(actor, "cms.publish");
+  const { versionId, name, on } = parse(legalReviewInput, input);
+  if (on > todayIST(now)) throw new AppError("VALIDATION", "on");
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: cmsPageVersions.id, pageId: cmsPageVersions.pageId, slug: cmsPages.slug, type: cmsPages.type })
+        .from(cmsPageVersions)
+        .innerJoin(cmsPages, eq(cmsPages.id, cmsPageVersions.pageId))
+        .where(eq(cmsPageVersions.id, versionId))
+        .for("update");
+      if (!row) throw new AppError("NOT_FOUND");
+      if (row.type !== "legal") throw new AppError("VALIDATION", "type");
+      await tx.update(cmsPageVersions).set({ reviewedByName: name, reviewedOn: on, reviewedMarkedBy: actor.userId }).where(eq(cmsPageVersions.id, versionId));
+      await writeAudit(tx, actor, { action: "cms.legal_review", targetTable: "cms_page_versions", targetId: versionId, payload: { slug: row.slug, name, on } });
+      return { slug: row.slug };
+    }),
+  );
 }
 
 /** Copies a published version of a page back into its draft. Answers the page's slug. */

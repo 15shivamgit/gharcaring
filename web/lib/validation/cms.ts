@@ -85,6 +85,15 @@ export const schedulePageInput = z
   })
   .strict();
 
+/** "Legal reviewed" on a published legal version (AC-T24): the reviewer's name and the day (YYYY-MM-DD). */
+export const legalReviewInput = z
+  .object({
+    versionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+    name: required(120),
+    on: z.iso.date(),
+  })
+  .strict();
+
 export const mediaDetailsInput = z
   .object({
     name: required(120),

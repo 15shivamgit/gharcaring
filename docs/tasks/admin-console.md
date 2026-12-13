@@ -657,13 +657,28 @@
 
 ---
 
-### [ ] AC-T24 · Live tokens, placeholder guard & defaults · `M` · Schedule with: **Phase 7** (with AC-T11)
+### [x] AC-T24 · Live tokens, placeholder guard & defaults · `M` · Schedule with: **Phase 7** (with AC-T11)
 **Steps:**
 - Token parser (`{{…}}` + `{{#if}}`) producing typed nodes; token catalogue from settings + catalog (spec §7.8); an "Insert token" menu, preview with the public renderer, lint warnings — pattern from Kratavo `src/lib/policy-text.ts`.
 - `[OWNER: …]` placeholder counter per page + dashboard widget; **publish blocked** while placeholders remain (staging override only).
 - Built-in default content in `content/defaults/*` for every page and block + "Reset to default"; "Legal reviewed" flag per legal page version.
 
 **Done when:**
-- [ ] Changing the warranty days in settings updates the Terms page text automatically; a page with a placeholder can't be published in production
+- [x] Changing the warranty days in settings updates the Terms page text automatically; a page with a placeholder can't be published in production
+
+> **Built 2026-12-13.**
+> - **Specs first:** 09 §7.8 "How AC-T24 builds it" (syntax, token catalogue, missing values, guard and staging override, where problems show, rendering, defaults, legal review); §8 `cms_page_versions.reviewed_by_name / reviewed_on / reviewed_marked_by`; guides/01 + 07 and `.env.example`: `CMS_ALLOW_PLACEHOLDERS` (staging only).
+> - **Tokens** (`lib/cms/tokens.ts`, pure): `{{name}}` and `{{#if name}}…{{/if}}` parsed into typed nodes and rendered to Markdown (values Markdown-escaped, so never HTML). Catalogue: support phone / WhatsApp / email / hours, warranty days, late-cancel fee, cities served, business name / address / GSTIN, grievance officer name / email / phone (**new settings** in Settings → Business, empty by default), `fee.<service>`, `rate.<service>.<item>`; conditions `payment.online_enabled`, `late_cancel_fee.next_booking` or any token. Values per language (`lib/cms/token-values.ts`; read from MySQL for the guard in `lib/data/token-values.ts`, cached for the public site in `getTokenValues(locale)` with the settings, catalog and cms:settings tags).
+> - **Guard:** a publish, a schedule and the cron refuse a page with `[OWNER: …]` (`placeholdersEn/Hi`) or an unknown token / broken `{{#if}}` (`tokensEn/Hi`) → `CONTENT_INCOMPLETE`. "Publish anyway" only for a super_admin on a server with `CMS_ALLOW_PLACEHOLDERS=on`, only over placeholders, never by the cron; audit `override: true`.
+> - **Editor:** an **Insert token** menu in the toolbar (values and conditions; a condition wraps the selection), the preview fills today's values (a missing one shows `[OWNER: label]`), problems listed under each text (unknown token, unclosed / stray `{{#if}}`, placeholders, lines over 600 characters as advice). **Reset to default** on fixed pages. Legal pages: **Legal reviewed…** on each version (reviewer's name, date not after today) → "Legal reviewed on <date> by <name>" (audit `cms.legal_review`, migration 0035).
+> - **Needs attention:** a column in the Pages list ("2 to fix") and a count on the content editor's dashboard card (draft, or else the live text; built-in pages checked on their default text; hidden pages skipped).
+> - **Defaults:** the built-in texts now use tokens: About (`cities_served`), Contact (phone / hours inside `{{#if}}`), Privacy (grievance officer block inside `{{#if grievance.name}}`), Terms (new Cancelling + Warranty sections), Refund policy (late-cancel fee, next-booking and online-refund lines by condition). All pass the guard.
+> - **Public:** the content pages and the contact intro render through the tokens, so a Settings change shows on the next visit with no republish.
+> - **Checks:**
+>   - Unit: 157 files, 1141 tests, 100% coverage (`tokens.ts`, `token-values.ts` added to the list). New: tokens, token values, pages guard / attention / override, markdown field (insert, preview, problems), page editor (reset, publish anyway, legal review), CMS actions.
+>   - `test:db`: 55 files, 501 tests. New `453-cms-tokens`: values from Settings (incl. grievance settings and their validation), guard on publish / schedule / cron, override rules and audit, needs-attention counts, legal review (permission, future date, info page, not found, audit).
+>   - Lint, typecheck, i18n (2743 keys) clean; both builds pass (the normal build hit the known MySQL timeout on `/sitemap.xml` under load on some tries, as in AC-T07, then passed).
+> - **E2E (no retries):** new `admin-tokens` in its own Playwright project `tokens` (after `consent`; warranty days and the Terms page are site-wide, both put back): Settings → warranty days changes `/en/terms` and `/hi/terms`, then back; a page with a placeholder: Insert token, the problem under the text, Publish refused with no "Publish anyway", still 404 for visitors, "1 to fix" in the list and the dashboard count; filled in, it publishes with today's warranty days. Related: admin-pages, admin-settings, home editor, leads, dashboard, smoke, support, consent: all pass.
+> - **Owner:** `pnpm db:migrate` on the server (0035); fill in the grievance officer in Settings → Business (the Privacy page shows that block only then); on staging only, `CMS_ALLOW_PLACEHOLDERS=on` if you want to publish drafts with gaps there.
 
 **Depends on:** AC-T09, AC-T07 · **Refs:** spec §7.8

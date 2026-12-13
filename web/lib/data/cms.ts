@@ -98,7 +98,7 @@ export async function listBlockVersions(actor: Actor, blockId: string): Promise<
     .orderBy(desc(cmsBlockVersions.publishedAt), desc(cmsBlockVersions.id));
 }
 
-export type PageVersion = ContentVersion & { reconsent: boolean; data: PageContent };
+export type PageVersion = ContentVersion & { reconsent: boolean; data: PageContent; reviewedByName: string | null; reviewedOn: string | null };
 
 /** How many of a page's versions the editor lists. */
 export const PAGE_VERSIONS_SHOWN = 20;
@@ -114,6 +114,8 @@ export async function listPageVersions(actor: Actor, pageId: string): Promise<Pa
       by: profiles.fullName,
       reconsent: cmsPageVersions.reconsent,
       data: cmsPageVersions.data,
+      reviewedByName: cmsPageVersions.reviewedByName,
+      reviewedOn: cmsPageVersions.reviewedOn,
     })
     .from(cmsPageVersions)
     .leftJoin(profiles, eq(profiles.id, cmsPageVersions.publishedBy))
@@ -129,16 +131,27 @@ export type AdminPageRow = {
   status: "draft" | "published" | "archived";
   publishAt: Date | null;
   publishedAt: Date | null;
+  /** For the placeholder count (AC-T24). */
+  draft: PageContent;
+  published: PageContent | null;
 };
 
 /** Every saved content page for the Pages list (`cms.edit`); fixed pages never saved aren't rows yet. */
 export async function listPagesForAdmin(actor: Actor): Promise<AdminPageRow[]> {
   if (!hasPermission(actor, "cms.edit")) throw new AppError("FORBIDDEN");
   const rows = await requireDb()
-    .select({ slug: cmsPages.slug, type: cmsPages.type, draft: cmsPages.draft, status: cmsPages.status, publishAt: cmsPages.publishAt, publishedAt: cmsPages.publishedAt })
+    .select({
+      slug: cmsPages.slug,
+      type: cmsPages.type,
+      draft: cmsPages.draft,
+      published: cmsPages.published,
+      status: cmsPages.status,
+      publishAt: cmsPages.publishAt,
+      publishedAt: cmsPages.publishedAt,
+    })
     .from(cmsPages)
     .orderBy(asc(cmsPages.slug));
-  return rows.map(({ draft, ...row }) => ({ ...row, titleEn: draft.titleEn }));
+  return rows.map((row) => ({ ...row, titleEn: row.draft.titleEn }));
 }
 
 export type EditorPage = {

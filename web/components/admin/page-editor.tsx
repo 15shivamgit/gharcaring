@@ -1,20 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { CalendarClock, Loader2, RotateCcw } from "lucide-react";
+import { BadgeCheck, CalendarClock, Loader2, RotateCcw, Undo2 } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import type { PageContent } from "@/lib/db/schema/cms";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import type { FieldDiff } from "@/lib/cms/diff";
-import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX } from "@/lib/cms/pages";
-import { publishPageAction, restorePageVersionAction, savePageDraftAction, schedulePageAction, unschedulePageAction } from "@/lib/actions/admin-cms";
+import { PLACEHOLDER_PROBLEMS, SEO_DESCRIPTION_MAX, SEO_TITLE_MAX } from "@/lib/cms/pages";
+import type { TokenValues } from "@/lib/cms/tokens";
+import {
+  markLegalReviewedAction,
+  publishPageAction,
+  restorePageVersionAction,
+  savePageDraftAction,
+  schedulePageAction,
+  unschedulePageAction,
+} from "@/lib/actions/admin-cms";
 import { errorText } from "@/components/admin/kit/use-runner";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
-import { MarkdownField } from "@/components/admin/markdown-field";
+import { MarkdownField, type InsertItem } from "@/components/admin/markdown-field";
 import { cn } from "@/lib/utils/cn";
 
 /*
@@ -22,6 +30,9 @@ import { cn } from "@/lib/utils/cn";
  * autosave of the draft (10 s after the last change, and before Preview / Publish / Schedule /
  * Restore) with the `updatedAt` lock, Publish now or at a time, "Requires users to re-accept" for
  * legal pages, and the versions with their changes and Restore. The server checks everything again.
+ * AC-T24 (§7.8): live tokens (Insert menu, preview with today's values, problems under each body),
+ * Reset to default for fixed pages, "Publish anyway" over placeholders (super_admin on staging),
+ * and "Legal reviewed on <date> by <name>" on legal versions.
  */
 
 export const AUTOSAVE_MS = 10_000;
@@ -30,9 +41,11 @@ type T = Messages["admin"]["pageEditor"];
 type Te = Messages["errors"];
 export type PageStatus = "default" | "changed" | "live";
 export type EditorDraft = Required<PageContent>;
-export type PageVersionView = { id: string; when: string; note: string | null; by: string | null; reconsent: boolean; changes: FieldDiff[] };
+export type LegalReview = { name: string; on: string; onText: string };
+export type PageVersionView = { id: string; when: string; note: string | null; by: string | null; reconsent: boolean; changes: FieldDiff[]; review: LegalReview | null };
 export type PageSchedule = { when: string; by: string | null; note: string | null; reconsent: boolean };
-type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
+type Notice = { tone: "error" | "success"; text: string; fields?: string[]; override?: boolean };
+const isPlaceholderProblem = (p: string) => (PLACEHOLDER_PROBLEMS as readonly string[]).includes(p);
 
 const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 const LANGS = [
@@ -66,6 +79,11 @@ export function PageEditor({
   versions,
   canPublish,
   previewHrefs,
+  values,
+  insert,
+  defaults = null,
+  canOverride = false,
+  today,
   locale,
   t,
   te,
@@ -81,6 +99,14 @@ export function PageEditor({
   versions: PageVersionView[];
   canPublish: boolean;
   previewHrefs: Record<"en" | "hi", string>;
+  /** Today's token values per language and the Insert menu (AC-T24). */
+  values: Record<"en" | "hi", TokenValues>;
+  insert: InsertItem[];
+  /** A fixed page's default text (Reset to default). */
+  defaults?: EditorDraft | null;
+  canOverride?: boolean;
+  /** Today in India (YYYY-MM-DD): the review date's default and latest. */
+  today: string;
   locale: Locale;
   t: T;
   te: Te;
@@ -93,12 +119,15 @@ export function PageEditor({
   const [changes, setChanges] = useState(0);
   const [save, setSave] = useState<{ state: "idle" | "saving" | "saved" | "error"; text?: string }>({ state: "idle" });
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [busy, setBusy] = useState<"publish" | "schedule" | "unschedule" | "restore" | null>(null);
+  const [busy, setBusy] = useState<"publish" | "schedule" | "unschedule" | "restore" | "review" | null>(null);
   const [note, setNote] = useState("");
   const [reconsent, setReconsent] = useState(false);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [reviewer, setReviewer] = useState("");
+  const [reviewedOn, setReviewedOn] = useState(today);
 
   // After a publish, schedule or restore the server sends the page again: start from it.
   const [shown, setShown] = useState(revision);
@@ -192,8 +221,12 @@ export function PageEditor({
         setReconsent(false);
         setAt("");
         setWhen("now");
+        setReviewing(null);
       } else if (result.code === "CONTENT_INCOMPLETE" && "detail" in result && result.detail) {
-        setNotice({ tone: "error", text: t.incomplete, fields: result.detail.split(",").map((f) => fieldLabel(f, t)) });
+        const problems = result.detail.split(",");
+        // Only placeholders left: a super_admin on staging may publish anyway (never a schedule).
+        const override = canOverride && kind === "publish" && problems.every(isPlaceholderProblem);
+        setNotice({ tone: "error", text: t.incomplete, fields: problems.map((f) => fieldLabel(f, t)), override });
       } else {
         setNotice({ tone: "error", text: errorText(result.code, te) });
       }
@@ -216,6 +249,20 @@ export function PageEditor({
     return step("publish", () => publishPageAction(slug, note, type === "legal" && reconsent), (count) => (count ? t.published : t.nothingToPublish));
   }
 
+  function publishAnyway() {
+    return step("publish", () => publishPageAction(slug, note, type === "legal" && reconsent, true), () => t.publishedAnyway);
+  }
+
+  function resetToDefault() {
+    setDraft(defaults!);
+    edited();
+    setNotice({ tone: "success", text: t.resetDone });
+  }
+
+  function saveReview(versionId: string) {
+    return step("review", () => markLegalReviewedAction({ versionId, name: reviewer, on: reviewedOn }), () => t.reviewSaved);
+  }
+
   const indicator = save.state === "saving" ? t.saving : save.state === "error" ? save.text : dirty ? t.unsaved : save.state === "saved" ? save.text : null;
   const chip = schedule ? fmt(t.status.scheduled, { when: schedule.when }) : t.status[status];
 
@@ -231,6 +278,12 @@ export function PageEditor({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {defaults ? (
+            <Button variant="ghost" size="sm" disabled={!hydrated} onClick={resetToDefault}>
+              <Undo2 aria-hidden="true" className="size-4" />
+              {t.resetDefault}
+            </Button>
+          ) : null}
           <Button variant="outline" size="sm" disabled={!hydrated || save.state === "saving"} onClick={() => void saveNow()}>
             {t.saveNow}
           </Button>
@@ -251,6 +304,14 @@ export function PageEditor({
                 <li key={f}>{f}</li>
               ))}
             </ul>
+          ) : null}
+          {notice.override ? (
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void publishAnyway()} data-testid="publish-anyway">
+                {t.publishAnyway}
+              </Button>
+              <span className="text-xs">{t.publishAnywayHint}</span>
+            </span>
           ) : null}
         </FormMessage>
       ) : null}
@@ -275,7 +336,7 @@ export function PageEditor({
                 {t.fields.title}
                 <input lang={lang} value={draft[`title${key}`]} maxLength={120} onChange={(e) => set(`title${key}`, e.target.value)} className={fieldClass} />
               </label>
-              <MarkdownField label={t.fields.body} lang={lang} value={draft[`body${key}`]} onChange={(v) => set(`body${key}`, v)} t={t.markdown} />
+              <MarkdownField label={t.fields.body} lang={lang} value={draft[`body${key}`]} onChange={(v) => set(`body${key}`, v)} insert={insert} values={values[lang]} t={t.markdown} />
               <details className="rounded-md border border-border p-3">
                 <summary className="cursor-pointer text-sm font-semibold">{t.seo}</summary>
                 <div className="mt-3 space-y-3">
@@ -348,8 +409,28 @@ export function PageEditor({
                     {v.reconsent ? <span className="ms-2 rounded-full bg-navy-50 px-2 py-0.5 text-xs text-navy-700">{t.reconsentShort}</span> : null}
                   </p>
                   {v.note ? <p className="text-ink-muted">{v.note}</p> : null}
+                  {type === "legal" && v.review ? (
+                    <p className="flex items-center gap-1 text-green-700" data-testid="legal-reviewed">
+                      <BadgeCheck aria-hidden="true" className="size-4" />
+                      {fmt(t.legalReviewed, { date: v.review.onText, name: v.review.name })}
+                    </p>
+                  ) : null}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {type === "legal" && canPublish ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={reviewing === v.id}
+                      onClick={() => {
+                        setReviewing(reviewing === v.id ? null : v.id);
+                        setReviewer(v.review?.name ?? "");
+                        setReviewedOn(v.review?.on ?? today);
+                      }}
+                    >
+                      {t.markReviewed}
+                    </Button>
+                  ) : null}
                   <Button variant="ghost" size="sm" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
                     {t.changes}
                   </Button>
@@ -359,6 +440,28 @@ export function PageEditor({
                   </Button>
                 </div>
               </div>
+              {reviewing === v.id ? (
+                <form
+                  className="flex flex-wrap items-end gap-3 rounded-md bg-bg p-3"
+                  data-testid="review-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void saveReview(v.id);
+                  }}
+                >
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    {t.reviewerName}
+                    <input value={reviewer} required maxLength={120} onChange={(e) => setReviewer(e.target.value)} className={fieldClass} />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    {t.reviewedOn}
+                    <input type="date" value={reviewedOn} max={today} required onChange={(e) => setReviewedOn(e.target.value)} className={fieldClass} />
+                  </label>
+                  <Button type="submit" size="sm" disabled={busy !== null}>
+                    {t.saveReview}
+                  </Button>
+                </form>
+              ) : null}
               {open === v.id ? <Changes changes={v.changes} t={t} /> : null}
             </li>
           ))}

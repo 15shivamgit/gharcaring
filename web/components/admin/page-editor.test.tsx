@@ -4,6 +4,7 @@ import en from "@/messages/en.json";
 import { AUTOSAVE_MS, fieldLabel, PageEditor, scheduleIso, type EditorDraft } from "./page-editor";
 
 // AC-T11 (09 §7.3): the page editor — fields, autosave, preview, publish / schedule, versions.
+// AC-T24 (09 §7.8): Reset to default, Publish anyway over placeholders, legal review.
 
 type Saved = { ok: true; value: { id: string; updatedAt: string } } | { ok: false; code: string };
 type Done = { ok: true; value?: unknown } | { ok: false; code: string; detail?: string };
@@ -13,6 +14,7 @@ const actions = vi.hoisted(() => ({
   schedulePageAction: vi.fn(async (..._args: unknown[]): Promise<Done> => ({ ok: true, value: "2026-12-20T03:30:00.000Z" })),
   unschedulePageAction: vi.fn(async (..._args: unknown[]): Promise<Done> => ({ ok: true })),
   restorePageVersionAction: vi.fn(async (..._args: unknown[]): Promise<Done> => ({ ok: true })),
+  markLegalReviewedAction: vi.fn(async (..._args: unknown[]): Promise<Done> => ({ ok: true })),
 }));
 vi.mock("@/lib/actions/admin-cms", () => actions);
 
@@ -47,11 +49,18 @@ const base = (): Props => ({
       by: "Asha",
       reconsent: true,
       changes: [{ field: "bodyEn", lines: [{ op: "same", text: "Intro" }, { op: "del", text: "Old rule" }, { op: "add", text: "New rule" }, { op: "same", text: "" }] }],
+      review: { name: "Adv. Rao", on: "2026-12-12", onText: "12 Dec 2026" },
     },
-    { id: "v1", when: "12 Dec, 9:00 am", note: null, by: null, reconsent: false, changes: [] },
+    { id: "v1", when: "12 Dec, 9:00 am", note: null, by: null, reconsent: false, changes: [], review: null },
   ],
   canPublish: true,
   previewHrefs: { en: "/api/cms/preview?path=/en/privacy", hi: "/api/cms/preview?path=/hi/privacy" },
+  values: {
+    en: { tokens: { warranty_days: "30" }, conditions: {}, labels: { warranty_days: "Warranty (days)" } },
+    hi: { tokens: { warranty_days: "30" }, conditions: {}, labels: { warranty_days: "वारंटी (दिन)" } },
+  },
+  insert: [{ name: "warranty_days", label: "Warranty (days)", kind: "token" }],
+  today: "2026-12-13",
   locale: "en",
   t,
   te,
@@ -84,6 +93,8 @@ describe("helpers", () => {
     expect(fieldLabel("bodyHi", t)).toBe(`${t.fields.body} · ${t.hindi}`);
     expect(fieldLabel("seoTitleEn", t)).toBe(`${t.fields.seoTitle} · ${t.english}`);
     expect(fieldLabel("oddEn", t)).toBe(`oddEn · ${t.english}`);
+    expect(fieldLabel("tokensEn", t)).toBe(`${t.fields.tokens} · ${t.english}`);
+    expect(fieldLabel("placeholdersHi", t)).toBe(`${t.fields.placeholders} · ${t.hindi}`);
   });
 });
 
@@ -102,6 +113,19 @@ describe("fields", () => {
     expect(screen.getByText(t.reconsent)).toBeInTheDocument();
     await click(t.saveNow);
     expect(lastSave()).toMatchObject({ slug: "careers", type: "legal", loaded: null });
+  });
+
+  it("Reset to default puts the built-in text back in the draft (fixed pages only)", async () => {
+    const { unmount } = show({ defaults: { ...draft, titleEn: "Default title", bodyEn: "Default {{warranty_days}}" } });
+    await click(t.resetDefault);
+    expect(within(lang("en")).getByLabelText(t.fields.title)).toHaveValue("Default title");
+    expect(status()).toHaveTextContent(t.unsaved);
+    expect(screen.getByText(t.resetDone)).toBeInTheDocument();
+    await click(t.saveNow);
+    expect(lastSave().content.bodyEn).toBe("Default {{warranty_days}}");
+    unmount();
+    show();
+    expect(screen.queryByRole("button", { name: t.resetDefault })).toBeNull();
   });
 
   it("search texts count their characters and warn past the limit", async () => {
@@ -263,6 +287,37 @@ describe("publish", () => {
     expect(actions.publishPageAction).toHaveBeenCalledTimes(calls);
   });
 
+  it("only placeholders left: Publish anyway for whoever may (never for a schedule or other problems)", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-13T05:00:00Z"));
+    const { unmount } = show({ canOverride: true });
+    actions.publishPageAction.mockResolvedValueOnce({ ok: false, code: "CONTENT_INCOMPLETE", detail: "placeholdersEn,placeholdersHi" });
+    await act(async () => void fireEvent.change(within(panel()).getByLabelText(t.note), { target: { value: "draft text" } }));
+    await click(t.publish, panel());
+    expect(screen.getByTestId("incomplete-fields")).toHaveTextContent(`${t.fields.placeholders} · ${t.english}`);
+    await act(async () => void fireEvent.click(screen.getByTestId("publish-anyway")));
+    expect(actions.publishPageAction).toHaveBeenLastCalledWith("privacy", "draft text", false, true);
+    expect(screen.getByText(t.publishedAnyway)).toBeInTheDocument();
+    expect(screen.queryByTestId("publish-anyway")).toBeNull();
+    // Another problem too: fix that first.
+    actions.publishPageAction.mockResolvedValueOnce({ ok: false, code: "CONTENT_INCOMPLETE", detail: "placeholdersEn,tokensHi" });
+    await click(t.publish, panel());
+    expect(screen.queryByTestId("publish-anyway")).toBeNull();
+    // A schedule never publishes anyway.
+    actions.schedulePageAction.mockResolvedValueOnce({ ok: false, code: "CONTENT_INCOMPLETE", detail: "placeholdersEn" });
+    await act(async () => void fireEvent.click(within(panel()).getByLabelText(t.publishLater)));
+    await act(async () => void fireEvent.change(within(panel()).getByLabelText(t.atLabel), { target: { value: "2026-12-20T09:00" } }));
+    await click(t.schedule, panel());
+    expect(screen.getByText(t.incomplete)).toBeInTheDocument();
+    expect(screen.queryByTestId("publish-anyway")).toBeNull();
+    unmount();
+    // Without the right: no button.
+    show();
+    actions.publishPageAction.mockResolvedValueOnce({ ok: false, code: "CONTENT_INCOMPLETE", detail: "placeholdersEn" });
+    await click(t.publish, panel());
+    expect(screen.getByText(t.incomplete)).toBeInTheDocument();
+    expect(screen.queryByTestId("publish-anyway")).toBeNull();
+  });
+
   it("schedules at an India time in the future; a past or empty time is refused here", async () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-13T05:00:00Z"));
     show({ slug: "careers", fixed: false, initialType: "info" });
@@ -324,6 +379,40 @@ describe("versions", () => {
     await click(t.restore, within(versions).getAllByRole("listitem")[1]!);
     expect(actions.restorePageVersionAction).toHaveBeenCalledWith("v1");
     expect(screen.getByText(t.restored)).toBeInTheDocument();
+  });
+
+  it("legal versions: who reviewed them and when, and Legal reviewed… to record it", async () => {
+    show();
+    const versions = screen.getByTestId("page-versions");
+    expect(within(versions).getByTestId("legal-reviewed")).toHaveTextContent("Legal reviewed on 12 Dec 2026 by Adv. Rao");
+    const [v2, v1] = within(versions).getAllByRole("listitem");
+    // An earlier review fills the form; a second click closes it.
+    await click(t.markReviewed, v2!);
+    expect(within(screen.getByTestId("review-form")).getByLabelText(t.reviewerName)).toHaveValue("Adv. Rao");
+    expect(within(screen.getByTestId("review-form")).getByLabelText(t.reviewedOn)).toHaveValue("2026-12-12");
+    await click(t.markReviewed, v2!);
+    expect(screen.queryByTestId("review-form")).toBeNull();
+    await click(t.markReviewed, v1!);
+    const form = screen.getByTestId("review-form");
+    expect(within(form).getByLabelText(t.reviewerName)).toHaveValue("");
+    expect(within(form).getByLabelText(t.reviewedOn)).toHaveValue("2026-12-13");
+    expect(within(form).getByLabelText(t.reviewedOn)).toHaveAttribute("max", "2026-12-13");
+    await act(async () => void fireEvent.change(within(form).getByLabelText(t.reviewerName), { target: { value: "Adv. Lal" } }));
+    await act(async () => void fireEvent.change(within(form).getByLabelText(t.reviewedOn), { target: { value: "2026-12-10" } }));
+    await click(t.saveReview, form);
+    expect(actions.markLegalReviewedAction).toHaveBeenCalledWith({ versionId: "v1", name: "Adv. Lal", on: "2026-12-10" });
+    expect(screen.getByText(t.reviewSaved)).toBeInTheDocument();
+    expect(screen.queryByTestId("review-form")).toBeNull();
+  });
+
+  it("info pages and staff without publish rights: no review", () => {
+    const { unmount } = show({ slug: "about", initialType: "info" });
+    expect(screen.queryByTestId("legal-reviewed")).toBeNull();
+    expect(screen.queryByRole("button", { name: t.markReviewed })).toBeNull();
+    unmount();
+    show({ canPublish: false });
+    expect(screen.getByTestId("legal-reviewed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t.markReviewed })).toBeNull();
   });
 
   it("none yet", () => {

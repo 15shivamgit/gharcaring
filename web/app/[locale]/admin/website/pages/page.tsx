@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { loadMessages } from "@/lib/i18n/messages";
 import { requirePermission } from "@/lib/auth/guards";
-import { listPagesForAdmin } from "@/lib/data/cms";
+import { pagesAttention } from "@/lib/cms/attention";
 import { FIXED_PAGES, pageDefaults } from "@/lib/cms/pages";
 import { fmt } from "@/lib/i18n/format";
 import { formatDateTimeIST } from "@/lib/utils/dates";
@@ -17,12 +17,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Website → Pages (AC-T11, 09 §7.3): the six fixed pages (Default until first saved) and the
- * custom ones, with their state; New page for a custom one. `cms.edit`.
+ * custom ones, with their state and what needs attention (placeholders, token errors: AC-T24);
+ * New page for a custom one. `cms.edit`.
  */
 export default async function AdminPagesPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const { actor } = await requirePermission("cms.edit", locale); // session first: keeps the build away from the DB
-  const [rows, en, hi] = await Promise.all([listPagesForAdmin(actor), loadMessages("en"), loadMessages("hi")]);
+  const [{ rows, counts }, en, hi] = await Promise.all([pagesAttention(actor), loadMessages("en"), loadMessages("hi")]);
   const p = t.admin.pages;
   const base = `/${locale}/admin/website`;
   const fixed = FIXED_PAGES.map((page) => ({ slug: page.slug, type: page.type, fixed: true, row: rows.find((r) => r.slug === page.slug) }));
@@ -45,6 +46,7 @@ export default async function AdminPagesPage() {
               <th className="px-4 py-2 text-start font-semibold">{p.colType}</th>
               <th className="px-4 py-2 text-start font-semibold">{p.colState}</th>
               <th className="px-4 py-2 text-start font-semibold">{p.colPublished}</th>
+              <th className="px-4 py-2 text-start font-semibold">{p.colAttention}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -73,6 +75,13 @@ export default async function AdminPagesPage() {
                   <td className="px-4 py-3">{p.types[type]}</td>
                   <td className="px-4 py-3">{state}</td>
                   <td className="px-4 py-3 text-ink-muted">{row?.publishedAt ? formatDateTimeIST(row.publishedAt, locale) : "—"}</td>
+                  <td className="px-4 py-3" data-testid={`page-attention-${slug}`}>
+                    {counts[slug] ? (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{fmt(p.attentionCount, { n: counts[slug] })}</span>
+                    ) : (
+                      <span className="text-ink-muted">—</span>
+                    )}
+                  </td>
                 </tr>
               );
             })}

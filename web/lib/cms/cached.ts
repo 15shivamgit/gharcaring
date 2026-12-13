@@ -2,6 +2,13 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { draftMode } from "next/headers";
 import { getDb } from "@/lib/db/client";
+import { CATALOG_TAG, getCatalog } from "@/lib/catalog/cached";
+import { getAllSettings } from "@/lib/data/settings";
+import { readRazorpayConfig } from "@/lib/payments/config";
+import { defaultSettings } from "@/lib/settings/registry";
+import { SETTINGS_TAG } from "@/lib/settings/cached";
+import { buildTokenValues } from "./token-values";
+import type { TokenValues } from "./tokens";
 import { readBlocks, readCmsSettings, readConsentValue, readMediaInfo, readPage, readPublishedPageSlugs, type MediaInfo } from "@/lib/data/cms";
 import { parseConsentState, type ConsentState } from "@/lib/legal/consent";
 import type { CmsPageType } from "@/lib/db/schema/enums";
@@ -100,4 +107,16 @@ export async function getHomeContent(locale: Locale): Promise<HomeContent> {
 export async function getSiteSettings(locale: Locale): Promise<PublicSiteSettings> {
   const [saved, en, hi] = await Promise.all([getCmsSettings(), loadMessages("en"), loadMessages("hi")]);
   return publicSiteSettings(mergeSiteSettings(saved, siteSettingDefaults(en, hi)), locale);
+}
+
+/**
+ * Today's token values for public pages (AC-T24, 09 §7.8). Expired with the settings, the catalog
+ * or the site settings, so a page using `{{warranty_days}}` follows Settings without a republish.
+ */
+export async function getTokenValues(locale: Locale): Promise<TokenValues> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  const [settings, services, site] = await Promise.all([getDb() ? getAllSettings() : defaultSettings(), getCatalog(), getSiteSettings(locale)]);
+  return buildTokenValues({ settings, site: { email: site.email, hours: site.hours }, services, onlinePayments: readRazorpayConfig() !== null }, locale);
 }

@@ -139,6 +139,8 @@ export default defineConfig({
         // Markdown field, New page form and the re-consent sheet.
         "lib/cms/pages.ts",
         "lib/cms/diff.ts",
+        "lib/cms/tokens.ts",
+        "lib/cms/token-values.ts",
         "lib/legal/consent.ts",
         "components/admin/page-editor.tsx",
         "components/admin/markdown-field.tsx",

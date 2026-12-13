@@ -805,6 +805,31 @@ Every visible part of the public site and apps, and where staff change it. Anyth
 - **Reset to default:** every page and block has built-in default text in code (`content/defaults/*`), used until the first publish and available via "Reset to default".
 - A "Legal reviewed on <date> by <name>" flag is stored per legal page version.
 
+**How AC-T24 builds it (pages now; FAQs, banners and templates reuse it in AC-T12 / AC-T13):**
+- **Syntax** (`lib/cms/tokens.ts`, pure, runs in the browser too): `{{name}}` and `{{#if name}}…{{/if}}` (nesting allowed). The parser gives typed nodes (text, token, if); the result is Markdown source that the §7.3 renderer turns into elements, so a value can never become HTML. Values are Markdown-escaped.
+- **Tokens** (the catalogue the editor's **Insert token** menu lists, with labels in English and Hindi):
+
+  | Token | Value (in the page's language) | From |
+  |---|---|---|
+  | `support_phone`, `support_whatsapp` | `+91 98765 43210` | Settings → Contact |
+  | `support_email`, `support_hours` | as typed | Website → Site settings |
+  | `warranty_days` | `30` | Settings → Bookings |
+  | `late_cancel_fee` | `₹49` | Settings → Bookings |
+  | `cities_served` | `Begusarai, Patna, …` (हिंदी: `बेगूसराय, पटना, …`) | the city list (`lib/catalog/cities.ts`) |
+  | `business.name`, `business.address`, `business.gstin` | as typed | Settings → Business |
+  | `grievance.name`, `grievance.email`, `grievance.phone` | as typed | Settings → Business (**new settings** `grievance_name`, `grievance_email`, `grievance_phone`, default empty) |
+  | `fee.<service>` | inspection fee, `₹199` | the catalog |
+  | `rate.<service>.<item>` | rate card range, `₹800 – ₹2,500` (one amount when min = max) | the catalog |
+
+  Conditions for `{{#if …}}`: `payment.online_enabled` (a Razorpay key is set, 05 §6.1), `late_cancel_fee.next_booking` (the P7-T08 setting), or any token above (true when it has a value).
+- **Missing values:** a token without a value (e.g. no grievance officer yet) renders as the placeholder `[OWNER: <token label>]` when the guard checks a page, and as nothing on the public site — the guard keeps such a page from being published, so this only matters for a value cleared after publishing (it then shows on the dashboard, below). Defaults put optional values inside `{{#if}}`.
+- **Unknown tokens / broken `{{#if}}`** are lint errors: they block publishing like placeholders (problem `tokensEn` / `tokensHi`), and show under the field. Other lint warnings (don't block): a line over 600 characters.
+- **Placeholder guard:** `[OWNER: …]` (after tokens are filled in) is counted per language. Publishing (now or by the cron) is refused with `CONTENT_INCOMPLETE` and the problems `placeholdersEn` / `placeholdersHi` while any remain. **Override for staging only:** when the server has `CMS_ALLOW_PLACEHOLDERS=on` (never set in production, guides/07) a **super_admin** sees "Publish anyway" and the audit records `override: true`. The cron never overrides.
+- **Where it shows:** the editor lists the problems under each body (with the count) and its preview fills the tokens with today's values; the Pages list has a **Needs attention** column (placeholders or token errors in the draft, or a live page that now renders a placeholder); the content editor's dashboard card counts those pages and links to the list. The public-launch gate (P8-T12) is "this count is zero".
+- **Rendering:** every public content page (and contact's intro) fills tokens with `getTokenValues(locale)` — cached with the `settings`, `catalog` and `cms:settings` tags, so changing the warranty days in Settings updates the Terms page on the next visit, with no republish.
+- **Defaults:** the default texts (`messages/*.json` → `cmsPages.*`, both languages, checked by `pnpm i18n:check`; this is what "`content/defaults/*`" means here) use tokens for every amount, day count and contact detail. Fixed pages get **Reset to default** in the editor (the draft becomes the default text; publish to make it live). Home sections already have it (AC-T10).
+- **Legal reviewed:** on a published version of a legal page, `cms.publish` staff can record **Legal reviewed** (reviewer's name, date); the version list then shows "Legal reviewed on <date> by <name>". Audit `cms.legal_review`. Columns `cms_page_versions.reviewed_by_name`, `reviewed_on`, `reviewed_marked_by` (migration 0035).
+
 ### 7.9 Theme & branding (guard-railed, ADR-024)
 - **Editable:** logo (SVG/PNG), favicon, OG/default share image, app icon source (512 px — maskable/192/180 variants generated on publish), and the **colour preset**.
 - **Colour presets:** 3–5 palettes defined in code, each pre-validated for WCAG AA in the design system: "GharCare Navy" (default), "Deep Teal", "Royal Blue", "Festive" (seasonal accent).
@@ -860,7 +885,7 @@ MySQL (ADR-030): enums are `ENUM(...)` columns, `JSON` replaces `jsonb`, list co
 | `cms_blocks` | `id`, `page` (`home`, `service:<slug>`), `type` (`hero`, `how_it_works`…), `draft json` and `published json null` (each `{ sort, visible, data }`), `status`, `updated_by`, `updated_at`, `published_at` — unique (page, type) |
 | `cms_block_versions` | `id`, `block_id`, `data json`, `published_by`, `published_at`, `note` |
 | `cms_pages` | `id`, `slug unique`, `type` (`legal` / `info`), `draft json` and `published json null` (title, body Markdown and SEO in both languages), `status`, `publish_at`, `scheduled_by null`, `scheduled_note null` (AC-T11), `requires_reconsent bool`, `updated_by`, `published_at`, timestamps |
-| `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note`, `reconsent bool` (AC-T11) |
+| `cms_page_versions` | `id`, `page_id`, `data json`, `published_by`, `published_at`, `note`, `reconsent bool` (AC-T11), `reviewed_by_name`, `reviewed_on date`, `reviewed_marked_by` (AC-T24) |
 | `cms_faqs` | `id`, `category`, `q_en/q_hi`, `a_en/a_hi`, `sort`, `show_on json array`, `service_id null`, `is_published` |
 | `cms_testimonials` | `id`, `name`, `city`, `text_en/hi`, `rating`, `photo_asset_id null`, `review_id null`, `consent bool`, `is_published`, `sort` |
 | `cms_banners` | `id`, `placement banner_place`, `message_en/hi`, `link`, `style`, `audience` (`customers` / `partners` / `all`), `cities json array`, `starts_at`, `ends_at`, `priority`, `is_published` |

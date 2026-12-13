@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import en from "@/messages/en.json";
 import hi from "@/messages/hi.json";
 import type { Messages } from "@/lib/i18n/messages";
-import { FIXED_PAGES, fixedPage, pageDefault, pageDefaults, pageProblems, RESERVED_SLUGS, slugProblem } from "./pages";
+import type { Actor } from "@/lib/auth/actor";
+import { attentionCount, canOverridePlaceholders, FIXED_PAGES, fixedPage, guardProblems, pageDefault, pageDefaults, pageProblems, RESERVED_SLUGS, slugProblem } from "./pages";
+import { buildTokenValues, type TokenSources } from "./token-values";
+import { templateErrors } from "./tokens";
 
 // AC-T11 (09 §7.3): fixed pages, custom page slugs and the checks before publishing.
 
@@ -56,5 +59,57 @@ describe("pageProblems", () => {
     expect(pageProblems({ ...full, titleHi: " ", bodyEn: "" })).toEqual(["titleHi", "bodyEn"]);
     expect(pageProblems({ ...full, seoTitleEn: "x".repeat(60), seoDescriptionHi: "x".repeat(160) })).toEqual([]);
     expect(pageProblems({ ...full, seoTitleHi: "x".repeat(61), seoDescriptionEn: "x".repeat(161) })).toEqual(["seoDescriptionEn", "seoTitleHi"]);
+  });
+});
+
+// AC-T24 (09 §7.8): the placeholder guard on pages and the default texts' tokens.
+const sources: TokenSources = {
+  settings: {
+    support_phone: "+919876543210",
+    support_whatsapp: "",
+    warranty_days: 30,
+    late_cancel_fee_paise: 4900,
+    late_cancel_fee_next_booking: false,
+    business_name: "GharCare",
+    business_address: "",
+    business_gstin: "",
+    grievance_name: "",
+    grievance_email: "",
+    grievance_phone: "",
+  },
+  site: { email: "", hours: "" },
+  services: [],
+  onlinePayments: false,
+};
+const values = { en: buildTokenValues(sources, "en"), hi: buildTokenValues(sources, "hi") };
+
+describe("guardProblems and attentionCount", () => {
+  it("token errors and placeholders per language, in the body (filled in) or the title", () => {
+    expect(guardProblems(full, values)).toEqual([]);
+    const c = { ...full, titleHi: "[OWNER: title]", bodyEn: "{{grievance.name}} {{nope}} {{#if x}}", bodyHi: "{{business.address}}" };
+    expect(guardProblems(c, values)).toEqual(["tokensEn", "placeholdersEn", "placeholdersHi"]);
+    // unknown:nope, unknown:x, unclosed, [OWNER: Grievance officer name], then Hindi: the title and the address.
+    expect(attentionCount(c, values)).toBe(6);
+    expect(attentionCount(full, values)).toBe(0);
+  });
+
+  it("every default text uses known tokens and needs no owner input with today's defaults", () => {
+    for (const { slug } of FIXED_PAGES) {
+      const d = pageDefaults(slug, en as Messages, hi as Messages)!;
+      expect(templateErrors(d.bodyEn, values.en), slug).toEqual([]);
+      expect(templateErrors(d.bodyHi, values.hi), slug).toEqual([]);
+      expect(attentionCount(d, values), slug).toBe(0);
+    }
+    expect(pageDefaults("terms", en as Messages, hi as Messages)!.bodyEn).toContain("{{warranty_days}}");
+  });
+});
+
+describe("canOverridePlaceholders", () => {
+  const actor = (role: string) => ({ userId: "u", role: "admin", staff: { role, cities: [] } }) as unknown as Actor;
+  it("a super_admin, only where CMS_ALLOW_PLACEHOLDERS=on", () => {
+    expect(canOverridePlaceholders(actor("super_admin"), { CMS_ALLOW_PLACEHOLDERS: " on " })).toBe(true);
+    expect(canOverridePlaceholders(actor("content_editor"), { CMS_ALLOW_PLACEHOLDERS: "on" })).toBe(false);
+    expect(canOverridePlaceholders(actor("super_admin"), {})).toBe(false);
+    expect(canOverridePlaceholders(actor("super_admin"))).toBe(false);
   });
 });

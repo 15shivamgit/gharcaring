@@ -5,6 +5,7 @@ import { adminAction } from "@/lib/auth/admin-action";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import {
   createPage,
+  markLegalReviewed,
   publishBlocks,
   publishPage,
   restoreBlockVersion,
@@ -67,9 +68,10 @@ export const restoreBlockVersionAction = adminAction("cms.edit", (actor, version
 
 export const savePageDraftAction = adminAction("cms.edit", (actor, input: unknown) => run<SavedDraft>(() => savePageDraft(actor, input), false));
 
-export const publishPageAction = adminAction("cms.publish", (actor, slug: unknown, note?: unknown, reconsent?: unknown) =>
+// `override`: "Publish anyway" over placeholders (super_admin on staging only, AC-T24).
+export const publishPageAction = adminAction("cms.publish", (actor, slug: unknown, note?: unknown, reconsent?: unknown, override?: unknown) =>
   run(async () => {
-    const published = await publishPage(actor, slug, note, { reconsent });
+    const published = await publishPage(actor, slug, note, { reconsent, override });
     expire(published);
     return published.count;
   }),
@@ -82,6 +84,9 @@ export const createPageAction = adminAction("cms.edit", (actor, input: unknown) 
 export const schedulePageAction = adminAction("cms.publish", (actor, input: unknown) => run(async () => (await schedulePagePublish(actor, input)).at.toISOString()));
 
 export const unschedulePageAction = adminAction("cms.publish", (actor, slug: unknown) => run(() => unschedulePagePublish(actor, slug)));
+
+// "Legal reviewed on <date> by <name>" (AC-T24): editor-only, no public page changes.
+export const markLegalReviewedAction = adminAction("cms.publish", (actor, input: unknown) => run(() => markLegalReviewed(actor, input)));
 
 export const uploadMediaAction = adminAction("cms.edit", async (actor, formData: FormData) => {
   const file = formData.get("file");
