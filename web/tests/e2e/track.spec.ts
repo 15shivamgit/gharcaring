@@ -47,6 +47,8 @@ test("track a booking without logging in: the ID from the link, a wrong phone, t
 
   // Hindi.
   await page.goto(`/hi/track?code=${code}`);
+  // The ID from the link shows once the form has hydrated; typing before that is lost.
+  await expect(page.getByLabel("बुकिंग ID")).toHaveValue(code);
   await page.getByLabel("फ़ोन नंबर").fill(phone);
   await page.getByRole("button", { name: "बुकिंग ट्रैक करें" }).click();
   await expect(page.getByTestId("track-result")).toContainText(`बुकिंग ID: ${code}`);
