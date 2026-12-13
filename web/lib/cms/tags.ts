@@ -16,6 +16,8 @@ export const CMS_FAQS_TAG = "cms:faqs";
 export const CMS_TESTIMONIALS_TAG = "cms:testimonials";
 /** Banners, all placements (AC-T13). */
 export const CMS_BANNERS_TAG = "cms:banners";
+/** Home hero slides (AC-T18): the cached slides of both languages. */
+export const CMS_HERO_SLIDES_TAG = "cms:hero-slides";
 
 /** The re-consent versions (AC-T11): expired when a legal page is published with re-accept. */
 export const CMS_CONSENT_TAG = "cms:consent";

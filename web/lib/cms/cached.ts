@@ -17,12 +17,14 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
 import { readBanners } from "@/lib/data/banners";
 import { BANNER_CACHE_MAX, bannerView, liveBanners, secondsToNextEdge, type BannerPlace, type BannerView } from "./banners";
+import { readHeroSlides } from "@/lib/data/hero-slides";
+import { shownSlides, slideView, type SlideView } from "./hero-slides";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -180,4 +182,26 @@ export async function getBanners(placement: BannerPlace, locale: Locale): Promis
   const now = new Date();
   cacheLife({ stale: 60, revalidate: secondsToNextEdge(rows, now), expire: 86_400 });
   return liveBanners(rows, now).map((b) => bannerView(b, values, locale));
+}
+
+/**
+ * The home hero's slides (AC-T18): the first 4 live ones in the list's order, one language, tokens
+ * filled, images with their size and alt text (a slide whose desktop image is gone is left out).
+ * Cached until the next start or end time of a published slide (60 s – 1 h), like banners; in
+ * Draft Mode drafts show too. Empty = the hero block shows as before.
+ */
+export async function getHeroSlides(locale: Locale): Promise<SlideView[]> {
+  "use cache";
+  cacheTag(CMS_HERO_SLIDES_TAG, CMS_MEDIA_TAG, SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  if (!getDb()) {
+    cacheLife({ stale: 60, revalidate: BANNER_CACHE_MAX, expire: 86_400 });
+    return [];
+  }
+  const { isEnabled } = await draftMode();
+  const [rows, values] = await Promise.all([readHeroSlides(), getTokenValues(locale)]);
+  const now = new Date();
+  cacheLife({ stale: 60, revalidate: secondsToNextEdge(rows, now), expire: 86_400 });
+  const shown = shownSlides(rows, now, { drafts: isEnabled });
+  const media = await readMediaInfo(shown.flatMap((s) => [s.desktopAssetId, s.mobileAssetId]).filter((id): id is string => id !== null));
+  return shown.map((s) => slideView(s, media, values, locale)).filter((v): v is SlideView => v !== null);
 }

@@ -221,3 +221,34 @@ export const cmsBanners = mysqlTable(
   (t) => [index("cms_banners_placement_idx").on(t.placement, t.isPublished), check("cms_banners_priority_range", sql.raw("`priority` BETWEEN 1 AND 9"))],
 );
 export type CmsBanner = typeof cmsBanners.$inferSelect;
+
+/**
+ * Home hero slides (AC-T18, 09 §7.3 "How AC-T18 builds it"). An unpublished row is the draft; the
+ * page shows the first 4 published slides (by `sort`) while `starts_at ≤ now < ends_at`. Alt texts
+ * come from the media library.
+ */
+export const cmsHeroSlides = mysqlTable(
+  "cms_hero_slides",
+  {
+    id: uuidColumn("id").primaryKey(),
+    titleEn: varchar("title_en", { length: 80 }).notNull().default(""),
+    titleHi: varchar("title_hi", { length: 80 }).notNull().default(""),
+    subtitleEn: varchar("subtitle_en", { length: 160 }).notNull().default(""),
+    subtitleHi: varchar("subtitle_hi", { length: 160 }).notNull().default(""),
+    ctaLabelEn: varchar("cta_label_en", { length: 30 }).notNull().default(""),
+    ctaLabelHi: varchar("cta_label_hi", { length: 30 }).notNull().default(""),
+    // A site path ("/services/ac-repair", the locale is added) or an https:// address; null = the services list.
+    link: varchar("link", { length: 300 }),
+    desktopAssetId: uuidColumn("desktop_asset_id").references(() => mediaAssets.fileId, { onDelete: "restrict" }),
+    mobileAssetId: uuidColumn("mobile_asset_id").references(() => mediaAssets.fileId, { onDelete: "restrict" }),
+    sort: int("sort").notNull().default(0),
+    startsAt: dt("starts_at"),
+    endsAt: dt("ends_at"),
+    isPublished: boolean("is_published").notNull().default(false),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cms_hero_slides_sort_idx").on(t.sort)],
+);
+export type CmsHeroSlide = typeof cmsHeroSlides.$inferSelect;

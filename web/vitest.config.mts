@@ -153,6 +153,11 @@ export default defineConfig({
         "lib/actions/admin-payments.ts",
         "components/shared/banner-strip.tsx",
         "components/admin/banner-manager.tsx",
+        // Hero slides (AC-T18): the rules, the carousel, the editor, the actions (the list is kit/).
+        "lib/cms/hero-slides.ts",
+        "lib/actions/admin-hero-slides.ts",
+        "components/marketing/hero-slides.tsx",
+        "components/admin/hero-slide-manager.tsx",
         "lib/catalog/cities.ts",
         "lib/legal/consent.ts",
         "components/admin/page-editor.tsx",

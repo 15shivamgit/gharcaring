@@ -11,6 +11,8 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { ButtonLink } from "@/components/shared/button-link";
 import { HeroIllustration } from "@/components/marketing/hero-illustration";
+import { HeroSlides } from "@/components/marketing/hero-slides";
+import type { SlideView } from "@/lib/cms/hero-slides";
 import { ServiceGrid } from "@/components/marketing/service-grid";
 import { HomeIcon } from "@/components/marketing/home-icon";
 
@@ -19,7 +21,7 @@ import { HomeIcon } from "@/components/marketing/home-icon";
  * defaults where nothing is published). Server Components only: no client JS is added.
  */
 
-type Props = { content: HomeContent; services: PublicService[]; faqs: FaqView[]; testimonials: TestimonialView[]; locale: Locale; t: Messages };
+type Props = { content: HomeContent; services: PublicService[]; faqs: FaqView[]; testimonials: TestimonialView[]; slides?: SlideView[]; locale: Locale; t: Messages };
 type Text = Record<string, string>;
 type Item = Record<string, string>;
 
@@ -128,11 +130,16 @@ function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; 
   );
 }
 
-function section({ type, data }: HomeSection, { content, services, faqs, testimonials, locale, t }: Props) {
+function section({ type, data }: HomeSection, { content, services, faqs, testimonials, slides = [], locale, t }: Props) {
   const text = data as Text;
   switch (type) {
     case "hero":
-      return <Hero key={type} data={text} content={content} locale={locale} t={t} />;
+      // AC-T18: live slides take the hero's place; the block's headline stays the page's h1.
+      return slides.length ? (
+        <HeroSlides key={type} slides={slides} heading={`${text.title} ${text.accent}`.trim()} t={t.home.slides} />
+      ) : (
+        <Hero key={type} data={text} content={content} locale={locale} t={t} />
+      );
     case "trust_badges":
       return (
         <ul key={type} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" data-section={type}>

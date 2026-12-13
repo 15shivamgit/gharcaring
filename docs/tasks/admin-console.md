@@ -611,13 +611,28 @@
 
 ---
 
-### [ ] AC-T18 · Hero slides · `S` · Schedule with: **Phase 7** (with AC-T10)
+### [x] AC-T18 · Hero slides · `S` · Schedule with: **Phase 7** (with AC-T10)
 **Steps:**
 - `cms_hero_slides`: desktop + mobile image (media library), alt en/hi, title/subtitle/CTA en/hi, link, schedule, publish, **drag + keyboard reorder** (accessible sortable list — pattern from Kratavo `sortable-list.tsx`), max 4 live.
 - The public hero renders the first slide server-side as the LCP image (`priority`); the other slides are lazy-loaded; no autoplay on reduced-motion.
 
 **Done when:**
-- [ ] Slides can be scheduled and reordered; home LCP stays ≤ 2.0 s
+- [x] Slides can be scheduled and reordered; home LCP stays ≤ 2.0 s
+
+> **Built 2026-12-14.**
+> - **Specs first:** 09 §7.3 "How AC-T18 builds it" (slides replace the hero text while any is live; fields and limits; one alt text, from the desktop image; first 4 live in list order; reorder by the full list; rules; cache; LCP; controls; admin); §8 `cms_hero_slides`.
+> - **Data:** migration 0038 `cms_hero_slides` (title en/hi ≤ 80, subtitle ≤ 160, button label ≤ 30, all with live tokens; link `/…` or `https://`, empty = the services list; desktop and phone images from the media library (restrict foreign keys); sort; starts / ends; live). `lib/services/hero-slides.ts`: a draft needs `cms.edit`, publishing or changing / deleting a live slide `cms.publish`, `updatedAt` lock, publish checks (`CONTENT_INCOMPLETE`: titles, button labels, subtitle in both or neither, tokens, `[OWNER: …]`, desktop image, its alt texts en/hi, window), unknown images refused, new slides go last, audit `cms.slide_create/_update/_delete/_reorder`. Reorder takes the whole list (a slide added or deleted meanwhile → `CONTENT_CHANGED`); moving a live slide relative to another live one needs `cms.publish`.
+> - **Home page:** `getHeroSlides(locale)` cached on `cms:hero-slides`, `cms:media` and the token tags, living until the next start or end (like banners), so a scheduled slide appears and goes by itself; Draft Mode shows drafts. While any slide is live, `HeroSlides` takes the hero's place (the hero block's place, visibility and an sr-only h1 stay): every slide in the server HTML, the first one's `<picture>` (phone source under 640 px) eager with `fetchpriority="high"`, the others hidden and lazy; previous / next, dots and Pause / Play; 7 s autoplay, never with reduced motion, held on hover or focus.
+> - **Admin:** Website → **Hero slides**: the list in order with picture, state (Live / Scheduled / Not published / Ended), "Not shown: 4 at a time" and window; reorder by dragging or Move up / Move down (new kit `SortableList`, keyboard and screen-reader friendly), saved at once with undo on a refusal; the form with Insert token, counters, image pickers with the alt text, India-time window, previews in both languages, the missing fields listed by name, Delete with a confirm. The media library lists a slide's images as "Hero slide: …" and won't delete them.
+> - **Checks:**
+>   - Unit: 175 files, 1263 tests, 100% coverage. New: slide rules, validation, `SortableList`, carousel (incl. server render and reduced motion), slide manager, actions.
+>   - `test:db`: 59 files, 524 tests. New `457-hero-slides` (keeps and puts back the table): rights, checks, lock, audit, reorder rules, media uses, first four live in order, both languages, cache life to the next edge.
+>   - Lint, typecheck, i18n (3040 keys) clean; both builds pass (the local `/sitemap.xml` MySQL timeout came back twice under load and passed on retry).
+> - **E2E (no retries):**
+>   - New `admin-hero-slides` in its own Playwright project `slides` after `banners`: upload a desktop and a phone picture, describe the desktop one; a slide starting in an hour is listed Scheduled and isn't on the home page; with its start cleared it replaces the hero (phone source, high priority, link, Hindi); a second slide; Move up and then dragging change the home page's order; the media library names it. **LCP of a cold home visit with 4× CPU and 10 Mbit/s / 40 ms: desktop 1.35–1.67 s, phone 1.06–1.64 s, the LCP element is the first slide's image and the image is in before the first paint** (one earlier run on desktop measured 2.04 s right after a build with ~2.5 GB RAM free: there the whole page's first paint was late, not the image). Without slides the same setup gives the text hero ~1.96 s: the page's first paint (JS and font under 4× CPU), not the slide, sets LCP. Table put back.
+>   - Related: home editor, media, pages, smoke, support, first-time, customer home pass. The server log shows Next's "Unexpected cache miss after cache warming phase" for `/[locale]` and `/[locale]/services/[slug]` with the short-cache build (the services page has no slides; tests pass) — worth a look in P0-T08.
+>   - Browser check: admin list, form with previews and image pickers, missing-fields list, home desktop / phone in English and Hindi, media card. Fixed after it: Cancel now clears the form's error; the phone image no longer asks for its own alt text.
+> - **Owner:** `pnpm db:migrate` on the server (0038). Real PageSpeed on the live site stays with P0-T08.
 
 **Depends on:** AC-T09 · **Refs:** spec §7.6
 

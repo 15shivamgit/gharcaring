@@ -267,6 +267,13 @@
       "when": 1797173618278,
       "tag": "0037_cms_banners",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1797188370645,
+      "tag": "0038_cms_hero_slides",
+      "breakpoints": true
     }
   ]
 }

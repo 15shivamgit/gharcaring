@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Messages } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils/cn";
 
-export type WebsiteTab = "home" | "pages" | "faqs" | "testimonials" | "banners" | "settings" | "media";
+export type WebsiteTab = "home" | "slides" | "pages" | "faqs" | "testimonials" | "banners" | "settings" | "media";
 
 const TABS: { key: WebsiteTab; path: string }[] = [
   { key: "home", path: "/home" },
+  { key: "slides", path: "/slides" },
   { key: "pages", path: "/pages" },
   { key: "faqs", path: "/faqs" },
   { key: "testimonials", path: "/testimonials" },
@@ -14,7 +15,7 @@ const TABS: { key: WebsiteTab; path: string }[] = [
   { key: "media", path: "/media" },
 ];
 
-/** The Website tabs (AC-T10 – AC-T13, 09 §7): Home page · Pages · FAQs · Testimonials · Banners · Site settings · Media library (all `cms.edit`). */
+/** The Website tabs (AC-T10 – AC-T18, 09 §7): Home page · Hero slides · Pages · FAQs · Testimonials · Banners · Site settings · Media library (all `cms.edit`). */
 export function WebsiteTabs({ base, current, t }: { base: string; current: WebsiteTab; t: Messages["admin"]["websiteTabs"] }) {
   return (
     <nav aria-label={t.label} className="flex gap-1 overflow-x-auto border-b border-border">

@@ -96,8 +96,8 @@ export function liveBanners<T extends BannerRow>(rows: T[], now: Date): T[] {
     .sort((a, b) => b.priority - a.priority || (b.startsAt?.getTime() ?? 0) - (a.startsAt?.getTime() ?? 0) || b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
-/** Seconds until the next start or end time of a published banner, within the cache bounds. */
-export function secondsToNextEdge(rows: BannerRow[], now: Date): number {
+/** Seconds until the next start or end time of a published banner (or hero slide), within the cache bounds. */
+export function secondsToNextEdge(rows: Pick<BannerRow, "isPublished" | "startsAt" | "endsAt">[], now: Date): number {
   const t = now.getTime();
   const edges = rows
     .filter((b) => b.isPublished)

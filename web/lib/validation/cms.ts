@@ -4,6 +4,7 @@ import { cmsPageTypes } from "@/lib/db/schema/enums";
 import { CITIES } from "@/lib/catalog/cities";
 import { FAQ_A_MAX, FAQ_CATEGORIES, FAQ_PLACES, FAQ_Q_MAX } from "@/lib/cms/faqs";
 import { TESTIMONIAL_NAME_MAX, TESTIMONIAL_TEXT_MAX } from "@/lib/cms/testimonials";
+import { SLIDE_CTA_MAX, SLIDE_SUBTITLE_MAX, SLIDE_TITLE_MAX } from "@/lib/cms/hero-slides";
 import { BANNER_MESSAGE_MAX, BANNER_PLACES, BANNER_PRIORITY_MAX, BANNER_PRIORITY_MIN, BANNER_STYLES, isBannerLink, placeHasCities } from "@/lib/cms/banners";
 
 /*
@@ -181,3 +182,40 @@ export const bannerInput = z
   .strict()
   .refine((b) => placeHasCities(b.placement) || b.cities.length === 0, { path: ["cities"], message: "site_top" });
 export type BannerInput = z.output<typeof bannerInput>;
+
+const optionalUuid = uuid.nullable();
+
+/**
+ * A hero slide as the editor saves it (AC-T18). Texts may be empty until it is published; an empty
+ * link is none (the services list). The images are media-library ids (checked by the service).
+ */
+export const heroSlideInput = z
+  .object({
+    id: uuid.optional(),
+    titleEn: trimmed(SLIDE_TITLE_MAX),
+    titleHi: trimmed(SLIDE_TITLE_MAX),
+    subtitleEn: trimmed(SLIDE_SUBTITLE_MAX),
+    subtitleHi: trimmed(SLIDE_SUBTITLE_MAX),
+    ctaLabelEn: trimmed(SLIDE_CTA_MAX),
+    ctaLabelHi: trimmed(SLIDE_CTA_MAX),
+    link: z
+      .string()
+      .transform((s) => s.trim())
+      .pipe(z.string().refine((s) => s === "" || isBannerLink(s), "link"))
+      .transform((s) => (s === "" ? null : s)),
+    desktopAssetId: optionalUuid,
+    mobileAssetId: optionalUuid,
+    startsAt: instant,
+    endsAt: instant,
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict();
+export type HeroSlideInput = z.output<typeof heroSlideInput>;
+
+/** The slides' new order: every id the editor listed, once each. */
+export const slideOrderInput = z
+  .array(uuid)
+  .min(1)
+  .max(100)
+  .refine((ids) => new Set(ids).size === ids.length, "duplicate");

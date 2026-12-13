@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_DATA_MAX_CHARS, bannerInput, blockDraftInput, faqInput, mediaDetailsInput, moveInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, testimonialInput, uuid } from "./cms";
+import {
+  BLOCK_DATA_MAX_CHARS,
+  bannerInput,
+  blockDraftInput,
+  faqInput,
+  heroSlideInput,
+  mediaDetailsInput,
+  moveInput,
+  newPageInput,
+  pageDraftInput,
+  publishNote,
+  schedulePageInput,
+  slideOrderInput,
+  testimonialInput,
+  uuid,
+} from "./cms";
 
 // AC-T09 (09 §7): CMS draft, publish note and media detail inputs.
 
@@ -142,5 +157,55 @@ describe("bannerInput (AC-T13)", () => {
     ])
       expect(bannerInput.safeParse({ ...banner, ...bad }).success, JSON.stringify(bad)).toBe(false);
     expect(bannerInput.safeParse({ ...banner, placement: "site_top", cities: [] }).success).toBe(true);
+  });
+});
+
+describe("heroSlideInput / slideOrderInput (AC-T18)", () => {
+  const A = "0193a5b2-7c1d-7e00-8000-000000000001";
+  const B = "0193a5b2-7c1d-7e00-8000-000000000002";
+  const slide = {
+    titleEn: " AC service before summer ",
+    titleHi: "गर्मी से पहले AC सर्विस",
+    subtitleEn: "",
+    subtitleHi: "",
+    ctaLabelEn: "Book now",
+    ctaLabelHi: "अभी बुक करें",
+    link: " https://example.org/offer ",
+    desktopAssetId: A,
+    mobileAssetId: null,
+    startsAt: "2026-12-01T09:00:00+05:30",
+    endsAt: null,
+    isPublished: true,
+    loaded: null,
+  };
+
+  it("trims, keeps https or site links, an empty link is none", () => {
+    const parsed = heroSlideInput.parse(slide);
+    expect(parsed).toMatchObject({ titleEn: "AC service before summer", link: "https://example.org/offer", desktopAssetId: A, mobileAssetId: null });
+    expect(parsed.startsAt!.toISOString()).toBe("2026-12-01T03:30:00.000Z");
+    expect(heroSlideInput.parse({ ...slide, link: " " }).link).toBeNull();
+    expect(heroSlideInput.parse({ ...slide, link: "/services/ac-repair" }).link).toBe("/services/ac-repair");
+    expect(heroSlideInput.safeParse({ ...slide, id: B, desktopAssetId: null, loaded: "2026-12-10T05:00:00.000Z" }).success).toBe(true);
+  });
+
+  it("refuses long texts, bad links and ids, extra fields", () => {
+    for (const bad of [
+      { titleEn: "x".repeat(81) },
+      { subtitleHi: "x".repeat(161) },
+      { ctaLabelEn: "x".repeat(31) },
+      { link: "//evil.example" },
+      { link: "javascript:alert(1)" },
+      { desktopAssetId: "photo.jpg" },
+      { endsAt: "tomorrow" },
+      { extra: 1 },
+    ])
+      expect(heroSlideInput.safeParse({ ...slide, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it("an order lists each id once", () => {
+    expect(slideOrderInput.parse([B, A])).toEqual([B, A]);
+    expect(slideOrderInput.safeParse([]).success).toBe(false);
+    expect(slideOrderInput.safeParse([A, A]).success).toBe(false);
+    expect(slideOrderInput.safeParse(["x"]).success).toBe(false);
   });
 });
