@@ -20,8 +20,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs)\.spec\.ts/ },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs)\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners)\.spec\.ts/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners)\.spec\.ts/ },
     // Site-wide switches (AC-T07: auto-dispatch off, maintenance mode) would break tests running at the
     // same time, so they run alone, after everything else. On its own: `playwright test --project=flags --no-deps`.
     { name: "flags", use: { ...devices["Desktop Chrome"], channel }, testMatch: /feature-flags\.spec\.ts/, dependencies: ["mobile", "desktop"] },
@@ -34,6 +34,9 @@ export default defineConfig({
     // FAQs and testimonials (AC-T12) are site-wide as well (the support spec reads the FAQ page).
     // On its own: `playwright test --project=faqs --no-deps`.
     { name: "faqs", use: { ...devices["Desktop Chrome"], channel }, testMatch: /admin-faqs\.spec\.ts/, dependencies: ["tokens"] },
+    // A live banner (AC-T13) shows on every page of its placement: after the FAQs run.
+    // On its own: `playwright test --project=banners --no-deps`.
+    { name: "banners", use: { ...devices["Desktop Chrome"], channel }, testMatch: /admin-banners\.spec\.ts/, dependencies: ["faqs"] },
   ],
   // Tests run against the production build (service worker on, like real users).
   webServer: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_DATA_MAX_CHARS, blockDraftInput, faqInput, mediaDetailsInput, moveInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, testimonialInput, uuid } from "./cms";
+import { BLOCK_DATA_MAX_CHARS, bannerInput, blockDraftInput, faqInput, mediaDetailsInput, moveInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, testimonialInput, uuid } from "./cms";
 
 // AC-T09 (09 §7): CMS draft, publish note and media detail inputs.
 
@@ -99,5 +99,48 @@ describe("FAQ and testimonial inputs (AC-T12)", () => {
   it("a move: an id and up or down", () => {
     expect(moveInput.safeParse({ id: "0193a5b2-7c1d-7e00-8000-000000000001", direction: "up" }).success).toBe(true);
     expect(moveInput.safeParse({ id: "0193a5b2-7c1d-7e00-8000-000000000001", direction: "left" }).success).toBe(false);
+  });
+});
+
+describe("bannerInput (AC-T13)", () => {
+  const banner = {
+    placement: "app_home",
+    messageEn: " Winter offer ",
+    messageHi: "सर्दी ऑफ़र",
+    link: " /services/geyser-repair ",
+    style: "offer",
+    cities: ["begusarai"],
+    startsAt: "2026-12-01T09:00:00+05:30",
+    endsAt: null,
+    priority: 5,
+    isPublished: false,
+    loaded: null,
+  };
+
+  it("trims, reads India times as instants, an empty link is none", () => {
+    const parsed = bannerInput.parse(banner);
+    expect(parsed).toMatchObject({ messageEn: "Winter offer", link: "/services/geyser-repair", cities: ["begusarai"], endsAt: null });
+    expect(parsed.startsAt!.toISOString()).toBe("2026-12-01T03:30:00.000Z");
+    expect(bannerInput.parse({ ...banner, link: "  " }).link).toBeNull();
+    expect(bannerInput.safeParse({ ...banner, id: "0193a5b2-7c1d-7e00-8000-000000000001", loaded: "2026-12-10T05:00:00.000Z" }).success).toBe(true);
+  });
+
+  it("refuses bad links, cities, places, priorities, times and site-top cities", () => {
+    for (const bad of [
+      { link: "//evil.example" },
+      { link: "http://example.org" },
+      { cities: ["delhi"] },
+      { cities: ["patna", "patna"] },
+      { placement: "popup" },
+      { style: "loud" },
+      { priority: 0 },
+      { priority: 10 },
+      { startsAt: "2026-12-01 09:00" },
+      { messageEn: "x".repeat(161) },
+      { placement: "site_top" },
+      { extra: 1 },
+    ])
+      expect(bannerInput.safeParse({ ...banner, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    expect(bannerInput.safeParse({ ...banner, placement: "site_top", cities: [] }).success).toBe(true);
   });
 });

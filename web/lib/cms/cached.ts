@@ -17,10 +17,12 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_CONSENT_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
+import { readBanners } from "@/lib/data/banners";
+import { BANNER_CACHE_MAX, bannerView, liveBanners, secondsToNextEdge, type BannerPlace, type BannerView } from "./banners";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -160,4 +162,22 @@ export async function getTestimonials(locale: Locale): Promise<TestimonialView[]
       photo: photo && r.photoAssetId ? { id: r.photoAssetId, ...photo } : null,
     };
   });
+}
+
+/**
+ * The banners live now in one placement (AC-T13), best first, tokens filled; each visitor's city
+ * filter comes after (`forCity`). Cached until the next start or end time of any of them (60 s – 1 h),
+ * so a scheduled banner shows and ends on time without a cron; `cms:banners` expires on a change.
+ */
+export async function getBanners(placement: BannerPlace, locale: Locale): Promise<BannerView[]> {
+  "use cache";
+  cacheTag(CMS_BANNERS_TAG, SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  if (!getDb()) {
+    cacheLife({ stale: 60, revalidate: BANNER_CACHE_MAX, expire: 86_400 });
+    return [];
+  }
+  const [rows, values] = await Promise.all([readBanners(placement), getTokenValues(locale)]);
+  const now = new Date();
+  cacheLife({ stale: 60, revalidate: secondsToNextEdge(rows, now), expire: 86_400 });
+  return liveBanners(rows, now).map((b) => bannerView(b, values, locale));
 }

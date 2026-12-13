@@ -717,7 +717,9 @@
       "qualityOpen": "Open Quality",
       "contentPagesToFix": "Pages needing attention: {n}. They have placeholders like [OWNER: …] or token errors and can't be published until fixed.",
       "contentPagesReady": "Every page is ready: no placeholders or token errors.",
-      "contentOpenPages": "Open Pages"
+      "contentOpenPages": "Open Pages",
+      "contentBanners": "Banners: {live} live · {scheduled} scheduled",
+      "contentOpenBanners": "Open banners"
     },
     "bk": {
       "title": "Bookings",
@@ -2093,7 +2095,8 @@
       "settings": "Site settings",
       "media": "Media library",
       "faqs": "FAQs",
-      "testimonials": "Testimonials"
+      "testimonials": "Testimonials",
+      "banners": "Banners"
     },
     "homeEditor": {
       "title": "Home page",
@@ -2502,6 +2505,79 @@
       "liveLabel": "Live on the website",
       "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
       "incomplete": "Fill these in before publishing:"
+    },
+    "banners": {
+      "title": "Banners",
+      "intro": "Short messages at the top of the website, on the customer app's home, in the booking flow or on the partner app's home, for some cities and a time window.",
+      "newBanner": "New banner",
+      "newTitle": "New banner",
+      "editTitle": "Edit banner",
+      "empty": "No banners yet.",
+      "untitled": "(no English message yet)",
+      "states": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "draft": "Not published",
+        "ended": "Ended"
+      },
+      "placement": "Where it shows",
+      "places": {
+        "site_top": "Website top",
+        "app_home": "Customer app home",
+        "partner_home": "Partner app home",
+        "booking_flow": "Booking flow"
+      },
+      "placeHints": {
+        "site_top": "Every website visitor, above the menu.",
+        "app_home": "Customers, on the app's home screen.",
+        "partner_home": "Partners, on their app's home screen.",
+        "booking_flow": "Customers, above the booking steps."
+      },
+      "message": "Message",
+      "insertToken": "Insert token",
+      "tokens": "Tokens",
+      "placeholders": "Placeholders [OWNER: …]",
+      "link": "Link (optional)",
+      "linkHint": "A page on this site such as /services/geyser-repair, or a full https:// address.",
+      "linkInvalid": "Use a page on this site starting with / or a full https:// address.",
+      "style": "Style",
+      "styles": {
+        "info": "Information",
+        "offer": "Offer",
+        "warning": "Warning"
+      },
+      "cities": "Cities",
+      "citiesHint": "None ticked: every city. Customers are matched by their default address, partners by their base city.",
+      "citiesSiteTop": "Website visitors aren't signed in, so website-top banners show in every city.",
+      "allCities": "All cities",
+      "starts": "Starts (India time)",
+      "ends": "Ends (India time)",
+      "priority": "Priority",
+      "priorityChip": "Priority {n}",
+      "windowHint": "Empty start: from now. Empty end: until you unpublish it. Only one banner shows at a time per place: the highest priority.",
+      "window": "Starts / ends",
+      "from": "From {at}",
+      "until": "until {at}",
+      "noWindow": "No end date",
+      "clicks": "Clicks in the last 30 days: {n}",
+      "preview": "Preview",
+      "previewEmpty": "Your message shows here",
+      "liveLabel": "Live on the website",
+      "liveHint": "Needs the message in both languages, no [OWNER: …] placeholders and an end time still ahead.",
+      "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
+      "incomplete": "Fill these in before publishing:",
+      "confirmDelete": "Delete this banner? This can't be undone.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteYes": "Yes, delete",
+      "keep": "Keep",
+      "deleted": "Deleted.",
+      "edit": "Edit",
+      "english": "English",
+      "hindi": "हिंदी"
     }
   },
   "offline": {
@@ -3395,5 +3471,9 @@
   "preview": {
     "on": "Preview: you are seeing unpublished changes.",
     "exit": "Exit preview"
+  },
+  "banners": {
+    "label": "Announcement",
+    "dismiss": "Hide this announcement"
   }
 }

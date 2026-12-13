@@ -154,7 +154,8 @@ describe("FAQs", () => {
     // Same questions, same places: visitors see no change.
     const after = await getFaqs("faq", "en");
     expect(after.map((f) => f.q)).toEqual(before.map((f) => f.q));
-    expect(await auditOf("cms.faq_adopt", "builtin")).toHaveLength(1);
+    // Other runs (e.g. the e2e) adopt too: count this editor's.
+    expect((await auditOf("cms.faq_adopt", "builtin")).filter((a) => a.adminId === editor.userId)).toHaveLength(1);
     // Only while empty.
     await expectCode(adoptBuiltinFaqs(editor), "CONTENT_CHANGED");
     await db.delete(cmsFaqs);

@@ -517,13 +517,30 @@
 
 ---
 
-### [ ] AC-T13 · CMS: banners & announcements · `S` · Schedule with: **Phase 7**
+### [x] AC-T13 · CMS: banners & announcements · `S` · Schedule with: **Phase 7**
 **Steps:**
 - Banner editor (spec §7.5): placement, en/hi, link, style, audience, cities, schedule, priority, preview.
 - A `Banner` component reads active banners for the placement (server-side; cached with tags; time window checked at render, with a small 5-min revalidate for start/end edges); dismissible per user (localStorage); click tracked (`banner_clicked`).
 
 **Done when:**
-- [ ] A scheduled "Winter offer" banner appears only for Begusarai customers between the start and end times
+- [x] A scheduled "Winter offer" banner appears only for Begusarai customers between the start and end times
+
+> **Built 2026-12-13.**
+> - **Specs first:** 09 §7.3 "How AC-T13 builds it" (placements and who sees them, time window without a cron, one banner at a time, dismiss, links, rules, look, admin, dashboard); §8 `cms_banners`; 03 `banner_clicked` event.
+> - **Data:** migration 0037 `cms_banners` (placement, message en/hi ≤ 160 with live tokens, link, style, audience from the placement, cities, starts / ends, priority 1–9, live). `lib/services/banners.ts`: draft with `cms.edit`, publishing or changing a live banner needs `cms.publish`, `updatedAt` lock, publish checks (`CONTENT_INCOMPLETE`: messages, tokens, `[OWNER: …]`, `window`), link must be a site page (`/…`) or `https://`, audit `cms.banner_*`.
+> - **Who sees what:** Website top = every visitor (no cities, they aren't signed in); Customer app home and Booking flow = customers by their default address's city; Partner app home = partners by base city (`bannerCityFor`, `cityKeyOf`).
+> - **On time without a cron:** `getBanners(placement, locale)` is cached with `cms:banners` (+ token tags) and its `cacheLife` ends at the next start or end of any banner there (60 s – 1 h), so a scheduled banner appears and goes on its own; a change expires the tag.
+> - **Look:** `BannerSlot` (server) → `BannerStrip` (client): the best live banner the device hasn't hidden; × keeps id + last change in localStorage (an edited banner shows again); a tap on the link sends `banner_clicked` (the `banner` prop may hold a UUID). Info / offer / warning styles from the colour tokens; the website strip wraps on a phone.
+> - **Admin:** Website → **Banners**: list by Live / Scheduled / Not published / Ended with place, cities, window (India time), priority and clicks in 30 days; the §7.5 form with Insert token and a preview in both languages; Delete with a confirm. Dashboard content card: "Banners: N live · M scheduled" and Open banners.
+> - **Checks:**
+>   - Unit: 167 files, 1210 tests, 100% coverage. New: banner rules, cities, strip (incl. server render, other tabs, blocked storage), banner manager, actions, validation, `banner_clicked`.
+>   - `test:db`: 57 files, 512 tests. New `455-banners` (keeps and puts back the table): rights, checks, lock, audit, order and window, cache life to the next edge, cities per visitor, clicks in 30 days, counts. Also fixed `454-cms-lists`: the adopt audit count now looks at its own editor (rows from the FAQ e2e made it fail locally).
+>   - Lint, typecheck, i18n (2917 keys) clean; both builds pass.
+> - **E2E (no retries):**
+>   - New `admin-banners` in its own Playwright project `banners` after `faqs`: a website-top banner in both languages, its link opens the service page and is counted (admin shows 1 click, dashboard "1 live · 0 scheduled"), × hides it across pages; **a Winter offer for Begusarai on the customer app home, starting at the next minute and ending two minutes later: before the start nobody sees it, after the start the Begusarai customer does and a Patna customer doesn't (also in Hindi), after the end it is gone and the list says Ended**. Table put back.
+>   - Related: smoke, customer home, booking step 1, partner home, admin dashboard, analytics pass (one smoke language-toggle flake on mobile passed 4/4 on rerun).
+>   - Browser check: admin list and form with preview, website strip desktop / phone in English and Hindi (phone wrap fixed after this), app home, booking flow (Hindi warning), partner home.
+> - **Owner:** `pnpm db:migrate` on the server (0037).
 
 **Depends on:** AC-T09 · **Refs:** spec §7.1, §7.5
 

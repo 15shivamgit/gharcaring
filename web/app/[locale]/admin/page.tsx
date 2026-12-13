@@ -28,6 +28,7 @@ import { getSmsUsage } from "@/lib/data/sms";
 import { formatINR } from "@/lib/utils/money";
 import { Sparkline } from "@/components/admin/dashboard-charts";
 import { pagesAttention, pagesNeedingAttention } from "@/lib/cms/attention";
+import { bannerCounts } from "@/lib/data/banners";
 import { CityFilter, ContentCard, FieldAgentCard, FinanceCard, PartnersNowCard, QuickActions, TodayBreakdownCard, WeeklyCard } from "@/components/admin/dashboard-widgets";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -94,6 +95,8 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   ]);
   // AC-T24: pages with placeholders or token errors (the public-launch gate wants zero).
   const pagesToFix = show("content", "cms.edit") ? pagesNeedingAttention(await pagesAttention(actor)) : 0;
+  // AC-T13: banners live now and starting later.
+  const banners = show("content", "cms.edit") ? await bannerCounts(actor, now) : { live: 0, scheduled: 0 };
   const monthName = new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const d = t.admin.dash;
   const pushKey = vapidPublicKey();
@@ -152,7 +155,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       ) : null}
       {widgets.has("content") ? (
         <div className="max-w-xl">
-          <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} />
+          <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} banners={banners} />
         </div>
       ) : null}
 

@@ -5,7 +5,7 @@ import { bookings, cmsFaqs, cmsTestimonials, reviews, serviceCategories } from "
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CITIES } from "@/lib/catalog/cities";
+import { cityKeyOf } from "@/lib/catalog/cities";
 import { FAQ_CATEGORIES, type FaqCategory, type FaqItem } from "@/lib/cms/faqs";
 import { REVIEW_MIN_STARS } from "@/lib/cms/testimonials";
 
@@ -121,7 +121,7 @@ export async function listLinkableReviews(actor: Actor, limit = 50): Promise<Lin
       comment: r.comment!,
       serviceEn: r.serviceEn,
       serviceHi: r.serviceHi,
-      city: CITIES.find((c) => c.en.toLowerCase() === r.city?.trim().toLowerCase())?.key ?? null,
+      city: cityKeyOf(r.city),
       at: r.at.toISOString(),
     }));
 }

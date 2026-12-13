@@ -143,3 +143,10 @@ export const cmsStatuses = ["draft", "published", "archived"] as const;
 export type CmsStatus = (typeof cmsStatuses)[number];
 export const cmsPageTypes = ["legal", "info"] as const;
 export type CmsPageType = (typeof cmsPageTypes)[number];
+/** Banners (AC-T13, 09 §7.3): where a banner shows, its look, and who it is for (follows the placement). */
+export const bannerPlaces = ["site_top", "app_home", "partner_home", "booking_flow"] as const;
+export type BannerPlace = (typeof bannerPlaces)[number];
+export const bannerStyles = ["info", "offer", "warning"] as const;
+export type BannerStyle = (typeof bannerStyles)[number];
+export const bannerAudiences = ["all", "customers", "partners"] as const;
+export type BannerAudience = (typeof bannerAudiences)[number];

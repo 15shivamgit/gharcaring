@@ -7,3 +7,10 @@ export const CITIES = [
   { key: "muzaffarpur", en: "Muzaffarpur", hi: "मुज़फ़्फ़रपुर", pilot: false },
   { key: "darbhanga", en: "Darbhanga", hi: "दरभंगा", pilot: false },
 ] as const;
+
+/** The key of a stored city name ("Begusarai", " patna ", "बेगूसराय"), or null for any other place. */
+export function cityKeyOf(name: string | null | undefined): string | null {
+  const value = name?.trim().toLowerCase();
+  if (!value) return null;
+  return CITIES.find((c) => c.en.toLowerCase() === value || c.hi === value)?.key ?? null;
+}

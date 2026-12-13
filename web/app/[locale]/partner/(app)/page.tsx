@@ -11,6 +11,8 @@ import { OnlineToggle } from "@/components/partner/online-toggle";
 import { JobCard } from "@/components/partner/job-card";
 import { PushCard } from "@/components/push/push-card";
 import { vapidPublicKey } from "@/lib/push/vapid";
+import { bannerCityFor } from "@/lib/data/banners";
+import { BannerSlot } from "@/components/layout/banner-slot";
 
 /**
  * Partner home (P3-T06, FR-M-06, 08-screens §1.4): the Online/Offline switch, today's numbers
@@ -20,7 +22,7 @@ import { vapidPublicKey } from "@/lib/push/vapid";
 export default async function PartnerHomePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireApprovedPartner(locale); // session first: keeps the build away from the DB
-  const [{ isOnline, today, summary, nextJob }, quality] = await Promise.all([getPartnerHome(session.actor), getOwnQualityNotice(session.actor)]);
+  const [{ isOnline, today, summary, nextJob }, quality, city] = await Promise.all([getPartnerHome(session.actor), getOwnQualityNotice(session.actor), bannerCityFor(session.actor)]);
   const h = t.partner.home;
   const firstName = session.profile.fullName?.split(" ")[0];
   const pushKey = vapidPublicKey();
@@ -37,6 +39,8 @@ export default async function PartnerHomePage() {
         <h1 className="text-2xl font-bold">{t.partner.homeTitle}</h1>
         {firstName ? <p className="text-ink-muted">{fmt(h.greeting, { name: firstName })}</p> : null}
       </header>
+
+      <BannerSlot placement="partner_home" city={city} />
 
       <QualityNotice warning={quality.warning} pausedUntil={quality.pausedUntil} locale={locale} t={h.quality} te={t.errors} />
 

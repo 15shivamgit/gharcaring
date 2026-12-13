@@ -8,6 +8,8 @@ import { formatPhoneDisplay, supportContactFrom, telHref } from "@/lib/support/l
 import { fmt } from "@/lib/i18n/format";
 import { buttonVariants } from "@/components/ui/button";
 import { WizardExitTracker } from "@/components/booking/step-viewed";
+import { bannerCityFor } from "@/lib/data/banners";
+import { BannerSlot } from "@/components/layout/banner-slot";
 
 /** Booking wizard shell: stays mounted across steps 1–3 so leaving the wizard can be counted (P2-T15). */
 export default function BookWizardLayout({ children }: LayoutProps<"/[locale]/app/book/[service]">) {
@@ -49,7 +51,14 @@ async function BlockedGate({ children }: { children: ReactNode }) {
       </section>
     );
   }
-  if (!session.profile.isBlocked) return children;
+  if (!session.profile.isBlocked) {
+    return (
+      <>
+        <BannerSlot placement="booking_flow" city={await bannerCityFor(session.actor)} className="mb-4" />
+        {children}
+      </>
+    );
+  }
 
   return (
     <section role="alert" className="space-y-4 rounded-(--radius-lg) border border-red-600/30 bg-red-50 p-5" data-testid="booking-blocked">

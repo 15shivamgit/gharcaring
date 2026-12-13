@@ -4,6 +4,7 @@ import { cmsPageTypes } from "@/lib/db/schema/enums";
 import { CITIES } from "@/lib/catalog/cities";
 import { FAQ_A_MAX, FAQ_CATEGORIES, FAQ_PLACES, FAQ_Q_MAX } from "@/lib/cms/faqs";
 import { TESTIMONIAL_NAME_MAX, TESTIMONIAL_TEXT_MAX } from "@/lib/cms/testimonials";
+import { BANNER_MESSAGE_MAX, BANNER_PLACES, BANNER_PRIORITY_MAX, BANNER_PRIORITY_MIN, BANNER_STYLES, isBannerLink, placeHasCities } from "@/lib/cms/banners";
 
 /*
  * Input rules for the CMS foundation (AC-T09, 09 §7): a block draft, a page draft, a publish note
@@ -145,3 +146,38 @@ export type TestimonialInput = z.output<typeof testimonialInput>;
 
 /** Move up / down in its list. */
 export const moveInput = z.object({ id: uuid, direction: z.enum(["up", "down"]) }).strict();
+
+const instant = z.iso
+  .datetime({ offset: true })
+  .transform((v) => new Date(v))
+  .nullable();
+
+/**
+ * A banner as the editor saves it (AC-T13). Empty messages are fine until it is published; an
+ * empty link is none. Site-top banners have no cities (website visitors aren't signed in).
+ */
+export const bannerInput = z
+  .object({
+    id: uuid.optional(),
+    placement: z.enum(BANNER_PLACES),
+    messageEn: trimmed(BANNER_MESSAGE_MAX),
+    messageHi: trimmed(BANNER_MESSAGE_MAX),
+    link: z
+      .string()
+      .transform((s) => s.trim())
+      .pipe(z.string().refine((s) => s === "" || isBannerLink(s), "link"))
+      .transform((s) => (s === "" ? null : s)),
+    style: z.enum(BANNER_STYLES),
+    cities: z
+      .array(z.enum(CITIES.map((c) => c.key) as [string, ...string[]]))
+      .max(CITIES.length)
+      .refine((a) => new Set(a).size === a.length, "duplicate"),
+    startsAt: instant,
+    endsAt: instant,
+    priority: z.number().int().min(BANNER_PRIORITY_MIN).max(BANNER_PRIORITY_MAX),
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict()
+  .refine((b) => placeHasCities(b.placement) || b.cities.length === 0, { path: ["cities"], message: "site_top" });
+export type BannerInput = z.output<typeof bannerInput>;

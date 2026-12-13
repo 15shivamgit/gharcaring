@@ -18,6 +18,7 @@ export const ANALYTICS_EVENTS = [
   "app_installed",
   "payment_started",
   "payment_succeeded",
+  "banner_clicked",
 ] as const;
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
@@ -34,12 +35,17 @@ export const ANALYTICS_PROP_KEYS = [
   "method",
   "photos",
   "standalone",
+  "banner",
 ] as const;
 
+/** A record id (e.g. the banner of `banner_clicked`): hex digits, but not a phone number. */
+const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
 const looksPersonal = (value: string) =>
-  /@/.test(value) || // e-mail
-  /\d{7,}/.test(value.replace(/[\s-]/g, "")) || // phone / account numbers
-  /[?#]/.test(value); // query strings can carry anything (e.g. ?phone=…)
+  !isUuid(value) &&
+  (/@/.test(value) || // e-mail
+    /\d{7,}/.test(value.replace(/[\s-]/g, "")) || // phone / account numbers
+    /[?#]/.test(value)); // query strings can carry anything (e.g. ?phone=…)
 
 const propValue = z.union([
   z.string().max(120).refine((v) => !looksPersonal(v), "personal data"),

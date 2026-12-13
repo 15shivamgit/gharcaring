@@ -12,6 +12,7 @@ import {
   broadcasts,
   messageTemplates,
   cmsBlocks,
+  cmsBanners,
   cmsFaqs,
   cmsTestimonials,
   cmsBlockVersions,
@@ -128,6 +129,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .delete(cmsTestimonials)
     .where(bookingIds.length ? or(inArray(cmsTestimonials.updatedBy, ids), inArray(cmsTestimonials.reviewId, bookingIds)) : inArray(cmsTestimonials.updatedBy, ids));
   await db.delete(cmsFaqs).where(inArray(cmsFaqs.updatedBy, ids));
+  await db.delete(cmsBanners).where(inArray(cmsBanners.updatedBy, ids));
   if (bookingIds.length) {
     await db.delete(reviews).where(inArray(reviews.bookingId, bookingIds));
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));

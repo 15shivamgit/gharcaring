@@ -12,6 +12,12 @@ describe("analytics payload (ADR-018)", () => {
     expect(eventPayload.parse({ event: "page_view", anonId }).props).toEqual({});
   });
 
+  it("banner_clicked: the banner's id may be a UUID even with a run of digits", () => {
+    const banner = "01934567-8901-7234-8567-890123456789";
+    expect(eventPayload.parse({ event: "banner_clicked", anonId, props: { banner, surface: "app_home" } }).props).toEqual({ banner, surface: "app_home" });
+    expect(eventPayload.safeParse({ event: "banner_clicked", anonId, props: { banner: "9876543210" } }).success).toBe(false);
+  });
+
   it("rejects unknown event names", () => {
     expect(eventPayload.safeParse({ event: "user_signed_up", anonId }).success).toBe(false);
   });

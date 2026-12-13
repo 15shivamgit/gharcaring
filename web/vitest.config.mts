@@ -146,6 +146,12 @@ export default defineConfig({
         "lib/actions/admin-cms-lists.ts",
         "components/admin/faq-manager.tsx",
         "components/admin/testimonial-manager.tsx",
+        // Banners (AC-T13): the rules, the strip, the editor, the actions; cityKeyOf
+        "lib/cms/banners.ts",
+        "lib/actions/admin-banners.ts",
+        "components/shared/banner-strip.tsx",
+        "components/admin/banner-manager.tsx",
+        "lib/catalog/cities.ts",
         "lib/legal/consent.ts",
         "components/admin/page-editor.tsx",
         "components/admin/markdown-field.tsx",

@@ -262,15 +262,23 @@ export function FinanceCard({
 }
 
 /** Content editor (AC-T24, 09 §7.8): how many pages still have placeholders or token errors. */
-export function ContentCard({ d, locale, pagesToFix }: { d: D; locale: Locale; pagesToFix: number }) {
+export function ContentCard({ d, locale, pagesToFix, banners }: { d: D; locale: Locale; pagesToFix: number; banners: { live: number; scheduled: number } }) {
   return (
     <Card id="content-title" title={d.contentTitle} Icon={Globe} testId="content-card">
       <p className={pagesToFix ? "text-sm font-semibold text-amber-800" : "text-sm text-ink-muted"} data-testid="content-attention">
         {pagesToFix ? fmt(d.contentPagesToFix, { n: pagesToFix }) : d.contentPagesReady}
       </p>
-      <Link href={`/${locale}/admin/website/pages`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        {d.contentOpenPages}
-      </Link>
+      <p className="text-sm text-ink-muted" data-testid="content-banners">
+        {fmt(d.contentBanners, { live: banners.live, scheduled: banners.scheduled })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/${locale}/admin/website/pages`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          {d.contentOpenPages}
+        </Link>
+        <Link href={`/${locale}/admin/website/banners`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          {d.contentOpenBanners}
+        </Link>
+      </div>
     </Card>
   );
 }

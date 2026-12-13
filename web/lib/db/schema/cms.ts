@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, tinyint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { cmsPageTypes, cmsStatuses } from "./enums";
+import { bannerAudiences, bannerPlaces, bannerStyles, cmsPageTypes, cmsStatuses } from "./enums";
 import { files } from "./files";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
@@ -191,3 +191,33 @@ export const cmsTestimonials = mysqlTable(
   (t) => [index("cms_testimonials_sort_idx").on(t.sort), check("cms_testimonials_rating_range", sql.raw("`rating` BETWEEN 1 AND 5"))],
 );
 export type CmsTestimonial = typeof cmsTestimonials.$inferSelect;
+
+/**
+ * Banners & announcements (AC-T13, 09 §7.3 "How AC-T13 builds it"). An unpublished row is the
+ * draft; a published one shows in its placement while `starts_at ≤ now < ends_at`.
+ */
+export const cmsBanners = mysqlTable(
+  "cms_banners",
+  {
+    id: uuidColumn("id").primaryKey(),
+    placement: mysqlEnum("placement", bannerPlaces).notNull(),
+    messageEn: varchar("message_en", { length: 160 }).notNull().default(""),
+    messageHi: varchar("message_hi", { length: 160 }).notNull().default(""),
+    // "/services/…" on this site (the visitor's language is added) or an https:// link.
+    link: varchar("link", { length: 300 }),
+    style: mysqlEnum("style", bannerStyles).notNull().default("info"),
+    // Follows the placement (site_top → all, partner_home → partners, else customers); kept for reports.
+    audience: mysqlEnum("audience", bannerAudiences).notNull(),
+    // City keys from lib/catalog/cities.ts; empty = every city.
+    cities: json("cities").$type<string[]>().notNull(),
+    startsAt: dt("starts_at"),
+    endsAt: dt("ends_at"),
+    priority: tinyint("priority", { unsigned: true }).notNull().default(5),
+    isPublished: boolean("is_published").notNull().default(false),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cms_banners_placement_idx").on(t.placement, t.isPublished), check("cms_banners_priority_range", sql.raw("`priority` BETWEEN 1 AND 9"))],
+);
+export type CmsBanner = typeof cmsBanners.$inferSelect;

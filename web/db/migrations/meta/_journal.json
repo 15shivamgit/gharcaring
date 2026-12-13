@@ -260,6 +260,13 @@
       "when": 1797163759542,
       "tag": "0036_cms_faqs_testimonials",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1797173618278,
+      "tag": "0037_cms_banners",
+      "breakpoints": true
     }
   ]
 }

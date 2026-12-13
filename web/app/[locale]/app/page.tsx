@@ -18,6 +18,8 @@ import { RatePromptCard } from "@/components/reviews/rate-prompt-card";
 import { RememberBookings } from "@/components/offline/remember-bookings";
 import { snapshotOf } from "@/lib/offline/bookings";
 import { vapidPublicKey } from "@/lib/push/vapid";
+import { bannerCityFor } from "@/lib/data/banners";
+import { BannerSlot } from "@/components/layout/banner-slot";
 
 type Props = { t: Messages; locale: Locale };
 
@@ -32,6 +34,9 @@ export default async function CustomerHomePage() {
     <div className="space-y-6">
       <Suspense fallback={<HomeHeaderSkeleton />}>
         <Header t={t} locale={locale} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AppBanner locale={locale} />
       </Suspense>
       <Suspense fallback={null}>
         <ActiveBooking t={t} locale={locale} />
@@ -57,6 +62,12 @@ async function Header({ t, locale }: Props) {
   const session = await requireRole("customer", locale);
   const address = await getDefaultAddress(session.actor);
   return <HomeHeader name={session.profile.fullName} address={address} t={t} locale={locale} />;
+}
+
+/** A staff banner for this customer's city (AC-T13). */
+async function AppBanner({ locale }: { locale: Locale }) {
+  const session = await requireRole("customer", locale);
+  return <BannerSlot placement="app_home" city={await bannerCityFor(session.actor)} />;
 }
 
 async function ActiveBooking({ t, locale }: Props) {
