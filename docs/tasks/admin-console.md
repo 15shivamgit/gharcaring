@@ -557,12 +557,29 @@
 
 ---
 
-### [ ] AC-T15 · Finance views · `M` · Schedule with: **Phase 7** (after P7-T03)
+### [x] AC-T15 · Finance views · `M` · Schedule with: **Phase 7** (after P7-T03)
 **Steps:**
 - `/admin/payments` (filters: method, status, date; Razorpay ids; failed-payment follow-up), refund action (finance), invoice search & re-download, monthly GST-ready CSV export (columns confirmed with the CA — Q11).
 
 **Done when:**
-- [ ] Finance can find any payment by booking code or Razorpay id in seconds; the export opens correctly in Excel
+- [x] Finance can find any payment by booking code or Razorpay id in seconds; the export opens correctly in Excel
+
+> **Built 2026-12-13.**
+> - **Specs first:** 09 §6.5 "How AC-T15 builds it" (screen and tabs, search kinds, filters, rows, refund link, follow-up rule, invoices, both CSVs' columns, code layout).
+> - **Screen:** Money → **Payments** (`/admin/payments`, `payment.view`: finance, ops manager, super admin; bookings in the staff's cities). Tabs:
+>   - **Payments:** one search box finds a payment whatever its date by booking code (whole, part, any case), `pay_…`, `order_…`, `rfnd_…` or invoice number; filters method / status / from – to (IST, default 30 days, at most 366). Rows: when, booking (→ admin booking) and city, method · paid to, status (+ refunded so far), amount, Razorpay ids, invoice (→ PDF). **Refund** links to the booking's Payments card (the one P7-T08 refund form) when allowed. Totals "N found · ₹X received · ₹Y refunded"; latest 100, then "narrow the filters".
+>   - **Follow up:** unpaid bookings (not cancelled without a fee) whose online payment failed or was started > 30 min ago and never received, last 30 days, one row per booking with the customer, call link (full phones only for roles that see them), amount, tries, last try. A booking leaves once paid.
+>   - **Invoices:** a month (IST) or a search by invoice number / booking code; English and Hindi PDF (same route, made once per language).
+> - **CSVs** (`payment.view`, BOM + CRLF, fixed English columns, `1234.00`, IST `YYYY-MM-DD HH:mm`, no customer name or phone): the payments list as filtered (≤ 10,000, audit `payment.export`) and the **GST month** (invoice no., date, booking, service, place of supply `10-Bihar`, seller GSTIN, lines by kind, taxable value, CGST / SGST / IGST, total, method, paid to, refunded; tax 0 until GST registration; audit `invoice.export`). **The GST columns are provisional until the CA confirms them (Q11).**
+> - **Dashboard:** the Finance card's old "Refunds pending · Arrives with online payments" placeholder is now **Payments**: "N to follow up · M refunds on their way" (amber when there is something to follow up), linking to the tab.
+> - **Code:** `lib/payments/admin-filters.ts` (query, search kinds, IST ranges, months), `lib/data/admin-payments.ts` (lists, follow-ups, invoices, GST rows, dashboard counts), `lib/export/payments.ts`, `lib/actions/admin-payments.ts`, `app/[locale]/admin/payments/page.tsx` (Server Components; only the export button is client JS).
+> - **Checks:**
+>   - Unit: 170 files, 1231 tests, 100% coverage. New: filters, both CSVs, the actions; the menu test has Payments.
+>   - `test:db`: 58 files, 520 tests. New `456-admin-payments`: every search kind incl. a 100-day-old payment, city scope, refund link rule, filters and totals, follow-up rule (paid, fresh, fee-less cancelled, cash and other-city excluded; tries; masked phone), invoices by month / search, GST rows by number, audits, dashboard counts. One run just after midnight IST failed in `400-dispatch-queue` (its "minutes late > 720" check depends on the time of day, older test) and in the new 456 date check (fixed: it now uses the payment's own IST day); both pass on rerun.
+>   - Lint, typecheck, i18n (2969 keys) clean; both builds pass.
+> - **E2E (no retries, CI-style build):** new `admin-payments` (desktop): finance finds a payment by booking code, `pay_` id, `order_` id and invoice number, each under 5 s; row with ids, invoice link and Refund link; the CSV has the BOM, CRLF and fixed columns, `199.00`, no phone; Follow up shows the failed booking with a call link; Invoices finds the number with both PDFs; the GST CSV has the row with `10-Bihar` and zero tax. Related admin-dashboard, admin-payouts, refunds, invoice pass.
+> - **Browser check:** dashboard Finance card, Payments (English, Hindi, phone width), Follow up, Invoices. Booking codes no longer wrap on a phone (fixed after the check).
+> - **Owner:** confirm the GST CSV columns with the CA (Q11). No migration.
 
 **Depends on:** P7-T03, AC-T02 · **Refs:** spec §6.5
 

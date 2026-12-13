@@ -149,6 +149,8 @@ export default defineConfig({
         // Banners (AC-T13): the rules, the strip, the editor, the actions; cityKeyOf
         "lib/cms/banners.ts",
         "lib/actions/admin-banners.ts",
+        // Finance views (AC-T15): the CSV actions (the filters are lib/payments, the CSVs lib/export).
+        "lib/actions/admin-payments.ts",
         "components/shared/banner-strip.tsx",
         "components/admin/banner-manager.tsx",
         "lib/catalog/cities.ts",

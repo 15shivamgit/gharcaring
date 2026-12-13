@@ -39,6 +39,7 @@ describe("AdminNav", () => {
       en.admin.customers,
       en.admin.leads,
       en.admin.subscribers,
+      en.admin.payments,
       en.admin.payouts,
       en.admin.services,
       en.admin.stores,
@@ -80,10 +81,11 @@ describe("AdminNav", () => {
     expect(link).toHaveTextContent("3 bookings need action");
   });
 
-  it("finance: Payouts with bookings, partners and customers (P7-T06)", async () => {
+  it("finance: Payments and Payouts with bookings, partners and customers (P7-T06, AC-T15)", async () => {
     as("finance");
     render(await AdminNav({ t: en, locale: "en" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.payouts]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.payments, en.admin.payouts]);
+    expect(screen.getByRole("link", { name: en.admin.payments })).toHaveAttribute("href", "/en/admin/payments");
     expect(screen.getByRole("link", { name: en.admin.payouts })).toHaveAttribute("href", "/en/admin/payouts");
   });
 

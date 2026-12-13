@@ -6,6 +6,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
+import { cn } from "@/lib/utils/cn";
 import { topWithOther } from "@/lib/admin/dashboard-widgets";
 import type { getCollectionsToday, getFieldAgentBoard, getPartnersNow, getTodayBreakdown, getWeeklyTrends } from "@/lib/data/admin-dashboard-widgets";
 import { buttonVariants } from "@/components/ui/button";
@@ -200,12 +201,15 @@ export function FieldAgentCard({ data, t, locale }: { data: Awaited<ReturnType<t
 export function FinanceCard({
   data,
   payoutsDue = null,
+  payments = null,
   t,
   locale,
 }: {
   data: Awaited<ReturnType<typeof getCollectionsToday>>;
   /** Partners GharCare owes at this week's cut-off (P7-T06); null without `payout.manage`. */
   payoutsDue?: { partners: number; paise: number } | null;
+  /** AC-T15: bookings whose online payment needs a follow-up, and refunds still on their way. */
+  payments?: { followUps: number; refundsPending: number } | null;
   t: Messages;
   locale: Locale;
 }) {
@@ -240,10 +244,18 @@ export function FinanceCard({
         </table>
       )}
       <dl className="grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-md bg-navy-50 p-2">
-          <dt className="font-medium">{d.refundsPending}</dt>
-          <dd className="text-xs text-ink-muted">{d.phase7}</dd>
-        </div>
+        {payments ? (
+          <div className="rounded-md bg-navy-50 p-2" data-testid="finance-payments">
+            <dt className="font-medium">
+              <Link href={`/${locale}/admin/payments${payments.followUps > 0 ? "?tab=follow_up" : ""}`} className="text-navy-700 hover:underline">
+                {d.paymentsTile}
+              </Link>
+            </dt>
+            <dd className={cn("text-xs", payments.followUps > 0 ? "font-semibold text-amber-800" : "text-ink-muted")}>
+              {fmt(d.paymentsTileLine, { followUps: payments.followUps, refunds: payments.refundsPending })}
+            </dd>
+          </div>
+        ) : null}
         {payoutsDue ? (
           <div className="rounded-md bg-navy-50 p-2" data-testid="finance-payouts">
             <dt className="font-medium">

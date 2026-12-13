@@ -15,6 +15,7 @@ import { countPartnersBelowThresholds } from "@/lib/data/mechanic-performance";
 import { countDispatchQueue, type DispatchCounts } from "@/lib/data/admin-dispatch";
 import { listActiveAreas } from "@/lib/data/areas";
 import { listPayoutsDue } from "@/lib/data/payouts";
+import { financeCounts } from "@/lib/data/admin-payments";
 import { defaultUntil } from "@/lib/payouts/rules";
 import { dashboardWidgets, pickCity, trend, type DashboardWidget } from "@/lib/admin/dashboard-widgets";
 import type { BookingStatus } from "@/lib/db/schema/enums";
@@ -78,7 +79,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const city = pickCity(query.city, cityChoices);
   const opts = { now, city };
 
-  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue, qualityFlagged, payoutsDue] = await Promise.all([
+  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue, qualityFlagged, payoutsDue, financePayments] = await Promise.all([
     show("kpis", "booking.view") || show("attention", "booking.view") ? getAdminDashboard(actor, opts) : null,
     show("revenue", "payment.view") ? getRevenue(actor, opts) : null,
     show("partnersNow", "booking.assign") ? getPartnersNow(actor, opts) : null,
@@ -92,6 +93,8 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
     show("attention", "partner.view") ? countPartnersBelowThresholds(actor, opts) : 0,
     // P7-T06: who GharCare owes at this week's payout cut-off (not filtered by the city picker).
     show("finance", "payment.view") && can("payout.manage") ? listPayoutsDue(actor, { until: defaultUntil(now), tab: "pay" }).then((r) => r.toPay) : null,
+    // AC-T15: payments to follow up and refunds on their way (the staff's cities).
+    show("finance", "payment.view") ? financeCounts(actor, { now }) : null,
   ]);
   // AC-T24: pages with placeholders or token errors (the public-launch gate wants zero).
   const pagesToFix = show("content", "cms.edit") ? pagesNeedingAttention(await pagesAttention(actor)) : 0;
@@ -150,7 +153,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       {field ? <FieldAgentCard data={field} t={t} locale={locale} /> : null}
       {collections ? (
         <div className="max-w-xl">
-          <FinanceCard data={collections} payoutsDue={payoutsDue} t={t} locale={locale} />
+          <FinanceCard data={collections} payoutsDue={payoutsDue} payments={financePayments} t={t} locale={locale} />
         </div>
       ) : null}
       {widgets.has("content") ? (
