@@ -83,7 +83,9 @@ jobs:
     # P1-T09 (guides/06 §2): Playwright against a production build and a freshly migrated MySQL.
     # Test logins use the fixed test OTP for +9199999XXXXX only (playwright.config.ts webServer env).
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # ~19 min before the CMS projects; the banners project waits through real start / end minutes
+    # (AC-T13), so 25 was cut off on aa590eb. One worker on one MySQL keeps the specs independent.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: web
