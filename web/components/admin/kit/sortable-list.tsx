@@ -59,6 +59,8 @@ export function SortableList<T>({
           key={getId(item)}
           draggable={!disabled}
           onDragStart={(event) => {
+            // A list inside an item (a menu's sub-items) keeps its drags to itself.
+            event.stopPropagation();
             event.dataTransfer.effectAllowed = "move";
             setDragged(index);
           }}
@@ -69,6 +71,7 @@ export function SortableList<T>({
           onDragEnd={reset}
           onDrop={(event) => {
             event.preventDefault();
+            event.stopPropagation();
             if (dragged !== null) move(dragged, index);
             reset();
           }}

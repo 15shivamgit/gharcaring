@@ -15,6 +15,7 @@ import {
   cmsBanners,
   cmsFaqs,
   cmsHeroSlides,
+  cmsMenus,
   cmsTestimonials,
   cmsBlockVersions,
   cmsPages,
@@ -133,6 +134,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   await db.delete(cmsBanners).where(inArray(cmsBanners.updatedBy, ids));
   // Before media_assets: a slide's images are a restrict foreign key.
   await db.delete(cmsHeroSlides).where(inArray(cmsHeroSlides.updatedBy, ids));
+  await db.delete(cmsMenus).where(inArray(cmsMenus.updatedBy, ids));
   if (bookingIds.length) {
     await db.delete(reviews).where(inArray(reviews.bookingId, bookingIds));
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));

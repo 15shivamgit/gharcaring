@@ -5,6 +5,7 @@ import {
   blockDraftInput,
   faqInput,
   heroSlideInput,
+  menuInput,
   mediaDetailsInput,
   moveInput,
   newPageInput,
@@ -207,5 +208,51 @@ describe("heroSlideInput / slideOrderInput (AC-T18)", () => {
     expect(slideOrderInput.safeParse([]).success).toBe(false);
     expect(slideOrderInput.safeParse([A, A]).success).toBe(false);
     expect(slideOrderInput.safeParse(["x"]).success).toBe(false);
+  });
+});
+
+describe("menuInput (AC-T19)", () => {
+  const item = (extra: Record<string, unknown> = {}) => ({ id: "a1", type: "page", target: " careers ", labelEn: " Careers ", labelHi: "करियर", visible: true, newTab: false, badge: false, ...extra });
+  const menu = (key: string, items: unknown[], extra: Record<string, unknown> = {}) => ({ key, content: { titleEn: " Company ", titleHi: "कंपनी", items, ...extra }, loaded: null });
+
+  it("trims; empty sub-item lists are dropped; every type with its target", () => {
+    const parsed = menuInput.parse(
+      menu("footer_col_2", [
+        item({ children: [] }),
+        item({ id: "b", type: "service", target: "ac-repair" }),
+        item({ id: "c", type: "url", target: "/track" }),
+        item({ id: "d", type: "auto_services", target: "", labelEn: "", labelHi: "" }),
+        item({ id: "e", type: "auto_cities", target: "" }),
+      ]),
+    );
+    expect(parsed.key).toBe("footer_col_2");
+    expect(parsed.content.titleEn).toBe("Company");
+    expect(parsed.content.items[0]).toEqual({ id: "a1", type: "page", target: "careers", labelEn: "Careers", labelHi: "करियर", visible: true, newTab: false, badge: false });
+    const header = menuInput.parse({ ...menu("header", [item({ children: [item({ id: "k", type: "url", target: "https://example.org" })] })], { titleEn: "", titleHi: "" }), loaded: "2026-12-14T05:00:00.000Z" });
+    expect(header.content.items[0]!.children).toHaveLength(1);
+    expect(header.loaded).toBe("2026-12-14T05:00:00.000Z");
+  });
+
+  it("refuses unknown menus, bad targets, auto items outside footer columns, sub-items outside the header, auto sub-items, repeated ids, a header title", () => {
+    const bad = [
+      menu("partner_footer", []),
+      menu("footer_col_1", [item({ target: "Not A Slug" })]),
+      menu("footer_col_1", [item({ type: "url", target: "javascript:alert(1)" })]),
+      menu("footer_col_1", [item({ type: "auto_cities", target: "x" })]),
+      menu("footer_col_1", [item({ type: "carousel" })]),
+      menu("footer_col_1", [item({ id: "has space" })]),
+      menu("footer_col_1", [item({ labelEn: "x".repeat(41) })]),
+      menu("footer_col_1", [item({ extra: 1 })]),
+      menu("footer_bottom", [item({ type: "auto_services", target: "" })]),
+      menu("footer_col_1", [item({ children: [item({ id: "k" })] })]),
+      menu("header", [item({ children: [item({ id: "k", type: "auto_services", target: "" })] })], { titleEn: "", titleHi: "" }),
+      menu("header", [item(), item()], { titleEn: "", titleHi: "" }),
+      menu("header", [item({ children: [item()] })], { titleEn: "", titleHi: "" }),
+      menu("header", [], { titleEn: "Top", titleHi: "" }),
+      menu("header", [], { titleEn: "", titleHi: "ऊपर" }),
+      menu("footer_col_1", Array.from({ length: 13 }, (_, i) => item({ id: `i${i}` }))),
+      { ...menu("footer_col_1", []), extra: 1 },
+    ];
+    for (const input of bad) expect(menuInput.safeParse(input).success, JSON.stringify(input).slice(0, 160)).toBe(false);
   });
 });

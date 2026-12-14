@@ -1,11 +1,8 @@
-import Link from "next/link";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
-import { CITIES } from "@/lib/catalog/cities";
-import { getCatalog } from "@/lib/catalog/cached";
-import { localized } from "@/lib/catalog/model";
 import { Logo } from "@/components/shared/logo";
-import { getSiteSettings } from "@/lib/cms/cached";
+import { getMenus, getSiteSettings } from "@/lib/cms/cached";
+import { MenuAnchor } from "./menu-link";
 
 async function currentYear() {
   "use cache";
@@ -13,9 +10,11 @@ async function currentYear() {
 }
 
 export async function SiteFooter() {
-  const [t, locale, year, services] = await Promise.all([getDictionary(), getLocale(), currentYear(), getCatalog()]);
+  const [t, locale, year] = await Promise.all([getDictionary(), getLocale(), currentYear()]);
   // Tagline, about text, contact lines and social links: Website → Site settings (AC-T10).
-  const site = await getSiteSettings(locale);
+  const [site, menus] = await Promise.all([getSiteSettings(locale), getMenus(locale)]);
+  const columns = (["footer_col_1", "footer_col_2", "footer_col_3"] as const).map((key) => ({ key, menu: menus[key] }));
+  const labels = { newTab: t.nav.newTab, badge: t.nav.badge };
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
@@ -49,73 +48,35 @@ export async function SiteFooter() {
           ) : null}
         </div>
 
-        <div>
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">
-            {t.footer.services}
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {services.map((s) => (
-              <li key={s.slug}>
-                <Link
-                  href={`/${locale}/services/${s.slug}`}
-                  prefetch={false}
-                  className="text-[#dbe6f2] hover:text-white hover:underline"
-                >
-                  {localized(s.name, locale)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">{t.footer.help}</h2>
-          <ul className="space-y-2 text-sm">
-            {[
-              { href: `/${locale}/track`, label: t.footer.track },
-              { href: `/${locale}/faq`, label: t.footer.faq },
-              { href: `/${locale}/about`, label: t.footer.aboutLink },
-              { href: `/${locale}/contact`, label: t.footer.contact },
-              { href: `/${locale}/become-a-partner`, label: t.footer.partner },
-            ].map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} prefetch={false} className="text-[#dbe6f2] hover:text-white hover:underline">
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">
-            {t.home.citiesEyebrow}
-          </h2>
-          <ul className="space-y-2 text-sm text-[#dbe6f2]">
-            {CITIES.map((c) => (
-              <li key={c.key}>{c[locale]}</li>
-            ))}
-          </ul>
-        </div>
+        {/* Website → Menus → Footer columns 1–3 (AC-T19); today's columns until one is published. */}
+        {columns.map(({ key, menu }) =>
+          menu.items.length ? (
+            <nav key={key} aria-labelledby={`footer-${key}`} data-testid={`footer-${key}`}>
+              <h2 id={`footer-${key}`} className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">
+                {menu.title}
+              </h2>
+              <ul className="space-y-2 text-sm text-[#dbe6f2]">
+                {menu.items.map((item) => (
+                  <li key={item.id}>
+                    <MenuAnchor link={item} t={labels} className={item.href ? "text-[#dbe6f2] hover:text-white hover:underline" : undefined} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : (
+            <div key={key} />
+          ),
+        )}
       </div>
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-280 flex-col gap-2 px-4 py-5 text-xs text-[#c1d0df] md:flex-row md:justify-between md:px-6">
-          {/* Legal pages from the CMS (AC-T11). */}
-          <nav aria-label={t.footer.legal} className="md:order-last">
+          {/* Website → Menus → Footer bottom (AC-T19): the legal pages (AC-T11) by default. */}
+          <nav aria-label={menus.footer_bottom.title || t.footer.legal} className="md:order-last" data-testid="footer-footer_bottom">
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
-              {(
-                [
-                  ["privacy", t.footer.privacy],
-                  ["terms", t.footer.terms],
-                  ["refund-policy", t.footer.refundPolicy],
-                  ["partner-terms", t.footer.partnerTerms],
-                ] as const
-              ).map(([slug, label]) => (
-                <li key={slug}>
-                  <Link href={`/${locale}/${slug}`} prefetch={false} className="hover:text-white hover:underline">
-                    {label}
-                  </Link>
+              {menus.footer_bottom.items.map((item) => (
+                <li key={item.id}>
+                  <MenuAnchor link={item} t={labels} className={item.href ? "hover:text-white hover:underline" : undefined} />
                 </li>
               ))}
             </ul>

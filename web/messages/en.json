@@ -44,7 +44,9 @@
     "earnings": "Earnings",
     "becomePartner": "Become a partner",
     "mainNav": "Main navigation",
-    "appNav": "App navigation"
+    "appNav": "App navigation",
+    "newTab": "(opens in a new tab)",
+    "badge": "New"
   },
   "home": {
     "eyebrow": "Trusted home appliance services",
@@ -2108,7 +2110,8 @@
       "media": "Media library",
       "faqs": "FAQs",
       "testimonials": "Testimonials",
-      "banners": "Banners"
+      "banners": "Banners",
+      "menus": "Menus"
     },
     "homeEditor": {
       "title": "Home page",
@@ -2711,6 +2714,97 @@
       "edit": "Edit",
       "english": "English",
       "hindi": "हिंदी"
+    },
+    "menus": {
+      "title": "Menus",
+      "intro": "The links in the website's header and footer. Until a menu is published, the site shows its default.",
+      "menusLabel": "Menus",
+      "names": {
+        "header": "Header",
+        "footer_col_1": "Footer column 1",
+        "footer_col_2": "Footer column 2",
+        "footer_col_3": "Footer column 3",
+        "footer_bottom": "Footer bottom (legal)"
+      },
+      "hints": {
+        "header": "The links in the top bar on computers. An item can have up to 8 sub-items, shown in a small list.",
+        "footer_col_1": "The first link column next to the logo. Its title is the column heading.",
+        "footer_col_2": "The second link column.",
+        "footer_col_3": "The third link column.",
+        "footer_bottom": "The row of legal links at the very bottom. Its title names the row for screen readers."
+      },
+      "states": {
+        "default": "Default",
+        "changed": "Changes not published",
+        "published": "Published"
+      },
+      "unsaved": "Unsaved changes",
+      "titleLabel": "Title",
+      "english": "English",
+      "hindi": "हिंदी",
+      "items": "Items",
+      "itemsLabel": "Menu items, in order",
+      "subItemsOf": "Sub-items of",
+      "empty": "No items yet: this menu shows nothing.",
+      "orderHint": "Drag an item, or use the arrows, to change the order. Save or publish to keep it.",
+      "addItem": "Add item",
+      "newItem": "New item",
+      "editItem": "Edit item",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "edit": "Edit",
+      "delete": "Delete",
+      "untitled": "(no label yet)",
+      "under": "Show under",
+      "topLevel": "Top level",
+      "type": "Links to",
+      "types": {
+        "page": "Page",
+        "service": "Service",
+        "url": "Address",
+        "auto_services": "Auto: all active services",
+        "auto_cities": "Auto: all cities"
+      },
+      "autoServices": "All active services",
+      "autoCities": "All cities",
+      "autoServicesHint": "Lists every active service, by name, in the catalogue's order, each linking to its page.",
+      "autoCitiesHint": "Lists the cities we serve (as text until city pages exist).",
+      "page": "Page",
+      "choosePage": "Choose a page",
+      "notLive": "(not published)",
+      "service": "Service",
+      "chooseService": "Choose a service",
+      "link": "Address",
+      "linkHint": "A page on this site such as /track or /#services (the language is added), or a full https:// address.",
+      "linkInvalid": "Use a page on this site starting with / or a full https:// address.",
+      "label": "Label",
+      "visible": "Shown",
+      "newTab": "Open in a new tab",
+      "badge": "“New” badge",
+      "hiddenChip": "Hidden",
+      "newTabChip": "New tab",
+      "badgeChip": "New",
+      "full": "This list is full.",
+      "doneItem": "Done",
+      "cancel": "Cancel",
+      "finishItem": "Finish or cancel the item first.",
+      "saveDraft": "Save draft",
+      "saving": "Saving…",
+      "saved": "Draft saved. The website doesn't change until you publish.",
+      "publish": "Publish",
+      "published": "Published: the website shows this menu now.",
+      "discard": "Discard changes",
+      "discarded": "Changes discarded.",
+      "useDefault": "Start from the default",
+      "noPublish": "You can save drafts; someone with publish rights makes them live.",
+      "incomplete": "Fix these before publishing:",
+      "problems": {
+        "labelEn": "label in English missing",
+        "labelHi": "label in Hindi missing",
+        "page": "the page isn't published",
+        "service": "the service isn't active",
+        "link": "the address doesn't lead to a page on this site"
+      }
     }
   },
   "offline": {

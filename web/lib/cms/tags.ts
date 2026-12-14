@@ -18,6 +18,8 @@ export const CMS_TESTIMONIALS_TAG = "cms:testimonials";
 export const CMS_BANNERS_TAG = "cms:banners";
 /** Home hero slides (AC-T18): the cached slides of both languages. */
 export const CMS_HERO_SLIDES_TAG = "cms:hero-slides";
+/** Header and footer menus (AC-T19): expired when one is published. */
+export const CMS_MENUS_TAG = "cms:menus";
 
 /** The re-consent versions (AC-T11): expired when a legal page is published with re-accept. */
 export const CMS_CONSENT_TAG = "cms:consent";

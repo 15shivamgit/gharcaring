@@ -17,7 +17,7 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
@@ -25,6 +25,10 @@ import { readBanners } from "@/lib/data/banners";
 import { BANNER_CACHE_MAX, bannerView, liveBanners, secondsToNextEdge, type BannerPlace, type BannerView } from "./banners";
 import { readHeroSlides } from "@/lib/data/hero-slides";
 import { shownSlides, slideView, type SlideView } from "./hero-slides";
+import { readMenus } from "@/lib/data/menus";
+import { MENU_KEYS, menuDefault, menuView, type MenuKey, type MenuView } from "./menus";
+import { CITIES } from "@/lib/catalog/cities";
+import { FIXED_PAGES } from "./pages";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -204,4 +208,34 @@ export async function getHeroSlides(locale: Locale): Promise<SlideView[]> {
   const shown = shownSlides(rows, now, { drafts: isEnabled });
   const media = await readMediaInfo(shown.flatMap((s) => [s.desktopAssetId, s.mobileAssetId]).filter((id): id is string => id !== null));
   return shown.map((s) => slideView(s, media, values, locale)).filter((v): v is SlideView => v !== null);
+}
+
+/**
+ * The header and footer menus in one language (AC-T19, 09 §7.10): the published copy (the draft
+ * in Draft Mode), else the code default. Expired by a menu publish, a catalog change (auto
+ * services, service links) or a page publish (page links).
+ */
+export async function getMenus(locale: Locale): Promise<Record<MenuKey, MenuView>> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_MENUS_TAG, CATALOG_TAG, CMS_PAGES_TAG);
+  const { isEnabled } = await draftMode();
+  const [en, hi, services, published, rows] = await Promise.all([
+    loadMessages("en"),
+    loadMessages("hi"),
+    getCatalog(),
+    getDb() ? readPublishedPageSlugs() : [],
+    getDb() ? readMenus() : new Map(),
+  ]);
+  const targets = {
+    pages: new Set([...FIXED_PAGES.map((p) => p.slug), ...published]),
+    services: services.map((s) => ({ slug: s.slug, en: s.name.en, hi: s.name.hi || s.name.en })),
+  };
+  return Object.fromEntries(
+    MENU_KEYS.map((key) => {
+      const row = rows.get(key);
+      const content = (isEnabled ? row?.draft : undefined) ?? row?.published ?? menuDefault(key, en, hi);
+      return [key, menuView(content, targets, CITIES, locale)];
+    }),
+  ) as Record<MenuKey, MenuView>;
 }

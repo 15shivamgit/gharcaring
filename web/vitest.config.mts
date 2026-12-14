@@ -158,6 +158,11 @@ export default defineConfig({
         "lib/actions/admin-hero-slides.ts",
         "components/marketing/hero-slides.tsx",
         "components/admin/hero-slide-manager.tsx",
+        // Menus (AC-T19): the rules and defaults, the editor, the actions, one public link.
+        "lib/cms/menus.ts",
+        "lib/actions/admin-menus.ts",
+        "components/admin/menu-manager.tsx",
+        "components/layout/menu-link.tsx",
         "lib/catalog/cities.ts",
         "lib/legal/consent.ts",
         "components/admin/page-editor.tsx",

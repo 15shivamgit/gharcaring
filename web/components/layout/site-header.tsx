@@ -3,12 +3,18 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { Logo } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
 import { ButtonLink } from "@/components/shared/button-link";
+import { ChevronDown } from "lucide-react";
+import { getMenus } from "@/lib/cms/cached";
+import { MenuAnchor } from "./menu-link";
 
 const navLink =
   "rounded-[10px] px-3 py-2 text-sm font-medium text-ink-muted hover:bg-navy-50 hover:text-navy-700";
 
 export async function SiteHeader() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  // Website → Menus → Header (AC-T19); today's three links until one is published.
+  const { header } = await getMenus(locale);
+  const labels = { newTab: t.nav.newTab, badge: t.nav.badge };
 
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
@@ -19,17 +25,27 @@ export async function SiteHeader() {
           <Logo tagline={t.common.tagline} />
         </Link>
 
-        {/* Same-page anchors: no prefetch needed. */}
-        <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex">
-          <Link href={`/${locale}#services`} prefetch={false} className={navLink}>
-            {t.nav.services}
-          </Link>
-          <Link href={`/${locale}#how-it-works`} prefetch={false} className={navLink}>
-            {t.nav.howItWorks}
-          </Link>
-          <Link href={`/${locale}#partner`} prefetch={false} className={navLink}>
-            {t.nav.becomePartner}
-          </Link>
+        <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex" data-testid="header-menu">
+          {header.items.map((item) =>
+            item.children.length ? (
+              // Sub-items: a disclosure without JS; the item's own link comes first in it.
+              <details key={item.id} className="group relative">
+                <summary className={`${navLink} flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden`}>
+                  {item.label}
+                  <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                </summary>
+                <ul className="absolute start-0 top-full z-40 mt-1 min-w-48 space-y-0.5 rounded-(--radius-lg) border border-border bg-surface p-1.5 shadow-lg">
+                  {[...(item.href ? [{ ...item, children: [] }] : []), ...item.children].map((child) => (
+                    <li key={child.id}>
+                      <MenuAnchor link={child} t={labels} className={`${navLink} block`} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <MenuAnchor key={item.id} link={item} t={labels} className={navLink} />
+            ),
+          )}
         </nav>
 
         <div className="flex items-center gap-2">

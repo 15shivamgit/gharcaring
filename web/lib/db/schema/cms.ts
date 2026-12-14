@@ -6,6 +6,7 @@ import { files } from "./files";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
 import { reviews } from "./reviews";
+import type { MenuContent } from "@/lib/cms/menus";
 
 const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
 
@@ -252,3 +253,17 @@ export const cmsHeroSlides = mysqlTable(
   (t) => [index("cms_hero_slides_sort_idx").on(t.sort)],
 );
 export type CmsHeroSlide = typeof cmsHeroSlides.$inferSelect;
+
+/**
+ * Header and footer menus (AC-T19, 09 §7.10): one row per menu (`header`, `footer_col_1`…), its
+ * title and items in `draft` / `published` JSON. No row or no published copy: the code default.
+ */
+export const cmsMenus = mysqlTable("cms_menus", {
+  key: asciiVarchar("key", { length: 32 }).primaryKey(),
+  draft: json("draft").$type<MenuContent>().notNull(),
+  published: json("published").$type<MenuContent>(),
+  updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+  updatedAt: updatedAt(),
+  publishedAt: dt("published_at"),
+});
+export type CmsMenu = typeof cmsMenus.$inferSelect;

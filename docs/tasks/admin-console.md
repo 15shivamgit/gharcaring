@@ -638,13 +638,33 @@
 
 ---
 
-### [ ] AC-T19 · Menu builder (header & footer) · `M` · Schedule with: **Phase 7**
+### [x] AC-T19 · Menu builder (header & footer) · `M` · Schedule with: **Phase 7**
 **Steps:**
 - `cms_menus` / `cms_menu_items`; editor with item types (page, service, city page, URL, auto services, auto cities), en/hi labels, nesting (1 level), drag/keyboard reorder, visibility, badge; draft/publish; broken-link check.
 - Header and footer components read the published menus (cached, tag `cms:menus`), with code defaults as a fallback.
 
 **Done when:**
-- [ ] Adding a "Careers" page to footer column 2 and publishing shows it on the live site; a menu item pointing to an unpublished page blocks publishing
+- [x] Adding a "Careers" page to footer column 2 and publishing shows it on the live site; a menu item pointing to an unpublished page blocks publishing
+
+> **Done (2026-12-14):**
+> - **What was built (spec §7.10 "How AC-T19 builds it", §8):**
+>   - One `cms_menus` row per menu (migration 0039) with draft and published JSON instead of `cms_menus` / `cms_menu_items`. Menus: `header`, `footer_col_1..3`, `footer_bottom`. No row means today's links (code default), so nothing changes until someone publishes.
+>   - Item types: page (built-in or custom), service, address (`/path` or `https://`), and in footer columns "auto: all active services" / "auto: all cities". City pages come with AC-T14 (cities show as plain text until then).
+>   - Labels in English and Hindi (≤ 40), up to 12 items, header items take up to 8 sub-items (one level); shown, "open in a new tab", "New" badge. Footer columns have an en/hi title.
+>   - Draft needs `cms.edit`, publishing `cms.publish`. `updatedAt` lock (CONTENT_CHANGED). Publish check (CONTENT_INCOMPLETE) per visible item: label missing, page not published, service not active, address that doesn't lead to a page on this site; footer titles. Discard puts back the published copy, else the default. Audited `cms.menu_save` / `cms.menu_publish` with before/after; publishing the same menu again changes nothing.
+>   - The site reads the menus through `getMenus(locale)`, cached on `cms:menus` + `catalog` + `cms:pages`, so a page or service that goes away drops out of the menu by itself. Draft Mode shows drafts.
+>   - Header renders the menu, sub-items in a `<details>` list. Footer columns and the legal row render from the menus; external / new-tab links say "(opens in a new tab)" to screen readers.
+>   - Website tab **Menus**: menu chooser with state (Default / Changes not published / Published / Unsaved changes), titles, sortable list with nested sub-items (drag + Move up/down), item form (page and service pickers fill the labels; unpublished pages marked), Save draft, Publish, Discard changes, Start from the default, problems listed by item name. `SortableList` now stops drag events from bubbling (nested lists).
+> - **Checks:**
+>   - Unit: 179 files, 1288 tests, 100% coverage. New: menu rules, validation, `MenuAnchor`, menu manager, actions.
+>   - `test:db`: 60 files, 529 tests. New `458-menus` (keeps and puts back the table): rights, lock, every publish problem, unpublished page blocks then passes once published, audit, discard, editor states and page list, site menus in both languages and Draft Mode.
+>   - Lint, typecheck, i18n (3122 keys) clean; both builds pass.
+> - **E2E (no retries):**
+>   - New `admin-menus` in its own Playwright project `menus` after `slides`: make a Careers page (not published), add it to footer column 2, save; Publish is blocked with "Careers …: the page isn't published"; publish the page; the menu publishes and the live footer links `/en/<slug>` and `/hi/<slug>` with the Hindi label. Table put back, page deleted.
+>   - CI fix for 78680ea: `admin-hero-slides` waited to upload before the media library's input was enabled (hydration); it now waits for it. `slides` passes.
+>   - Related: smoke, support, first-time, customer home, partner home, pages, media, home editor, dashboard, leads, profile, track pass (profile's mobile photo upload failed once under load and passed alone — its file input has no hydration gate; pre-existing).
+>   - Browser check: admin Menus (header with sub-items, item form with a bad address, problems list), home header dropdown in English and Hindi, footer desktop and phone in both languages (same as before). Fixed after it: the dropdown chevron no longer animates with reduced motion.
+> - **Owner:** `pnpm db:migrate` on the server (0039).
 
 **Depends on:** AC-T09, AC-T11 · **Refs:** spec §7.10
 

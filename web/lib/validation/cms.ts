@@ -5,6 +5,20 @@ import { CITIES } from "@/lib/catalog/cities";
 import { FAQ_A_MAX, FAQ_CATEGORIES, FAQ_PLACES, FAQ_Q_MAX } from "@/lib/cms/faqs";
 import { TESTIMONIAL_NAME_MAX, TESTIMONIAL_TEXT_MAX } from "@/lib/cms/testimonials";
 import { SLIDE_CTA_MAX, SLIDE_SUBTITLE_MAX, SLIDE_TITLE_MAX } from "@/lib/cms/hero-slides";
+import {
+  isAutoType,
+  isMenuKey,
+  MENU_CHILDREN_MAX,
+  MENU_ITEM_TYPES,
+  MENU_ITEMS_MAX,
+  MENU_LABEL_MAX,
+  MENU_TITLE_MAX,
+  menuAllowsAuto,
+  menuAllowsChildren,
+  menuHasTitle,
+  type MenuContent,
+  type MenuKey,
+} from "@/lib/cms/menus";
 import { BANNER_MESSAGE_MAX, BANNER_PLACES, BANNER_PRIORITY_MAX, BANNER_PRIORITY_MIN, BANNER_STYLES, isBannerLink, placeHasCities } from "@/lib/cms/banners";
 
 /*
@@ -219,3 +233,66 @@ export const slideOrderInput = z
   .min(1)
   .max(100)
   .refine((ids) => new Set(ids).size === ids.length, "duplicate");
+
+/** A menu item (AC-T19): its target fits its type (a page or service slug, an address, nothing for auto items). */
+const menuItemBase = z
+  .object({
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+    type: z.enum(MENU_ITEM_TYPES),
+    target: z.string().transform((s) => s.trim()),
+    labelEn: trimmed(MENU_LABEL_MAX),
+    labelHi: trimmed(MENU_LABEL_MAX),
+    visible: z.boolean(),
+    newTab: z.boolean(),
+    badge: z.boolean(),
+  })
+  .strict()
+  .superRefine((item, ctx) => {
+    const ok =
+      item.type === "page" || item.type === "service" ? isPageSlug(item.target) : item.type === "url" ? isBannerLink(item.target) : item.target === "";
+    if (!ok) ctx.addIssue({ code: "custom", path: ["target"], message: "target" });
+  });
+const menuItem = z.intersection(menuItemBase, z.object({ children: z.array(menuItemBase).max(MENU_CHILDREN_MAX).optional() }).strict().partial());
+
+/**
+ * A menu's draft: titles only on footer menus, auto items only in footer columns, sub-items only
+ * in the header (never auto ones), every id once.
+ */
+export const menuInput = z
+  .object({
+    key: z.string().refine(isMenuKey, "menu"),
+    content: z
+      .object({
+        titleEn: trimmed(MENU_TITLE_MAX),
+        titleHi: trimmed(MENU_TITLE_MAX),
+        items: z.array(menuItem).max(MENU_ITEMS_MAX),
+      })
+      .strict(),
+    loaded,
+  })
+  .strict()
+  .superRefine(({ key, content }, ctx) => {
+    if (!isMenuKey(key)) return;
+    if (!menuHasTitle(key) && (content.titleEn || content.titleHi)) ctx.addIssue({ code: "custom", path: ["content", "titleEn"], message: "title" });
+    const ids = new Set<string>();
+    content.items.forEach((item, i) => {
+      const all = [item, ...(item.children ?? [])];
+      if (isAutoType(item.type) && !menuAllowsAuto(key)) ctx.addIssue({ code: "custom", path: ["content", "items", i, "type"], message: "auto" });
+      if (item.children?.length && !menuAllowsChildren(key)) ctx.addIssue({ code: "custom", path: ["content", "items", i, "children"], message: "children" });
+      if (item.children?.some((c) => isAutoType(c.type))) ctx.addIssue({ code: "custom", path: ["content", "items", i, "children"], message: "auto" });
+      for (const x of all) {
+        if (ids.has(x.id)) ctx.addIssue({ code: "custom", path: ["content", "items", i, "id"], message: "duplicate" });
+        ids.add(x.id);
+      }
+    });
+  })
+  .transform(({ key, content, loaded: l }) => ({
+    key: key as MenuKey,
+    content: {
+      ...content,
+      // No empty `children` arrays in the stored JSON.
+      items: content.items.map(({ children, ...item }) => (children?.length ? { ...item, children } : item)),
+    } as MenuContent,
+    loaded: l,
+  }));
+export type MenuInput = z.output<typeof menuInput>;

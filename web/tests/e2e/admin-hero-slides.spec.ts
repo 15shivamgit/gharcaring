@@ -76,7 +76,10 @@ async function eventually(page: Page, path: string, check: () => Promise<void>, 
 const homeTitles = (page: Page) => page.getByTestId("hero-slides").getByRole("heading", { level: 2, includeHidden: true }).allTextContents();
 
 async function upload(page: Page, name: string, width: number, height: number): Promise<string> {
-  await page.getByLabel("Upload image").setInputFiles({ name: `${name}.png`, mimeType: "image/png", buffer: await picture(page, width, height) });
+  // Disabled until hydrated (and while an upload runs): setInputFiles doesn't wait for that.
+  const input = page.getByLabel("Upload image");
+  await expect(input).toBeEnabled();
+  await input.setInputFiles({ name: `${name}.png`, mimeType: "image/png", buffer: await picture(page, width, height) });
   await expect(page.getByRole("status")).toHaveText("Image uploaded.");
   const card = page.locator("[data-media]").filter({ visible: true }).filter({ hasText: name });
   return (await card.getAttribute("data-media"))!;
