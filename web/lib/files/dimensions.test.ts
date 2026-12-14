@@ -51,6 +51,13 @@ describe("imageDimensions", () => {
     expect(imageDimensions(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]))).toBeNull(); // runs out
   });
 
+  it("PNG (IHDR)", () => {
+    const ihdr = (w: number, h: number) => bytes([0x89], "PNG", [0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], "IHDR", [w >>> 24, (w >> 16) & 0xff, (w >> 8) & 0xff, w & 0xff, 0, 0, h >> 8, h & 0xff]);
+    expect(imageDimensions(ihdr(512, 512))).toEqual({ width: 512, height: 512 });
+    expect(imageDimensions(ihdr(70000, 2))).toEqual({ width: 70000, height: 2 });
+    expect(imageDimensions(ihdr(0, 5))).toBeNull();
+  });
+
   it("anything else", () => {
     expect(imageDimensions(bytes([0x89], "PNG", [0x0d, 0x0a, 0x1a, 0x0a]))).toBeNull();
     expect(imageDimensions(new Uint8Array())).toBeNull();

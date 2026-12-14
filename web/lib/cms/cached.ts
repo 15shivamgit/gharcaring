@@ -17,7 +17,7 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, pageTag } from "./tags";
+import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, CMS_THEME_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
@@ -29,6 +29,8 @@ import { readMenus } from "@/lib/data/menus";
 import { MENU_KEYS, menuDefault, menuView, type MenuKey, type MenuView } from "./menus";
 import { CITIES } from "@/lib/catalog/cities";
 import { FIXED_PAGES } from "./pages";
+import { readTheme } from "@/lib/data/theme";
+import { activeAccent, DEFAULT_THEME, secondsToThemeEdge, themeColor, themeCss, type FestiveAccent, type ThemePreset } from "@/lib/brand/theme";
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
@@ -238,4 +240,42 @@ export async function getMenus(locale: Locale): Promise<Record<MenuKey, MenuView
       return [key, menuView(content, targets, CITIES, locale)];
     }),
   ) as Record<MenuKey, MenuView>;
+}
+
+export type ThemeView = {
+  preset: ThemePreset;
+  accent: FestiveAccent | null;
+  /** The root layout's `<style>` (empty: today's colours). */
+  css: string;
+  /** Viewport and manifest `theme-color`. */
+  color: string;
+  /** The logo picture's address, in place of the house mark (null: the mark). */
+  logo: string | null;
+  /** The app icon PNG's id (the `?v=` of the icon addresses; null: today's icons). */
+  iconFileId: string | null;
+  /** The colour around the icon in the maskable and iOS icons. */
+  iconBackground: string;
+};
+
+/**
+ * The theme (AC-T20, 09 §7.9), read by the root layout on every page. Cached until the festive
+ * accent's next start or end (60 s – 1 h) with a 5-minute `stale`, so it stays in the static shell;
+ * `cms:theme` expires on a save. Without a database: today's look.
+ */
+export async function getTheme(): Promise<ThemeView> {
+  "use cache";
+  cacheTag(CMS_THEME_TAG, CMS_MEDIA_TAG);
+  const now = new Date();
+  const theme = getDb() ? (await readTheme()).theme : DEFAULT_THEME;
+  cacheLife({ stale: 300, revalidate: secondsToThemeEdge(theme, now), expire: 86_400 });
+  const accent = activeAccent(theme, now);
+  return {
+    preset: theme.preset,
+    accent,
+    css: themeCss(theme.preset, accent),
+    color: themeColor(theme.preset),
+    logo: theme.logoId ? `/api/files/${theme.logoId}` : null,
+    iconFileId: theme.appIcon?.fileId ?? null,
+    iconBackground: theme.appIcon?.background ?? "#ffffff",
+  };
 }

@@ -163,6 +163,10 @@ export default defineConfig({
         "lib/actions/admin-menus.ts",
         "components/admin/menu-manager.tsx",
         "components/layout/menu-link.tsx",
+        // Theme & branding (AC-T20): presets + contrast, the form, the save action.
+        "lib/brand/theme.ts",
+        "lib/actions/admin-theme.ts",
+        "components/admin/theme-form.tsx",
         "lib/catalog/cities.ts",
         "lib/legal/consent.ts",
         "components/admin/page-editor.tsx",

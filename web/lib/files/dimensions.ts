@@ -1,7 +1,7 @@
 /*
  * Width and height from an image's header (AC-T09 media library), without decoding it: WebP
- * (lossy VP8, lossless VP8L, extended VP8X) and JPEG (the first SOF segment). Null when the
- * header is missing or broken.
+ * (lossy VP8, lossless VP8L, extended VP8X), JPEG (the first SOF segment) and PNG (IHDR, the theme's
+ * app icon, AC-T20). Null when the header is missing or broken.
  */
 
 export type Dimensions = { width: number; height: number };
@@ -27,6 +27,11 @@ export function imageDimensions(bytes: Uint8Array): Dimensions | null {
     }
     if (chunk === "VP8X") return size(1 + (at(24) | (at(25) << 8) | (at(26) << 16)), 1 + (at(27) | (at(28) << 8) | (at(29) << 16)));
     return null;
+  }
+
+  if (at(0) === 0x89 && fourcc(1).slice(0, 3) === "PNG" && fourcc(12) === "IHDR") {
+    const u32 = (i: number) => ((at(i) << 24) | (at(i + 1) << 16) | (at(i + 2) << 8) | at(i + 3)) >>> 0;
+    return size(u32(16), u32(20));
   }
 
   if (at(0) === 0xff && at(1) === 0xd8) {

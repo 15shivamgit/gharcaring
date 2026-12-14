@@ -1,7 +1,7 @@
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { Logo } from "@/components/shared/logo";
-import { getMenus, getSiteSettings } from "@/lib/cms/cached";
+import { getMenus, getSiteSettings, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
 async function currentYear() {
@@ -12,7 +12,7 @@ async function currentYear() {
 export async function SiteFooter() {
   const [t, locale, year] = await Promise.all([getDictionary(), getLocale(), currentYear()]);
   // Tagline, about text, contact lines and social links: Website → Site settings (AC-T10).
-  const [site, menus] = await Promise.all([getSiteSettings(locale), getMenus(locale)]);
+  const [site, menus, theme] = await Promise.all([getSiteSettings(locale), getMenus(locale), getTheme()]);
   const columns = (["footer_col_1", "footer_col_2", "footer_col_3"] as const).map((key) => ({ key, menu: menus[key] }));
   const labels = { newTab: t.nav.newTab, badge: t.nav.badge };
 
@@ -20,7 +20,7 @@ export async function SiteFooter() {
     <footer className="mt-auto bg-navy-900 text-white">
       <div className="mx-auto grid max-w-280 gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
         <div className="space-y-3">
-          <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} />
+          <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} markSrc={theme.logo} />
           <p className="max-w-sm text-sm text-[#c1d0df]">{site.footerText}</p>
           {site.email || site.address || site.hours ? (
             <ul className="space-y-1 text-sm text-[#dbe6f2]" data-testid="footer-contact">

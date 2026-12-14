@@ -2111,7 +2111,8 @@
       "faqs": "FAQs",
       "testimonials": "Testimonials",
       "banners": "Banners",
-      "menus": "Menus"
+      "menus": "Menus",
+      "theme": "Theme"
     },
     "homeEditor": {
       "title": "Home page",
@@ -2805,6 +2806,63 @@
         "service": "the service isn't active",
         "link": "the address doesn't lead to a page on this site"
       }
+    },
+    "theme": {
+      "title": "Theme & branding",
+      "intro": "Colours, logo and app icon of the website and the customer app. Saving makes them live at once.",
+      "colours": "Colours",
+      "coloursHint": "Each preset is checked for readable text on every button and background. New presets are added by the developers.",
+      "presets": {
+        "navy": "GharCare Navy",
+        "teal": "Deep Teal",
+        "royal": "Royal Blue"
+      },
+      "inUse": "In use now",
+      "festive": "Festive accent",
+      "festiveHint": "For a festival: changes the orange of buttons, badges and offer banners between the start and the end (India time). Leave the start empty to begin when you save. The colours above stay.",
+      "accent": "Accent",
+      "accentNone": "None",
+      "accents": {
+        "diwali": "Diwali (gold)",
+        "holi": "Holi (pink)",
+        "chhath": "Chhath (saffron)"
+      },
+      "starts": "Starts (India time)",
+      "ends": "Ends (India time)",
+      "endsRequired": "Set when the accent ends.",
+      "window": "The end must come after the start.",
+      "pictures": "Logo and icons",
+      "noMedia": "Upload pictures in the Media library first.",
+      "logo": "Logo",
+      "logoNone": "House mark (default)",
+      "logoHint": "A square picture from the Media library, shown instead of the house mark next to “GharCare” in the header, the footer and the sign-in page.",
+      "appIcon": "App icon and browser tab icon",
+      "appIconNone": "Today's icon (default)",
+      "appIconHint": "A square picture with simple shapes, at least 192 px. Used for the installed app, the phone's home screen and the browser tab; the partner app keeps its own.",
+      "iconShapes": "How phones may crop it",
+      "iconFailed": "This picture couldn't be turned into an icon. Try another one.",
+      "shareImage": "The picture shown when a page is shared is set in Site settings → SEO.",
+      "shareImageLink": "Open Site settings",
+      "preview": "Preview",
+      "previewHint": "How the site looks with these choices (the accent shows here even outside its dates).",
+      "sample": {
+        "link": "How it works",
+        "eyebrow": "Trusted home appliance service",
+        "heading": "Repairs made easy.",
+        "book": "Book a service",
+        "primary": "Track booking",
+        "outline": "View details",
+        "badge": "New",
+        "offer": "Festive offer: ₹100 off on AC service",
+        "info": "Your technician is on the way.",
+        "footerTitle": "Help",
+        "footerLink": "Contact us"
+      },
+      "save": "Save and publish",
+      "saving": "Saving…",
+      "saved": "Saved. The website uses the new look now.",
+      "nothingChanged": "Nothing changed.",
+      "readOnly": "Only staff who can publish may change the theme."
     }
   },
   "offline": {

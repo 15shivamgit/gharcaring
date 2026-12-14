@@ -4,7 +4,7 @@ import { Logo } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
 import { ButtonLink } from "@/components/shared/button-link";
 import { ChevronDown } from "lucide-react";
-import { getMenus } from "@/lib/cms/cached";
+import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
 const navLink =
@@ -13,7 +13,8 @@ const navLink =
 export async function SiteHeader() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   // Website → Menus → Header (AC-T19); today's three links until one is published.
-  const { header } = await getMenus(locale);
+  // Logo picture: Website → Theme (AC-T20).
+  const [{ header }, theme] = await Promise.all([getMenus(locale), getTheme()]);
   const labels = { newTab: t.nav.newTab, badge: t.nav.badge };
 
   return (
@@ -22,7 +23,7 @@ export async function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-3 px-4 md:h-18 md:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
-          <Logo tagline={t.common.tagline} />
+          <Logo tagline={t.common.tagline} markSrc={theme.logo} />
         </Link>
 
         <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex" data-testid="header-menu">

@@ -15,6 +15,13 @@ import { Card } from "@/components/ui/card";
 import { ServiceViewed } from "@/components/booking/step-viewed";
 import { LeadForm } from "@/components/leads/lead-form";
 
+/**
+ * The whole page is static (like the content pages): a new or unlisted service waits for its full
+ * page, and after a cache tag expires (theme, menus, banners, FAQs…) the page is rebuilt as a whole
+ * instead of a fallback shell that would read `params` outside <Suspense> and answer 500.
+ */
+export const ensureStatic = "navigation";
+
 export async function generateStaticParams() {
   return (await getCatalog()).map((s) => ({ slug: s.slug }));
 }

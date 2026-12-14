@@ -7,7 +7,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.common.partnerAppName, template: `%s | ${t.common.partnerAppName}` },
     // Separate install for mechanics: "GharCare Partner", its own icons (ADR-011, P3-T12).
     manifest: `/${locale}/partner/manifest.webmanifest`,
-    icons: { apple: "/icons/partner-apple-180.png" },
+    // Its own favicon line too: this replaces the root layout's `icons`.
+    icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], apple: "/icons/partner-apple-180.png" },
     appleWebApp: { capable: true, title: t.common.partnerAppName },
   };
 }

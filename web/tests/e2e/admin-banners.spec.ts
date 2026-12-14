@@ -165,17 +165,20 @@ test("a scheduled Winter offer shows only to Begusarai customers, only between i
   await bgs.goto("/hi/app");
   await expect(bgs.getByTestId("banner").filter({ visible: true })).toContainText(`सर्दी ऑफ़र ${RAND}`);
 
-  // After the end: gone, and the list says Ended.
-  await eventually(
-    bgs,
-    "/en/app",
-    async () => {
-      await expect(bgs.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 2_000 });
-      await expect(offer(bgs)).toHaveCount(0, { timeout: 1_000 });
-    },
-    end - Date.now() + 3 * MIN,
-  );
+  // After the end: gone, and the list says Ended. The banner streams in its own <Suspense>, so the
+  // check reads the whole response (with this customer's cookies) rather than a page that may
+  // still be streaming — an absent-yet banner would pass early.
+  await expect(async () => {
+    const res = await bgs.request.get("/en/app");
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('data-testid="address-chip"');
+    expect(html).not.toContain(`Winter offer ${RAND}`);
+  }).toPass({ intervals: [5_000], timeout: end - Date.now() + 3 * MIN });
   expect(Date.now()).toBeGreaterThanOrEqual(end);
+  await bgs.goto("/en/app");
+  await expect(bgs.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(offer(bgs)).toHaveCount(0);
   await page.goto("/en/admin/website/banners");
   await expect(page.getByRole("region", { name: "Ended" }).filter({ visible: true })).toContainText(`Winter offer ${RAND}`);
 });

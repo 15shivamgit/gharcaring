@@ -48,3 +48,5 @@ export function isBlockType(value: unknown): value is string {
 export function isPageSlug(value: unknown): value is string {
   return typeof value === "string" && value.length <= 80 && SLUG.test(value);
 }
+/** The theme (AC-T20): preset, accent, logo and app icon, read by the root layout. */
+export const CMS_THEME_TAG = "cms:theme";

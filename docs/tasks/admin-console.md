@@ -670,14 +670,35 @@
 
 ---
 
-### [ ] AC-T20 · Theme & branding · `S` · Schedule with: **Phase 7**
+### [x] AC-T20 · Theme & branding · `S` · Schedule with: **Phase 7**
 **Steps:**
 - Settings group `theme.*`: logo, favicon, OG image, app icon source (generates 512/192/180/maskable on publish), **colour preset** select with live preview, optional scheduled festive accent.
 - The root layout injects the preset's CSS variables server-side.
 - Presets are defined in code with a contrast test (Vitest: every text/background pair ≥ AA).
 
 **Done when:**
-- [ ] Switching the preset changes the site colours without layout shift; the contrast test fails if a preset is edited to a failing colour
+- [x] Switching the preset changes the site colours without layout shift; the contrast test fails if a preset is edited to a failing colour
+
+> **Done (2026-12-14):**
+> - **What was built (spec §7.9 "How AC-T20 builds it", §8):**
+>   - Three presets in code (`lib/brand/theme.ts`): GharCare Navy (default, today's colours), Deep Teal, Royal Blue. A preset replaces the navy-50/100/700/900 tokens. Optional festive accent (Diwali, Holi, Chhath) replaces orange-50/500/700 between a start (optional, empty = from now) and an end, in India time.
+>   - Contrast test: every preset × every accent, all text/background pairs the site uses (white on navy-700/900, ink on orange-500, orange-700 on white/orange-50, the light tints on dark, …) must be ≥ 4.5:1; a failing colour fails with the pair's name and ratio. It also checks that the default preset matches `globals.css`.
+>   - Stored as one `cms_settings` row, key `theme` (no migration). Saving needs `cms.publish`; `updatedAt` lock (CONTENT_CHANGED); audited `cms.theme` with before/after; unchanged saves change nothing.
+>   - The root layout puts only the changed variables in a `<style>` in `<head>` (nothing for the default), so the page keeps its layout; `getTheme()` is cached on `cms:theme` + `cms:media` until the accent's next start/end. Browser `theme-color` and the manifest follow the preset; the house mark and the hero art use the tokens.
+>   - Logo: a square picture from the media library shown in place of the house mark (header, footer, sign-in). App icon: picked from the media library, drawn to a 512 × 512 PNG in the browser on save (the server checks PNG, size and ≤ 500 KB), stored as a file; `/icons/app/{icon-192,icon-512,maskable-512,apple-180,favicon-48}.png?v=…` serve it, the old one is deleted. No icon → today's icons. The partner app keeps its own icons. `app/icon.svg` moved to `public/`, `app/apple-icon.tsx` to `/icons/apple-180.png`. The share image stays in Site settings → SEO (linked). The media library lists theme pictures as used.
+>   - Website tab **Theme**: preset cards with swatches and "In use now", festive accent with dates, logo and app icon pickers with a phone-crop preview, live preview of the site's parts, Save and publish.
+> - **Fixed on the way:**
+>   - Service pages answered **500 after any cache tag they read expired** (theme, menus, banners, FAQs…): the regenerated fallback shell read `params` outside `<Suspense>`. The page now sets `ensureStatic = "navigation"` like the content pages, so it is rebuilt whole. Pre-existing since the CMS tags reached that page; the theme e2e now checks the service page after a save.
+>   - CI for 559b3e9: `admin-banners` counted the Winter offer as gone before its end, because the banner streams in its own `<Suspense>` after the heading. It now reads the whole server response.
+> - **Checks:**
+>   - Unit: 182 files, 1318 tests, 100% coverage. New: theme presets/contrast/CSS, PNG size, theme form, action.
+>   - `test:db`: 61 files, 534 tests (one dispatch-alert test timed out under load and passed alone). New `459-theme`: rights, every validation, save with logo/icon/accent, file on disk, audit, cached view and cache time, media in use, lock, unchanged, icon replaced/removed deletes the old file, refused save leaves no file.
+>   - Lint, typecheck, i18n (3172 keys) clean; both builds pass.
+> - **E2E (no retries):**
+>   - New `admin-theme` in its own project `theme` after `menus`: Royal Blue → the visitor's colours, footer, `theme-color` and manifest change with the same layout boxes and CLS 0; the service page answers 200 with the new colours; Holi + logo + app icon → accent, header logo, favicon / maskable / apple PNG sizes; back to the default.
+>   - `banners` passes; related: smoke, support, first-time, customer home, media, pages, services editor, partner app, menus pass.
+>   - Browser check: Theme tab (default, teal + Diwali with the missing-end error, saved), home in English, Hindi and phone, sign-in, service page in teal, generated icons. Fixed after it: the hero art's circle and house now follow the preset (they stayed blue on teal).
+> - **Owner:** nothing to run (no migration). To change the look: Website → Theme.
 
 **Depends on:** AC-T07, AC-T09 · **Refs:** spec §7.9, ADR-024
 
