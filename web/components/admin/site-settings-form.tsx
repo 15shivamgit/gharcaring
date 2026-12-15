@@ -20,7 +20,7 @@ import { FormMessage } from "@/components/auth/form-message";
  */
 
 type T = Messages["admin"]["siteSettings"];
-type Field = { name: string; kind: "pair" | "email" | "url" | "image"; max: number; multiline?: boolean };
+type Field = { name: string; kind: "pair" | "email" | "url" | "image" | "tag"; max: number; multiline?: boolean; placeholder?: string };
 
 const GROUPS: { key: SiteSettingKey; fields: Field[] }[] = [
   { key: "site", fields: [{ name: "tagline", kind: "pair", max: 60 }] },
@@ -43,6 +43,15 @@ const GROUPS: { key: SiteSettingKey; fields: Field[] }[] = [
       { name: "title", kind: "pair", max: 60 },
       { name: "description", kind: "pair", max: 160, multiline: true },
       { name: "ogImageId", kind: "image", max: 36 },
+    ],
+  },
+  // AC-T22 (09 §7.13): ids only, in their exact shape; loaded on the site after cookie consent.
+  {
+    key: "tracking",
+    fields: [
+      { name: "ga4", kind: "tag", max: 14, placeholder: "G-XXXXXXXXXX" },
+      { name: "metaPixel", kind: "tag", max: 20, placeholder: "123456789012345" },
+      { name: "googleAds", kind: "tag", max: 15, placeholder: "AW-123456789" },
     ],
   },
 ];
@@ -110,6 +119,7 @@ export function SiteSettingsForm({
         <fieldset key={group.key} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
           <legend className="px-1 font-semibold">{t.groups[group.key]}</legend>
           {group.key === "contact" ? <p className="text-xs text-ink-muted">{t.phoneNote}</p> : null}
+          {group.key === "tracking" ? <p className="text-xs text-ink-muted">{t.trackingNote}</p> : null}
           {group.fields.map((field) => {
             const label = t.fields[field.name as keyof T["fields"]];
             const value = (name: string) => values[group.key][name] ?? "";
@@ -157,10 +167,11 @@ export function SiteSettingsForm({
               <label key={field.name} className="block space-y-1 text-sm">
                 <span className="font-semibold">{label}</span>
                 <input
-                  type={field.kind}
+                  type={field.kind === "tag" ? "text" : field.kind}
                   value={value(field.name)}
                   maxLength={field.max}
-                  placeholder={field.kind === "url" ? "https://" : undefined}
+                  spellCheck={field.kind === "tag" ? false : undefined}
+                  placeholder={field.kind === "url" ? "https://" : field.placeholder}
                   onChange={(e) => set(group.key, field.name, e.target.value)}
                   className={fieldClass}
                 />

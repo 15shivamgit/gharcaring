@@ -150,3 +150,8 @@ export const bannerStyles = ["info", "offer", "warning"] as const;
 export type BannerStyle = (typeof bannerStyles)[number];
 export const bannerAudiences = ["all", "customers", "partners"] as const;
 export type BannerAudience = (typeof bannerAudiences)[number];
+/** Popups (AC-T22): website visitors (marketing pages) or customers (customer app home). */
+export const popupAudiences = ["visitors", "customers"] as const;
+export type PopupAudience = (typeof popupAudiences)[number];
+export const popupTriggers = ["delay", "scroll"] as const;
+export type PopupTrigger = (typeof popupTriggers)[number];

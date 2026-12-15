@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, tinyint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { bannerAudiences, bannerPlaces, bannerStyles, cmsPageTypes, cmsStatuses } from "./enums";
+import { bannerAudiences, bannerPlaces, bannerStyles, cmsPageTypes, cmsStatuses, popupAudiences, popupTriggers } from "./enums";
 import { files } from "./files";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
@@ -267,3 +267,36 @@ export const cmsMenus = mysqlTable("cms_menus", {
   publishedAt: dt("published_at"),
 });
 export type CmsMenu = typeof cmsMenus.$inferSelect;
+
+/**
+ * Popups (AC-T22, 09 §7.12 "How AC-T22 builds it"). An unpublished row is the draft; at most one
+ * published popup per audience may be live at a time (checked on publish). The audience decides
+ * where it can appear (an allow-list of screens); the picture's alt text comes from the media library.
+ */
+export const cmsPopups = mysqlTable(
+  "cms_popups",
+  {
+    id: uuidColumn("id").primaryKey(),
+    audience: mysqlEnum("audience", popupAudiences).notNull(),
+    // City keys from lib/catalog/cities.ts (customers only); empty = every city.
+    cities: json("cities").$type<string[]>().notNull(),
+    titleEn: varchar("title_en", { length: 60 }).notNull().default(""),
+    titleHi: varchar("title_hi", { length: 60 }).notNull().default(""),
+    bodyEn: varchar("body_en", { length: 240 }).notNull().default(""),
+    bodyHi: varchar("body_hi", { length: 240 }).notNull().default(""),
+    imageAssetId: uuidColumn("image_asset_id").references(() => mediaAssets.fileId, { onDelete: "restrict" }),
+    ctaLabelEn: varchar("cta_label_en", { length: 30 }).notNull().default(""),
+    ctaLabelHi: varchar("cta_label_hi", { length: 30 }).notNull().default(""),
+    // "/services/…" on this site (the visitor's language is added) or an https:// link; null = no button.
+    link: varchar("link", { length: 300 }),
+    trigger: mysqlEnum("trigger", popupTriggers).notNull().default("delay"),
+    startsAt: dt("starts_at"),
+    endsAt: dt("ends_at"),
+    isPublished: boolean("is_published").notNull().default(false),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cms_popups_audience_idx").on(t.audience, t.isPublished)],
+);
+export type CmsPopup = typeof cmsPopups.$inferSelect;

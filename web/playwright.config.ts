@@ -20,8 +20,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners|admin-hero-slides|admin-menus|admin-theme)\.spec\.ts/ },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners|admin-hero-slides|admin-menus|admin-theme)\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners|admin-hero-slides|admin-menus|admin-theme|admin-promos)\.spec\.ts/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel }, testIgnore: /(feature-flags|consent|admin-tokens|admin-faqs|admin-banners|admin-hero-slides|admin-menus|admin-theme|admin-promos)\.spec\.ts/ },
     // Site-wide switches (AC-T07: auto-dispatch off, maintenance mode) would break tests running at the
     // same time, so they run alone, after everything else. On its own: `playwright test --project=flags --no-deps`.
     { name: "flags", use: { ...devices["Desktop Chrome"], channel }, testMatch: /feature-flags\.spec\.ts/, dependencies: ["mobile", "desktop"] },
@@ -46,6 +46,9 @@ export default defineConfig({
     // The theme (AC-T20) recolours every page: after the menus run.
     // On its own: `playwright test --project=theme --no-deps`.
     { name: "theme", use: { ...devices["Desktop Chrome"], channel }, testMatch: /admin-theme\.spec\.ts/, dependencies: ["menus"] },
+    // The announcement bar, popups and the cookie banner (AC-T22) show on every page: after the theme run.
+    // On its own: `playwright test --project=promos --no-deps`.
+    { name: "promos", use: { ...devices["Desktop Chrome"], channel }, testMatch: /admin-promos\.spec\.ts/, dependencies: ["theme"] },
   ],
   // Tests run against the production build (service worker on, like real users).
   webServer: [

@@ -7,6 +7,9 @@ import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { BannerSlot } from "@/components/layout/banner-slot";
 import { PreviewBar } from "@/components/layout/preview-bar";
 import { Suspense } from "react";
+import { AnnouncementBar } from "@/components/layout/announcement-bar";
+import { PopupSlot } from "@/components/layout/popup-slot";
+import { TrackingSlot } from "@/components/layout/tracking-slot";
 
 export default async function MarketingLayout({ children }: LayoutProps<"/[locale]">) {
   const t = await getDictionary();
@@ -16,6 +19,7 @@ export default async function MarketingLayout({ children }: LayoutProps<"/[local
         <PreviewBar t={t.preview} />
       </Suspense>
       <MaintenanceBanner />
+      <AnnouncementBar />
       <BannerSlot placement="site_top" variant="strip" />
       <SiteHeader />
       <main id="main" className="flex-1">
@@ -24,6 +28,9 @@ export default async function MarketingLayout({ children }: LayoutProps<"/[local
       <SiteFooter />
       <WhatsAppFab />
       <InstallPrompt text={t.install} />
+      {/* AC-T22: the visitors' popup (a watcher; the overlay loads on its trigger) and the tracking tags behind consent. */}
+      <PopupSlot audience="visitors" />
+      <TrackingSlot />
     </>
   );
 }

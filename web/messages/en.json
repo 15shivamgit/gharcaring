@@ -2083,7 +2083,8 @@
         "page": "Page",
         "setting": "Setting",
         "testimonial": "Testimonial",
-        "slide": "Hero slide"
+        "slide": "Hero slide",
+        "popup": "Popup"
       },
       "edit": "Edit details",
       "editTitle": "Image details",
@@ -2343,7 +2344,8 @@
         "contact": "Contact",
         "social": "Social links",
         "footer": "Footer",
-        "seo": "Default SEO"
+        "seo": "Default SEO",
+        "tracking": "Tracking"
       },
       "fields": {
         "tagline": "Tagline",
@@ -2357,7 +2359,10 @@
         "text": "Footer text",
         "title": "Default page title (≤ 60)",
         "description": "Default description (≤ 160)",
-        "ogImageId": "Share image"
+        "ogImageId": "Share image",
+        "ga4": "GA4 measurement ID",
+        "metaPixel": "Meta Pixel ID",
+        "googleAds": "Google Ads ID"
       },
       "inEnglish": "{label} (English)",
       "inHindi": "{label} (Hindi)",
@@ -2367,7 +2372,8 @@
       "save": "Save and publish",
       "saved": "Saved. The website shows it on the next visit.",
       "nothingChanged": "Nothing changed.",
-      "readOnly": "Only staff who can publish may change these."
+      "readOnly": "Only staff who can publish may change these.",
+      "trackingNote": "IDs only (G-…, digits, AW-…). They load on the website and customer app only after a visitor accepts cookies; leave empty to load nothing and show no cookie banner."
     },
     "po": {
       "title": "Payouts",
@@ -2649,6 +2655,122 @@
       "edit": "Edit",
       "english": "English",
       "hindi": "हिंदी"
+    },
+    "promoTabs": {
+      "label": "Banners, announcement bar and popups",
+      "banners": "Banners",
+      "announcement": "Announcement bar",
+      "popups": "Popups"
+    },
+    "announcement": {
+      "title": "Announcement bar",
+      "intro": "A thin strip above the website's header with up to 5 lines that take turns. Saving makes it live at once.",
+      "ownLines": "Your lines",
+      "ownHint": "Up to {max} lines in all, with the derived lines below. Plain text; tokens like {{support_phone}} show today's value.",
+      "noLines": "No lines yet.",
+      "lineN": "Line {n}",
+      "english": "English",
+      "hindi": "हिंदी",
+      "insertToken": "Insert token",
+      "link": "Link (optional)",
+      "linkHint": "A page on this site such as /services/ac-repair, or a full https:// address.",
+      "linkInvalid": "Use a page on this site starting with / or a full https:// address.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "addLine": "Add a line",
+      "derivedLines": "Lines from today's data",
+      "derivedHint": "Their text is fixed and filled from the settings, so they are always true. A line whose value isn't set yet is left out.",
+      "derived": {
+        "cities": "Cities we serve",
+        "fee": "Lowest inspection fee"
+      },
+      "today": "Today: “{text}”",
+      "notKnown": "Not shown now: the value isn't set yet.",
+      "preview": "Preview (each line takes its turn on the site)",
+      "previewEmpty": "No bar: there are no lines.",
+      "tokens": "Tokens",
+      "placeholders": "[OWNER: …] placeholders",
+      "incomplete": "Fix these before saving:",
+      "save": "Save and publish",
+      "saving": "Saving…",
+      "saved": "Saved. The website shows the new bar now.",
+      "nothingChanged": "Nothing has changed.",
+      "readOnly": "You can see the bar; someone with publish rights can change it."
+    },
+    "popups": {
+      "heading": "Popups",
+      "title": "Title",
+      "intro": "One announcement popup at a time for website visitors and one for customers. It shows once per device, after 10 seconds or half a page scrolled, and never on login, booking, payment, tracking or partner screens.",
+      "newPopup": "New popup",
+      "empty": "No popups yet.",
+      "states": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "draft": "Not published",
+        "ended": "Ended"
+      },
+      "untitled": "(no title)",
+      "audiences": {
+        "visitors": "Website visitors",
+        "customers": "Customers (app home)"
+      },
+      "audienceHints": {
+        "visitors": "Pages of the website (not tracking). Visitors aren't signed in, so no cities.",
+        "customers": "Only the customer app's home screen; can be limited to cities."
+      },
+      "triggers": {
+        "delay": "After 10 seconds",
+        "scroll": "After half the page is scrolled"
+      },
+      "allCities": "All cities",
+      "from": "From {at}",
+      "until": "until {at}",
+      "noWindow": "No end date",
+      "clicks": "Clicks in the last 30 days: {n}",
+      "edit": "Edit",
+      "newTitle": "New popup",
+      "editTitle": "Edit popup",
+      "audience": "Who sees it",
+      "body": "Text",
+      "cta": "Button label",
+      "english": "English",
+      "hindi": "हिंदी",
+      "insertToken": "Insert token",
+      "image": "Picture (optional)",
+      "noImage": "No picture",
+      "imageOption": "{name} · {width} × {height}",
+      "imageHint": "From the Media library; its alt text there is used, so fill it in both languages.",
+      "link": "Button link (optional)",
+      "linkHint": "A page on this site such as /services/ac-repair, or a full https:// address. A link needs a button label, and a label needs a link.",
+      "linkInvalid": "Use a page on this site starting with / or a full https:// address.",
+      "trigger": "When it shows",
+      "cities": "Cities",
+      "citiesHint": "None ticked: every city. Customers are matched by their default address.",
+      "citiesVisitors": "Website visitors aren't signed in, so popups for them go to every city.",
+      "starts": "Starts (India time)",
+      "ends": "Ends (India time)",
+      "rulesHint": "Empty start: from now. Empty end: until you unpublish it. Only one popup per audience can be live at a time.",
+      "preview": "Preview",
+      "previewEmpty": "(title)",
+      "liveLabel": "Live on the website / app",
+      "liveHint": "Needs the title and text in both languages, alt texts in both languages for a picture, no [OWNER: …] placeholders, and no other live popup for the same people.",
+      "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
+      "saving": "Saving…",
+      "save": "Save",
+      "cancel": "Cancel",
+      "confirmDelete": "Delete this popup? This can't be undone.",
+      "deleteYes": "Yes, delete",
+      "keep": "Keep it",
+      "delete": "Delete",
+      "saved": "Saved.",
+      "deleted": "Deleted.",
+      "incomplete": "Fill these in before publishing:",
+      "window": "Starts / ends",
+      "overlap": "Another popup for the same people is live at that time",
+      "imageAlt": "Picture alt text in both languages",
+      "tokens": "Tokens",
+      "placeholders": "[OWNER: …] placeholders"
     },
     "slides": {
       "title": "Hero slides",
@@ -3760,5 +3882,26 @@
   "banners": {
     "label": "Announcement",
     "dismiss": "Hide this announcement"
+  },
+  "announcement": {
+    "label": "Announcements",
+    "pause": "Pause announcements",
+    "play": "Play announcements",
+    "next": "Next announcement",
+    "derived": {
+      "cities": "Now serving {{cities_served}}",
+      "fee": "Inspection from {{inspection_fee_from}}"
+    }
+  },
+  "cookies": {
+    "label": "Cookie choices",
+    "text": "We'd like to use cookies to measure visits (Google Analytics) and ads (Meta, Google Ads). Nothing is loaded unless you accept.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "privacy": "Privacy policy",
+    "choices": "Cookie choices"
+  },
+  "popup": {
+    "close": "Close"
   }
 }

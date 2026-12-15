@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { InstallPrompt } from "@/components/shared/install-prompt";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
 import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
+import { TrackingSlot } from "@/components/layout/tracking-slot";
 
 export default async function CustomerLayout({ children }: LayoutProps<"/[locale]/app">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -36,6 +37,8 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
         </Suspense>
       </main>
       <InstallPrompt text={t.install} />
+      {/* AC-T22: tracking tags behind the cookie banner (nothing while no id is set). */}
+      <TrackingSlot />
       {/* Notifications on: re-save this phone's subscription once per visit (P6-T02). */}
       <Suspense fallback={null}>
         <PushSyncGate app="customer" />

@@ -17,7 +17,7 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, CMS_THEME_TAG, pageTag } from "./tags";
+import { blockTag, CMS_ANNOUNCEMENT_TAG, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_POPUPS_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, CMS_THEME_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
@@ -30,6 +30,10 @@ import { MENU_KEYS, menuDefault, menuView, type MenuKey, type MenuView } from ".
 import { CITIES } from "@/lib/catalog/cities";
 import { FIXED_PAGES } from "./pages";
 import { readTheme } from "@/lib/data/theme";
+import { readAnnouncement } from "@/lib/data/announcement";
+import { announcementView, type AnnouncementLineView } from "./announcement";
+import { readPopups } from "@/lib/data/popups";
+import { livePopup, popupView, type PopupAudience, type PopupView } from "./popups";
 import { activeAccent, DEFAULT_THEME, secondsToThemeEdge, themeColor, themeCss, type FestiveAccent, type ThemePreset } from "@/lib/brand/theme";
 
 /*
@@ -278,4 +282,41 @@ export async function getTheme(): Promise<ThemeView> {
     iconFileId: theme.appIcon?.fileId ?? null,
     iconBackground: theme.appIcon?.background ?? "#ffffff",
   };
+}
+
+/**
+ * The announcement bar's lines in one language (AC-T22): own lines and the derived ones, tokens
+ * filled. Expired on save (`cms:announcement`) and with the token values. Empty = no bar.
+ */
+export async function getAnnouncement(locale: Locale): Promise<AnnouncementLineView[]> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_ANNOUNCEMENT_TAG, SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  if (!getDb()) return [];
+  const [{ value }, values, en, hi] = await Promise.all([readAnnouncement(), getTokenValues(locale), loadMessages("en"), loadMessages("hi")]);
+  const templates = {
+    cities: { en: en.announcement.derived.cities, hi: hi.announcement.derived.cities },
+    fee: { en: en.announcement.derived.fee, hi: hi.announcement.derived.fee },
+  };
+  return announcementView(value, templates, values, locale);
+}
+
+/**
+ * The live popup of an audience in one language (AC-T22), or null. Cached until the next start or
+ * end of one of its published popups (60 s – 1 h), like banners; the caller filters by city.
+ */
+export async function getPopup(audience: PopupAudience, locale: Locale): Promise<PopupView | null> {
+  "use cache";
+  cacheTag(CMS_POPUPS_TAG, CMS_MEDIA_TAG, SETTINGS_TAG, CATALOG_TAG, CMS_SETTINGS_TAG);
+  if (!getDb()) {
+    cacheLife({ stale: 60, revalidate: BANNER_CACHE_MAX, expire: 86_400 });
+    return null;
+  }
+  const rows = await readPopups(audience);
+  const now = new Date();
+  cacheLife({ stale: 60, revalidate: secondsToNextEdge(rows, now), expire: 86_400 });
+  const live = livePopup(rows, now);
+  if (!live) return null;
+  const [values, media] = await Promise.all([getTokenValues(locale), readMediaInfo(live.imageAssetId ? [live.imageAssetId] : [])]);
+  return popupView(live, media, values, locale);
 }

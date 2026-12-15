@@ -6,6 +6,7 @@ import { listBannersForAdmin } from "@/lib/data/banners";
 import { readTokenValues } from "@/lib/data/token-values";
 import { WebsiteTabs } from "@/components/admin/website-tabs";
 import { BannerManager } from "@/components/admin/banner-manager";
+import { PromoTabs } from "@/components/admin/promo-tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -29,6 +30,7 @@ export default async function AdminBannersPage() {
         <p className="text-sm text-ink-muted">{t.admin.banners.intro}</p>
       </div>
       <WebsiteTabs base={`/${locale}/admin/website`} current="banners" t={t.admin.websiteTabs} />
+      <PromoTabs base={`/${locale}/admin/website/banners`} current="banners" t={t.admin.promoTabs} />
       <BannerManager
         banners={banners}
         values={values}

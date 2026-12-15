@@ -57,3 +57,21 @@ describe("publicSiteSettings", () => {
     expect(publicSiteSettings(defaults, "en")).toMatchObject({ seoDescription: en.meta.homeDescription, email: "", social: [] });
   });
 });
+
+describe("tracking ids (AC-T22, 09 §7.13)", () => {
+  it("only the exact shapes (upper-cased, trimmed), or empty; public pages get them as saved", () => {
+    const tracking = SITE_SETTING_SCHEMAS.tracking;
+    expect(tracking.parse({ ga4: " g-ab12cd34ef ", metaPixel: "123456789012345", googleAds: "aw-123456789" })).toEqual({ ga4: "G-AB12CD34EF", metaPixel: "123456789012345", googleAds: "AW-123456789" });
+    for (const bad of [
+      { ga4: "UA-1234-1", metaPixel: "", googleAds: "" },
+      { ga4: "G-ab');alert(1);//", metaPixel: "", googleAds: "" },
+      { ga4: "", metaPixel: "12345", googleAds: "" },
+      { ga4: "", metaPixel: "", googleAds: "AW-12" },
+      { ga4: "", metaPixel: "", googleAds: "", gtm: "GTM-1" },
+    ])
+      expect(tracking.safeParse(bad).success).toBe(false);
+    const values = mergeSiteSettings({ tracking: { ga4: "G-AB12CD34EF", metaPixel: "", googleAds: "" } }, defaults);
+    expect(publicSiteSettings(values, "en").tracking).toEqual({ ga4: "G-AB12CD34EF", metaPixel: "", googleAds: "" });
+    expect(publicSiteSettings(defaults, "hi").tracking).toEqual({ ga4: "", metaPixel: "", googleAds: "" });
+  });
+});

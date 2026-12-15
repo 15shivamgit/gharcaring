@@ -50,3 +50,7 @@ export function isPageSlug(value: unknown): value is string {
 }
 /** The theme (AC-T20): preset, accent, logo and app icon, read by the root layout. */
 export const CMS_THEME_TAG = "cms:theme";
+/** The announcement bar (AC-T22). */
+export const CMS_ANNOUNCEMENT_TAG = "cms:announcement";
+/** Popups (AC-T22). */
+export const CMS_POPUPS_TAG = "cms:popups";

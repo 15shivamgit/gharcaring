@@ -19,6 +19,7 @@ export const ANALYTICS_EVENTS = [
   "payment_started",
   "payment_succeeded",
   "banner_clicked",
+  "popup_clicked",
 ] as const;
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
@@ -36,6 +37,7 @@ export const ANALYTICS_PROP_KEYS = [
   "photos",
   "standalone",
   "banner",
+  "popup",
 ] as const;
 
 /** A record id (e.g. the banner of `banner_clicked`): hex digits, but not a phone number. */

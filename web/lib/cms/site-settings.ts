@@ -6,15 +6,26 @@ import { localize } from "./localize";
 /*
  * Website → Site settings (AC-T10, 09 §7.1): one `cms_settings` row per group. Texts are stored
  * in both languages; an empty text uses today's text from messages/*.json. Support phone and
- * WhatsApp are not here: they stay in Settings → Contact (bookings and SMS use them).
+ * WhatsApp are not here: they stay in Settings → Contact (bookings and SMS use them). `tracking`
+ * (AC-T22, 09 §7.13) holds the GA4, Meta Pixel and Google Ads ids — ids only, in their exact shape,
+ * so nothing else can reach the page's script.
  */
 
-export const SITE_SETTING_KEYS = ["site", "contact", "social", "footer", "seo"] as const;
+export const SITE_SETTING_KEYS = ["site", "contact", "social", "footer", "seo", "tracking"] as const;
 export type SiteSettingKey = (typeof SITE_SETTING_KEYS)[number];
 
 const text = (max: number) => z.string().trim().max(max, "tooLong");
 const pair = <K extends string>(key: K, max: number) => ({ [`${key}En`]: text(max), [`${key}Hi`]: text(max) }) as Record<`${K}En` | `${K}Hi`, ReturnType<typeof text>>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A tracking id in its exact shape (letters upper-cased), or empty. */
+const tagId = (shape: RegExp) =>
+  z
+    .string()
+    .transform((s) => s.trim().toUpperCase())
+    .pipe(z.union([z.literal(""), z.string().regex(shape, "shape")]));
+export const GA4_ID = /^G-[A-Z0-9]{6,12}$/;
+export const META_PIXEL_ID = /^\d{10,20}$/;
+export const GOOGLE_ADS_ID = /^AW-\d{6,12}$/;
 /** A social profile: an https link, or empty. */
 const link = z.union([z.literal(""), z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(200)]);
 
@@ -24,6 +35,7 @@ export const SITE_SETTING_SCHEMAS = {
   social: z.object({ facebook: link, instagram: link, youtube: link, x: link }).strict(),
   footer: z.object({ ...pair("text", 240) }).strict(),
   seo: z.object({ ...pair("title", 60), ...pair("description", 160), ogImageId: z.union([z.literal(""), z.string().regex(UUID)]) }).strict(),
+  tracking: z.object({ ga4: tagId(GA4_ID), metaPixel: tagId(META_PIXEL_ID), googleAds: tagId(GOOGLE_ADS_ID) }).strict(),
 } satisfies Record<SiteSettingKey, z.ZodType>;
 
 export type SiteSettingValues = { [K in SiteSettingKey]: z.output<(typeof SITE_SETTING_SCHEMAS)[K]> };
@@ -36,6 +48,7 @@ export function siteSettingDefaults(en: Messages, hi: Messages): SiteSettingValu
     social: { facebook: "", instagram: "", youtube: "", x: "" },
     footer: { textEn: en.footer.about, textHi: hi.footer.about },
     seo: { titleEn: en.meta.homeTitle, titleHi: hi.meta.homeTitle, descriptionEn: en.meta.homeDescription, descriptionHi: hi.meta.homeDescription, ogImageId: "" },
+    tracking: { ga4: "", metaPixel: "", googleAds: "" },
   };
 }
 
@@ -68,7 +81,11 @@ export type PublicSiteSettings = {
   seoTitle: string;
   seoDescription: string;
   ogImageId: string;
+  tracking: TrackingIds;
 };
+
+/** The tracking ids set in Site settings → Tracking ("" = not used). */
+export type TrackingIds = { ga4: string; metaPixel: string; googleAds: string };
 
 /** What public pages show, in one language (Hindi falls back to English). */
 export function publicSiteSettings(values: SiteSettingValues, locale: Locale): PublicSiteSettings {
@@ -87,5 +104,6 @@ export function publicSiteSettings(values: SiteSettingValues, locale: Locale): P
     seoTitle: seo.title!,
     seoDescription: seo.description!,
     ogImageId: values.seo.ogImageId,
+    tracking: values.tracking,
   };
 }

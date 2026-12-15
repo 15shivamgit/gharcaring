@@ -2,6 +2,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { Logo } from "@/components/shared/logo";
 import { getMenus, getSiteSettings, getTheme } from "@/lib/cms/cached";
+import { tagKinds } from "@/lib/consent/consent";
+import { CookieChoices } from "@/components/shared/cookie-choices";
 import { MenuAnchor } from "./menu-link";
 
 async function currentYear() {
@@ -79,6 +81,12 @@ export async function SiteFooter() {
                   <MenuAnchor link={item} t={labels} className={item.href ? "hover:text-white hover:underline" : undefined} />
                 </li>
               ))}
+              {/* AC-T22: change the cookie answer, only while a tracking tag is set. */}
+              {tagKinds(site.tracking).length ? (
+                <li>
+                  <CookieChoices label={t.cookies.choices} className="cursor-pointer hover:text-white hover:underline" />
+                </li>
+              ) : null}
             </ul>
           </nav>
           <p>{t.footer.note}</p>

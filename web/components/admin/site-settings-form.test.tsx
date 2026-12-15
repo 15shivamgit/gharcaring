@@ -5,6 +5,7 @@ import hi from "@/messages/hi.json";
 import { siteSettingDefaults, type SiteSettingValues } from "@/lib/cms/site-settings";
 import { SiteSettingsForm } from "./site-settings-form";
 import { WebsiteTabs } from "./website-tabs";
+import { PromoTabs } from "./promo-tabs";
 
 // AC-T10 (09 §7.1): Website → Site settings, and the Website tabs.
 
@@ -100,6 +101,17 @@ describe("SiteSettingsForm", () => {
     expect(screen.getByText(t.readOnly)).toBeInTheDocument();
   });
 
+  it("tracking (AC-T22): three id fields with their shapes as hints, sent as typed", async () => {
+    show();
+    const group = screen.getByRole("group", { name: t.groups.tracking });
+    expect(group).toHaveTextContent(t.trackingNote);
+    expect(screen.getByLabelText(t.fields.ga4)).toHaveAttribute("placeholder", "G-XXXXXXXXXX");
+    expect(screen.getByLabelText(t.fields.metaPixel)).toHaveAttribute("spellcheck", "false");
+    await type(t.fields.ga4, "g-ab12cd34ef");
+    await save();
+    expect(sent()).toEqual({ values: { tracking: { ga4: "g-ab12cd34ef", metaPixel: "", googleAds: "" } }, loaded: { tracking: null } });
+  });
+
   it("a stored group without some keys shows them empty", () => {
     const initial = { ...siteSettingDefaults(en, hi), contact: {} } as unknown as SiteSettingValues;
     show({ initial });
@@ -119,5 +131,15 @@ describe("WebsiteTabs", () => {
     // AC-T12: FAQs and Testimonials.
     expect(screen.getByRole("link", { name: en.admin.websiteTabs.faqs })).toHaveAttribute("href", "/hi/admin/website/faqs");
     expect(screen.getByRole("link", { name: en.admin.websiteTabs.testimonials })).toHaveAttribute("href", "/hi/admin/website/testimonials");
+  });
+});
+
+describe("PromoTabs (AC-T22)", () => {
+  it("Banners · Announcement bar · Popups, the current one marked", () => {
+    render(<PromoTabs base="/en/admin/website/banners" current="popups" t={en.admin.promoTabs} />);
+    expect(screen.getByRole("navigation", { name: en.admin.promoTabs.label })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: en.admin.promoTabs.banners })).toHaveAttribute("href", "/en/admin/website/banners");
+    expect(screen.getByRole("link", { name: en.admin.promoTabs.announcement })).toHaveAttribute("href", "/en/admin/website/banners/announcement");
+    expect(screen.getByRole("link", { name: en.admin.promoTabs.popups })).toHaveAttribute("aria-current", "page");
   });
 });

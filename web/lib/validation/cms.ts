@@ -5,6 +5,7 @@ import { CITIES } from "@/lib/catalog/cities";
 import { FAQ_A_MAX, FAQ_CATEGORIES, FAQ_PLACES, FAQ_Q_MAX } from "@/lib/cms/faqs";
 import { TESTIMONIAL_NAME_MAX, TESTIMONIAL_TEXT_MAX } from "@/lib/cms/testimonials";
 import { SLIDE_CTA_MAX, SLIDE_SUBTITLE_MAX, SLIDE_TITLE_MAX } from "@/lib/cms/hero-slides";
+import { audienceHasCities, POPUP_AUDIENCES, POPUP_BODY_MAX, POPUP_CTA_MAX, POPUP_TITLE_MAX, POPUP_TRIGGERS } from "@/lib/cms/popups";
 import {
   isAutoType,
   isMenuKey,
@@ -226,6 +227,41 @@ export const heroSlideInput = z
   })
   .strict();
 export type HeroSlideInput = z.output<typeof heroSlideInput>;
+
+/**
+ * A popup as the editor saves it (AC-T22). Texts may be empty until it is published; an empty link
+ * is no button. Website visitors' popups have no cities (they aren't signed in). The picture is a
+ * media-library id (checked by the service).
+ */
+export const popupInput = z
+  .object({
+    id: uuid.optional(),
+    audience: z.enum(POPUP_AUDIENCES),
+    cities: z
+      .array(z.enum(CITIES.map((c) => c.key) as [string, ...string[]]))
+      .max(CITIES.length)
+      .refine((a) => new Set(a).size === a.length, "duplicate"),
+    titleEn: trimmed(POPUP_TITLE_MAX),
+    titleHi: trimmed(POPUP_TITLE_MAX),
+    bodyEn: trimmed(POPUP_BODY_MAX),
+    bodyHi: trimmed(POPUP_BODY_MAX),
+    imageAssetId: optionalUuid,
+    ctaLabelEn: trimmed(POPUP_CTA_MAX),
+    ctaLabelHi: trimmed(POPUP_CTA_MAX),
+    link: z
+      .string()
+      .transform((s) => s.trim())
+      .pipe(z.string().refine((s) => s === "" || isBannerLink(s), "link"))
+      .transform((s) => (s === "" ? null : s)),
+    trigger: z.enum(POPUP_TRIGGERS),
+    startsAt: instant,
+    endsAt: instant,
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict()
+  .refine((p) => audienceHasCities(p.audience) || p.cities.length === 0, { path: ["cities"], message: "visitors" });
+export type PopupInput = z.output<typeof popupInput>;
 
 /** The slides' new order: every id the editor listed, once each. */
 export const slideOrderInput = z

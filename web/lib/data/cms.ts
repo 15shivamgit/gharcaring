@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, like, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { cmsBlocks, cmsBlockVersions, cmsHeroSlides, cmsPages, cmsPageVersions, cmsSettings, cmsTestimonials, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
+import { cmsBlocks, cmsBlockVersions, cmsHeroSlides, cmsPages, cmsPageVersions, cmsPopups, cmsSettings, cmsTestimonials, files, mediaAssets, profiles, type BlockContent, type PageContent } from "@/lib/db/schema";
 import type { CmsPageType } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -209,7 +209,7 @@ export async function readConsentValue(): Promise<unknown> {
 }
 
 /** Where a site image is used: a block, page or setting whose draft or published content holds its id. */
-export type MediaUse = { kind: "block" | "page" | "setting" | "testimonial" | "slide"; name: string; live: boolean };
+export type MediaUse = { kind: "block" | "page" | "setting" | "testimonial" | "slide" | "popup"; name: string; live: boolean };
 
 /**
  * Uses of each id. CMS content is small (tens of rows), so the JSON is read once and searched
@@ -219,7 +219,7 @@ export async function mediaUsage(ids: string[]): Promise<Map<string, MediaUse[]>
   const usage = new Map<string, MediaUse[]>(ids.map((id) => [id, []]));
   if (ids.length === 0) return usage;
   const db = requireDb();
-  const [blocks, pages, settings, testimonials, slides] = await Promise.all([
+  const [blocks, pages, settings, testimonials, slides, popups] = await Promise.all([
     db.select({ page: cmsBlocks.page, type: cmsBlocks.type, draft: cmsBlocks.draft, published: cmsBlocks.published }).from(cmsBlocks).orderBy(asc(cmsBlocks.page), asc(cmsBlocks.type)),
     db.select({ slug: cmsPages.slug, draft: cmsPages.draft, published: cmsPages.published }).from(cmsPages).orderBy(asc(cmsPages.slug)),
     db.select({ key: cmsSettings.key, value: cmsSettings.value }).from(cmsSettings).orderBy(asc(cmsSettings.key)),
@@ -232,6 +232,11 @@ export async function mediaUsage(ids: string[]): Promise<Map<string, MediaUse[]>
       .select({ title: cmsHeroSlides.titleEn, desktop: cmsHeroSlides.desktopAssetId, mobile: cmsHeroSlides.mobileAssetId, live: cmsHeroSlides.isPublished })
       .from(cmsHeroSlides)
       .orderBy(asc(cmsHeroSlides.sort)),
+    db
+      .select({ title: cmsPopups.titleEn, image: cmsPopups.imageAssetId, live: cmsPopups.isPublished })
+      .from(cmsPopups)
+      .where(isNotNull(cmsPopups.imageAssetId))
+      .orderBy(asc(cmsPopups.createdAt)),
   ]);
   // A hero slide's images (AC-T18): live while the slide is published.
   const slideSources = slides.map((s) => {
@@ -245,6 +250,8 @@ export async function mediaUsage(ids: string[]): Promise<Map<string, MediaUse[]>
     // A testimonial's photo (AC-T12): live while the testimonial is published.
     ...testimonials.map((t) => ({ kind: "testimonial" as const, name: t.name || "—", draft: t.live ? "" : t.photo!, live: t.live ? t.photo! : "" })),
     ...slideSources,
+    // A popup's picture (AC-T22): live while the popup is published.
+    ...popups.map((p) => ({ kind: "popup" as const, name: p.title || "—", draft: p.live ? "" : p.image!, live: p.live ? p.image! : "" })),
   ];
   for (const id of ids) {
     for (const s of sources) {

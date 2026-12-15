@@ -20,6 +20,7 @@ import { snapshotOf } from "@/lib/offline/bookings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { bannerCityFor } from "@/lib/data/banners";
 import { BannerSlot } from "@/components/layout/banner-slot";
+import { PopupSlot } from "@/components/layout/popup-slot";
 
 type Props = { t: Messages; locale: Locale };
 
@@ -67,7 +68,14 @@ async function Header({ t, locale }: Props) {
 /** A staff banner for this customer's city (AC-T13). */
 async function AppBanner({ locale }: { locale: Locale }) {
   const session = await requireRole("customer", locale);
-  return <BannerSlot placement="app_home" city={await bannerCityFor(session.actor)} />;
+  const city = await bannerCityFor(session.actor);
+  return (
+    <>
+      <BannerSlot placement="app_home" city={city} />
+      {/* AC-T22: the customers' popup lives only on this screen. */}
+      <PopupSlot audience="customers" city={city} />
+    </>
+  );
 }
 
 async function ActiveBooking({ t, locale }: Props) {

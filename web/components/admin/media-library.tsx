@@ -18,7 +18,7 @@ import { FormMessage } from "@/components/auth/form-message";
  * languages, and delete for images nothing uses. Every change refreshes the server list.
  */
 
-type Use = { kind: "block" | "page" | "setting" | "testimonial" | "slide"; name: string; live: boolean };
+type Use = { kind: "block" | "page" | "setting" | "testimonial" | "slide" | "popup"; name: string; live: boolean };
 export type MediaCard = { id: string; name: string; width: number; height: number; sizeBytes: number; altEn: string; altHi: string; uses: Use[] };
 type T = Messages["admin"]["media"];
 type Te = Messages["errors"];

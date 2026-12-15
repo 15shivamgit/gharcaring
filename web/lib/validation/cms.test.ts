@@ -10,6 +10,7 @@ import {
   moveInput,
   newPageInput,
   pageDraftInput,
+  popupInput,
   publishNote,
   schedulePageInput,
   slideOrderInput,
@@ -254,5 +255,51 @@ describe("menuInput (AC-T19)", () => {
       { ...menu("footer_col_1", []), extra: 1 },
     ];
     for (const input of bad) expect(menuInput.safeParse(input).success, JSON.stringify(input).slice(0, 160)).toBe(false);
+  });
+});
+
+describe("popupInput (AC-T22)", () => {
+  const popup = {
+    audience: "customers",
+    cities: ["begusarai"],
+    titleEn: " Winter offer ",
+    titleHi: "सर्दी ऑफ़र",
+    bodyEn: "30-day warranty",
+    bodyHi: "30 दिन की वारंटी",
+    imageAssetId: null,
+    ctaLabelEn: "Book",
+    ctaLabelHi: "बुक करें",
+    link: " /services/geyser-repair ",
+    trigger: "scroll",
+    startsAt: "2026-12-01T09:00:00+05:30",
+    endsAt: null,
+    isPublished: true,
+    loaded: null,
+  };
+
+  it("trims, reads India times as instants; an empty link is none", () => {
+    const parsed = popupInput.parse(popup);
+    expect(parsed).toMatchObject({ titleEn: "Winter offer", link: "/services/geyser-repair", imageAssetId: null, cities: ["begusarai"], trigger: "scroll", endsAt: null });
+    expect(parsed.startsAt!.toISOString()).toBe("2026-12-01T03:30:00.000Z");
+    expect(popupInput.parse({ ...popup, link: "  " }).link).toBeNull();
+    expect(popupInput.safeParse({ ...popup, audience: "visitors", cities: [], id: "0193a5b2-7c1d-7e00-8000-000000000001", loaded: "2026-12-10T05:00:00.000Z" }).success).toBe(true);
+  });
+
+  it("refuses bad links, cities, audiences, triggers, lengths, extras and cities for visitors", () => {
+    for (const bad of [
+      { link: "//evil.example" },
+      { link: "javascript:alert(1)" },
+      { cities: ["delhi"] },
+      { cities: ["patna", "patna"] },
+      { audience: "partners" },
+      { trigger: "exit" },
+      { titleEn: "x".repeat(61) },
+      { bodyHi: "x".repeat(241) },
+      { ctaLabelEn: "x".repeat(31) },
+      { imageAssetId: "nope" },
+      { audience: "visitors" },
+      { extra: 1 },
+    ])
+      expect(popupInput.safeParse({ ...popup, ...bad }).success, JSON.stringify(bad)).toBe(false);
   });
 });
