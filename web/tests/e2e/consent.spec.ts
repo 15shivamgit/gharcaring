@@ -4,8 +4,8 @@ import { completeProfile, loginWithTestOtp, queryDb, unusedTestNumber } from "./
 
 /*
  * AC-T11 (09 §7.3 "Re-consent") "done when": publishing a legal page with "Requires users to
- * re-accept" shows the re-consent sheet to signed-in customers; I agree stores the new version and
- * the sheet is gone. The partner terms ask partners only.
+ * re-accept" shows the re-consent sheet to signed-in customers; I agree stores the new version (and
+ * the message choices on the sheet, P8-T01) and the sheet is gone. The partner terms ask partners only.
  *
  * Every customer and partner is asked, so this file runs in its own Playwright project ("consent")
  * after every other test, and puts the pages and the consent versions back at the end.
@@ -100,6 +100,12 @@ test("a privacy update with re-accept shows customers the sheet until they agree
   await expect(notice.getByTestId("last-updated")).toBeVisible();
   await notice.close();
 
+  // The message choices (P8-T01) on the sheet: unticked as they are now; offers ticked here.
+  const offers = sheet.getByRole("checkbox", { name: "Send me offers and tips on WhatsApp and SMS" });
+  await expect(offers).not.toBeChecked();
+  await expect(sheet.getByRole("checkbox", { name: "Also send my booking updates on WhatsApp" })).not.toBeChecked();
+  await offers.check();
+
   // I agree: stored, and the sheet is gone (also after a reload).
   await sheet.getByRole("button", { name: "I agree" }).click();
   await expect(sheet).toHaveCount(0);
@@ -111,6 +117,8 @@ test("a privacy update with re-accept shows customers the sheet until they agree
   expect(version.slug).toBe("privacy");
   const [profile] = await queryDb<{ consent_version: string }>("SELECT consent_version FROM profiles WHERE phone = ?", [`+91${phone}`]);
   expect(profile!.consent_version).toBe(version.version);
+  const subscribers = await queryDb<{ source: string; unsubscribed_at: Date | null }>("SELECT source, unsubscribed_at FROM marketing_subscribers WHERE phone = ?", [`+91${phone}`]);
+  expect(subscribers).toEqual([{ source: "app", unsubscribed_at: null }]);
 
   // The partner terms with re-accept: partners only, so the customer isn't asked.
   await page.goto("/en/admin/website/pages/partner-terms");

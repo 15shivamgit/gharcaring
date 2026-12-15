@@ -11,8 +11,8 @@ import { NameForm } from "./name-form";
 import { LanguageForm } from "./language-form";
 
 /**
- * Profile basics (P1-T06): photo, name, phone (read-only), language, links, sign out, and
- * "Delete my account" (P8-T02).
+ * Profile basics (P1-T06): photo, name, phone (read-only), language, notifications, message
+ * choices (P8-T01), links, sign out, and "Delete my account" (P8-T02).
  * Shared by the customer profile and (later) the partner profile.
  */
 export function ProfileSettings({
@@ -22,6 +22,7 @@ export function ProfileSettings({
   t,
   addressesLink,
   notifications,
+  messageChoices,
   deleteLink,
 }: {
   /** "Delete my account" (P8-T02): below Sign out. */
@@ -30,6 +31,8 @@ export function ProfileSettings({
   addressesLink?: { href: string; label: string };
   /** The "Notifications" section for this phone (P6-T02), when push is set up. */
   notifications?: React.ReactNode;
+  /** "Messages from GharCare" (P8-T01): the optional message choices. */
+  messageChoices: React.ReactNode;
   profile: Profile;
   locale: Locale;
   /** This page's own path, e.g. `/en/app/profile` (the language switch reloads it). */
@@ -69,6 +72,8 @@ export function ProfileSettings({
       </section>
 
       {notifications}
+
+      {messageChoices}
 
       <section aria-labelledby="profile-more" className="space-y-2">
         <h2 id="profile-more" className="text-lg font-bold text-ink">

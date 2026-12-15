@@ -28,7 +28,7 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/login` | Phone number input (+91 fixed prefix, numeric keypad) → "Send OTP" |
 | `/login/verify` | 6-box OTP input (auto-read via WebOTP API on Android Chrome), resend timer 30 s, change number |
 | `/login/role` | First time only: two big cards — "Mujhe service chahiye" / "Main technician hoon" |
-| `/login/profile` | Name (+ consent checkbox with privacy notice link, hi/en) |
+| `/login/profile` | Name (+ consent checkbox with privacy notice link, hi/en), then the unticked message choices (P8-T01, guides/05 §5.2): customers **Offers and tips** and **Updates on WhatsApp**, partners **Updates on WhatsApp** |
 | `/login/restore` | A deleted account signing in again within 30 days (P8-T02): "Your account is set to be erased on {date}", **Restore my account**, **Sign out** |
 
 ### 1.3 Customer app (`/app`) — bottom nav: **Home · Bookings · Alerts · Profile**
@@ -44,7 +44,7 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/app/addresses` | Addresses | List, edit, delete, set default |
 | `/app/addresses/new` | Address form | Map pin picker (Phase 4), fields |
 | `/app/notifications` | Alerts | (P6-T04, FR-A-08) The newest 50 notifications, grouped by day in India time (**Today** · **Yesterday** · "Thu, 4 Dec"), newest first: title, text and time, in the page's language. Unread ones have a tinted background and a dot. A tap marks it read and opens its page (06 §13: the booking, else Home). **Mark all read** while any is unread (all of them, not just the 50 shown). Empty state: a bell, "No notifications yet" and what will show up here. The **Alerts** tab shows the unread count (1–9, then "9+"; nothing at 0): fetched when the app opens, every 60 s while it is visible, at once when it comes back into view, and updated straight after marking read (03 §5) |
-| `/app/profile` | Profile | Name, phone, language toggle, **Notifications** (P6-T02: a switch for this phone — off deletes the subscription — and "Send a test notification" while on; or why it isn't possible here: blocked, unsupported browser, iPhone outside the Home Screen app, an app's built-in browser), help, privacy, sign out (also removes this phone's subscription), delete account. The partner profile has the same Notifications section |
+| `/app/profile` | Profile | Name, phone, language toggle, **Notifications** (P6-T02: a switch for this phone — off deletes the subscription — and "Send a test notification" while on; or why it isn't possible here: blocked, unsupported browser, iPhone outside the Home Screen app, an app's built-in browser), **Messages from GharCare** (P8-T01, guides/05 §5.2: Offers and tips, Updates on WhatsApp, Save), help, privacy, sign out (also removes this phone's subscription), delete account. The partner profile has the same Notifications section |
 | `/app/profile/delete` | Delete my account | (P8-T02, guides/05 §5.1) What happens (signed out everywhere, erased after 30 days, bookings and payments kept without the name, sign in again to restore), an "I understand" tick and a red **Delete my account** button. With an active booking: the reason and a link to it, no button |
 
 ### 1.4 Partner app (`/partner`) — bottom nav: **Home · Jobs · Alerts · Earnings · Profile**
@@ -67,7 +67,7 @@ The installed "GharCare Partner" app opens `/partner`, which goes to the saved l
 | `/partner/jobs/[id]/estimate` | Estimate builder | (P3-T09) Only while `inspecting` (otherwise back to the job). **Quick picks** from the service's rate card: name, Part/Labour, usual range; a tap adds the line with an empty price. **Custom item**: name + Part/Labour. Prices in whole rupees, ₹0–50,000 a line, 1–20 lines. A price above the usual max shows an amber warning (the customer sees "Above usual range"; support may check it). Live repair total and the total with the inspection fee. Optional note to the customer (≤ 500). **Send** → back to the job. After **Revise**, the builder opens with the previous estimate's lines filled in |
 | `/partner/notifications` | Alerts | (P6-T04) The same as the customer's `/app/notifications`, with the partner's own notifications. A tap opens the job, the Jobs list when the job was taken away from them, or Home (offers, "set offline"). The Alerts tab has the same unread badge |
 | `/partner/earnings` | Earnings (P7-T05) | Partners only; numbers from `mechanic_ledger` (03), server-rendered, no client JS. See §1.4.1 |
-| `/partner/profile` | Profile | Photo, skills, area, documents, payout, language, ratings & reviews (P6-T07: a **Ratings & reviews** row with the average and count → `/partner/profile/reviews`), help |
+| `/partner/profile` | Profile | Photo, skills, area, documents, payout, language, **Messages from GharCare** (Updates on WhatsApp, P8-T01), ratings & reviews (P6-T07: a **Ratings & reviews** row with the average and count → `/partner/profile/reviews`), help |
 | `/partner/profile/reviews` | My reviews | (P6-T07, FR-M-15) The average and count (or "No ratings yet"), how many of each star (5 → 1), and the latest 50 visible reviews: stars, tags, comment, service and day. Never the customer's name or number; hidden reviews are left out (06 §14) |
 
 #### 1.4.1 Earnings (`/partner/earnings`, P7-T05, FR-M-14)

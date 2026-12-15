@@ -40,6 +40,7 @@ export async function loadUserData(actor: Actor, userId: string) {
       consentVersion: profiles.consentVersion,
       consentAt: profiles.consentAt,
       verbalConsentAt: profiles.verbalConsentAt,
+      whatsappOptInAt: profiles.whatsappOptInAt,
       isBlocked: profiles.isBlocked,
       createdAt: profiles.createdAt,
       deletedAt: profiles.deletedAt,

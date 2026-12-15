@@ -51,24 +51,27 @@ export async function deleteOwnAccount(actor: Actor, { now = new Date() }: { now
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       // Locked first, so the checks below can't race a second delete or a restore.
-      const [profile] = await tx.select({ deletedAt: profiles.deletedAt }).from(profiles).where(eq(profiles.id, id)).for("update");
+      const [profile] = await tx.select({ deletedAt: profiles.deletedAt, phone: profiles.phone }).from(profiles).where(eq(profiles.id, id)).for("update");
       if (!profile) throw new AppError("NOT_FOUND");
       if (profile.deletedAt) return { eraseOn: eraseOn(profile.deletedAt) };
 
       const block = await findDeletionBlock(tx, id, role);
       if (block) throw new AppError(block.reason);
 
-      await tx.update(profiles).set({ deletedAt: now }).where(eq(profiles.id, id));
+      // Deleting withdraws message consent at once (DPDP, guides/05 §5.2), not only after 30 days.
+      await tx.update(profiles).set({ deletedAt: now, whatsappOptInAt: null }).where(eq(profiles.id, id));
       if (role === "mechanic") {
         await tx.update(mechanics).set({ isOnline: false, onlineSince: null }).where(eq(mechanics.id, id));
         await tx.delete(mechanicLocations).where(eq(mechanicLocations.mechanicId, id));
       }
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
-      // Deleting withdraws marketing consent at once (DPDP), not only after 30 days.
+      // The phone's row too: it may come from a website form sent before signing in.
       await tx
         .update(marketingSubscribers)
         .set({ unsubscribedAt: now, unsubscribedBy: id })
-        .where(and(eq(marketingSubscribers.userId, id), isNull(marketingSubscribers.unsubscribedAt)));
+        .where(
+          and(or(eq(marketingSubscribers.userId, id), eq(marketingSubscribers.phone, profile.phone)), isNull(marketingSubscribers.unsubscribedAt)),
+        );
       // Signed out on every phone.
       await tx.delete(session).where(eq(session.userId, id));
       return { eraseOn: eraseOn(now) };
@@ -148,6 +151,7 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
           blockedReason: null,
           verbalConsentAt: null,
           verbalConsentBy: null,
+          whatsappOptInAt: null,
           anonymisedAt: now,
         })
         .where(eq(profiles.id, id));

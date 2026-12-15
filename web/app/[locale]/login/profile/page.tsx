@@ -5,6 +5,8 @@ import type { Messages } from "@/lib/i18n/messages";
 import { ensureOnboardingStep } from "@/lib/auth/onboarding";
 import { ProfileForm } from "@/components/auth/profile-form";
 import { Skeleton } from "@/components/ui/card";
+import { consentAudience } from "@/lib/legal/consent";
+import { messageChoicesOf } from "@/lib/data/message-choices";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -29,7 +31,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/[locale]
           </div>
         }
       >
-        <ProfileStep t={t.onboarding} locale={locale} searchParams={searchParams} />
+        <ProfileStep t={t.onboarding} tChoices={t.choices} locale={locale} searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -37,13 +39,18 @@ export default async function ProfilePage({ searchParams }: PageProps<"/[locale]
 
 async function ProfileStep({
   t,
+  tChoices,
   locale,
   searchParams,
 }: {
   t: Messages["onboarding"];
+  tChoices: Messages["choices"];
   locale: string;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { session, next } = await ensureOnboardingStep("profile", locale, searchParams);
-  return <ProfileForm t={t} locale={locale} next={next} defaultName={session.profile.fullName ?? ""} />;
+  const audience = consentAudience(session.profile.role);
+  // Ticked only if this number already opted in (e.g. on the contact form before signing up).
+  const choices = audience ? { partner: audience === "partner", initial: await messageChoicesOf(session.profile.id, session.profile.role) } : null;
+  return <ProfileForm t={t} locale={locale} next={next} defaultName={session.profile.fullName ?? ""} choices={choices} tChoices={tChoices} />;
 }

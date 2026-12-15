@@ -528,7 +528,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
 
 - **Pipeline:** `new → contacted → follow_up (date) → converted (linked booking / partner) → closed (reason)`. Each lead has an assignee, notes, a follow-up reminder ("Needs attention" when due), and a source/UTM.
 - **Convert actions:** "Create phone booking" (prefills §6.1), "Start partner onboarding" (prefills P3-T14).
-- **Subscribers:** marketing opt-ins (WhatsApp / SMS / email) with consent timestamp and source; unsubscribe; export (permission + audit). Used later by broadcasts and campaigns.
+- **Subscribers:** marketing opt-ins (WhatsApp / SMS / email) with consent timestamp and source (a website form, or `app` = the customer app's "Offers and tips" box, P8-T01 / guides/05 §5.2); unsubscribe; export (permission + audit). Used later by broadcasts and campaigns.
 - **How it is built (AC-T23):**
   - **Public forms** (one form component, fields fixed in code; all send a Server Action, so the phone number never goes in a URL):
 
@@ -709,10 +709,10 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
     - Checked first (`CONTENT_INCOMPLETE`, naming the fields): title and body in both languages; SEO title ≤ 60 and description ≤ 160 characters.
   - **Versions:** the last 20 published versions (who, when, note, "Users asked to re-accept") with **Changes** (a line diff of each field against the version before it; the first against the default) and **Restore as draft**.
 - **Scheduled publish:** `cms_pages.publish_at` + `scheduled_by` + `scheduled_note` (+ `requires_reconsent` = the choice made). Cron `/api/cron/cms-publish` (every 5 min, `x-cron-secret`) publishes due pages in the scheduler's name (a version row, audit `cms.publish` with `scheduled: true`), clears the schedule and expires the page's tags with `revalidateTag(tag, { expire: 0 })` (route handlers can't use `updateTag`). Answers `{ published }`; safe to run twice (each page is locked).
-- **Re-consent** (the rest — separate marketing / notification opt-ins — is P8-T01):
+- **Re-consent** (the message choices on the sheet — offers and tips, updates on WhatsApp — are P8-T01, guides/05 §5.2):
   - `cms_settings` row `consent`: `{ bumps: [{ version, slug, partnersOnly }] }` (newest last, the last 20 kept). Publishing a legal page with **Requires users to re-accept** adds a bump in the same transaction: `version` = the publish time in UTC (`2026-12-13T10:15:30Z`, fits `profiles.consent_version`), `partnersOnly` for `partner-terms`. It expires `cms:consent`.
   - The current version for **customers** is the newest bump that isn't partners-only; for **partners** the newest bump. With no bump it is `CONSENT_VERSION` (`lib/legal/consent.ts`), the one sign-ups accepted so far. Sign-up (the profile step) now stores the current version for the role.
-  - Customer app and partner app pages (inside `RoleGate` / `ApprovedPartnerGate`) compare the signed-in user's `consent_version` with their current version. Different → a **re-consent sheet** over the page that can't be dismissed: "We've updated our terms", links to each page changed since their version (new tab), **I agree** (stores the current version and `consent_at`, then the page reloads its data) and **Sign out**. Staff (admin) aren't asked.
+  - Customer app and partner app pages (inside `RoleGate` / `ApprovedPartnerGate`) compare the signed-in user's `consent_version` with their current version. Different → a **re-consent sheet** over the page that can't be dismissed: "We've updated our terms", links to each page changed since their version (new tab), the message choices (P8-T01), **I agree** (stores the choices, then the current version and `consent_at`, then the page reloads its data) and **Sign out**. Staff (admin) aren't asked.
 - **Tables:** migration 0034 adds `cms_pages.scheduled_by` (→ profiles) and `scheduled_note`, and `cms_page_versions.reconsent`.
 - **Audit:** `cms.publish` (payload: slug, note, `reconsent`, `scheduled`), `cms.schedule` / `cms.unschedule`, `cms.restore`.
 

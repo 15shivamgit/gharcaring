@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TEST_OTP, field as visibleField, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, TEST_OTP, field as visibleField, randomTestNumber } from "./helpers";
 
 /*
  * P1-T09 (guides/06 §2, critical flow 1): a brand-new customer, start to finish, the way a real
@@ -30,7 +30,7 @@ test("first-time customer: login → role → profile → address, then a return
   // Name + consent.
   await expect(page).toHaveURL(/\/en\/login\/profile$/);
   await field("Full name").fill("Sunita Kumari");
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
   await page.getByRole("button", { name: "Continue" }).click();
 
   // Customer app home.

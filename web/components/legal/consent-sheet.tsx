@@ -8,13 +8,31 @@ import { acceptConsentAction } from "@/lib/actions/consent";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { readMessageChoices, type MessageChoices } from "@/lib/privacy/message-choices";
+import { MessageChoiceFields } from "./message-choice-fields";
 
 /**
  * The re-consent sheet (AC-T11, 09 §7.3): over every app page until the user accepts the changed
- * pages, or signs out. It can't be dismissed (Escape is ignored, no close button).
+ * pages, or signs out. It can't be dismissed (Escape is ignored, no close button). It also asks the
+ * optional message choices, ticked as they are now (P8-T01, guides/05 §5.2).
  */
-export function ConsentSheet({ pages, locale, t }: { pages: { href: string; title: string }[]; locale: string; t: Messages["consent"] }) {
+export function ConsentSheet({
+  pages,
+  locale,
+  partner,
+  choices,
+  t,
+  tChoices,
+}: {
+  pages: { href: string; title: string }[];
+  locale: string;
+  partner: boolean;
+  choices: MessageChoices;
+  t: Messages["consent"];
+  tChoices: Messages["choices"];
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const titleId = useId();
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
@@ -26,9 +44,10 @@ export function ConsentSheet({ pages, locale, t }: { pages: { href: string; titl
 
   function agree() {
     setFailed(false);
+    const picked = readMessageChoices(new FormData(form.current!));
     start(async () => {
       try {
-        const result = await acceptConsentAction();
+        const result = await acceptConsentAction(picked);
         if (!result.ok) setFailed(true);
       } catch {
         setFailed(true);
@@ -60,6 +79,9 @@ export function ConsentSheet({ pages, locale, t }: { pages: { href: string; titl
             </li>
           ))}
         </ul>
+        <form ref={form} onSubmit={(event) => event.preventDefault()}>
+          <MessageChoiceFields partner={partner} initial={choices} t={tChoices} />
+        </form>
         {failed ? <FormMessage tone="error">{t.failed}</FormMessage> : null}
         <div className="flex flex-col gap-2">
           <Button block onClick={agree} disabled={pending} data-testid="consent-agree">

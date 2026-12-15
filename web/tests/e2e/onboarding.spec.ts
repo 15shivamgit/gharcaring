@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, pickPartnerLanguage, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, completeProfile, loginWithTestOtp, pickPartnerLanguage, randomTestNumber } from "./helpers";
 
 // Needs MySQL (`pnpm db:up`). P1-T04: role → name + consent → home; surfaces are gated.
 
@@ -30,7 +30,7 @@ test.describe("onboarding (P1-T04)", () => {
     // The typed name survives the error (React resets forms after an action).
     await expect(page.getByLabel("Full name")).toHaveValue("Ravi Kumar");
 
-    await page.getByRole("checkbox").check();
+    await page.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/en\/app$/);
 

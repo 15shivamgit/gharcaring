@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bookingsOf, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, bookingsOf, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P2-T14: a customer calls / WhatsApps; staff book for them from /admin/bookings/new in under
@@ -101,7 +101,7 @@ test("admin books for a new WhatsApp caller; the customer logs in later and sees
   await loginWithTestOtp(customer, phone);
   await expect(customer).toHaveURL(/\/en\/login\/profile/);
   await expect(customer.getByLabel("Full name")).toHaveValue("Kamla Devi");
-  await customer.getByRole("checkbox").check();
+  await customer.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
   await customer.getByRole("button", { name: "Continue" }).click();
   await expect(customer).toHaveURL(/\/en\/app$/);
   await customer.goto("/en/app/bookings");

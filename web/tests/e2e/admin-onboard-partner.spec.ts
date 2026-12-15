@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P3-T14 (FR-D-14): a field agent registers a technician on their phone during a visit — number,
@@ -134,7 +134,7 @@ test("a field agent registers and approves a technician on a phone; the technici
     await loginWithTestOtp(tech, phone);
     await expect(tech).toHaveURL(/\/en\/login\/profile/);
     await expect(tech.getByLabel("Full name")).toHaveValue(name);
-    await tech.getByRole("checkbox").check();
+    await tech.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
     await tech.getByRole("button", { name: "Continue" }).click();
     await expect(tech).toHaveURL(/\/en\/partner\/language$/);
     await tech.getByTestId("language-en").click();

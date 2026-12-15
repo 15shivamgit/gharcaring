@@ -21,15 +21,38 @@
 
 ---
 
-### [ ] P8-T01 · Consent versioning & re-consent · `S`
+### [x] P8-T01 · Consent versioning & re-consent · `S`
 **Steps:**
 - When `consent_version` changes, show a re-consent sheet on next login. Separate opt-ins: marketing messages, notifications.
 - *AC-T11 already built the sheet and the version bump from the CMS (09 §7.3 "How AC-T11 builds it"); this task adds the separate opt-ins and stores the choices.*
 
 **Done when:**
-- [ ] Bumping the version prompts all users once; choices are stored
+- [x] Bumping the version prompts all users once; choices are stored
 
-**Depends on:** L1 · **Refs:** guides/05 §5
+**Depends on:** L1 · **Refs:** guides/05 §5 (new §5.2)
+
+> Done 2026-12-15 (code; the final privacy text is still L1). Spec: guides/05 §5.2 (which choices, who, where stored, where asked, rules), §5 consent row, §5.1 delete withdraws both; 03-data-model `profiles.whatsapp_opt_in_at`; 08-screens `/login/profile`, `/app/profile`, `/partner/profile`; 09 §6.7b Subscribers source `app`, §7.3 re-consent sheet; phase-9 P9-E2 sends WhatsApp only to opted-in users.
+> - Two optional choices, unticked unless already given:
+>   - **Offers and tips** on WhatsApp / SMS (customers only) → the phone's `marketing_subscribers` row (source `app`). A row from a website form counts as ticked.
+>   - **Updates on WhatsApp** (customers: bookings, partners: jobs) → `profiles.whatsapp_opt_in_at` (migration `0042_message_choices`).
+> - Saving them: `saveMessageChoices` (`lib/services/message-choices.ts`):
+>   - Customers and partners only (`FORBIDDEN` for staff); a deleted account gets `ACCOUNT_DELETED`.
+>   - Profile row locked. The state becomes exactly the boxes; an unchanged choice keeps its consent time.
+>   - Unticking offers unsubscribes the row (by the user); ticking again re-subscribes with a new time.
+>   - Partners' offers box is ignored.
+>   - Pure rules in `lib/privacy/message-choices.ts`; reads in `lib/data/message-choices.ts`.
+> - Asked in three places (shared `MessageChoiceFields`):
+>   - **Sign-up step**: saved before the name and version, so a failure keeps the step; the boxes survive a validation error.
+>   - **Re-consent sheet** (AC-T11): **I agree** saves the choices first, then the version. Every customer or partner is asked once per version (unchanged from AC-T11).
+>   - **Profile → Messages from GharCare** with **Save choices** (customer and partner profile).
+> - Account deletion now also turns WhatsApp updates off and unsubscribes the phone's website-form row; anonymisation clears the column.
+> - Staff:
+>   - The customer page's Privacy card and the partner page show "Offers and tips: on since … / off" and "Updates on WhatsApp: …".
+>   - The data export includes `whatsappOptInAt`.
+> - E2E:
+>   - The sign-up step has more checkboxes now, so `completeProfile` and five specs tick the privacy box by name (`PRIVACY_CONSENT`).
+>   - New `message-choices.spec.ts`; `consent.spec.ts` ticks offers on the sheet.
+> - Tests: unit `lib/privacy/message-choices.test.ts`, `consent-sheet.test.tsx` (choices sent, partner variant); `test:db` `530-message-choices` (7 cases), `452-cms-pages` updated.
 
 ---
 

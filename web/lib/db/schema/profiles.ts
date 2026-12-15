@@ -28,6 +28,8 @@ export const profiles = mysqlTable("profiles", {
   // The customer still accepts the privacy notice in the app at first login (consent_at).
   verbalConsentAt: datetime("verbal_consent_at", { mode: "date", fsp: 3 }),
   verbalConsentBy: uuidColumn("verbal_consent_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
+  // Opted in to booking / job updates on WhatsApp (P8-T01, guides/05 §5.2); null = off.
+  whatsappOptInAt: datetime("whatsapp_opt_in_at", { mode: "date", fsp: 3 }),
   // Customers CRM-lite (AC-T05, 09 §6.2). Tags: null = none. A blocked customer can't book.
   tags: json("tags").$type<string[]>(),
   isBlocked: boolean("is_blocked").notNull().default(false),

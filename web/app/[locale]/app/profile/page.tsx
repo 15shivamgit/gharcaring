@@ -7,6 +7,8 @@ import { HelpSheet } from "@/components/support/help-sheet";
 import { helpSheetProps } from "@/lib/support/help-props";
 import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
+import { getOwnMessageChoices } from "@/lib/data/message-choices";
+import { MessageChoicesForm } from "@/components/profile/message-choices-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -19,6 +21,7 @@ export default async function ProfilePage() {
   const session = await requireRole("customer", locale);
   const help = await helpSheetProps(locale);
   const pushKey = vapidPublicKey();
+  const choices = await getOwnMessageChoices(session.actor);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
@@ -29,6 +32,7 @@ export default async function ProfilePage() {
         t={t.profile}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
         deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
+        messageChoices={<MessageChoicesForm partner={false} initial={choices} t={t.choices} />}
         notifications={
           pushKey ? <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null
         }

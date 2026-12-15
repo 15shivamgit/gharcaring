@@ -79,7 +79,7 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 | Obligation | How GharCare meets it | Phase |
 |---|---|---|
 | **Notice** in clear language (English + Hindi), before collecting data | Signup screen shows a short notice (what we collect, why, how long, your rights, grievance contact) + link to the full privacy policy. `profiles.consent_version/consent_at` recorded | 1 (screen) / 8 (final text) |
-| **Consent** — free, specific, informed, unambiguous; withdrawable | Explicit checkbox at signup; separate opt-ins for marketing messages and notifications; "withdraw consent / delete account" in Profile | 1 / 8 |
+| **Consent** — free, specific, informed, unambiguous; withdrawable | Explicit checkbox at signup; separate opt-ins for marketing messages and notifications (§5.2); "withdraw consent / delete account" in Profile | 1 / 8 |
 | **Purpose limitation & minimisation** | Collect only: name, phone, addresses, booking data; mechanics also ID documents + payout info; location only during jobs/online | All |
 | **Data principal rights** — access, correction, erasure, grievance | Profile edit; "Download my data" (JSON export via admin in v1); delete account → soft delete → anonymise after 30 days (financial records kept as legally required) | 8 |
 | **Security safeguards** | This guide: server-side permission checks on every query, TLS, private file storage, access logging, backups (Hostinger + weekly own export) | All |
@@ -109,7 +109,7 @@ Customers and partners delete their own account in the app. Both Play Store apps
   - `profiles.deleted_at = now`.
   - Partner: offline, and the `mechanic_locations` row deleted.
   - Every `push_subscriptions` row of the user deleted.
-  - Marketing opt-ins marked unsubscribed (consent withdrawn).
+  - Marketing opt-ins marked unsubscribed and WhatsApp updates turned off (`whatsapp_opt_in_at` null): consent withdrawn (§5.2).
   - Every Better Auth `session` of the user deleted.
 - The action then clears this browser's cookie and the phone's saved start codes and bookings (as sign-out does), and opens `/account-deleted`. That public page says what happens next.
 - **Signing in again within 30 days:**
@@ -152,6 +152,29 @@ Customers and partners delete their own account in the app. Both Play Store apps
 - "I'm a GharCare partner" → `/login?next=/partner/delete-account`
 
 It also gives the support phone. Its URL goes in the Play Data safety form for both apps.
+
+### 5.2 Message choices & re-consent (P8-T01)
+
+Accepting the privacy notice covers the service itself: OTP, booking / job SMS, in-app notifications. Two more kinds of message need their own consent. Each is a separate, **unticked** checkbox, never a condition for using the app:
+
+| Choice | Who | Text (en) | Stored in |
+|---|---|---|---|
+| **Offers and tips** (marketing) | Customers | "Send me offers and tips on WhatsApp and SMS" | `marketing_subscribers` row for the phone (`whatsapp`, `sms`; `consent_at`; source `app`), the same table as the website forms (09 §6.7b). Off → `unsubscribed_at` now, `unsubscribed_by` = the user |
+| **Updates on WhatsApp** (notifications) | Customers and partners | "Also send my booking updates on WhatsApp" / partners: "Also send my job updates on WhatsApp" | `profiles.whatsapp_opt_in_at` (the time they opted in; null = off). Phase 9 WhatsApp messages (P9-E2) go only to these users; SMS and in-app stay as now |
+
+App push notifications are not on this list: the phone itself asks for that permission, and it is switched per phone in Profile → Notifications (P6-T02).
+
+**Where they are asked** (service `saveMessageChoices` in `lib/services/message-choices.ts`; customers and partners only, staff `FORBIDDEN`; partners never get the marketing box and the service ignores it for them):
+- **Sign-up** (`/login/profile`): under the privacy checkbox, saved together with it.
+- **Re-consent sheet** (09 §7.3): when the privacy notice or terms change, the sheet that asks the user to agree again also shows both boxes, ticked as they are now (a customer who joined from the contact form sees "Offers and tips" ticked). **I agree** saves the choices and the new version. Every customer and partner is asked once per new version.
+- **Profile → Messages from GharCare** (customer and partner profile): the same boxes with **Save**, so consent is as easy to withdraw as to give.
+
+Rules:
+- Ticking again keeps the first consent time; unticking and ticking again records a new one.
+- Staff unsubscribing a number in Subscribers (AC-T23) shows as unticked in the app.
+- Deleting the account (§5.1) withdraws both; anonymisation removes them.
+- Choices made by the user aren't written to the audit log (it records staff actions). The proof is the stored time, plus the source `app` on the subscriber row.
+- The staff data export (§5.1) includes both. The admin customer page shows both and the partner page shows WhatsApp updates.
 
 ## 6. Data retention
 

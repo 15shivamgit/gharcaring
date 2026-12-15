@@ -29,6 +29,8 @@ import { PartnerPerformance } from "@/components/admin/partner-performance";
 import { QualityActions } from "@/components/admin/quality-actions";
 import { AccountDeletedNote } from "@/components/admin/account-deleted-note";
 import { UserDataExport } from "@/components/admin/user-data-export";
+import { MessageChoicesNote } from "@/components/admin/message-choices-note";
+import { messageChoiceTimes } from "@/lib/data/message-choices";
 import { exportUserDataAction } from "@/lib/actions/admin-exports";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -183,7 +185,8 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
 
       <AccountDeletedNote deletedAt={partner.deletedAt} anonymisedAt={partner.anonymisedAt} locale={locale} t={t.admin.privacy} />
       {hasPermission(session.actor, "privacy.requests") ? (
-        <section aria-label={t.admin.privacy.title} className="flex flex-wrap items-center gap-3">
+        <section aria-label={t.admin.privacy.title} className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-3">
+          <MessageChoicesNote times={await messageChoiceTimes(partner.id)} partner locale={locale} t={t.admin.privacy} />
           <UserDataExport userId={partner.id} action={exportUserDataAction} t={t.admin.privacy} />
         </section>
       ) : null}

@@ -1,0 +1,1 @@
+ALTER TABLE `profiles` ADD `whatsapp_opt_in_at` datetime(3);

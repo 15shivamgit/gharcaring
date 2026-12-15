@@ -17,7 +17,7 @@ Source: `specs/PARKING-LOT.md`
 **Exit:** a mechanic can navigate in Google Maps while the customer still sees live movement.
 
 ### [ ] P9-E2 · WhatsApp notifications & WhatsApp OTP · `M`
-- Meta-approved templates (booking confirmed, technician assigned, on the way, invoice) through MSG91 or the Meta Cloud API; user opt-in stored; fallback order WhatsApp → push → SMS.
+- Meta-approved templates (booking confirmed, technician assigned, on the way, invoice) through MSG91 or the Meta Cloud API; only to users who opted in (`profiles.whatsapp_opt_in_at`, P8-T01, guides/05 §5.2); fallback order WhatsApp → push → SMS.
 
 ### [ ] P9-E3 · Masked calling · `M`
 - A virtual number bridge (e.g. Exotel) so the customer and mechanic don't see each other's real numbers. Active only during the booking window.

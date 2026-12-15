@@ -20,9 +20,12 @@ export async function loginWithTestOtp(page: Page, tenDigits: string, next?: str
 }
 
 /** Fills the profile step (name + consent). */
+/** The sign-up step's privacy checkbox (the optional message choices are checkboxes too, P8-T01). */
+export const PRIVACY_CONSENT = /^I agree that GharCare/;
+
 export async function completeProfile(page: Page, name = "Test User") {
   await page.getByLabel("Full name").fill(name);
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
   await page.getByRole("button", { name: "Continue" }).click();
 }
 

@@ -2995,7 +2995,12 @@
       "deletedNote": "Deleted their account on {deleted}. Their details will be erased on {erase} unless they sign in again.",
       "erasedNote": "Account erased on {date}. Bookings and payments are kept without the name.",
       "deletedChip": "Deleted",
-      "erasedChip": "Erased"
+      "erasedChip": "Erased",
+      "choicesTitle": "Message choices",
+      "marketingOn": "Offers and tips: on since {date}",
+      "marketingOff": "Offers and tips: off",
+      "whatsappOn": "Updates on WhatsApp: on since {date}",
+      "whatsappOff": "Updates on WhatsApp: off"
     }
   },
   "offline": {
@@ -3157,6 +3162,19 @@
     "failed": "Couldn't save. Check your connection and try again.",
     "agree": "I agree",
     "signOut": "Sign out"
+  },
+  "choices": {
+    "title": "Messages from GharCare",
+    "optional": "Optional. You can change these any time in Profile.",
+    "marketing": "Send me offers and tips on WhatsApp and SMS",
+    "whatsappCustomer": "Also send my booking updates on WhatsApp",
+    "whatsappPartner": "Also send my job updates on WhatsApp",
+    "noteCustomer": "Important messages about your bookings come by SMS and in the app either way.",
+    "notePartner": "Important messages about your jobs come by SMS and in the app either way.",
+    "save": "Save choices",
+    "saving": "Saving…",
+    "saved": "Choices saved.",
+    "failed": "Couldn't save. Check your connection and try again."
   },
   "contact": {
     "placeholder": "Support phone and WhatsApp numbers, hours and the grievance officer's details will be listed here before launch.",

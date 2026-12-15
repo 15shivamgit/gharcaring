@@ -9,6 +9,7 @@ import { FIXED_PAGES } from "@/lib/cms/pages";
 import { CONSENT_SETTINGS_KEY, CONSENT_VERSION, consentVersionAt, pagesToAccept, parseConsentState } from "@/lib/legal/consent";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
+import { NO_CHOICES } from "@/lib/privacy/message-choices";
 import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
 
 // AC-T11 (09 §7.3 "How AC-T11 builds it"): custom pages can't take a fixed page's or an app
@@ -157,8 +158,8 @@ describe("re-consent", () => {
     expect((await pageRow("privacy")).requiresReconsent).toBe(false);
     expect((await consentState()).bumps).toHaveLength(2);
 
-    expect(await acceptConsent(customer)).toEqual({ version: v1 });
-    expect(await acceptConsent(partner)).toEqual({ version: v2 });
+    expect(await acceptConsent(customer, NO_CHOICES)).toEqual({ version: v1 });
+    expect(await acceptConsent(partner, NO_CHOICES)).toEqual({ version: v2 });
     const accepted = await db.select({ id: profiles.id, version: profiles.consentVersion, at: profiles.consentAt }).from(profiles).where(inArray(profiles.id, [customer.userId, partner.userId]));
     expect(Object.fromEntries(accepted.map((p) => [p.id, p.version]))).toEqual({ [customer.userId]: v1, [partner.userId]: v2 });
     expect(accepted.every((p) => p.at instanceof Date)).toBe(true);
@@ -257,7 +258,7 @@ describe("permissions", () => {
       await expectCode(listPagesForAdmin(who), "FORBIDDEN");
       await expectCode(readPageForEditor(who, CUSTOM), "FORBIDDEN");
     }
-    await expectCode(acceptConsent(agent), "FORBIDDEN");
-    await expectCode(acceptConsent(editor), "FORBIDDEN");
+    await expectCode(acceptConsent(agent, NO_CHOICES), "FORBIDDEN");
+    await expectCode(acceptConsent(editor, NO_CHOICES), "FORBIDDEN");
   });
 });

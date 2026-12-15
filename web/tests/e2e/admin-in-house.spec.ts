@@ -1,5 +1,5 @@
 import { devices, expect, test } from "@playwright/test";
-import { bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P3-T15 (ADR-028): the admin adds a store and an in-house technician at it; the technician logs
@@ -104,7 +104,7 @@ test("admin adds a store and an in-house technician, who logs in with OTP, goes 
     await loginWithTestOtp(tech, phone);
     await expect(tech).toHaveURL(/\/en\/login\/profile/);
     await expect(tech.getByLabel("Full name")).toHaveValue(name);
-    await tech.getByRole("checkbox").check();
+    await tech.getByRole("checkbox", { name: PRIVACY_CONSENT }).check();
     await tech.getByRole("button", { name: "Continue" }).click();
     await expect(tech).toHaveURL(/\/en\/partner\/language$/);
     await tech.getByTestId("language-en").click();

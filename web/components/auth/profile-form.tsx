@@ -7,20 +7,30 @@ import { Button } from "@/components/ui/button";
 import type { Messages } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils/cn";
 import { FormMessage } from "./form-message";
+import { MessageChoiceFields } from "@/components/legal/message-choice-fields";
+import type { MessageChoices } from "@/lib/privacy/message-choices";
 
 type Strings = Messages["onboarding"];
 
-/** Name + consent (P1-T04, guides/05 §5). Server-validated; works without JavaScript. */
+/**
+ * Name + consent (P1-T04, guides/05 §5), then the optional message choices (P8-T01, §5.2) for
+ * customers and partners. Server-validated; works without JavaScript.
+ */
 export function ProfileForm({
   t,
   locale,
   next,
   defaultName,
+  choices,
+  tChoices,
 }: {
   t: Strings;
   locale: string;
   next: string | null;
   defaultName: string;
+  /** null for staff, who aren't asked. */
+  choices: { partner: boolean; initial: MessageChoices } | null;
+  tChoices: Messages["choices"];
 }) {
   const [state, action, pending] = useActionState<OnboardingState, FormData>(saveProfileAction, {
     error: null,
@@ -100,6 +110,14 @@ export function ProfileForm({
           </FormMessage>
         ) : null}
       </div>
+
+      {choices ? (
+        <MessageChoiceFields
+          partner={choices.partner}
+          initial={state.values ? { marketing: state.values.marketing, whatsapp: state.values.whatsapp } : choices.initial}
+          t={tChoices}
+        />
+      ) : null}
 
       {state.error === "generic" ? <FormMessage tone="error">{t.errors.generic}</FormMessage> : null}
 

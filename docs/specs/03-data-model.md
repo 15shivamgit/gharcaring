@@ -107,6 +107,7 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | verbal_consent_at | datetime(3) null | Assisted booking (P2-T14, 06 §11) and assisted partner onboarding (P3-T14): the privacy notice read out and ticked by staff. The person still accepts the privacy notice (`consent_at`) at their first app login |
 | verbal_consent_by | char(36) null → profiles (on delete set null) | The admin who recorded it |
 | deleted_at | datetime(3) null | The user deleted their account (P8-T02, guides/05 §5.1). Signing in again within 30 days can restore it |
+| whatsapp_opt_in_at | datetime(3) null | P8-T01 (guides/05 §5.2): when the user opted in to booking / job updates on WhatsApp; null = off. Phase 9 WhatsApp messages go only to these users |
 | anonymised_at | datetime(3) null | When the `anonymise_deleted_users` job erased it (30 days after `deleted_at`); `phone` then holds a 64-hex HMAC, not a number |
 
 ### `addresses`

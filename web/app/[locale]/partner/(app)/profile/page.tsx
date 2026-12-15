@@ -8,6 +8,8 @@ import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
 import { ProfileSettings } from "@/components/profile/profile-settings";
 import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
+import { getOwnMessageChoices } from "@/lib/data/message-choices";
+import { MessageChoicesForm } from "@/components/profile/message-choices-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -19,7 +21,7 @@ export default async function PartnerProfilePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireApprovedPartner(locale);
   const pushKey = vapidPublicKey();
-  const rating = await getOwnRating(session.actor);
+  const [rating, choices] = await Promise.all([getOwnRating(session.actor), getOwnMessageChoices(session.actor)]);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.partner.profileTitle}</h1>
@@ -43,6 +45,7 @@ export default async function PartnerProfilePage() {
         path={`/${locale}/partner/profile`}
         t={t.profile}
         deleteLink={{ href: `/${locale}/partner/delete-account`, label: t.account.deleteLink }}
+        messageChoices={<MessageChoicesForm partner initial={choices} t={t.choices} />}
         notifications={
           pushKey ? <PushSettings publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null
         }
