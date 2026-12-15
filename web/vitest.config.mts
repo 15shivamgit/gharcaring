@@ -50,6 +50,7 @@ export default defineConfig({
         "lib/invoices/*.ts",
         "lib/validation/push.ts",
         "lib/push/*.ts",
+        "lib/twa/*.ts",
         "lib/hooks/use-push.ts",
         "components/push/push-card.tsx",
         "components/push/push-settings.tsx",

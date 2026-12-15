@@ -25,6 +25,7 @@ Anything that is **not in the current scope** goes here instead of into the code
 | Q15 | **Warranty days** for re-visits (default 30) and what's covered (labour only?) | Phase 8 | 30 days, labour only |
 | ~~Q16~~ | ✅ **Answered 2026-12-02:** ~~company VPS~~ not allowed. The pilot runs **fully on Hostinger Business** web hosting: Next.js as a Node.js app + MySQL on the same plan; Supabase later when the business grows | — | ADR-030 |
 | Q17 | **Hostinger facts not stated on the plan page** — confirm in spike **P0-T13**: (a) MySQL or MariaDB, and which version (`SELECT VERSION()`); (b) automatic backup frequency, retention and how to restore; (c) cron minimum interval (drives offer-expiry sweeps, `06-module-booking.md §4`); (d) India data-centre availability for the Business plan | Phase 0 (P0-T13) | Write SQL portable between MySQL 8 and MariaDB 10.11+; don't rely on Hostinger backups alone — add our own weekly export via cron; assume a 1-minute cron interval at best |
+| Q18 | **Play review sign-in (P7-T11):** Play reviewers must reach the signed-in screens, but login is an SMS OTP to an Indian number and the test OTP is never enabled on production. Options: (a) an ADR allowing one review-only number with a fixed OTP on production (one number, no bookings dispatched, audited); (b) "instructions + a screen recording" in App access (Play may reject); (c) the owner shares an OTP live during review (not practical). | Before the first Play submission | (a) with an ADR, if the owner agrees — today's rule forbids it |
 
 ## 💡 Feature ideas (not scheduled)
 

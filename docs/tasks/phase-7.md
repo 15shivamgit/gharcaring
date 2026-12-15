@@ -272,7 +272,7 @@
 
 ---
 
-### [ ] P7-T11 · Play Store release (TWA) — GharCare + GharCare Partner · `M`
+### [~] P7-T11 · Play Store release (TWA) — GharCare + GharCare Partner · `M`
 **Steps:**
 - Bubblewrap/TWA projects for both apps (package names e.g. `in.gharcare.app`, `in.gharcare.partner`); signing key kept safe (Play App Signing).
 - Serve `/.well-known/assetlinks.json` for both packages from the web app.
@@ -282,7 +282,21 @@
 **Done when:**
 - [ ] Both apps install from the Play Store, open full-screen without a browser bar, and login/booking work on a real device
 
-**Depends on:** P6-T02, AC-T11 (privacy policy live), P0-T11 (Play Console account) · **Refs:** ADR-029
+> **Code part done (2026-12-15); the rest is the owner's (`[~]`):**
+> - **Built (spec 02 §5.1):**
+>   - `GET /.well-known/assetlinks.json`: one statement per app with fingerprints, packages `in.gharcare.app` / `in.gharcare.partner` (env can override), fingerprints from `TWA_CUSTOMER_SHA256` / `TWA_PARTNER_SHA256` (plain hex or `AA:BB:…`, any case, bad ones dropped), read per request so hPanel changes need no rebuild; `[]` when none is set; JSON, cached 1 h, not touched by the language redirect.
+>   - `pnpm twa:manifest --host <domain>` writes Bubblewrap's `android/{customer,partner}/twa-manifest.json` (@bubblewrap/cli 1.28 fields): names, start URLs `/` and `/partner`, navy shell colours, portrait, notifications on, location delegation for the partner app, Android 7+ (`minSdkVersion` 24), icons from the live web manifests (so the Theme's app icon is used); a rerun keeps version and signing key. `android/.gitignore` keeps only these files — never a keystore.
+>   - `pnpm store:assets --base <url>` makes the listing pictures: 1080 × 1920 phone screenshots of the public screens and the 1024 × 500 feature graphic, en + hi, for both apps.
+>   - Docs: runbook `docs/guides/08-play-store.md` (account rules, build, keystore, Play App Signing, fingerprints → hPanel, checks, tracks, later releases); `docs/store/play-listing.md` (names, short and full descriptions en/hi within Play's limits, Data safety answers from the schema, content rating, target audience).
+> - **Found on the way:**
+>   - Play requires an **in-app account deletion and a web deletion link** for apps that create accounts → **P8-T02 must ship before the first submission** (added to Depends on).
+>   - Play reviewers can't receive our login OTP, and the test OTP is never on production → **open question Q18** (PARKING-LOT) for the owner.
+>   - A personal Play account needs a closed test with ≥ 12 testers for 14 days before production.
+>   - If the website's tracking tags (AC-T22) are turned on, the Data safety form must say so first.
+> - **Checks:** unit 13 new tests (`lib/twa`, 100 %); lint, typecheck clean; both builds list `ƒ /.well-known/assetlinks.json`; e2e `play-store` (asset links with the e2e fingerprint, exact URL, JSON, no redirect; both live manifests give a Bubblewrap config whose `any` and `maskable` icons load as 512 × 512 PNGs) and `smoke` pass on desktop and phone; `store:assets` run against a local build and the pictures checked.
+> - **Owner, to finish:** Play Console account (P0-T11), domain + production live, P8-T02, answer Q18, then follow guides/08 §2–6. The `[x]` comes when both apps run full screen from Play on a real phone.
+
+**Depends on:** P6-T02, AC-T11 (privacy policy live), P0-T11 (Play Console account), **P8-T02 (account deletion — Play policy)** · **Refs:** ADR-029, guides/08, `docs/store/play-listing.md`
 
 ---
 

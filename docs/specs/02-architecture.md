@@ -133,6 +133,25 @@ Uploaded files live outside the repo and the app directory (e.g. `~/gharcare-fil
 | Partner app | `/[locale]/partner/*` | role = mechanic | Separate manifest "GharCare Partner" (`id` / `start_url` `/partner`, ADR-011) so mechanics get their own icon. First launch asks for the language (FR-M-17) |
 | Admin | `/[locale]/admin/*` | role = admin | Desktop-first, responsive. `noindex` |
 
+### 5.1 Play Store apps (TWA, ADR-029, P7-T11)
+
+Both PWAs go to Google Play as Trusted Web Activities built with Bubblewrap (`@bubblewrap/cli`, run with `npx` on the owner's machine; not a project dependency). The apps are thin Android shells: the website is the app, so a deploy updates them.
+
+| | Customer | Partner |
+|---|---|---|
+| Play name / launcher | GharCare / GharCare | GharCare Partner / GC Partner |
+| Package (default) | `in.gharcare.app` | `in.gharcare.partner` |
+| Start URL | `/` (→ saved language) | `/partner` (→ saved language) |
+| Web manifest | `/manifest.webmanifest` | `/en/partner/manifest.webmanifest` |
+| Icons | the 512 px `any` and `maskable` icons of the live web manifest (today's icons, or the Theme's app icon) | same, from the partner manifest |
+| Extras | Notifications (web push delegated to Android) | Notifications + location delegation (the job tracker's GPS) |
+
+- **Digital Asset Links:** `GET /.well-known/assetlinks.json` lists, for each app with at least one fingerprint, `delegate_permission/common.handle_all_urls` for its package and SHA-256 certificate fingerprints. Env (server-only, read per request): `TWA_CUSTOMER_PACKAGE`, `TWA_PARTNER_PACKAGE` (defaults above; a malformed name is left out), `TWA_CUSTOMER_SHA256`, `TWA_PARTNER_SHA256` (comma- or space-separated; with or without colons, any case; written as `AA:BB:…`; invalid ones are dropped). Put both the Play App Signing key and the upload key. No fingerprint → `[]`, so the app opens with a browser bar instead of full screen. `application/json`, cached 1 h, never redirected (the proxy skips paths with a dot).
+- **Bubblewrap config:** `pnpm twa:manifest --host <domain>` reads both live web manifests (the site must be up on that domain) and writes `android/customer/twa-manifest.json` and `android/partner/twa-manifest.json` from the table above (theme `#0b2b50`, background `#f5f7fa`, portrait, `minSdkVersion` 24, `fallbackType` `customtabs`, site-settings shortcut on). A rerun keeps each file's `appVersion`, `appVersionCode` and `signingKey`. Only these files (and `android/README.md`) are committed; the generated Android projects, keystores and builds are git-ignored.
+- **Store assets:** `pnpm store:assets --base <url>` saves phone screenshots (1080 × 1920, en + hi) of the public screens and the 1024 × 500 feature graphics into `android/store/out/` (git-ignored). Signed-in screens are added from a real phone.
+- **Listing, Data safety and content rating answers:** `docs/store/play-listing.md`; runbook: `docs/guides/08-play-store.md`.
+- **Before submitting:** Play requires an in-app way to delete the account and a web link for deletion requests (Data safety form) → P8-T02 comes first. A personal Play account also needs a closed test with ≥ 12 testers for 14 days before production.
+
 Role guard: `proxy.ts` does a cheap cookie check only (no DB call). A server-side `requireRole()` helper in each group layout reads the Better Auth session from MySQL and redirects users with the wrong role. `lib/data/*` checks again on every query.
 
 ## 6. Main data flows

@@ -85,6 +85,9 @@ export default defineConfig({
         RAZORPAY_WEBHOOK_SECRET: E2E_RAZORPAY.webhookSecret,
         RAZORPAY_API_URL: `http://127.0.0.1:${E2E_RAZORPAY.port}/v1`,
         RAZORPAY_LIVE: "",
+        // Play Store asset links (P7-T11): a made-up fingerprint for the customer app only.
+        TWA_CUSTOMER_SHA256: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        TWA_PARTNER_SHA256: "",
       },
     },
   ],

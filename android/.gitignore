@@ -1,0 +1,9 @@
+# Bubblewrap generates the Android projects here (docs/guides/08-play-store.md). Only the configs
+# are committed; the projects are rebuilt from them. Keystores must NEVER be committed.
+*
+!.gitignore
+!README.md
+!*/
+!customer/twa-manifest.json
+!partner/twa-manifest.json
+store/out/

@@ -40,7 +40,10 @@ docs/
 │   ├── 04-performance-budget.md  "lightweight & fast" rules and limits
 │   ├── 05-security-privacy.md    server-side permission checks, secrets, DPDP Act, data retention
 │   ├── 06-testing.md             unit, e2e, database integration (permission) tests
-│   └── 07-deployment.md          environments, Hostinger (Node.js app + MySQL, cron), release checklist
+│   ├── 07-deployment.md          environments, Hostinger (Node.js app + MySQL, cron), release checklist
+│   └── 08-play-store.md          Play Store apps (TWA): build, sign, asset links, listing, tracks
+├── store/
+│   └── play-listing.md           Play listing texts (en/hi), Data safety and content rating answers
 └── tasks/                        ← DO (small pieces)
     ├── phase-0.md  Foundation & project setup
     ├── phase-1.md  Login (phone OTP), profiles, addresses
