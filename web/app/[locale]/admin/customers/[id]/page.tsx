@@ -20,6 +20,9 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { PiiReveal } from "@/components/admin/kit/pii-reveal";
 import { CustomerBlockButton, CustomerNoteForm, CustomerTags } from "@/components/admin/customer-actions";
+import { AccountDeletedNote } from "@/components/admin/account-deleted-note";
+import { UserDataExport } from "@/components/admin/user-data-export";
+import { exportUserDataAction } from "@/lib/actions/admin-exports";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -69,7 +72,11 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
         <div className="space-y-1">
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
             {customer.name ?? "—"}
-            {customer.isBlocked ? (
+            {customer.deletedAt ? (
+              <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-sm font-semibold text-navy-700" data-testid="customer-status">
+                {customer.anonymisedAt ? t.admin.privacy.erasedChip : t.admin.privacy.deletedChip}
+              </span>
+            ) : customer.isBlocked ? (
               <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-semibold text-red-600" data-testid="customer-status">
                 {c.statuses.blocked}
               </span>
@@ -80,7 +87,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
             )}
           </h1>
           <p className="text-sm text-ink-muted">
-            {seesFullPhones(actor) ? (
+            {customer.anonymisedAt ? null : seesFullPhones(actor) ? (
               <a href={telHref(customer.phone)} className="inline-flex items-center gap-1 font-semibold text-navy-700 tabular-nums hover:underline">
                 <Phone aria-hidden="true" className="size-4" />
                 {customer.phone}
@@ -91,13 +98,15 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
             {customer.city ? ` · ${customer.city}` : null}
           </p>
         </div>
-        {canBook && !customer.isBlocked ? (
+        {canBook && !customer.isBlocked && !customer.deletedAt ? (
           <Link href={`/${locale}/admin/bookings/new?customer=${customer.id}`} className={buttonVariants({ size: "sm" })}>
             <Plus aria-hidden="true" />
             {c.newBooking}
           </Link>
         ) : null}
       </header>
+
+      <AccountDeletedNote deletedAt={customer.deletedAt} anonymisedAt={customer.anonymisedAt} locale={locale} t={t.admin.privacy} />
 
       {customer.isBlocked ? (
         <p role="note" className="flex items-start gap-2 rounded-md border border-red-600/30 bg-red-50 p-3 text-sm text-ink" data-testid="customer-blocked">
@@ -171,6 +180,14 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
                 {c.actionsTitle}
               </h2>
               <CustomerBlockButton customerId={customer.id} blocked={customer.isBlocked} action={setCustomerBlockedAction} t={c} te={t.errors} />
+            </section>
+          ) : null}
+          {hasPermission(actor, "privacy.requests") ? (
+            <section aria-labelledby="customer-privacy-title" className={card}>
+              <h2 id="customer-privacy-title" className="font-semibold">
+                {t.admin.privacy.title}
+              </h2>
+              <UserDataExport userId={customer.id} action={exportUserDataAction} t={t.admin.privacy} />
             </section>
           ) : null}
         </aside>

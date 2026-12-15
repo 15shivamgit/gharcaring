@@ -236,7 +236,8 @@ export async function requireCustomerInScope(actor: Actor, customerId: string, p
   const [row] = await requireDb()
     .select({ id: profiles.id })
     .from(profiles)
-    .where(and(eq(profiles.id, customerId), isCustomer, inStaffCities(actor)))
+    // A customer who deleted their account still opens (its state, the DPDP export; P8-T02).
+    .where(and(eq(profiles.id, customerId), eq(profiles.role, "customer"), inStaffCities(actor)))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
 }
@@ -254,6 +255,8 @@ export async function getCustomerForAdmin(actor: Actor, customerId: string) {
         blockedReason: profiles.blockedReason,
         blockedAt: profiles.blockedAt,
         blockedByName: blocker.fullName,
+        deletedAt: profiles.deletedAt,
+        anonymisedAt: profiles.anonymisedAt,
       })
       .from(profiles)
       .leftJoin(blocker, eq(blocker.id, profiles.blockedBy))
@@ -270,6 +273,8 @@ export async function getCustomerForAdmin(actor: Actor, customerId: string) {
   return {
     ...figures(row!),
     preferredLocale: row!.preferredLocale as AppLocale,
+    deletedAt: row!.deletedAt,
+    anonymisedAt: row!.anonymisedAt,
     completed: Number(counts?.completed ?? 0),
     cancelledByThem: Number(counts?.cancelledByThem ?? 0),
     ratings: Number(counts?.ratings ?? 0),

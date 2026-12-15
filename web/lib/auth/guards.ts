@@ -21,7 +21,7 @@ export function isOnboarded(session: AppSession): boolean {
 export async function requireRole(role: AppRole, locale: string): Promise<AppSession> {
   const session = await getSession();
   if (!session) redirect(`/${locale}/login`);
-  if (!isOnboarded(session) || session.profile.role !== role) {
+  if (session.profile.deletedAt || !isOnboarded(session) || session.profile.role !== role) {
     redirect(postLoginPath(session.profile, locale, null));
   }
   return session;

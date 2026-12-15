@@ -288,6 +288,13 @@
       "when": 1797297124091,
       "tag": "0040_cms_popups",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1797349030913,
+      "tag": "0041_account_deletion",
+      "breakpoints": true
     }
   ]
 }

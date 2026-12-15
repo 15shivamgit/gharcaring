@@ -1,0 +1,42 @@
+import "server-only";
+import { requireDb } from "@/lib/db/client";
+import type { Actor } from "@/lib/auth/actor";
+import { loadUserData } from "@/lib/data/user-data";
+import { writeAudit } from "@/lib/services/audit";
+import { todayIST } from "@/lib/utils/dates";
+
+/*
+ * A person's data as JSON, for a DPDP access request (P8-T02, guides/05 §5.1). Staff with
+ * `privacy.requests` only (checked by loadUserData); every export writes a `privacy.export` audit
+ * row. What the person gave us and what we did for them — not internal records (staff notes, the
+ * audit log, raw payment provider payloads). The queries are covered by test:db (520).
+ */
+
+export const USER_EXPORT_VERSION = 1;
+
+export type UserDataExport = { filename: string; json: string };
+
+export async function exportUserData(actor: Actor, userId: string, { now = new Date() }: { now?: Date } = {}): Promise<UserDataExport> {
+  const r = await loadUserData(actor, userId);
+  const forBooking = <T extends { bookingId: string }>(rows: T[], id: string) => rows.filter((x) => x.bookingId === id).map(({ bookingId: _, ...x }) => x);
+  const data = {
+    exportVersion: USER_EXPORT_VERSION,
+    exportedAt: now.toISOString(),
+    account: { ...r.profile, phone: r.phone },
+    addresses: r.addresses,
+    bookings: r.bookings.map(({ id, customerId, ...b }) => ({
+      ...b,
+      as: customerId === userId ? "customer" : "technician",
+      payments: forBooking(r.payments, id),
+      refunds: forBooking(r.refunds, id),
+      invoices: forBooking(r.invoices, id),
+    })),
+    reviewsGiven: r.reviewsGiven.map(({ bookingId, ...x }) => ({ booking: r.bookings.find((b) => b.id === bookingId)?.code ?? null, ...x })),
+    notifications: r.notifications,
+    marketingOptIns: r.optIns,
+    enquiries: r.enquiries,
+    partner: r.partner,
+  };
+  await writeAudit(requireDb(), actor, { action: "privacy.export", targetTable: "profiles", targetId: userId });
+  return { filename: `gharcare-data-${userId}-${todayIST(now)}.json`, json: JSON.stringify(data, null, 2) };
+}

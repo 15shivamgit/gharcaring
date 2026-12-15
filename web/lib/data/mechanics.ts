@@ -70,18 +70,41 @@ export async function getMechanicPublic(mechanicId: string): Promise<MechanicPub
   return { ...row, skills: (await skillsFor([row.id])).get(row.id) ?? [] };
 }
 
-export type MechanicWithSkills = Mechanic & { fullName: string | null; phone: string; avatarFileId: string | null; skills: MechanicSkill[] };
+export type MechanicWithSkills = Mechanic & {
+  fullName: string | null;
+  phone: string;
+  avatarFileId: string | null;
+  /** The partner deleted their account (P8-T02) / it was erased. */
+  deletedAt: Date | null;
+  anonymisedAt: Date | null;
+  skills: MechanicSkill[];
+};
 
 async function withProfile(where: ReturnType<typeof eq> | undefined, limit?: number) {
   const query = requireDb()
-    .select({ mechanic: mechanics, fullName: profiles.fullName, phone: profiles.phone, avatarFileId: profiles.avatarFileId })
+    .select({
+      mechanic: mechanics,
+      fullName: profiles.fullName,
+      phone: profiles.phone,
+      avatarFileId: profiles.avatarFileId,
+      deletedAt: profiles.deletedAt,
+      anonymisedAt: profiles.anonymisedAt,
+    })
     .from(mechanics)
     .innerJoin(profiles, eq(profiles.id, mechanics.id))
     .where(where)
     .orderBy(desc(mechanics.createdAt));
   const rows = limit ? await query.limit(limit) : await query;
   const skills = await skillsFor(rows.map((r) => r.mechanic.id));
-  return rows.map((r) => ({ ...r.mechanic, fullName: r.fullName, phone: r.phone, avatarFileId: r.avatarFileId, skills: skills.get(r.mechanic.id) ?? [] }));
+  return rows.map((r) => ({
+    ...r.mechanic,
+    fullName: r.fullName,
+    phone: r.phone,
+    avatarFileId: r.avatarFileId,
+    deletedAt: r.deletedAt,
+    anonymisedAt: r.anonymisedAt,
+    skills: skills.get(r.mechanic.id) ?? [],
+  }));
 }
 
 /** The signed-in mechanic's own record. */

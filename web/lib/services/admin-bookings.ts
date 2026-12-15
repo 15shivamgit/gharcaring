@@ -3,7 +3,7 @@ import { and, eq, ne, notInArray } from "drizzle-orm";
 import type { z } from "zod";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookings, mechanicSkills, mechanics } from "@/lib/db/schema";
+import { bookingEvents, bookings, mechanicSkills, mechanics, profiles } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -62,13 +62,15 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
       if (booking.mechanicId === mechanicId) return { id: bookingId, status: "assigned" as const, mechanicId, changed: false };
 
       const [mechanic] = await tx
-        .select({ id: mechanics.id, status: mechanics.status, baseCity: mechanics.baseCity })
+        .select({ id: mechanics.id, status: mechanics.status, baseCity: mechanics.baseCity, deletedAt: profiles.deletedAt })
         .from(mechanics)
+        .innerJoin(profiles, eq(profiles.id, mechanics.id))
         .where(eq(mechanics.id, mechanicId))
         .for("update");
       // Only technicians in the staff member's cities, as in the picker (AC-T01).
       if (!mechanic || !hasPermission(actor, "booking.assign", mechanic.baseCity)) throw new AppError("NOT_FOUND");
-      if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+      // A partner who deleted their account (P8-T02) is out like one who isn't approved.
+      if (mechanic.status !== "approved" || mechanic.deletedAt) throw new AppError("MECHANIC_NOT_APPROVED");
 
       if (!overrideReason) {
         const [skill] = await tx

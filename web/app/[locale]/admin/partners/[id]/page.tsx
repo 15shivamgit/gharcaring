@@ -27,6 +27,9 @@ import { ReviewSummary } from "@/components/reviews/review-summary";
 import { ReviewModeration } from "@/components/reviews/review-moderation";
 import { PartnerPerformance } from "@/components/admin/partner-performance";
 import { QualityActions } from "@/components/admin/quality-actions";
+import { AccountDeletedNote } from "@/components/admin/account-deleted-note";
+import { UserDataExport } from "@/components/admin/user-data-export";
+import { exportUserDataAction } from "@/lib/actions/admin-exports";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -163,10 +166,12 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             ) : null}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
-            <a href={telHref(partner.phone)} className="inline-flex items-center gap-1 font-semibold text-navy-700 tabular-nums hover:underline">
-              <Phone aria-hidden="true" className="size-4" />
-              {partner.phone}
-            </a>
+            {partner.anonymisedAt ? null : (
+              <a href={telHref(partner.phone)} className="inline-flex items-center gap-1 font-semibold text-navy-700 tabular-nums hover:underline">
+                <Phone aria-hidden="true" className="size-4" />
+                {partner.phone}
+              </a>
+            )}
             <span>
               {partner.submittedAt
                 ? fmt(p.appliedOn, { date: formatDateIST(partner.submittedAt, locale) })
@@ -175,6 +180,13 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           </p>
         </div>
       </header>
+
+      <AccountDeletedNote deletedAt={partner.deletedAt} anonymisedAt={partner.anonymisedAt} locale={locale} t={t.admin.privacy} />
+      {hasPermission(session.actor, "privacy.requests") ? (
+        <section aria-label={t.admin.privacy.title} className="flex flex-wrap items-center gap-3">
+          <UserDataExport userId={partner.id} action={exportUserDataAction} t={t.admin.privacy} />
+        </section>
+      ) : null}
 
       {notice === "onboarded" ? (
         <div className="space-y-2 rounded-(--radius-lg) border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="onboarded-notice">

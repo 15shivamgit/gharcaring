@@ -2985,6 +2985,17 @@
       "saved": "Saved. The website uses the new look now.",
       "nothingChanged": "Nothing changed.",
       "readOnly": "Only staff who can publish may change the theme."
+    },
+    "privacy": {
+      "title": "Privacy (DPDP)",
+      "export": "Download data (JSON)",
+      "exporting": "Preparing…",
+      "exported": "Downloaded.",
+      "exportFailed": "Couldn't make the file. Try again.",
+      "deletedNote": "Deleted their account on {deleted}. Their details will be erased on {erase} unless they sign in again.",
+      "erasedNote": "Account erased on {date}. Bookings and payments are kept without the name.",
+      "deletedChip": "Deleted",
+      "erasedChip": "Erased"
     }
   },
   "offline": {
@@ -3337,7 +3348,10 @@
     "REFUND_TOO_MUCH": "This is more than can still be refunded. Reload the page and check the amount.",
     "REFUND_UNSURE": "Razorpay didn't answer. Open this payment in Razorpay's dashboard before trying again — the refund may have gone through.",
     "PAYOUT_TOO_MUCH": "That's more than is due. Reload the list and check the amount.",
-    "PAYOUT_REFERENCE_USED": "This reference (UTR) is already recorded for this partner."
+    "PAYOUT_REFERENCE_USED": "This reference (UTR) is already recorded for this partner.",
+    "ACTIVE_BOOKING": "You have a booking that isn't finished yet. Your account can be deleted once it is completed or cancelled.",
+    "BALANCE_OPEN": "Your earnings and GharCare's commission aren't settled yet. Please call support to settle the balance first.",
+    "ACCOUNT_DELETED": "This account has been deleted. Sign in again to restore it."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -3903,5 +3917,49 @@
   },
   "popup": {
     "close": "Close"
+  },
+  "account": {
+    "deleteLink": "Delete my account",
+    "deleteTitle": "Delete my account",
+    "deleteIntro": "Here's what happens when you delete your account:",
+    "pointSignedOut": "You're signed out on every phone straight away.",
+    "pointErased": "After 30 days we erase your name, phone number, photo and saved addresses.",
+    "pointErasedPartner": "After 30 days we erase your name, phone number, photo, bank details and documents.",
+    "pointKept": "Bookings, payments and invoices are kept for 8 years without your name, as tax law requires.",
+    "pointRestore": "Changed your mind? Sign in again within 30 days to keep your account.",
+    "understand": "I understand. Delete my account.",
+    "understandError": "Tick the box to confirm.",
+    "confirm": "Delete my account",
+    "deleting": "Deleting…",
+    "blockedBooking": "You have a booking that isn't finished yet. You can delete your account once it is completed or cancelled.",
+    "blockedJob": "You have a job that isn't finished yet. You can delete your account once it is completed or cancelled.",
+    "openBooking": "Open the booking",
+    "openJob": "Open the job",
+    "blockedBalance": "Your earnings and GharCare's commission aren't settled yet ({amount}). Please contact support to settle the balance first.",
+    "contactSupport": "Contact support",
+    "back": "Back to profile",
+    "deletedTitle": "Your account is deleted",
+    "deletedBody": "You've been signed out. We'll erase your details in 30 days.",
+    "deletedRestore": "Changed your mind? Sign in again before then to keep your account.",
+    "home": "Go to home",
+    "restoreTitle": "Keep your account?",
+    "restoreBody": "You deleted this account. It will be erased on {date}.",
+    "restoreHelp": "Restore it to use GharCare again with your bookings and details as they were.",
+    "restoreButton": "Restore my account",
+    "signOut": "Sign out",
+    "webTitle": "Delete your GharCare account",
+    "webIntro": "You can delete your GharCare account yourself, in the app or on this website. It's free and takes a minute.",
+    "webStepsTitle": "How to delete it",
+    "webStep1": "Sign in with your mobile number (button below).",
+    "webStep2": "Open Profile → Delete my account.",
+    "webStep3": "Tick the box and tap Delete my account.",
+    "webErasedTitle": "What we erase",
+    "webErased": "Your name, mobile number, photo and saved addresses — and for partners also bank details and ID documents. This happens 30 days after you delete; signing in again before then keeps your account.",
+    "webKeptTitle": "What we keep",
+    "webKept": "Bookings, payments and invoices, without your name, for 8 years as tax law requires; and records of what our staff did, for 3 years.",
+    "webCustomer": "I use the GharCare app",
+    "webPartner": "I'm a GharCare partner",
+    "webHelp": "Can't sign in any more? Contact us and we'll delete it for you.",
+    "webHelpLink": "Contact us"
   }
 }

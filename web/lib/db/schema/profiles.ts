@@ -12,8 +12,8 @@ export const profiles = mysqlTable("profiles", {
   // null until the user picks a role (setRole, once). Admin is never self-assignable.
   role: mysqlEnum("role", userRoles),
   fullName: varchar("full_name", { length: 120 }),
-  // E.164, copied from user.phone_number
-  phone: asciiVarchar("phone", { length: 16 }).notNull().unique(),
+  // E.164, copied from user.phone_number. After anonymisation a 64-hex HMAC (P8-T02).
+  phone: asciiVarchar("phone", { length: 64 }).notNull().unique(),
   // Current photo (P1-T06). Replaced only by setAvatar (lib/services/files.ts).
   avatarFileId: uuidColumn("avatar_file_id").references((): AnyMySqlColumn => files.id, {
     onDelete: "set null",
@@ -34,7 +34,10 @@ export const profiles = mysqlTable("profiles", {
   blockedReason: varchar("blocked_reason", { length: 500 }),
   blockedBy: uuidColumn("blocked_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
   blockedAt: datetime("blocked_at", { mode: "date", fsp: 3 }),
+  // The user deleted their account (P8-T02, guides/05 §5.1); signing in within 30 days restores it.
   deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
+  // When anonymiseDeletedUsers erased it (30 days after deleted_at).
+  anonymisedAt: datetime("anonymised_at", { mode: "date", fsp: 3 }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

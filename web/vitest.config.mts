@@ -51,6 +51,8 @@ export default defineConfig({
         "lib/validation/push.ts",
         "lib/push/*.ts",
         "lib/twa/*.ts",
+        // Account deletion (P8-T02): the erasure rules.
+        "lib/privacy/*.ts",
         "lib/hooks/use-push.ts",
         "components/push/push-card.tsx",
         "components/push/push-settings.tsx",

@@ -28,6 +28,7 @@ export default async function ProfilePage() {
         path={`/${locale}/app/profile`}
         t={t.profile}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
+        deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
         notifications={
           pushKey ? <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null
         }

@@ -225,7 +225,7 @@ async function queueMechanics(
       .from(mechanics)
       .innerJoin(profiles, eq(profiles.id, mechanics.id))
       .leftJoin(mechanicLocations, eq(mechanicLocations.mechanicId, mechanics.id))
-      .where(and(eq(mechanics.status, "approved"), scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined)),
+      .where(and(eq(mechanics.status, "approved"), isNull(profiles.deletedAt), scope ? or(isNull(mechanics.baseCity), inArray(mechanics.baseCity, scope)) : undefined)),
     db
       .select({ mechanicId: mechanicSkills.mechanicId, categoryId: mechanicSkills.categoryId })
       .from(mechanicSkills)

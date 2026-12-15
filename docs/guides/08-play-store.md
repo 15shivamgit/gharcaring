@@ -11,7 +11,7 @@ Most of this is done once, by the owner, on their own computer. A website deploy
 | Google Play Console account ($25 once) | Publishing | P0-T11. An **Organization** account needs the business registration + a free D-U-N-S number. A **personal** account created after 13 Nov 2023 must run a **closed test with ≥ 12 testers opted in for 14 days in a row** before it can apply for production (Play Console Help → "App testing requirements for new personal developer accounts"). |
 | Production site live on HTTPS at the final domain | The app *is* the site; the icons and asset links are read from it | guides/07 |
 | Privacy policy live (en/hi) | Listing + Data safety form | `/en/privacy`, `/hi/privacy` (AC-T11; lawyer review: P8-L1) |
-| **Account deletion** in the app + a web link | Play policy for apps that create accounts; the link goes in the Data safety form | **P8-T02** — do it before submitting |
+| **Account deletion** in the app + a web link | Play policy for apps that create accounts; the link goes in the Data safety form | Done (P8-T02): Profile → Delete my account; web link `https://<domain>/en/delete-account`. Also add the daily cron `/api/cron/anonymise-deleted-users` (guides/07) |
 | Java 17 (JDK) and the Android SDK | Bubblewrap builds the app with them | `npx @bubblewrap/cli doctor` offers to download both on first run |
 
 ## 2. Make the Bubblewrap configs

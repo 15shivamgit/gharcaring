@@ -7,6 +7,7 @@ import { telHref, whatsappHref } from "@/lib/support/links";
 import { statusScreenApplication } from "@/lib/mechanics/partner-routing";
 import { ButtonLink } from "@/components/shared/button-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { DeleteAccountLink } from "@/components/account/delete-account-link";
 import { RefreshOnReturn } from "@/components/partner/refresh-on-return";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
@@ -112,6 +113,7 @@ export default async function PartnerStatusPage() {
       ) : null}
 
       <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" block />
+      <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
     </div>
   );
 }

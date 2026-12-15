@@ -150,6 +150,7 @@ test("a page with a placeholder can't be published; filled in, it publishes with
 
   // Filled in: it publishes, and visitors see today's warranty days.
   await page.goto(`/en/admin/website/pages/${SLUG}`);
+  await expect(enText).toBeEnabled();
   await enText.fill("Call 0612 000000 today. Warranty: {{warranty_days}} days.");
   await expect(en.getByTestId("lint-en")).toHaveCount(0);
   await panel.getByTestId("page-publish").click();

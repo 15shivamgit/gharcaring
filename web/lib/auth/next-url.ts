@@ -33,6 +33,8 @@ type ProfileState = {
   consentAt: Date | null;
   /** Saved language (P1-T06). Once onboarded, the user lands in it on any device. */
   preferredLocale?: AppLocale;
+  /** The user deleted their account (P8-T02): only the restore screen opens. */
+  deletedAt?: Date | null;
 };
 
 /** `/en/services/x` → `/hi/services/x` (input must already be a safe app path). */
@@ -57,10 +59,12 @@ function allowedFor(role: UserRole, locale: string, path: string): boolean {
 
 /**
  * Where to go after a successful login (P1-T04 router):
- * no role → role page; no name/consent → profile page; then `next` or the role's home,
+ * a deleted account → the restore screen (P8-T02); no role → role page; no name/consent →
+ * profile page; then `next` or the role's home,
  * in the user's saved language (onboarding steps stay in the language they started in).
  */
 export function postLoginPath(profile: ProfileState, locale: string, next: string | null): string {
+  if (profile.deletedAt) return `/${locale}/login/restore`;
   const keepNext = next ? `?next=${encodeURIComponent(next)}` : "";
   if (!profile.role) return `/${locale}/login/role${keepNext}`;
   if (!profile.fullName || !profile.consentAt) return `/${locale}/login/profile${keepNext}`;

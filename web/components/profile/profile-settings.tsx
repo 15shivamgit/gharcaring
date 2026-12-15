@@ -5,12 +5,14 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { formatPhoneForDisplay } from "@/components/auth/auth-errors";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { DeleteAccountLink } from "@/components/account/delete-account-link";
 import { AvatarPicker } from "./avatar-picker";
 import { NameForm } from "./name-form";
 import { LanguageForm } from "./language-form";
 
 /**
- * Profile basics (P1-T06): photo, name, phone (read-only), language, links, sign out.
+ * Profile basics (P1-T06): photo, name, phone (read-only), language, links, sign out, and
+ * "Delete my account" (P8-T02).
  * Shared by the customer profile and (later) the partner profile.
  */
 export function ProfileSettings({
@@ -20,7 +22,10 @@ export function ProfileSettings({
   t,
   addressesLink,
   notifications,
+  deleteLink,
 }: {
+  /** "Delete my account" (P8-T02): below Sign out. */
+  deleteLink: { href: string; label: string };
   /** Customer profile only: link to saved addresses. */
   addressesLink?: { href: string; label: string };
   /** The "Notifications" section for this phone (P6-T02), when push is set up. */
@@ -83,6 +88,7 @@ export function ProfileSettings({
       </section>
 
       <SignOutButton locale={locale} label={t.signOut} block />
+      <DeleteAccountLink {...deleteLink} />
     </div>
   );
 }

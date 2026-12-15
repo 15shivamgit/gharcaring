@@ -98,7 +98,7 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | id | char(36) PK → user.id | Created in Better Auth's `databaseHooks.user.create.after`; `requireSession()` creates it if missing |
 | role | user_role null | null until the user picks a role |
 | full_name | varchar(120) | |
-| phone | varchar(16) unique | E.164, copied from `user.phone_number` (`+91XXXXXXXXXX`) |
+| phone | varchar(64) unique | E.164, copied from `user.phone_number` (`+91XXXXXXXXXX`); an HMAC after anonymisation (P8-T02) |
 | avatar_file_id | char(36) null → files (on delete set null) | Kind `avatar`, served by `/api/files/{id}` (replaces `avatar_url` + public bucket). Changed only by `setAvatar` |
 | preferred_locale | ENUM('en','hi') default 'en' | ADR-009 |
 | locale_chosen_at | datetime(3) null | When the user last picked a language themselves: the partner first-launch picker (FR-M-17), the profile language buttons, or the header toggle in a signed-in app. Onboarding in a language doesn't count. The partner app shows the picker while it is null (P3-T12) |
@@ -106,7 +106,8 @@ Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own tab
 | consent_at | datetime(3) | |
 | verbal_consent_at | datetime(3) null | Assisted booking (P2-T14, 06 §11) and assisted partner onboarding (P3-T14): the privacy notice read out and ticked by staff. The person still accepts the privacy notice (`consent_at`) at their first app login |
 | verbal_consent_by | char(36) null → profiles (on delete set null) | The admin who recorded it |
-| deleted_at | datetime(3) | Soft delete → anonymisation job |
+| deleted_at | datetime(3) null | The user deleted their account (P8-T02, guides/05 §5.1). Signing in again within 30 days can restore it |
+| anonymised_at | datetime(3) null | When the `anonymise_deleted_users` job erased it (30 days after `deleted_at`); `phone` then holds a 64-hex HMAC, not a number |
 
 ### `addresses`
 | Column | Type | Notes |
@@ -679,7 +680,7 @@ Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>
 | `broadcasts` | `/api/cron/broadcasts` | 1 min* | `runDueBroadcasts` (AC-T08, 09 §6.6): `scheduled` broadcasts whose time has come, oldest first, up to 5 per run. One transaction per broadcast locks it, writes one in-app notification per recipient and marks it `sent`; the push goes after commit in groups of 50 for up to 60 s per run (the rest: `send_pending_push`). Answers `{ sent, recipients }` |
 | `dispatch_future` | `/api/cron/dispatch-future` | daily 02:30 UTC (8:00 IST) | `restartFutureDispatch` (P4-T10): pending pinned bookings for today or later that dispatch gave up on start a new cycle. Answers `{ restarted }` |
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | `purgeLiveLocations` (P5-T01): delete any `booking_live_location` row whose booking is no longer `on_the_way`/`arrived`. Answers `{ purged }`. Later, before any data is a year old: null the distance-from-pin values in `booking_events` older than 1 year (guides/05 §6) |
-| `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | Profiles with `deleted_at` older than 30 days → anonymise |
+| `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | `anonymiseDeletedUsers` (P8-T02, guides/05 §5.1): profiles with `deleted_at` older than 30 days and no `anonymised_at`, 50 per run, one transaction each; files removed after commit. Answers `{ anonymised }`; safe to run twice |
 
 \*Cron can't do the old 15 s schedule, and the minimum interval is unconfirmed (P0-T13). Two safety nets cover the gap. `respondOffer` rejects an offer whose `expires_at` has passed. The booking status poll (§5) also calls `advanceDispatchIfDue(bookingId)` for its own booking when an offer is overdue or a retry is due, and the partner offer poll expires that mechanic's own overdue offer (P4-T08). So dispatch moves on within ~10 s while someone is watching.
 

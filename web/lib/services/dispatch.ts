@@ -4,7 +4,7 @@ import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { notifyBookingEvent } from "./notify";
-import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, type Booking } from "@/lib/db/schema";
+import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, profiles, type Booking } from "@/lib/db/schema";
 import type { ActorType } from "@/lib/db/schema/enums";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { rankCandidates, type ScoreWeights } from "@/lib/bookings/dispatch-score";
@@ -395,12 +395,14 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
       if (booking.status !== "pending" || booking.lat === null || booking.lng === null) throw new AppError("NOT_ALLOWED");
 
       const [mechanic] = await tx
-        .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline, pausedUntil: mechanics.dispatchPausedUntil })
+        .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline, pausedUntil: mechanics.dispatchPausedUntil, deletedAt: profiles.deletedAt })
         .from(mechanics)
+        .innerJoin(profiles, eq(profiles.id, mechanics.id))
         .where(eq(mechanics.id, mechanicId))
         .for("update");
       if (!mechanic || !hasPermission(actor, "booking.assign", mechanic.baseCity)) throw new AppError("NOT_FOUND");
-      if (mechanic.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED");
+      // A partner who deleted their account (P8-T02) is out like one who isn't approved.
+      if (mechanic.status !== "approved" || mechanic.deletedAt) throw new AppError("MECHANIC_NOT_APPROVED");
       // Paused from dispatch (AC-T06): staff may still Assign them directly.
       if (isPaused(mechanic.pausedUntil, now)) throw new AppError("MECHANIC_PAUSED");
       const [skill] = await tx

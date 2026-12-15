@@ -42,6 +42,7 @@ export default async function PartnerProfilePage() {
         locale={locale}
         path={`/${locale}/partner/profile`}
         t={t.profile}
+        deleteLink={{ href: `/${locale}/partner/delete-account`, label: t.account.deleteLink }}
         notifications={
           pushKey ? <PushSettings publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null
         }

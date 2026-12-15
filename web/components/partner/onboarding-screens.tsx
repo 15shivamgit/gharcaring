@@ -15,6 +15,7 @@ import { SkillsStep } from "@/components/partner/skills-step";
 import { DocumentsStep } from "@/components/partner/documents-step";
 import { PayoutStep } from "@/components/partner/payout-step";
 import { SubmitApplication } from "@/components/partner/submit-application";
+import { DeleteAccountLink } from "@/components/account/delete-account-link";
 
 /*
  * The registration wizard's screens (P3-T02/T03, 08-screens §1.4), shared by the partner's own
@@ -193,6 +194,8 @@ export async function ReviewScreen({ application, target, locale, t }: ScreenPro
       </Section>
 
       <SubmitApplication target={target} missingText={missingText} resubmit={application.status === "rejected"} t={onb} te={t.errors} />
+      {/* The partner's own wizard only (not staff registering them): Delete my account (P8-T02). */}
+      {target.mechanicId ? null : <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />}
     </div>
   );
 }

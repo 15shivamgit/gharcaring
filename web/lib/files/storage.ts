@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /*
@@ -52,4 +52,9 @@ export async function removeStoredFile(relative: string): Promise<void> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
+}
+
+/** Deletes a stored folder and everything in it (e.g. a booking's cached invoice PDFs); missing is fine. */
+export async function removeStoredDir(relative: string): Promise<void> {
+  await rm(/* turbopackIgnore: true */ absolutePath(relative), { recursive: true, force: true });
 }

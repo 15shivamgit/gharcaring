@@ -676,7 +676,7 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
       })
       .from(mechanics)
       .innerJoin(profiles, eq(profiles.id, mechanics.id))
-      .where(and(eq(mechanics.status, "approved"), scopedMechanics(actor))),
+      .where(and(eq(mechanics.status, "approved"), isNull(profiles.deletedAt), scopedMechanics(actor))),
     db.select({ id: mechanicSkills.mechanicId }).from(mechanicSkills).where(eq(mechanicSkills.categoryId, booking.categoryId)),
     db
       .select({ id: bookings.mechanicId })

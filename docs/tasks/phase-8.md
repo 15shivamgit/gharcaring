@@ -33,16 +33,43 @@
 
 ---
 
-### [ ] P8-T02 · Account deletion & data export · `M`
+### [x] P8-T02 · Account deletion & data export · `M`
 **Steps:**
 - Profile → "Delete my account" (explains the consequences, blocks if there is an active booking) → `deleted_at` + sign out.
 - Hostinger cron → `/api/cron/anonymise-deleted-users` (after 30 days: name → "Deleted user", phone hashed, addresses removed; bookings/payments kept anonymised).
 - Admin tool: export a user's data as JSON (DPDP access request).
 
 **Done when:**
-- [ ] The deletion flow works end to end; `test:db` for the anonymisation
+- [x] The deletion flow works end to end; `test:db` for the anonymisation
 
-**Depends on:** — · **Refs:** FR-A-05, guides/05 §5–6
+**Depends on:** — · **Refs:** FR-A-05, guides/05 §5–6 (new §5.1)
+
+> Done 2026-12-15. Spec: guides/05 §5.1 (who, blocks, what is erased / kept, restore, export, web link), §6 documents row, 03-data-model (`profiles.anonymised_at`, phone varchar(64), cron row), 08-screens (`/delete-account`, `/account-deleted`, `/login/restore`, `/app/profile/delete`, `/partner/delete-account`), guides/07 cron list, guides/08 + `docs/store/play-listing.md` (Delete account URL `/en/delete-account`, data kept).
+> - Migration `0041_account_deletion`: `profiles.anonymised_at`, `profiles.phone` widened to 64 (the HMAC after erasure).
+> - `lib/services/account-deletion.ts`:
+>   - `deleteOwnAccount` (customers and partners only; profile row locked; `ACTIVE_BOOKING` for an unfinished booking / assigned job, `BALANCE_OPEN` for a partner ledger ≠ 0; sets `deleted_at`, partner offline + location gone, push subscriptions deleted, marketing opt-ins unsubscribed, every session deleted; repeat → same erase date).
+>   - `restoreOwnAccount` (refused once erased).
+>   - `anonymiseDeletedUsers` (daily cron `/api/cron/anonymise-deleted-users`, 50 per run, one transaction each, skips an account that has an unfinished booking / open balance again; Better Auth user: "Deleted user", no phone, placeholder email, sessions + provider links gone; profile: "Deleted user", phone = HMAC-SHA256 with `BETTER_AUTH_SECRET`, avatar, tags, block reason, verbal consent cleared; addresses and kept bookings keep only city + PIN; issue notes, pins and review comments cleared; notifications, customer notes, opt-ins and same-phone leads deleted; partner bio, UPI and bank details cleared, documents deleted; avatar / document files and cached invoice PDFs removed after commit).
+>   - Pure rules in `lib/privacy/erasure.ts`.
+> - Login router: a deleted profile → `/login/restore` (`postLoginPath`, `requireRole`); `requireSession` answers `ACCOUNT_DELETED`.
+> - Deleted partners can't be assigned or offered a job (`adminAssign`, `adminOffer`, both pickers).
+> - Screens:
+>   - Shared `DeleteAccountScreen`: what happens, then the block with a link (booking / job / contact) or the form (tick + red button; plain form post; clears saved start codes and bookings like sign-out).
+>   - Red "Delete my account" link under Sign out on both profiles, the partner status screen and the wizard's review step (not when staff fill it in).
+>   - Public `/delete-account` page for Play: steps, what is erased and kept, sign-in buttons with `next`.
+>   - `/account-deleted` page.
+>   - `/login/restore` page with the erase date, Restore and Sign out.
+> - Admin:
+>   - A deleted customer's page still opens by link (the list and search keep hiding them), with a **Deleted** / **Erased** chip and no New phone booking.
+>   - Customer and partner pages show "Deleted … erased on …" / "Erased on …", and hide the phone once it is erased.
+>   - **Download data (JSON)** for staff with `privacy.requests`: `exportUserDataAction`. Rows come from `lib/data/user-data.ts`: account, addresses, bookings with payments / refunds / invoice numbers, reviews given, notifications, opt-ins, enquiries; partners also application, skills, documents (type and status only) and ledger. Shaped in `lib/export/user-data.ts` and audited as `privacy.export`.
+> - New error codes and en/hi texts (`account.*`, `admin.privacy.*`, `errors.ACTIVE_BOOKING / BALANCE_OPEN / ACCOUNT_DELETED`). `delete-account` and `account-deleted` are reserved CMS slugs.
+> - Tests:
+>   - Unit: erasure rules, the export shaper, the restore route in `postLoginPath`.
+>   - `test:db` 520 (13 tests): blocks, delete / restore, 30-day and re-blocked skips, everything the anonymiser erases and keeps (incl. files on disk), deleted partner can't be assigned, partner export, the export's permission and audit.
+>   - e2e `account-deletion.spec.ts`: customer blocked → delete → signed out → sign in → restore → delete again → cron after 31 days erases → the number signs up afresh; partner delete; the public page; staff JSON download.
+> - Also fixes e1ba7fd's CI failure (`[tokens] admin-tokens.spec.ts:112`): the page editor's fields were editable before hydration, so text typed right after opening was lost. They now sit in a `<fieldset disabled>` until hydrated, and the test waits for the field to be enabled.
+> - The privacy request queue with an SLA timer stays AC-T16.
 
 ---
 

@@ -39,10 +39,15 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
   };
 });
 
-/** Like getSession() but throws UNAUTHENTICATED. Redirects are added by requireRole (P1-T05). */
+/**
+ * Like getSession() but throws UNAUTHENTICATED. Redirects are added by requireRole (P1-T05).
+ * A deleted account (signed in again, not restored yet) gets ACCOUNT_DELETED: nothing works
+ * until it is restored (P8-T02).
+ */
 export async function requireSession(): Promise<AppSession> {
   const current = await getSession();
   if (!current) throw new AppError("UNAUTHENTICATED");
+  if (current.profile.deletedAt) throw new AppError("ACCOUNT_DELETED");
   return current;
 }
 

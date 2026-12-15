@@ -90,6 +90,69 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 
 > This guide is engineering guidance, not legal advice. A lawyer must review the privacy policy, terms and partner agreement before the pilot (roadmap items L1–L3).
 
+### 5.1 Account deletion & data export (P8-T02, FR-A-05)
+
+Customers and partners delete their own account in the app. Both Play Store apps need this, plus a web link for the Data safety form (guides/08). Staff accounts (`role = admin`) can't delete themselves; a super admin removes their staff access instead.
+
+**Delete (soft delete).** Screens: `/app/profile/delete` (customer, linked from Profile) and `/partner/delete-account` (partner, linked from Profile, the application status screen and the wizard's review step; it opens in every application state). The service is `deleteOwnAccount` in `lib/services/account-deletion.ts`.
+- The screen explains what happens:
+  - You are signed out on every phone.
+  - Your name, phone number, photo, addresses and (partners) bank details and documents are erased after **30 days**.
+  - Bookings, payments and invoices stay for 8 years without your name (tax law).
+  - Signing in again before then restores the account.
+- It asks for one tick ("I understand") and a red **Delete my account** button. No second phone OTP: the session already proves who it is.
+- **Blocked** (no button; the reason and a link instead):
+  - Any booking of yours that isn't `completed` or `cancelled` (customer: your bookings; partner: jobs assigned to you) → `ACTIVE_BOOKING`.
+  - A partner whose ledger balance isn't 0 → `BALANCE_OPEN` ("Settle your balance with GharCare first").
+  - The service checks both again in its transaction, with the profile row locked.
+- **What it does, in one transaction:**
+  - `profiles.deleted_at = now`.
+  - Partner: offline, and the `mechanic_locations` row deleted.
+  - Every `push_subscriptions` row of the user deleted.
+  - Marketing opt-ins marked unsubscribed (consent withdrawn).
+  - Every Better Auth `session` of the user deleted.
+- The action then clears this browser's cookie and the phone's saved start codes and bookings (as sign-out does), and opens `/account-deleted`. That public page says what happens next.
+- **Signing in again within 30 days:**
+  - The login router (`postLoginPath`) sends a profile with `deleted_at` to `/login/restore`: "Your account is set to be erased on {date}", with **Restore my account** (`restoreOwnAccount` clears `deleted_at`) and **Sign out**.
+  - Until it is restored, `requireRole` redirects there and `requireSession` answers `ACCOUNT_DELETED`, so no app screen or action works.
+  - An anonymised account can't sign in: its phone number is gone, so the same number signs up as a new user.
+
+**Anonymise (after 30 days).** The Hostinger cron runs daily: `/api/cron/anonymise-deleted-users` → `anonymiseDeletedUsers` (03-data-model §7). It picks profiles with `deleted_at` ≤ now − 30 days and `anonymised_at` null, 50 per run (120 s limit), one transaction each.
+
+| Data | What happens |
+|---|---|
+| `user` (Better Auth) | `name` "Deleted user", `phone_number` null, `email` `deleted-<id>@deleted.invalid`, `image` null; `session` and `account` rows deleted |
+| `profiles` | `full_name` "Deleted user"; `phone` = HMAC-SHA256 of the old number with `BETTER_AUTH_SECRET` (64 hex), so it stays unique and a returning number can still be matched for fraud, but can't be read back; avatar removed; `tags`, `blocked_reason`, `verbal_consent_at/by` cleared (the app consent version and time stay as the record); `anonymised_at` = now |
+| `addresses` | `label`, `line1`, `area`, `landmark` emptied, `lat`/`lng` null, soft-deleted. City and PIN stay for reports. Rows stay because bookings reference them |
+| `bookings` (as customer) | `address_snapshot` keeps only city and PIN; `issue_note`, `lat`, `lng` null. Status, amounts, events and payments stay |
+| `reviews` (as customer) | `comment` null; the stars stay (partners' averages don't change) |
+| `notifications`, `push_subscriptions`, `customer_notes` | Deleted |
+| `marketing_subscribers` (user or same phone), `leads` with the same phone (+ their notes) | Deleted |
+| `mechanics` (partner) | `bio`, `upi_id`, bank fields null; `mechanic_locations` deleted; `mechanic_documents` rows and their files deleted |
+| Files | The avatar and document files are removed from disk after the commit, along with every cached invoice PDF of the customer's bookings (`invoices/{booking_id}/`; a new PDF is made on request with "Deleted user") |
+| Kept | `sms_messages` (no text stored), `payments`, `refunds`, `invoices`, `mechanic_ledger`, `booking_events`, `admin_audit_log` (3 years) |
+
+**Data export (DPDP access request).**
+- The server action `exportUserDataAction` needs `privacy.requests` and returns the JSON text, which the browser saves as `gharcare-data-<id>-<date>.json` (the export pattern of ADR-033). Rows come from `lib/data/user-data.ts`; `lib/export/user-data.ts` shapes the file and writes the `privacy.export` audit row.
+- Contents:
+  - account: phone, name, language, consent, created, deleted/anonymised times
+  - addresses
+  - bookings with their payments, refunds and invoice numbers
+  - reviews given
+  - notifications
+  - marketing opt-ins
+  - leads with the same phone
+  - partners also: application, skills, documents (type and status, no files) and ledger
+- Staff notes and the audit log are internal records and are left out.
+- Buttons: **Download data (JSON)** on `/admin/customers/[id]` and `/admin/partners/[id]` for staff with `privacy.requests`. The request queue with an SLA timer is AC-T16.
+- The profile pages also show the account's deleted / anonymised state.
+
+**Web link for Play.** `/[locale]/delete-account` is a public page. It explains what is deleted and what is kept, with two buttons:
+- "I use the GharCare app" → `/login?next=/app/profile/delete`
+- "I'm a GharCare partner" → `/login?next=/partner/delete-account`
+
+It also gives the support phone. Its URL goes in the Play Data safety form for both apps.
+
 ## 6. Data retention
 
 | Data | Retention | Then |
@@ -98,7 +161,7 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 | `mechanic_locations` (last known) | While online + 24 h | Deleted by the `stale-online-mechanics` job (P4-T06) |
 | Distance-from-pin values in `booking_events` | 1 year | Payload field nulled |
 | Booking photos | 90 days after completion | Deleted from storage |
-| Mechanic ID documents | While account active + 90 days after closure (or as required by law) | Deleted |
+| Mechanic ID documents | While the account exists; a deleted account's are erased with it after 30 days (§5.1) | Deleted |
 | Bookings, payments (with the `webhook_events` log), invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
 | Push subscriptions | Until unsubscribed or 410 Gone from the push service | Deleted |
 | `analytics_events` (no personal data) | 180 days | Deleted (aggregates kept) |

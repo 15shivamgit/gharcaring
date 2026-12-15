@@ -316,7 +316,8 @@ export function PageEditor({
         </FormMessage>
       ) : null}
 
-      <section className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4">
+      {/* Typing before hydration would be lost when React restores the draft. */}
+      <fieldset disabled={!hydrated} className="min-w-0 space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4">
         {fixed ? (
           <p className="text-sm text-ink-muted">{fmt(t.typeFixed, { type: t.types[type] })}</p>
         ) : (
@@ -347,7 +348,7 @@ export function PageEditor({
             </div>
           ))}
         </div>
-      </section>
+      </fieldset>
 
       {canPublish ? (
         <section className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="publish-panel">

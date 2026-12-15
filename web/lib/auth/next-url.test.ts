@@ -52,6 +52,13 @@ describe("postLoginPath", () => {
     expect(postLoginPath({ role: "mechanic", ...done }, "hi", null)).toBe("/hi/partner");
     expect(postLoginPath({ role: "admin", ...done }, "en", null)).toBe("/en/admin");
   });
+
+  it("sends a deleted account to the restore screen, whatever next says (P8-T02)", () => {
+    const deletedAt = new Date();
+    expect(postLoginPath({ role: "customer", ...done, deletedAt }, "hi", "/hi/app/bookings")).toBe("/hi/login/restore");
+    expect(postLoginPath({ role: "mechanic", ...done, deletedAt }, "en", null)).toBe("/en/login/restore");
+    expect(postLoginPath({ role: "customer", ...done, deletedAt: null }, "en", null)).toBe("/en/app");
+  });
 });
 
 describe("saved language (P1-T06)", () => {
