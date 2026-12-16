@@ -80,8 +80,9 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
       } catch {
         // ignore
       }
-      // Full navigation so the server sees the new session cookie.
-      window.location.replace(`/${locale}/login/continue${window.location.search}`);
+      // Full navigation so the server sees the new session cookie. Staff with two-step sign-in
+      // first give their authenticator code (P8-T04).
+      window.location.replace(`/${locale}/login/${result.twoFactor ? "two-factor" : "continue"}${window.location.search}`);
       return;
     }
     setPending(false);

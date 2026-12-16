@@ -3,9 +3,10 @@ import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 
 /*
  * Better Auth tables (ADR-030 §5, 03-data-model §3). Field set taken from Better Auth 1.7
- * `getAuthTables()` with the phone-number plugin and database rate limiting.
+ * `getAuthTables()` with the phone-number and two-factor plugins and database rate limiting.
  * Property keys must stay Better Auth's field names; SQL column names are snake_case.
- * Don't add business columns here — they belong in `profiles`.
+ * Don't add business columns here — they belong in `profiles`. The one GharCare addition is
+ * `session.mfa_verified_at` (staff two-step sign-in, P8-T04), declared to Better Auth as a session field.
  */
 
 const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
@@ -22,6 +23,8 @@ export const user = mysqlTable("user", {
   // E.164, e.g. +919876543210
   phoneNumber: asciiVarchar("phone_number", { length: 16 }).unique(),
   phoneNumberVerified: boolean("phone_number_verified"),
+  // Two-factor plugin (P8-T04): true once a staff member confirmed their authenticator app.
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
 });
 
 export const session = mysqlTable(
@@ -37,6 +40,8 @@ export const session = mysqlTable(
     userId: uuidColumn("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // Set only when the two-factor plugin created the session (code or backup code), guides/05 §4.1.
+    mfaVerifiedAt: dt("mfa_verified_at"),
   },
   (t) => [index("session_user_id_idx").on(t.userId)],
 );
@@ -83,4 +88,18 @@ export const rateLimit = mysqlTable("rate_limit", {
   key: asciiVarchar("key", { length: 255 }).notNull().unique(),
   count: int("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+/** Two-factor plugin (P8-T04): one authenticator per staff member; secret and backup codes encrypted. */
+export const twoFactor = mysqlTable("two_factor", {
+  id: uuidColumn("id").primaryKey(),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  userId: uuidColumn("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  verified: boolean("verified").notNull().default(true),
+  failedVerificationCount: int("failed_verification_count").notNull().default(0),
+  lockedUntil: dt("locked_until"),
 });

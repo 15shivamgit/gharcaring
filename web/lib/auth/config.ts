@@ -2,18 +2,20 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { phoneNumber } from "better-auth/plugins";
+import { phoneNumber, twoFactor as twoFactorPlugin } from "better-auth/plugins";
 import { requireDb, type Db } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { account, rateLimit, session, user, verification } from "@/lib/db/schema";
+import { account, rateLimit, session, twoFactor, user, verification } from "@/lib/db/schema";
 import { ensureProfile } from "@/lib/data/profiles";
 import { sendOtpSms } from "@/lib/sms";
 import { acceptsTestOtp, getTestOtpConfig } from "./test-otp";
 import { isIndianMobileE164, placeholderEmail } from "./phone";
+import { staffMfaChallenge } from "./staff-mfa";
+import { MFA_BACKUP_CODES, MFA_CHALLENGE_SECONDS, MFA_DISABLED_PATHS, MFA_ISSUER, markMfaSession } from "./mfa-rules";
 
 const DAY = 60 * 60 * 24;
 
-/** Better Auth instance (ADR-030 §5): phone OTP only, sessions in MySQL. */
+/** Better Auth instance (ADR-030 §5): phone OTP only, sessions in MySQL; staff add a TOTP step (P8-T04). */
 export function createAuth(db: Db) {
   const testOtp = getTestOtpConfig();
 
@@ -27,14 +29,17 @@ export function createAuth(db: Db) {
     ),
     database: drizzleAdapter(db, {
       provider: "mysql",
-      schema: { user, session, account, verification, rateLimit },
+      schema: { user, session, account, verification, rateLimit, twoFactor },
     }),
     emailAndPassword: { enabled: false },
+    // Staff two-step sign-in: enrolment runs in GharCare's server actions (guides/05 §4.1).
+    disabledPaths: [...MFA_DISABLED_PATHS],
     session: {
       // Customers log in once and stay logged in for months (05-external-services §3).
       expiresIn: 90 * DAY,
       updateAge: DAY,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
+      additionalFields: { mfaVerifiedAt: { type: "date", required: false, input: false } },
     },
     rateLimit: {
       // Off in development; `AUTH_RATE_LIMIT=off` lets Playwright run against a production build.
@@ -52,6 +57,11 @@ export function createAuth(db: Db) {
       database: { generateId: () => uuidv7() },
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (created, ctx) => ({ data: markMfaSession(created, ctx?.path) }),
+        },
+      },
       user: {
         create: {
           after: async (created) => {
@@ -85,6 +95,13 @@ export function createAuth(db: Db) {
           ? ({ phoneNumber: phone, code }) => acceptsTestOtp(testOtp, phone, code)
           : undefined,
       }),
+      twoFactorPlugin({
+        issuer: MFA_ISSUER,
+        allowPasswordless: true, // phone OTP accounts have no password
+        twoFactorCookieMaxAge: MFA_CHALLENGE_SECONDS,
+        backupCodeOptions: { amount: MFA_BACKUP_CODES, storeBackupCodes: "encrypted" },
+      }),
+      staffMfaChallenge(),
       nextCookies(), // must stay last
     ],
   });

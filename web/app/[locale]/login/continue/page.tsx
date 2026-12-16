@@ -29,6 +29,10 @@ async function RouteAfterLogin({
   const [current, params] = await Promise.all([getSession(), searchParams]);
   if (!current) redirect(`/${locale}/login`);
   const next = safeNextPath(params.next);
+  // Staff whose session hasn't passed two-step sign-in set it up first (P8-T04).
+  if (current.mfa !== "passed") {
+    redirect(`/${locale}/login/two-factor/setup${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  }
 
   // Came from a booking/service page: clearly a customer, skip the role question (P1-T04).
   // Only reached by the full-page navigation after OTP verify (never prefetched).

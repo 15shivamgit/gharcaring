@@ -8,6 +8,7 @@ import { getDatabaseUrl } from "@/lib/db/env";
 import { getAuth } from "./config";
 import { loadStaffAccess } from "@/lib/data/staff";
 import type { Actor } from "./actor";
+import { mfaState, type MfaState } from "./mfa-rules";
 
 export type AppSession = {
   userId: string;
@@ -15,6 +16,8 @@ export type AppSession = {
   phone: string;
   profile: Profile;
   actor: Actor;
+  /** Staff two-step sign-in (P8-T04): "passed" for everyone else. */
+  mfa: MfaState;
 };
 
 /** Current session + profile, or null. Deduplicated per request. */
@@ -28,14 +31,17 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
 
   // The sign-up hook normally creates the profile; this covers a hook that failed midway.
   const profile = await ensureProfile(result.user.id, phone);
-  // Staff: role, cities and permissions, re-read every request (AC-T01, 09 §2).
-  const staff = profile.role === "admin" ? await loadStaffAccess(result.user.id) : null;
+  // Staff: role, cities and permissions, re-read every request (AC-T01, 09 §2) — only for a session
+  // that passed the two-step sign-in; without it nothing staff-only works (P8-T04, guides/05 §4.1).
+  const mfa = mfaState(profile.role, Boolean(result.user.twoFactorEnabled), result.session.mfaVerifiedAt ?? null);
+  const staff = profile.role === "admin" && mfa === "passed" ? await loadStaffAccess(result.user.id) : null;
   return {
     userId: result.user.id,
     sessionId: result.session.id,
     phone,
     profile,
     actor: { userId: result.user.id, role: profile.role, staff },
+    mfa,
   };
 });
 

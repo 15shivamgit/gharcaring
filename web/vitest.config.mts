@@ -81,6 +81,10 @@ export default defineConfig({
         // Staff roles (AC-T01): the permission checks, the action wrapper, the menus and <Can>.
         "lib/auth/permissions.ts",
         "lib/auth/admin-action.ts",
+        // Staff two-step sign-in (P8-T04): the rules, the code step and the setup screen.
+        "lib/auth/mfa-rules.ts",
+        "components/auth/two-factor-form.tsx",
+        "components/auth/mfa-setup.tsx",
         "components/admin/admin-nav.tsx",
         "components/admin/can.tsx",
         // Admin UI kit (AC-T02): the table, chips, chooser, views, export, palette, dialogs; the

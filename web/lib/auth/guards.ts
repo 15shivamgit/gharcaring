@@ -17,6 +17,7 @@ export function isOnboarded(session: AppSession): boolean {
  * Server guard for a surface (P1-T04/T05). Logged out → login; onboarding not finished →
  * the next onboarding step; wrong role → that user's own home. Returns the session otherwise.
  * `proxy.ts` already redirects requests without a session cookie (with `?next=`); this is the real check.
+ * Staff whose session didn't pass the two-step sign-in go to its setup page (P8-T04).
  */
 export async function requireRole(role: AppRole, locale: string): Promise<AppSession> {
   const session = await getSession();
@@ -24,6 +25,7 @@ export async function requireRole(role: AppRole, locale: string): Promise<AppSes
   if (session.profile.deletedAt || !isOnboarded(session) || session.profile.role !== role) {
     redirect(postLoginPath(session.profile, locale, null));
   }
+  if (session.mfa !== "passed") redirect(`/${locale}/login/two-factor/setup`);
   return session;
 }
 

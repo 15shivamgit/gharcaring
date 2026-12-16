@@ -29,6 +29,8 @@ Mobile-first (designed at 360×800, the most common Android size). The desktop l
 | `/login/verify` | 6-box OTP input (auto-read via WebOTP API on Android Chrome), resend timer 30 s, change number |
 | `/login/role` | First time only: two big cards — "Mujhe service chahiye" / "Main technician hoon" |
 | `/login/profile` | Name (+ consent checkbox with privacy notice link, hi/en), then the unticked message choices (P8-T01, guides/05 §5.2): customers **Offers and tips** and **Updates on WhatsApp**, partners **Updates on WhatsApp** |
+| `/login/two-factor` | Staff only (P8-T04, guides/05 §4.1): after the phone OTP, "Enter the 6-digit code from your authenticator app"; **Use a backup code** instead; wrong code / too many tries (start again) / locked for 15 min / expired (start again) |
+| `/login/two-factor/setup` | Staff without two-step sign-in yet: why, **Set up** → the key (grouped, copy) and "Open in authenticator app" link, 10 backup codes (copy, "I have saved these"), the 6-digit code → done. An enrolled account whose session didn't pass the step: "Sign out and sign in again" |
 | `/login/restore` | A deleted account signing in again within 30 days (P8-T02): "Your account is set to be erased on {date}", **Restore my account**, **Sign out** |
 
 ### 1.3 Customer app (`/app`) — bottom nav: **Home · Bookings · Alerts · Profile**

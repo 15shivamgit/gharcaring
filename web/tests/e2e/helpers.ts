@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
 import mysql from "mysql2/promise";
 
@@ -9,14 +10,74 @@ export function randomTestNumber(): string {
   return `99999${String(100 + Math.floor(Math.random() * 99_900)).padStart(5, "0")}`;
 }
 
-/** Logs in through the real UI; stops right after the OTP is accepted. */
-export async function loginWithTestOtp(page: Page, tenDigits: string, next?: string) {
+/**
+ * Logs in through the real UI; stops right after the OTP is accepted. Staff accounts need two-step
+ * sign-in (P8-T04): unless `mfa: false`, an existing admin first gets the fixed e2e authenticator
+ * key (ensureE2eStaffMfa) and the helper answers the code step too.
+ */
+export async function loginWithTestOtp(page: Page, tenDigits: string, next?: string, { mfa = true }: { mfa?: boolean } = {}) {
+  const staff = mfa ? await ensureE2eStaffMfa(tenDigits) : false;
   await page.goto(`/en/login${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   await page.getByLabel("Mobile number").fill(tenDigits);
   await page.getByRole("button", { name: "Send OTP" }).click();
   await expect(page).toHaveURL(/\/en\/login\/verify/);
   await page.getByLabel("6-digit OTP").fill(TEST_OTP);
-  await expect(page).not.toHaveURL(/\/en\/login\/(verify|continue)/);
+  if (staff) {
+    await expect(page).toHaveURL(/\/en\/login\/two-factor(\?|$)/);
+    await page.getByLabel("6-digit code").fill(e2eTotp());
+  }
+  // Past the OTP and the code step (staff without the step yet land on its setup page).
+  await expect(page).not.toHaveURL(/\/en\/login\/(verify|continue|two-factor(\?|$))/);
+}
+
+/** The authenticator key every e2e staff account gets (e2e databases only, never a real one). */
+export const E2E_MFA_SECRET = "e2e-only-staff-totp-key-0123456";
+/** Its backup codes (each works once; ensureE2eStaffMfa puts them all back). */
+export const E2E_MFA_BACKUP_CODES = Array.from({ length: 10 }, (_, i) => `e2eb${i}-k${i}x${i}z`);
+
+/** RFC 6238 code for a raw key (a string = its UTF-8 bytes), as Better Auth's two-factor plugin computes it. */
+export function e2eTotp(secret: string | Buffer = E2E_MFA_SECRET, at = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const mac = createHmac("sha1", typeof secret === "string" ? Buffer.from(secret, "utf8") : secret).update(counter).digest();
+  const offset = mac[mac.length - 1]! & 15;
+  const value = (mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return String(value).padStart(6, "0");
+}
+
+/** Bytes of an authenticator setup key ("ABCD EFGH …", RFC 4648 base32). */
+export function base32Bytes(key: string): Buffer {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of key.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+
+/**
+ * Gives an existing admin account two-step sign-in with the fixed e2e key (encrypted with the
+ * server's BETTER_AUTH_SECRET, like the plugin does). Returns whether the number is staff.
+ */
+export async function ensureE2eStaffMfa(tenDigits: string): Promise<boolean> {
+  const [row] = await queryDb<{ id: string }>(
+    "SELECT u.id FROM user u JOIN profiles p ON p.id = u.id WHERE u.phone_number = ? AND p.role = 'admin'",
+    [`+91${tenDigits}`],
+  );
+  if (!row) return false;
+  const key = process.env.BETTER_AUTH_SECRET;
+  if (!key) throw new Error("BETTER_AUTH_SECRET is needed to give e2e staff two-step sign-in.");
+  const { symmetricEncrypt } = await import("better-auth/crypto");
+  const secret = await symmetricEncrypt({ key, data: E2E_MFA_SECRET });
+  const backupCodes = await symmetricEncrypt({ key, data: JSON.stringify(E2E_MFA_BACKUP_CODES) });
+  await queryDb(
+    `INSERT INTO two_factor (id, secret, backup_codes, user_id, verified) VALUES (?, ?, ?, ?, 1)
+     ON DUPLICATE KEY UPDATE secret = VALUES(secret), backup_codes = VALUES(backup_codes), verified = 1,
+       failed_verification_count = 0, locked_until = NULL`,
+    [randomUUID(), secret, backupCodes, row.id],
+  );
+  await queryDb("UPDATE user SET two_factor_enabled = 1 WHERE id = ?", [row.id]);
+  return true;
 }
 
 /** Fills the profile step (name + consent). */

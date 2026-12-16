@@ -92,7 +92,7 @@ Owned by Better Auth (ADR-030 §5). Defined in `web/lib/db/schema/auth.ts` from 
 | `verification` | `id`, `identifier`, `value`, `expires_at` | Holds pending phone OTPs (sent via MSG91 `sendOTP`; fixed test OTP in dev) |
 | `rate_limit` | `key`, `count`, `last_request` | Better Auth rate limiter with `storage: 'database'` — OTP send/verify limits (ADR-030 §5). Also the public track page's wrong tries (P6-T11): keys `track:ip:<ip>` / `track:code:<booking ID>`, `last_request` = the window's start (ms) |
 
-Staff MFA (ADR-021) uses Better Auth's two-factor plugin, which adds its own table/columns the same way.
+Staff MFA (ADR-021, P8-T04, guides/05 §4.1) uses Better Auth's two-factor plugin: `user.two_factor_enabled` (bool, default false) and table `two_factor` (`id`, `user_id` unique → user, cascade; `secret` — encrypted with `BETTER_AUTH_SECRET`; `backup_codes` — encrypted; `verified`; `failed_verification_count`; `locked_until`). GharCare adds `session.mfa_verified_at` (datetime, null): set only when the plugin creates the session after a code or backup code; a staff session without it has no staff access.
 
 ### `profiles`
 | Column | Type | Notes |

@@ -109,14 +109,16 @@
 
 ---
 
-### [ ] P8-T04 · Admin MFA · `S`
+### [x] P8-T04 · Admin MFA · `S`
 **Steps:**
 - Better Auth two-factor (TOTP) plugin: enrolment for admins; `requireRole('admin')` requires a session that passed TOTP; backup codes + recovery procedure documented.
 
 **Done when:**
-- [ ] An admin without MFA can't open `/admin`
+- [x] An admin without MFA can't open `/admin`
 
 **Depends on:** P2-T09 · **Refs:** guides/05 §4
+
+**Done (2026-12-16):** Better Auth `twoFactor` plugin (TOTP, issuer "GharCare Admin", 10 backup codes stored encrypted, passwordless) plus GharCare's own after-hook on `/phone-number/verify` (`lib/auth/staff-mfa.ts`): the plugin only covers password sign-ins, so for an account with the step on the new session is removed and the plugin's own 10-minute challenge (cookie + verification rows, 5 attempts per challenge, 15-minute lockout after 10 wrong codes) replaces it; the browser goes to `/login/two-factor` (app code or **Use a backup code**; an ended challenge leaves only **Sign in again**). Migration `0044_admin_mfa`: `user.two_factor_enabled`, `two_factor`, `session.mfa_verified_at`, set by the session-create hook only for sessions made by `verify-totp` / `verify-backup-code`. `getSession` gives `mfa` (`passed` / `enrol` / `relogin`) and loads the staff role only for a passed session, so without it no permission, action or admin read works; `requireRole` and `/login/continue` send such staff to `/login/two-factor/setup` (key in groups of four + `otpauth://` link, backup codes shown once with copy and "I have saved these", first code turns it on, other sessions end, audited `staff.mfa_enrolled`; already enrolled → sign out and in again). The plugin's enable / disable / URI / backup-code / email-OTP endpoints are closed (`disabledPaths`); enrolment runs in server actions. Recovery: `pnpm staff:mfa-reset --phone 98xxxxxxxx` (staff only, signs out everywhere, audited `staff.mfa_reset`); runbook in guides/05 §4.1 and guides/07. No QR code yet (needs a package — asked). E2e: `loginWithTestOtp` gives existing staff a fixed e2e key and answers the code step. Tests: unit (rules, client API, code step, setup; coverage 100%), test:db 550 (9 cases incl. the plugin reading the e2e key), e2e `staff-mfa.spec.ts`.
 
 ---
 

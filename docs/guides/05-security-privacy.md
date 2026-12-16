@@ -67,7 +67,16 @@ export async function getBookingForViewer(session: Session, code: string) {
 - [ ] Security headers via `next.config` / `proxy.ts`: `Content-Security-Policy` (self + Ola + Razorpay + Sentry domains), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self), camera=(self)`, `X-Frame-Options: DENY` (except Razorpay checkout needs)
 - [ ] Webhooks and cron routes verify signatures/secrets (Razorpay HMAC, `CRON_SECRET` header) and are **idempotent**
 - [ ] Rate limits (stored in MySQL): OTP send/verify limits; `createBooking` ≤ 5/day/customer; `verifyStartOtp` ≤ 5 attempts; Ola autocomplete debounced
-- [ ] Admin accounts: **TOTP MFA required** for role `admin` (Better Auth two-factor plugin, enforced in `requireRole('admin')`) — Phase 8
+- [x] Admin accounts: **TOTP MFA required** for role `admin` (Better Auth two-factor plugin, enforced in `requireRole('admin')`) — P8-T04, see §4.1
+
+### 4.1 Staff two-step sign-in (P8-T04)
+
+- **Who:** every user with role `admin` (all staff roles). Customers and partners never get the step.
+- **Enrolment:** the first sign-in with phone OTP opens `/login/two-factor/setup`: an authenticator app (Google Authenticator, Microsoft Authenticator, …) gets a key (typed in, or the `otpauth://` link on a phone), the 6-digit code confirms it, and **10 one-time backup codes** are shown once ("I have saved these" before the code can be sent). Confirming signs the account out everywhere else. Audited `staff.mfa_enrolled`.
+- **Sign-in after enrolment:** phone OTP → no session yet; a short-lived (10 min) two-factor challenge → `/login/two-factor`: the 6-digit code, or **Use a backup code** (each works once). 5 wrong codes end the challenge (start again with a new OTP); 10 wrong codes in a row lock the account's second step for 15 minutes (Better Auth two-factor plugin). Device "trust" is not offered.
+- **What counts as passed:** a session is marked `session.mfa_verified_at` only when the two-factor plugin created it (code or backup code). A staff session without the mark has no staff access at all: `getSession` loads no staff role, so every permission check, server action and admin API answers as for a non-staff user, and `requireRole('admin')` sends the person to the setup page (or, when the account is already enrolled, asks them to sign out and sign in again).
+- **Closed endpoints:** the plugin's browser endpoints for enabling, disabling, the TOTP URI, viewing / regenerating backup codes and e-mail OTP are switched off (`disabledPaths`); enrolment runs only through GharCare's server actions.
+- **Recovery** (lost phone and no backup code left): the owner runs `pnpm staff:mfa-reset --phone 98xxxxxxxx` on the server (guides/07). It removes the person's second step and signs them out everywhere; at the next sign-in they enrol again. Audited `staff.mfa_reset`. Before running it, confirm the person's identity by a call to their registered number **and** in person or by video. The Staff management screen (AC-T17) gets the same action for `super_admin`.
 - [ ] File uploads: allow only image MIME types, re-encoded client-side, random filenames. The server checks the type from the bytes and the per-kind size limit in `lib/files/limits.ts` (avatar 100 KB, photos and partner documents 400 KB). Certificates are photographed too; PDF upload is not supported (P3-T03)
 - [ ] Sentry `beforeSend` removes phone numbers, addresses, OTPs and coordinates
 - [ ] Dependencies: Dependabot / `pnpm audit` weekly; no abandoned packages

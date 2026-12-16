@@ -86,7 +86,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
     | A record's audit history | That record's view permission (partner page: `partner.view`) |
   - **Staff alerts** (notifications `to: admins`, such as `booking_needs_staff`) go only to active staff with `booking.view` for the booking's city.
   - **`field_can_approve`** (setting, default off): when on, a field agent may approve an application in their cities. They still can't reject, suspend or reinstate.
-- **MFA (TOTP) is required for every staff account** (Better Auth two-factor plugin; Phase 8, P8-T04).
+- **MFA (TOTP) is required for every staff account** (Better Auth two-factor plugin; P8-T04, guides/05 §4.1): enrolment at the first sign-in, a code (or a one-time backup code) at every sign-in after it; without it no admin page, action or API works.
 - **PII masking:** in lists (and the command palette), `ops_agent` and `field_agent` see phone numbers masked (`98•••••210`). "Show" reveals the full number and writes a `pii.reveal` audit entry. Revealing needs the record's view permission, in its city (`booking.view` for a booking's customer). Other roles see full numbers. An export masks the same way (AC-T02).
 
 ## 3. Information architecture (sidebar)
