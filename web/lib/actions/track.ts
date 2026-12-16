@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { trackBooking } from "@/lib/data/public-tracking";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { isAppError } from "@/lib/errors";
+import { clientIp } from "@/lib/utils/request";
 import type { PublicTracking } from "@/lib/tracking/public";
 
 /*
@@ -14,16 +15,15 @@ import type { PublicTracking } from "@/lib/tracking/public";
 
 export type TrackResult = { ok: true; booking: PublicTracking } | { ok: false; code: "NOT_FOUND" | "RATE_LIMITED" | "INVALID_CODE" | "INVALID_PHONE" | "UNAVAILABLE" };
 
-/** The visitor's IP as the proxy in front of the app reports it (Hostinger / local). */
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+/** The visitor's IP as the proxy in front of the app reports it (lib/utils/request). */
+async function visitorIp(): Promise<string> {
+  return clientIp(await headers());
 }
 
 export async function trackBookingAction(code: unknown, phone: unknown): Promise<TrackResult> {
   if (!getDatabaseUrl()) return { ok: false, code: "UNAVAILABLE" };
   try {
-    const booking = await trackBooking({ code: typeof code === "string" ? code : "", phone: typeof phone === "string" ? phone : "" }, { ip: await clientIp() });
+    const booking = await trackBooking({ code: typeof code === "string" ? code : "", phone: typeof phone === "string" ? phone : "" }, { ip: await visitorIp() });
     return { ok: true, booking };
   } catch (error) {
     if (isAppError(error)) {

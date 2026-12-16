@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { canReadFile, findFile, isPublicKind } from "@/lib/data/files";
 import { readStoredFile } from "@/lib/files/storage";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 
 /**
  * The only way to read an uploaded file (03-data-model §6). Public kinds (avatars, site media)
@@ -15,7 +15,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/files/[
 
   const isPublic = isPublicKind(file.kind);
   if (!isPublic) {
-    const session = await getSession();
+    const session = await getActiveSession();
     // Same answer as "not found" so ids of private files can't be probed.
     if (!(await canReadFile(session?.actor ?? null, file))) return notFound();
   }

@@ -57,7 +57,7 @@
 
 Every surface (website, customer app, partner app, admin console, sign-in) has a light and a dark look.
 
-- **Choice:** a sun / moon switch in each header next to the language toggle (on phones the website shows it in the footer, so the header fits 360 px). It is kept on the device (`localStorage` key `gharcare.colorMode`, `light` / `dark`), never on the server, so pages stay cacheable. With no choice the site follows the phone's setting, live.
+- **Choice:** a sun / moon switch in each header next to the language toggle (on phones the website shows it in the footer and the admin console in its Menu panel, so the headers fit a phone screen; the admin Sign out shows only its icon there). It is kept on the device (`localStorage` key `gharcare.colorMode`, `light` / `dark`), never on the server, so pages stay cacheable. With no choice the site follows the phone's setting, live.
 - **No flash:** a small fixed script in `<head>` (`lib/brand/color-mode.ts`) puts `dark` on `<html>` before the first paint. Tailwind's `dark:` variant follows that class (`@custom-variant dark`).
 - **Tokens, not per-component colours:** `:root.dark` in `app/globals.css` gives every token a dark value, so most components need nothing extra:
 

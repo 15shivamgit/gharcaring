@@ -21,7 +21,8 @@ import {
 import type { BookingSource, BookingStatus, EstimateStatus, PaymentMethod, PaymentPayee, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
-import { cityScope, hasPermission } from "@/lib/auth/permissions";
+import { cityScope, hasPermission, seesFullPhones } from "@/lib/auth/permissions";
+import { maskPhone } from "@/lib/auth/phone";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
 import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
@@ -693,8 +694,11 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
   ]);
   const skilledIds = new Set(skilled.map((r) => r.id));
   const busyIds = new Set(busy.map((r) => r.id).filter(Boolean));
+  // Masked roles get masked numbers here too (09 §2, P8-T05): the list goes to the browser.
+  const phoneOf = seesFullPhones(actor) ? (phone: string) => phone : maskPhone;
   const list = rows.map(({ employmentType, ...m }) => ({
     ...m,
+    phone: phoneOf(m.phone),
     inHouse: employmentType === "in_house",
     hasSkill: skilledIds.has(m.id),
     busy: busyIds.has(m.id),

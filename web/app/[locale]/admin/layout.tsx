@@ -48,8 +48,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
               <Menu aria-hidden="true" className="size-5" />
               {t.admin.menu}
             </summary>
-            <nav aria-label={t.admin.menu} className="absolute top-12 left-0 w-64 rounded-(--radius-lg) bg-navy-900 p-3 shadow-lg">
+            <nav aria-label={t.admin.menu} className="absolute top-12 left-0 max-h-[calc(100dvh-8rem)] w-64 overflow-y-auto overscroll-contain rounded-(--radius-lg) bg-navy-900 p-3 shadow-lg">
               {nav}
+              {/* On phones the light / dark switch lives here: the header has no room (P8-T15). */}
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/15 px-2 pt-3 text-sm font-medium text-white sm:hidden">
+                <span aria-hidden="true">{t.common.colorMode}</span>
+                <ColorModeToggle label={t.common.colorMode} />
+              </div>
             </nav>
           </details>
           <span className="hidden font-semibold text-ink-muted lg:block">{t.admin.title}</span>
@@ -58,9 +63,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             <Suspense fallback={null}>
               <AdminCommand t={t} locale={locale} />
             </Suspense>
-            <ColorModeToggle label={t.common.colorMode} />
+            <ColorModeToggle label={t.common.colorMode} className="hidden sm:grid" />
             <LanguageToggle current={locale} label={t.language.label} remember persist={savePreferredLocaleAction} />
-            <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" />
+            <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" iconOnlyOnPhone className="max-sm:px-2.5" />
           </div>
         </header>
         <main id="main" className="flex-1 p-4 pb-20 md:p-6 md:pb-20 lg:pb-6">

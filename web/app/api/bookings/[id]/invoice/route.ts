@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { getInvoiceAccess } from "@/lib/data/invoices";
+import { isUuid } from "@/lib/db/ids";
 import { isAppError } from "@/lib/errors";
 import { readStoredFile, saveFile } from "@/lib/files/storage";
 import { invoiceCachePath, invoiceFileName } from "@/lib/invoices/details";
@@ -19,8 +20,10 @@ import { ensureInvoice } from "@/lib/services/invoices";
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/bookings/[id]/invoice">) {
   const { id } = await ctx.params;
   const locale = request.nextUrl.searchParams.get("lang") === "hi" ? "hi" : "en";
-  const session = await getSession();
-  if (!session) return notFound();
+  const session = await getActiveSession();
+  // A well-formed id only: MySQL ignores trailing spaces when comparing, and the id names the
+  // cache folder (P8-T05).
+  if (!session || !isUuid(id)) return notFound();
   try {
     const access = await getInvoiceAccess(session.actor, id);
     const invoice = access.invoice ?? (await ensureInvoice(id));

@@ -1,6 +1,6 @@
 "use server";
 
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { setAvatar } from "@/lib/services/files";
 import {
@@ -45,7 +45,7 @@ async function bytesOf(value: FormDataEntryValue | null): Promise<Uint8Array | n
  * the `selfie` document staff match against the ID, and as the profile photo customers see.
  */
 export async function savePersonalStepAction(formData: FormData): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   const who = onBehalf(formData.get("mechanicId"));
   try {
@@ -70,7 +70,7 @@ export async function savePersonalStepAction(formData: FormData): Promise<DoneRe
 
 /** Step 2: skills, base city and how far they travel. */
 export async function saveSkillsStepAction(input: { categoryIds: string[]; baseCity: string; serviceRadiusKm: number; mechanicId?: string }): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   const who = onBehalf(input.mechanicId);
   try {
@@ -84,7 +84,7 @@ export async function saveSkillsStepAction(input: { categoryIds: string[]; baseC
 
 /** Step 3: which ID the photos show. A different kind than before removes the old ID photos. */
 export async function saveIdKindAction(idKind: string, mechanicId?: string): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await updateMechanicProfile(session.actor, { idKind }, onBehalf(mechanicId));
@@ -96,7 +96,7 @@ export async function saveIdKindAction(idKind: string, mechanicId?: string): Pro
 
 /** Step 3: one document photo (already compressed in the browser), uploaded as soon as it is taken. */
 export async function uploadDocumentAction(formData: FormData): Promise<UploadResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     const bytes = await bytesOf(formData.get("file"));
@@ -110,7 +110,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<UploadRe
 
 /** Step 3: the optional certificate can be removed. */
 export async function removeCertificateAction(mechanicId?: string): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await removeMechanicDocument(session.actor, "certificate", onBehalf(mechanicId));
@@ -131,7 +131,7 @@ export async function savePayoutAction(
     | { method: "keep" }
   ) & { mechanicId?: string },
 ): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   const who = onBehalf(input.mechanicId);
   try {
@@ -152,7 +152,7 @@ export async function savePayoutAction(
 
 /** Review: draft / rejected → pending_review. */
 export async function submitApplicationAction(mechanicId?: string): Promise<DoneResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await submitMechanicApplication(session.actor, onBehalf(mechanicId));

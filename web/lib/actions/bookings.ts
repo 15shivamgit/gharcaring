@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
 import { respondEstimate } from "@/lib/services/jobs";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
@@ -20,7 +20,7 @@ export type ConfirmBookingResult =
   | { ok: false; code: ErrorCode };
 
 export async function confirmBookingAction(formData: FormData): Promise<ConfirmBookingResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
 
   const text = (key: string) => {
@@ -69,8 +69,8 @@ export async function confirmBookingAction(formData: FormData): Promise<ConfirmB
 export type BookingActionResult = { ok: true } | { ok: false; code: ErrorCode };
 
 /** Runs a booking service for the signed-in customer and refreshes the page on success. */
-async function run(work: (actor: NonNullable<Awaited<ReturnType<typeof getSession>>>["actor"]) => Promise<unknown>): Promise<BookingActionResult> {
-  const session = await getSession();
+async function run(work: (actor: NonNullable<Awaited<ReturnType<typeof getActiveSession>>>["actor"]) => Promise<unknown>): Promise<BookingActionResult> {
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await work(session.actor);

@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { deleteOwnPushSubscription, saveOwnPushSubscription } from "@/lib/data/notifications";
 import { sendTestPush, type TestPushResult } from "@/lib/services/push";
 import { isAppError, type ErrorCode } from "@/lib/errors";
@@ -14,8 +14,8 @@ import { isAppError, type ErrorCode } from "@/lib/errors";
 export type PushActionResult = { ok: true } | { ok: false; code: ErrorCode | "generic" };
 export type TestPushActionResult = { ok: true; result: TestPushResult } | { ok: false; code: ErrorCode | "generic" };
 
-async function run<T>(name: string, work: (actor: NonNullable<Awaited<ReturnType<typeof getSession>>>["actor"]) => Promise<T>) {
-  const session = await getSession();
+async function run<T>(name: string, work: (actor: NonNullable<Awaited<ReturnType<typeof getActiveSession>>>["actor"]) => Promise<T>) {
+  const session = await getActiveSession();
   if (!session) return { ok: false as const, code: "UNAUTHENTICATED" as const };
   try {
     return { ok: true as const, value: await work(session.actor) };

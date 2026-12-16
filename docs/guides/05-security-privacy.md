@@ -62,11 +62,11 @@ export async function getBookingForViewer(session: Session, code: string) {
 
 ## 4. Application security checklist
 
-- [ ] Validate every input with zod (client + server) and again in the service function (state + permission guards); DB constraints (`NOT NULL`, unique, `CHECK`) as the last line
-- [ ] No `dangerouslySetInnerHTML` with user content
-- [ ] Security headers via `next.config` / `proxy.ts`: `Content-Security-Policy` (self + Ola + Razorpay + Sentry domains), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self), camera=(self)`, `X-Frame-Options: DENY` (except Razorpay checkout needs)
-- [ ] Webhooks and cron routes verify signatures/secrets (Razorpay HMAC, `CRON_SECRET` header) and are **idempotent**
-- [ ] Rate limits (stored in MySQL): OTP send/verify limits; `createBooking` ≤ 5/day/customer; `verifyStartOtp` ≤ 5 attempts; Ola autocomplete debounced
+- [x] Validate every input with zod (client + server) and again in the service function (state + permission guards); DB constraints (`NOT NULL`, unique, `CHECK`) as the last line. Customer / partner actions and route handlers take the session from `getActiveSession()` (a deleted, not-restored account counts as signed out — P8-T05)
+- [x] No `dangerouslySetInnerHTML` with user content. Inline JSON (JSON-LD) only through `jsonLdHtml()` (`lib/utils/json-ld.ts`), which escapes `<`, `>`, `&`, U+2028/2029 — CMS text can't end the script element (P8-T05)
+- [x] Security headers via `next.config`: `Content-Security-Policy` (`lib/security/csp.ts`: self + Razorpay Checkout + the opt-in Google tag / Meta Pixel; no nonces, so `script-src` keeps `'unsafe-inline'` — ADR-036; add Ola / Sentry domains when they arrive), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=(self)`, `X-Frame-Options: DENY` + `frame-ancestors 'none'`. Uploaded files are served with their own `sandbox` CSP. Check with securityheaders.com once the domain is live
+- [x] Webhooks and cron routes verify signatures/secrets (Razorpay HMAC, `CRON_SECRET` header; constant-time, closed when the secret is unset) and are **idempotent** (webhook: one `webhook_events` row per event id + state checks; crons: re-checked under row locks). Bodies are read with a byte cap (`readTextCapped`), also when chunked
+- [x] Rate limits (stored in MySQL): OTP send/verify per IP (Better Auth: 20 sends/h, 10 verifies/15 min; an `x-forwarded-for` with several addresses isn't trusted) **and per phone number** (5 codes/h, 10/day — `lib/auth/otp-limit.ts`); 5 wrong tries end a code, codes expire in 10 min, so at most ~25 guesses/hour per number against 1 000 000 codes; `createBooking` ≤ 5/day/customer; `verifyStartOtp` ≤ 5 attempts; track / lead forms per IP + per code / phone. Our own per-IP keys use the right-most `x-forwarded-for` hop (`clientIp()`, the one the proxy adds). In-memory limiters refuse new keys when full instead of resetting. Ola autocomplete debounced (when maps arrive)
 - [x] Admin accounts: **TOTP MFA required** for role `admin` (Better Auth two-factor plugin, enforced in `requireRole('admin')`) — P8-T04, see §4.1
 
 ### 4.1 Staff two-step sign-in (P8-T04)
@@ -77,9 +77,9 @@ export async function getBookingForViewer(session: Session, code: string) {
 - **What counts as passed:** a session is marked `session.mfa_verified_at` only when the two-factor plugin created it (code or backup code). A staff session without the mark has no staff access at all: `getSession` loads no staff role, so every permission check, server action and admin API answers as for a non-staff user, and `requireRole('admin')` sends the person to the setup page (or, when the account is already enrolled, asks them to sign out and sign in again).
 - **Closed endpoints:** the plugin's browser endpoints for enabling, disabling, the TOTP URI, viewing / regenerating backup codes and e-mail OTP are switched off (`disabledPaths`); enrolment runs only through GharCare's server actions.
 - **Recovery** (lost phone and no backup code left): the owner runs `pnpm staff:mfa-reset --phone 98xxxxxxxx` on the server (guides/07). It removes the person's second step and signs them out everywhere; at the next sign-in they enrol again. Audited `staff.mfa_reset`. Before running it, confirm the person's identity by a call to their registered number **and** in person or by video. The Staff management screen (AC-T17) gets the same action for `super_admin`.
-- [ ] File uploads: allow only image MIME types, re-encoded client-side, random filenames. The server checks the type from the bytes and the per-kind size limit in `lib/files/limits.ts` (avatar 100 KB, photos and partner documents 400 KB). Certificates are photographed too; PDF upload is not supported (P3-T03)
-- [ ] Sentry `beforeSend` removes phone numbers, addresses, OTPs and coordinates
-- [ ] Dependencies: Dependabot / `pnpm audit` weekly; no abandoned packages
+- [x] File uploads: allow only image MIME types, re-encoded client-side, random filenames. The server checks the type from the bytes and the per-kind size limit in `lib/files/limits.ts` (avatar 100 KB, photos and partner documents 400 KB). Certificates are photographed too; PDF upload is not supported (P3-T03)
+- [ ] Sentry `beforeSend` removes phone numbers, addresses, OTPs and coordinates — when Sentry is added (P8-T08)
+- [x] Dependencies: Dependabot weekly (`.github/dependabot.yml`) and `pnpm audit` (P8-T05: 2 moderate, build/dev tools only — ADR-036); no abandoned packages
 
 ## 5. Privacy & DPDP Act compliance
 

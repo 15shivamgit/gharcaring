@@ -1,7 +1,8 @@
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { countOwnUnread, markOwnNotificationsRead } from "@/lib/data/notifications";
 import { isAppError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
+import { readTextCapped } from "@/lib/utils/request";
 
 /**
  * Marks the caller's notifications read (P6-T04, 03 §5): `{ ids }` — a tap on one, up to 100,
@@ -13,11 +14,11 @@ const MAX_BODY = 4096;
 const perUser = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 export async function POST(request: Request) {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
 
-  const text = await request.text();
-  if (text.length > MAX_BODY) return json({ error: "VALIDATION" }, 400);
+  const text = await readTextCapped(request, MAX_BODY);
+  if (text === null) return json({ error: "VALIDATION" }, 400);
   let body: unknown;
   try {
     body = JSON.parse(text);

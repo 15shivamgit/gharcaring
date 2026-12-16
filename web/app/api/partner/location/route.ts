@@ -1,7 +1,8 @@
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { isAppError } from "@/lib/errors";
 import { updateMechanicLocation } from "@/lib/services/locations";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
+import { readTextCapped } from "@/lib/utils/request";
 
 /**
  * The partner app's last-known location (P4-T06, 07-module-live-tracking §3): one fix a minute
@@ -13,11 +14,11 @@ const MAX_BODY = 512;
 const perUser = createRateLimiter({ limit: 10, windowMs: 60_000 });
 
 export async function POST(request: Request) {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
 
-  const text = await request.text();
-  if (text.length > MAX_BODY) return json({ error: "VALIDATION" }, 400);
+  const text = await readTextCapped(request, MAX_BODY);
+  if (text === null) return json({ error: "VALIDATION" }, 400);
   let body: unknown;
   try {
     body = JSON.parse(text);

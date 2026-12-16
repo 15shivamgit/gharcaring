@@ -316,6 +316,13 @@
       "when": 1797432429777,
       "tag": "0044_admin_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "5",
+      "when": 1797445124002,
+      "tag": "0045_security_review",
+      "breakpoints": true
     }
   ]
 }

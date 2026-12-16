@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
-import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanics } from "@/lib/db/schema";
+import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanics, profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { createAddress } from "@/lib/data/addresses";
@@ -186,6 +186,15 @@ describe("who gets the offer", () => {
     // 2 min later the offer on `offered`'s screen (other booking) has run out, so they are free;
     // `valid` is never offered the same booking twice.
     expect(await advanceDispatch(id, { now: new Date(t0.getTime() + DISPATCH_RETRY_MS) })).toMatchObject({ outcome: "offered", mechanicId: offered.userId });
+  });
+
+  it("a deleted account left online is never offered a job (P8-T02, P8-T05)", async () => {
+    const gone = await tech({ km: 0.3 });
+    await db.update(profiles).set({ deletedAt: new Date() }).where(eq(profiles.id, gone.userId));
+    const next = await tech({ km: 4 });
+    const { id } = await book();
+    expect((await openOffer(id))!.mechanicId).toBe(next.userId);
+    expect((await offersOf(id)).map((o) => o.mechanicId)).not.toContain(gone.userId);
   });
 
   it("never auto-dispatches a booking without a map pin", async () => {

@@ -83,7 +83,9 @@ export async function startAssistedOnboarding(actor: Actor, input: StartAssisted
       } else {
         if (found.deletedAt || (found.role !== null && found.role !== "mechanic")) throw new AppError("NOT_A_MECHANIC");
         id = found.id;
-        const [application] = await tx.select({ status: mechanics.status }).from(mechanics).where(eq(mechanics.id, id)).for("update");
+        const [application] = await tx.select({ status: mechanics.status, baseCity: mechanics.baseCity }).from(mechanics).where(eq(mechanics.id, id)).for("update");
+        // An applicant who already chose another city is that city's staff's to help (P8-T05).
+        if (application && !hasPermission(actor, "partner.onboard_assisted", application.baseCity)) throw new AppError("NOT_FOUND");
         if (application && !isEditable(application.status)) return { mechanicId: id, editable: false, newAccount };
         const patch: Partial<typeof profiles.$inferInsert> = {};
         if (found.role === null) patch.role = "mechanic";

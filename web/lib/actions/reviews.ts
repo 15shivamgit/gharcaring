@@ -1,6 +1,6 @@
 "use server";
 
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { submitReview } from "@/lib/services/reviews";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 
@@ -19,7 +19,7 @@ function failed(error: unknown, what: string): ReviewActionResult {
 
 /** The customer's rating; the screen then opens the booking with "Thank you". */
 export async function submitReviewAction(bookingId: unknown, input: unknown): Promise<ReviewActionResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await submitReview(session.actor, typeof bookingId === "string" ? bookingId : "", input as never); // validated by zod in the service

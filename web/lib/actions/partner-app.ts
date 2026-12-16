@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { respondOffer } from "@/lib/services/dispatch";
 import { setOnline } from "@/lib/services/mechanics";
@@ -16,7 +16,7 @@ export type OnlineResult = { ok: true; isOnline: boolean } | { ok: false; code: 
 
 /** The Online/Offline switch on partner home. */
 export async function setOnlineAction(isOnline: unknown): Promise<OnlineResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     return { ok: true, isOnline: await setOnline(session.actor, isOnline) };
@@ -31,7 +31,7 @@ export type AckResult = { ok: true } | { ok: false; code: ErrorCode | "generic" 
 
 /** "I understand" on a quality warning (AC-T06). */
 export async function acknowledgeWarningAction(warningId: unknown): Promise<AckResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await acknowledgeWarning(session.actor, warningId);
@@ -48,7 +48,7 @@ export type OfferAnswer = { ok: true; bookingId: string; status: "assigned" | "r
 
 /** Accept / Reject on the offer screen (P4-T08). Accepting refreshes the partner screens (a new job). */
 export async function respondOfferAction(offerId: unknown, accept: unknown): Promise<OfferAnswer> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     const result = await respondOffer(session.actor, offerId, accept);

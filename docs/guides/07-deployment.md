@@ -79,6 +79,8 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 - [ ] Push notification received (once Phase 6 is shipped)
 - [ ] Map loads on the address picker (once Phase 4 is shipped)
 - [ ] No new Sentry errors
+- [ ] **First deploy only (P8-T05, ADR-036):** securityheaders.com on the domain shows CSP, nosniff, Referrer-Policy, Permissions-Policy and X-Frame-Options (grade A expected; the CSP note about `'unsafe-inline'` is accepted); the browser console shows no "Refused to …" CSP errors on home, login, booking and Pay online
+- [ ] **First deploy only:** the proxy appends the visitor's address to `x-forwarded-for` (send a request with `X-Forwarded-For: 1.2.3.4` and check in a temporary log line that the right-most entry is your real IP) — the per-IP limits rely on it
 
 ## 6. Monitoring & alerts
 

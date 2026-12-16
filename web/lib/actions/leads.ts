@@ -1,9 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { isAppError } from "@/lib/errors";
+import { clientIp } from "@/lib/utils/request";
 import { submitLead } from "@/lib/services/leads";
 
 /*
@@ -13,17 +14,16 @@ import { submitLead } from "@/lib/services/leads";
 
 export type LeadFormResult = { ok: true } | { ok: false; code: "VALIDATION"; field: string } | { ok: false; code: "RATE_LIMITED" | "UNAVAILABLE" };
 
-/** The visitor's IP as the proxy in front of the app reports it (Hostinger / local). */
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";
+/** The visitor's IP as the proxy in front of the app reports it (lib/utils/request). */
+async function visitorIp(): Promise<string> {
+  return clientIp(await headers());
 }
 
 export async function submitLeadAction(input: unknown): Promise<LeadFormResult> {
   if (!getDatabaseUrl()) return { ok: false, code: "UNAVAILABLE" };
   try {
-    const session = await getSession();
-    await submitLead(input, { ip: await clientIp(), userId: session?.actor.userId ?? null });
+    const session = await getActiveSession();
+    await submitLead(input, { ip: await visitorIp(), userId: session?.actor.userId ?? null });
     return { ok: true };
   } catch (error) {
     if (isAppError(error)) {

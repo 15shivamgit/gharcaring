@@ -1,12 +1,11 @@
 import "server-only";
-import { desc, eq, isNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireDb } from "@/lib/db/client";
 import { profiles, type Profile } from "@/lib/db/schema";
 import { appLocales } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
-import { hasPermission } from "@/lib/auth/permissions";
 
 /*
  * Profiles data access (03-data-model §3a): own row; staff can read all.
@@ -30,18 +29,6 @@ export async function getOwnProfile(actor: Actor): Promise<Profile> {
     .select()
     .from(profiles)
     .where(eq(profiles.id, actor.userId))
-    .limit(1);
-  if (!row) throw new AppError("NOT_FOUND");
-  return row;
-}
-
-/** Own profile, or any profile for staff who may see customers. */
-export async function getProfile(actor: Actor, profileId: string): Promise<Profile> {
-  if (profileId !== actor.userId && !hasPermission(actor, "customer.view")) throw new AppError("FORBIDDEN");
-  const [row] = await requireDb()
-    .select()
-    .from(profiles)
-    .where(eq(profiles.id, profileId))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
   return row;
@@ -75,19 +62,4 @@ export async function updateOwnProfile(actor: Actor, input: unknown): Promise<Pr
     await requireDb().update(profiles).set(changes).where(eq(profiles.id, actor.userId));
   }
   return getOwnProfile(actor);
-}
-
-/** Staff list (newest first). Soft-deleted profiles are hidden. */
-export async function listProfiles(
-  actor: Actor,
-  { limit = 50, offset = 0 }: { limit?: number; offset?: number } = {},
-): Promise<Profile[]> {
-  if (!hasPermission(actor, "customer.view")) throw new AppError("FORBIDDEN");
-  return requireDb()
-    .select()
-    .from(profiles)
-    .where(isNull(profiles.deletedAt))
-    .orderBy(desc(profiles.createdAt))
-    .limit(Math.min(Math.max(limit, 1), 200))
-    .offset(Math.max(offset, 0));
 }

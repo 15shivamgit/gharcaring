@@ -123,6 +123,8 @@ export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: Dispatc
         eq(mechanics.isOnline, true),
         // A quality pause (AC-T06): no offers until it ends.
         or(isNull(mechanics.dispatchPausedUntil), lte(mechanics.dispatchPausedUntil, now)),
+        // A deleted account is never offered a job (P8-T02), even if it was left online (P8-T05).
+        notExists(db.select({ one: sql`1` }).from(profiles).where(and(eq(profiles.id, mechanics.id), isNotNull(profiles.deletedAt)))),
         gte(mechanicLocations.updatedAt, new Date(now.getTime() - FRESH_LOCATION_MS)),
         between(mechanicLocations.lat, lat - dLat, lat + dLat),
         between(mechanicLocations.lng, lng - dLng, lng + dLng),

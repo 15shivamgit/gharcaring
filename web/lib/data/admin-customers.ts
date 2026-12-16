@@ -53,13 +53,20 @@ export async function findCallerByPhone(actor: Actor, phone: string): Promise<Ca
     .limit(1);
   if (!row) return { found: false, phone };
 
+  // Saved addresses and bookings only for a customer number, and only in the agent's cities
+  // (P8-T05): the lookup must not show more than the customer's admin page would.
+  const customer = row.role === null || row.role === "customer";
+  const scope = cityScope(actor);
+  const none = sql`FALSE`;
+  const addressScope = !customer ? none : scope ? inArray(addresses.city, scope) : undefined;
+  const bookingScope = !customer ? none : scope ? inArray(bookings.city, scope) : undefined;
   const [saved, [total], recent] = await Promise.all([
     db
       .select()
       .from(addresses)
-      .where(and(eq(addresses.userId, row.id), isNull(addresses.deletedAt)))
+      .where(and(eq(addresses.userId, row.id), isNull(addresses.deletedAt), addressScope))
       .orderBy(desc(addresses.isDefault), desc(addresses.createdAt)),
-    db.select({ n: count() }).from(bookings).where(eq(bookings.customerId, row.id)),
+    db.select({ n: count() }).from(bookings).where(and(eq(bookings.customerId, row.id), bookingScope)),
     db
       .select({
         id: bookings.id,
@@ -72,7 +79,7 @@ export async function findCallerByPhone(actor: Actor, phone: string): Promise<Ca
       })
       .from(bookings)
       .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
-      .where(eq(bookings.customerId, row.id))
+      .where(and(eq(bookings.customerId, row.id), bookingScope))
       .orderBy(desc(bookings.id))
       .limit(5),
   ]);

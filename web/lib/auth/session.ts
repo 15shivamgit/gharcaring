@@ -50,6 +50,16 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
  * A deleted account (signed in again, not restored yet) gets ACCOUNT_DELETED: nothing works
  * until it is restored (P8-T02).
  */
+/**
+ * getSession() for customer / partner actions and route handlers: a deleted account (signed in
+ * again within 30 days, not restored yet) counts as signed out, so nothing but restoring works
+ * (P8-T02, P8-T05). Delete / restore and sign-out keep using getSession().
+ */
+export async function getActiveSession(): Promise<AppSession | null> {
+  const current = await getSession();
+  return current && !current.profile.deletedAt ? current : null;
+}
+
 export async function requireSession(): Promise<AppSession> {
   const current = await getSession();
   if (!current) throw new AppError("UNAUTHENTICATED");

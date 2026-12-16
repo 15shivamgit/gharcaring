@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { getBookingStatus } from "@/lib/data/bookings";
 import { isAppError } from "@/lib/errors";
 import { advanceDispatchIfDue } from "@/lib/services/dispatch";
@@ -12,7 +12,7 @@ import { advanceDispatchIfDue } from "@/lib/services/dispatch";
  */
 export async function GET(_request: NextRequest, ctx: RouteContext<"/api/bookings/[id]/status">) {
   const { id } = await ctx.params;
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
   try {
     const snapshot = await getBookingStatus(session.actor, id);

@@ -300,7 +300,12 @@ export const payments = mysqlTable(
     capturedAt: dt("captured_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("payments_booking_idx").on(t.bookingId), index("payments_order_idx").on(t.razorpayOrderId)],
+  (t) => [
+    index("payments_booking_idx").on(t.bookingId),
+    index("payments_order_idx").on(t.razorpayOrderId),
+    // The admin Payments list, newest first (P8-T05: EXPLAIN showed a full scan + filesort).
+    index("payments_created_idx").on(t.createdAt, t.id),
+  ],
 );
 
 export type Payment = typeof payments.$inferSelect;

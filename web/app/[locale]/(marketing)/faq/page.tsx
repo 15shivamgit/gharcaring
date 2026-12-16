@@ -6,6 +6,7 @@ import { getFaqs } from "@/lib/cms/cached";
 import { groupFaqs } from "@/lib/cms/faqs";
 import { formatPhoneDisplay, telHref, whatsappHref } from "@/lib/support/links";
 import { Markdown } from "@/components/cms/markdown";
+import { jsonLdHtml } from "@/lib/utils/json-ld";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -30,7 +31,7 @@ export default async function FaqPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-10 md:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <header className="space-y-2">
         <h1 className="text-3xl font-bold text-ink">{t.faq.title}</h1>
         <p className="text-lg text-ink-muted">{t.faq.intro}</p>

@@ -1,5 +1,6 @@
 import { getDatabaseUrl } from "@/lib/db/env";
 import { handleRazorpayWebhook, MAX_WEBHOOK_BYTES } from "@/lib/services/payment-webhooks";
+import { readTextCapped } from "@/lib/utils/request";
 
 /**
  * Razorpay webhooks (P7-T03, 05 §6.3): `payment.captured`, `payment.failed`, `refund.processed`.
@@ -8,9 +9,9 @@ import { handleRazorpayWebhook, MAX_WEBHOOK_BYTES } from "@/lib/services/payment
  */
 export async function POST(request: Request) {
   if (!getDatabaseUrl()) return json({ error: "NO_DATABASE" }, 503);
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_WEBHOOK_BYTES) return json({ error: "TOO_LARGE" }, 413);
-  const body = await request.text();
+  // Stops reading past the limit, also for a chunked body with no Content-Length (P8-T05).
+  const body = await readTextCapped(request, MAX_WEBHOOK_BYTES);
+  if (body === null) return json({ error: "TOO_LARGE" }, 413);
   try {
     const answer = await handleRazorpayWebhook(body, {
       signature: request.headers.get("x-razorpay-signature"),

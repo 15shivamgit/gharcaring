@@ -3,12 +3,7 @@ import { eq } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
 import { profiles, session, user } from "@/lib/db/schema";
 import { getAuth } from "@/lib/auth/config";
-import {
-  getOwnProfile,
-  getProfile,
-  listProfiles,
-  updateOwnProfile,
-} from "@/lib/data/profiles";
+import { getOwnProfile, updateOwnProfile } from "@/lib/data/profiles";
 import { setRole } from "@/lib/services/profiles";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -18,7 +13,6 @@ const db = requireDb();
 const created: string[] = [];
 let alice: Actor;
 let bob: Actor;
-let admin: Actor;
 
 async function expectCode(promise: Promise<unknown>, code: AppError["code"]) {
   await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof AppError && e.code === code);
@@ -26,9 +20,9 @@ async function expectCode(promise: Promise<unknown>, code: AppError["code"]) {
 
 beforeAll(async () => {
   const users = [];
-  for (const role of [null, null, "admin"] as const) users.push(await createTestUser(role));
+  for (const role of [null, null] as const) users.push(await createTestUser(role));
   created.push(...users.map((u) => u.userId));
-  [alice, bob, admin] = users.map(({ userId, role, staff }) => ({ userId, role, staff })) as [Actor, Actor, Actor];
+  [alice, bob] = users.map(({ userId, role, staff }) => ({ userId, role, staff })) as [Actor, Actor];
 });
 
 afterAll(async () => {
@@ -80,19 +74,8 @@ describe("profiles access rules (03-data-model §3a)", () => {
     expect(p.id).toBe(alice.userId);
   });
 
-  it("a user cannot read another user's profile", async () => {
-    await expectCode(getProfile(alice, bob.userId), "FORBIDDEN");
-  });
-
-  it("staff can read any profile and list profiles", async () => {
-    expect((await getProfile(admin, bob.userId)).id).toBe(bob.userId);
-    const list = await listProfiles(admin, { limit: 200 });
-    expect(list.some((p) => p.id === alice.userId)).toBe(true);
-  });
-
-  it("non-staff cannot list profiles", async () => {
-    await expectCode(listProfiles(alice), "FORBIDDEN");
-  });
+  // P8-T05: there is no reader for someone else's profile row; staff read people through the
+  // city-scoped customer / partner readers (lib/data/admin-customers, mechanics).
 
   it("updates own name, locale and consent", async () => {
     const p = await updateOwnProfile(alice, {

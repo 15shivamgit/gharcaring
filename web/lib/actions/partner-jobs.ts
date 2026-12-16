@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { completeJob, markArrived, recordPayment, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
@@ -14,7 +14,7 @@ import { completeJob, markArrived, recordPayment, reviseEstimate, startJourney, 
 export type JobActionResult = { ok: true } | { ok: false; code: ErrorCode | "generic" };
 
 async function run(name: string, work: (actor: Actor) => Promise<unknown>): Promise<JobActionResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     await work(session.actor);

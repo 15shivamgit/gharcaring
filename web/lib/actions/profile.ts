@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { safeNextPath, withLocale } from "@/lib/auth/next-url";
 import { updateOwnProfile } from "@/lib/data/profiles";
 import { setAvatar } from "@/lib/services/files";
@@ -24,7 +24,7 @@ export type NameState = {
 };
 
 export async function updateNameAction(_prev: NameState, formData: FormData): Promise<NameState> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { status: "error" };
   const fullName = String(formData.get("fullName") ?? "").trim().replace(/\s+/g, " ");
   if (fullName.length < 2 || fullName.length > 120) return { status: "error", fullName };
@@ -53,7 +53,7 @@ export async function setLanguageAction(formData: FormData): Promise<void> {
   const path = safeNextPath(formData.get("path")) ?? "/en";
   if (!isLocale(raw)) redirect(path);
 
-  const session = await getSession();
+  const session = await getActiveSession();
   if (session) await updateOwnProfile(session.actor, { preferredLocale: raw, localeChosen: true });
   await rememberLocale(raw);
   redirect(withLocale(path, raw));
@@ -66,7 +66,7 @@ export async function setLanguageAction(formData: FormData): Promise<void> {
  */
 export async function choosePartnerLanguageAction(formData: FormData): Promise<void> {
   const raw = String(formData.get("preferredLocale") ?? "");
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) redirect(`/${isLocale(raw) ? raw : "en"}/login`);
   if (!isLocale(raw)) redirect("/en/partner/language");
   await updateOwnProfile(session.actor, { preferredLocale: raw, localeChosen: true });
@@ -80,7 +80,7 @@ export async function choosePartnerLanguageAction(formData: FormData): Promise<v
  */
 export async function savePreferredLocaleAction(locale: unknown): Promise<void> {
   if (typeof locale !== "string" || !isLocale(locale)) return;
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session || session.profile.preferredLocale === locale) return;
   await updateOwnProfile(session.actor, { preferredLocale: locale, localeChosen: true });
 }
@@ -89,7 +89,7 @@ export type AvatarResult = { ok: true } | { ok: false; error: "tooLarge" | "type
 
 /** Upload of the already cropped + compressed photo (components/profile/avatar-picker.tsx). */
 export async function uploadAvatarAction(formData: FormData): Promise<AvatarResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, error: "generic" };
 
   const file = formData.get("avatar");

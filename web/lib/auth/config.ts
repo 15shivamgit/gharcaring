@@ -9,6 +9,7 @@ import { account, rateLimit, session, twoFactor, user, verification } from "@/li
 import { ensureProfile } from "@/lib/data/profiles";
 import { sendOtpSms } from "@/lib/sms";
 import { acceptsTestOtp, getTestOtpConfig } from "./test-otp";
+import { assertOtpSendAllowed } from "./otp-limit";
 import { isIndianMobileE164, placeholderEmail } from "./phone";
 import { staffMfaChallenge } from "./staff-mfa";
 import { MFA_BACKUP_CODES, MFA_CHALLENGE_SECONDS, MFA_DISABLED_PATHS, MFA_ISSUER, markMfaSession } from "./mfa-rules";
@@ -46,7 +47,8 @@ export function createAuth(db: Db) {
       enabled: process.env.NODE_ENV === "production" && process.env.AUTH_RATE_LIMIT !== "off",
       storage: "database",
       modelName: "rateLimit",
-      // Per-IP limits; per-phone limits are added in P1-T02.
+      // Per-IP limits (Better Auth skips an x-forwarded-for with several addresses, so it can't be
+      // rotated by the client); per-phone send limits in sendOTP below (lib/auth/otp-limit.ts).
       customRules: {
         "/phone-number/send-otp": { window: 60 * 60, max: 20 },
         "/phone-number/verify": { window: 15 * 60, max: 10 },
@@ -88,6 +90,8 @@ export function createAuth(db: Db) {
             }
             return;
           }
+          // Per phone number on top of Better Auth's per-IP limit (P8-T05).
+          await assertOtpSendAllowed(phone);
           await sendOtpSms(phone, code);
         },
         // Only defined in test-OTP mode; otherwise Better Auth checks the real code + attempts.

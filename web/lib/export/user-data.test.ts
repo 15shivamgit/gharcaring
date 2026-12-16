@@ -24,11 +24,14 @@ describe("exportUserData", () => {
       phone: "+919876543210",
       addresses: [{ city: "Patna" }],
       bookings: [
-        { id: "b1", code: "GC-1", customerId: "c1", status: "completed" },
-        { id: "b2", code: "GC-2", customerId: "m9", status: "cancelled" },
+        { id: "b1", code: "GC-1", customerId: "c1", status: "completed", address: { line1: "12 Station Rd", city: "Patna", pincode: "800001" }, issueNote: "Leaks", cancelReason: null },
+        { id: "b2", code: "GC-2", customerId: "m9", status: "cancelled", address: { line1: "4 Gandhi Path", landmark: "Temple", city: "Begusarai", pincode: "851101" }, issueNote: "Noisy since Sunday", cancelReason: "Moving house" },
       ],
       payments: [{ bookingId: "b1", amountPaise: 9900 }],
-      refunds: [{ bookingId: "b1", amountPaise: 100 }],
+      refunds: [
+        { bookingId: "b1", amountPaise: 100 },
+        { bookingId: "b2", amountPaise: 50, reason: "Customer's words" },
+      ],
       invoices: [{ bookingId: "b1", number: "GC/INV/1" }],
       reviewsGiven: [
         { bookingId: "b1", rating: 5 },
@@ -49,8 +52,19 @@ describe("exportUserData", () => {
     const json = JSON.parse(out.json);
     expect(json).toMatchObject({ exportVersion: USER_EXPORT_VERSION, exportedAt: NOW.toISOString(), account: { id: "c1", phone: "+919876543210" }, partner: null });
     expect(json.bookings).toEqual([
-      { code: "GC-1", status: "completed", as: "customer", payments: [{ amountPaise: 9900 }], refunds: [{ amountPaise: 100 }], invoices: [{ number: "GC/INV/1" }] },
-      { code: "GC-2", status: "cancelled", as: "technician", payments: [], refunds: [], invoices: [] },
+      {
+        code: "GC-1",
+        status: "completed",
+        address: { line1: "12 Station Rd", city: "Patna", pincode: "800001" },
+        issueNote: "Leaks",
+        cancelReason: null,
+        as: "customer",
+        payments: [{ amountPaise: 9900 }],
+        refunds: [{ amountPaise: 100 }],
+        invoices: [{ number: "GC/INV/1" }],
+      },
+      // P8-T05: a technician's job is someone else's home — only the area, none of their words.
+      { code: "GC-2", status: "cancelled", address: { city: "Begusarai", pincode: "851101" }, issueNote: null, cancelReason: null, as: "technician", payments: [], refunds: [], invoices: [] },
     ]);
     expect(json.reviewsGiven).toEqual([
       { booking: "GC-1", rating: 5 },

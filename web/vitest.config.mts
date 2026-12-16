@@ -176,6 +176,13 @@ export default defineConfig({
         // Dark mode (P8-T15): the head script, the stored choice and the header switch.
         "lib/brand/color-mode.ts",
         "components/shared/color-mode-toggle.tsx",
+        // Security review (P8-T05): inline JSON escaping, client IP + capped body reads, the
+        // in-memory limiter, the Content-Security-Policy and the data export's shaping.
+        "lib/utils/json-ld.ts",
+        "lib/utils/request.ts",
+        "lib/utils/rate-limit.ts",
+        "lib/security/csp.ts",
+        "lib/export/user-data.ts",
         "lib/actions/admin-theme.ts",
         "components/admin/theme-form.tsx",
         // Announcement bar, popups, tracking tags (AC-T22): rules, consent, public parts, editors, actions.

@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { acceptConsent } from "@/lib/services/consent";
 import type { MessageChoices } from "@/lib/privacy/message-choices";
 
@@ -10,7 +10,7 @@ import type { MessageChoices } from "@/lib/privacy/message-choices";
  * version, then the page reloads its data.
  */
 export async function acceptConsentAction(choices: MessageChoices): Promise<{ ok: boolean }> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false };
   try {
     await acceptConsent(session.actor, choices);

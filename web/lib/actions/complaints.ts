@@ -1,6 +1,6 @@
 "use server";
 
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { MAX_COMPLAINT_PHOTOS } from "@/lib/complaints/rules";
 import { raiseComplaint } from "@/lib/services/complaints";
@@ -12,7 +12,7 @@ export type ComplaintActionResult = { ok: true } | { ok: false; code: ErrorCode 
  * in the browser) for the signed-in customer's booking. The service checks everything again.
  */
 export async function raiseComplaintAction(formData: FormData): Promise<ComplaintActionResult> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   const text = (key: string) => {
     const value = formData.get(key);

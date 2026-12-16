@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/auth/next-url";
 import { createAddress, deleteAddress, setDefaultAddress, updateAddress } from "@/lib/data/addresses";
 import { isAppError } from "@/lib/errors";
@@ -43,7 +43,7 @@ function readContext(formData: FormData) {
 /** New address (no `id`) or edit (`id`). On success goes to `next` or the address list. */
 export async function saveAddressAction(_prev: AddressFormState, formData: FormData): Promise<AddressFormState> {
   const { locale, next } = readContext(formData);
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) redirect(`/${locale}/login`);
 
   const values: NonNullable<AddressFormState["values"]> = {};
@@ -79,7 +79,7 @@ export async function saveAddressAction(_prev: AddressFormState, formData: FormD
 
 /** "Set as default" button on an address card. */
 export async function setDefaultAddressAction(formData: FormData): Promise<void> {
-  const session = await getSession();
+  const session = await getActiveSession();
   const id = formData.get("id");
   if (!session || typeof id !== "string") return;
   try {
@@ -92,7 +92,7 @@ export async function setDefaultAddressAction(formData: FormData): Promise<void>
 
 /** Confirmed delete from the card's dialog. */
 export async function deleteAddressAction(formData: FormData): Promise<void> {
-  const session = await getSession();
+  const session = await getActiveSession();
   const id = formData.get("id");
   if (!session || typeof id !== "string") return;
   try {

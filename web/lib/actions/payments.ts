@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { confirmOnlinePayment, startOnlinePayment, type CheckoutStart, type ConfirmedPayment } from "@/lib/services/online-payments";
@@ -15,7 +15,7 @@ import { confirmOnlinePayment, startOnlinePayment, type CheckoutStart, type Conf
 export type PayActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode | "generic" };
 
 async function run<T>(name: string, work: (actor: Actor) => Promise<T>): Promise<PayActionResult<T>> {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return { ok: false, code: "UNAUTHENTICATED" };
   try {
     return { ok: true, data: await work(session.actor) };

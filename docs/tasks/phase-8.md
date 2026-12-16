@@ -122,7 +122,7 @@
 
 ---
 
-### [ ] P8-T05 · Security review & fixes · `M`
+### [x] P8-T05 · Security review & fixes · `M`
 **Steps:**
 - Go through `guides/05 §2 & §4` line by line. Check that every `lib/data`/`lib/services` function has a permission check and a `test:db` test; run `EXPLAIN` on the main list queries and add missing indexes.
 - CSP and security headers verified (securityheaders.com).
@@ -130,9 +130,11 @@
 - Manual abuse tests: ID tampering on every route handler / Server Action, OTP brute force, oversized uploads, webhook replay.
 
 **Done when:**
-- [ ] All findings fixed or written up with an accepted risk in DECISIONS.md
+- [x] All findings fixed or written up with an accepted risk in DECISIONS.md
 
 **Depends on:** — · **Refs:** guides/05
+
+**Done (2026-12-17):** reviewed every `lib/data` reader (191), `lib/services` function (~150), Server Action (~128) and route handler (27) against guides/05 §2 / §4, plus `pnpm audit`, a secret scan of the repo and its git history (only test fixtures and the local Docker URL), the client bundle (no server env value or DB code in `.next/static`) and `EXPLAIN` on the main lists. **Fixed:** the FAQ page's JSON-LD let CMS text close the `<script>` (stored XSS — now `jsonLdHtml()`, `lib/utils/json-ld.ts`); a Content-Security-Policy on every page (`lib/security/csp.ts`, no nonces — ADR-036; 0 violations on public, customer, partner and admin pages); per-IP limits keyed on the client-chosen left end of `x-forwarded-for` (now `clientIp()`, right-most hop); sign-in codes limited per phone number (5/h, 10/day, `lib/auth/otp-limit.ts`); route handlers and the Razorpay webhook read bodies with a byte cap (`readTextCapped`, also chunked); the in-memory limiter refuses new keys instead of resetting when flooded; deleted accounts can no longer use customer / partner actions or routes (`getActiveSession()`) and auto-dispatch skips deleted profiles; the assisted-booking phone lookup shows only addresses / bookings in the agent's cities and none for technician / staff numbers; a partner's data export keeps only city + PIN of their jobs (no customer address, notes, cancel reasons, refunds); masked roles get masked numbers in the assign list; assisted onboarding answers NOT_FOUND for another city's applicant; invoice ids must be UUIDs; sign-out ends website preview; unscoped `getProfile` / `listProfiles` removed; index `payments(created_at, id)` (migration `0045_security_review`). Accepted risks and the owner question about old job addresses (Q19) in ADR-036; `.github/dependabot.yml` weekly; first-deploy checks (securityheaders.com, `x-forwarded-for`) in guides/07 §5. Also fixed P8-T15's CI failure: the admin header was wider than a phone (dark-mode switch now in the Menu panel below 640 px, Sign out shows its icon only, the Menu panel scrolls so its last items aren't under the bottom bar). Tests: unit (json-ld, request, rate-limit, CSP, export; coverage 100%), test:db 560 (+ deleted partner in 250-dispatch), e2e (payments, webhook, tracking, leads, analytics, notifications, location, invoice, account deletion, admin flows, complaints, MFA, push, offline, consent; admin dashboard / onboarding on phones).
 
 ---
 

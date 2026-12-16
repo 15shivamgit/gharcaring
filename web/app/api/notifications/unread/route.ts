@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { countOwnUnread } from "@/lib/data/notifications";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
 
@@ -11,7 +11,7 @@ import { createRateLimiter } from "@/lib/utils/rate-limit";
 const perUser = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 export async function GET() {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
   if (!perUser(session.userId)) return json({ error: "RATE_LIMITED" }, 429);
   return json({ unread: await countOwnUnread(session.actor) }, 200);

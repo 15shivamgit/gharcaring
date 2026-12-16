@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { draftMode, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth/config";
 import { getDatabaseUrl } from "@/lib/db/env";
@@ -29,5 +29,9 @@ export async function signOutAction(formData: FormData): Promise<void> {
       // No session (already signed out / expired): nothing to clear.
     }
   }
+  // Website preview ends with the staff member's session (P8-T05): the next person on this
+  // browser sees only published content.
+  const preview = await draftMode();
+  if (preview.isEnabled) preview.disable();
   redirect(`/${locale}`);
 }

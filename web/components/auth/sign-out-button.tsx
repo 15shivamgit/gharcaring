@@ -20,9 +20,12 @@ export function SignOutButton({
   size,
   block,
   className,
+  iconOnlyOnPhone = false,
 }: {
   locale: string;
   label: string;
+  /** Below 640 px only the icon shows; the label stays for screen readers (the admin header, P8-T15). */
+  iconOnlyOnPhone?: boolean;
 } & Pick<ButtonProps, "variant" | "size" | "block" | "className">) {
   const [endpoint, setEndpoint] = useState("");
   useEffect(() => {
@@ -55,7 +58,7 @@ export function SignOutButton({
       {endpoint ? <input type="hidden" name="pushEndpoint" value={endpoint} /> : null}
       <Button type="submit" variant={variant} size={size} block={block} className={className}>
         <LogOut aria-hidden="true" />
-        {label}
+        {iconOnlyOnPhone ? <span className="max-sm:sr-only">{label}</span> : label}
       </Button>
     </form>
   );

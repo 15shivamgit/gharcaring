@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { getOpenOfferForMechanic } from "@/lib/data/offers";
 import { isAppError } from "@/lib/errors";
 import { advanceOwnOverdueOffers } from "@/lib/services/dispatch";
@@ -13,7 +13,7 @@ import { createRateLimiter } from "@/lib/utils/rate-limit";
 const perUser = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 export async function GET() {
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
   if (session.actor.role !== "mechanic") return json({ error: "FORBIDDEN" }, 403);
   if (!perUser(session.userId)) return json({ error: "RATE_LIMITED" }, 429);

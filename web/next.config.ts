@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
+import { contentSecurityPolicy } from "./lib/security/csp";
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -8,6 +9,14 @@ const securityHeaders = [
   {
     key: "Permissions-Policy",
     value: "geolocation=(self), camera=(self), microphone=(), payment=(self)",
+  },
+  // P8-T05: fixed at build time; `upgrade-insecure-requests` only when the site itself is https.
+  {
+    key: "Content-Security-Policy",
+    value: contentSecurityPolicy({
+      dev: process.env.NODE_ENV === "development",
+      https: (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://"),
+    }),
   },
 ];
 

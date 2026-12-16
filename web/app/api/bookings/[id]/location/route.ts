@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { getActiveSession } from "@/lib/auth/session";
 import { getJourneyLocation } from "@/lib/data/tracking";
 import { isAppError } from "@/lib/errors";
 import { shareJourneyLocation } from "@/lib/services/tracking";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
+import { readTextCapped } from "@/lib/utils/request";
 
 /**
  * The mechanic's live position for a booking (P5-T01, 07-module-live-tracking §2, §7; ADR-030 §6:
@@ -23,7 +24,7 @@ const readsPerUser = createRateLimiter({ limit: 30, windowMs: 60_000 });
 
 export async function GET(_request: NextRequest, ctx: RouteContext<"/api/bookings/[id]/location">) {
   const { id } = await ctx.params;
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
   if (!readsPerUser(session.userId)) return json({ error: "RATE_LIMITED" }, 429);
   try {
@@ -35,11 +36,11 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/booking
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/bookings/[id]/location">) {
   const { id } = await ctx.params;
-  const session = await getSession();
+  const session = await getActiveSession();
   if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
 
-  const text = await request.text();
-  if (text.length > MAX_BODY) return json({ error: "VALIDATION" }, 400);
+  const text = await readTextCapped(request, MAX_BODY);
+  if (text === null) return json({ error: "VALIDATION" }, 400);
   let body: unknown;
   try {
     body = JSON.parse(text);
