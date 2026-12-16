@@ -46,7 +46,9 @@ push_app         ENUM('customer','partner')
 push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
 sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
 complaint_status ENUM('open','in_progress','resolved')
-file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media')
+complaint_category ENUM('quality','behaviour','overcharge','damage','other')   -- P8-T03
+complaint_event  ENUM('raised','started','note','resolved','reopened')         -- P8-T03
+file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media','complaint_photo')
 staff_role       ENUM('super_admin','ops_manager','ops_agent','field_agent','finance','content_editor')  -- staff_members (AC-T01)
 ```
 
@@ -530,8 +532,11 @@ Insert only via the `/api/events` route (server, validated against the allow-lis
 ### `admin_audit_log`
 `id bigint unsigned auto_increment`, `admin_id`, `action`, `target_table`, `target_id varchar(36)`, `payload json`, `created_at`. Written by every admin service function, in the same transaction. Writer: `lib/services/audit.ts` `writeAudit(tx, actor, entry)` (no-op for non-staff actors). Actions so far: `booking.cancel` (payload: from status, reason), `setting.update` (target id = key, payload: value), `booking.assign` / `booking.reassign` / `booking.unassign` / `booking.note` (P2-T10), `booking.offer` (staff offer from the dispatch queue, AC-T04; payload: `mechanicId`, `offerId`, `distanceM`), `category.create` (payload: `after`) / `category.update` (payload: `before` / `after` of the changed fields only), `booking.create` (assisted booking, P2-T14; payload: `source`, `customerId`, `newCustomer`, `newAddress`), `mechanic.approve` / `mechanic.reject` (payload: `reason`, `rejectDocs`) / `mechanic.suspend` / `mechanic.reinstate` (payload: `from`, `reason`) (P3-T01), `mechanic.onboard` (payload: `newAccount`) / `mechanic.assisted_edit` (payload: `step`, `fields` or `docType`) / `mechanic.assisted_submit` (P3-T14), `store.create` / `store.update` and `mechanic.create_in_house` (payload: `storeId`, `categoryIds`, `newAccount`) (P3-T15), `admin.grant` (written by `pnpm db:seed --admin`; admin id = the new admin). Indexes: `created_at`, `(admin_id, id)`, `(target_table, target_id)`.
 
-### `complaints` (Phase 8)
-`id`, `booking_id`, `raised_by`, `category`, `description`, `status complaint_status` (`open` | `in_progress` | `resolved`), `resolution_note`, `resolved_by`, timestamps.
+### `complaints` (P8-T03, 06 §15)
+`id`, `booking_id` (unique: one per booking, → bookings), `raised_by` (→ profiles, the customer), `mechanic_id null` (the booking's technician when raised, → profiles on delete set null), `city null` (the booking's, for staff scope; null = every scope, like a lead without a city), `category complaint_category`, `description varchar(1000)` (emptied on erasure), `photo_file_ids json` (≤ 3 `files` ids, kind `complaint_photo`), `status complaint_status` (`open` | `in_progress` | `resolved`), `assignee_id null`, `resolution_note varchar(1000) null`, `resolved_by null`, `resolved_at null`, timestamps. Indexes `(status, created_at)`, `(mechanic_id, created_at)`, `raised_by`.
+
+### `complaint_events` (P8-T03)
+`id bigint auto_increment`, `complaint_id` (→ complaints, cascade), `actor_id null` (→ profiles, set null), `event complaint_event`, `from_status null`, `to_status null`, `note varchar(1000) null` (internal notes, reopen reasons, the resolution note), `created_at`. Index `(complaint_id, id)`. The customer's timeline shows only `raised`, `started` and `resolved`.
 
 ---
 

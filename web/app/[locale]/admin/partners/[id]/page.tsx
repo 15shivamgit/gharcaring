@@ -16,6 +16,7 @@ import { isPaused } from "@/lib/partners/performance";
 import { documentTypes, type DocumentType } from "@/lib/db/schema/enums";
 import { requiredDocuments } from "@/lib/mechanics/application";
 import { isAppError } from "@/lib/errors";
+import { countComplaintsFor } from "@/lib/data/complaints";
 import { telHref } from "@/lib/support/links";
 import { formatDateIST, formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
@@ -62,7 +63,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     throw error;
   }
   const working = partner.status === "approved" || partner.status === "suspended";
-  const [jobs, audit, reviewList, fieldCanApprove, performance, qualityHistory] = await Promise.all([
+  const [jobs, audit, reviewList, fieldCanApprove, performance, qualityHistory, complaintCount] = await Promise.all([
     // Their jobs are bookings: only for staff who may see bookings (AC-T01).
     hasPermission(session.actor, "booking.view") ? listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }) : null,
     listAuditForTarget(session.actor, "mechanics", partner.id),
@@ -70,6 +71,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     getSetting("field_can_approve"),
     working ? getPartnerPerformance(session.actor, partner.id) : null,
     working ? listMechanicActions(session.actor, partner.id) : [],
+    countComplaintsFor(session.actor, { mechanicId: partner.id }),
   ]);
   const q = t.admin.quality;
   const pausedUntil = isPaused(partner.dispatchPausedUntil, new Date()) ? partner.dispatchPausedUntil : null;
@@ -179,6 +181,11 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
                 ? fmt(p.appliedOn, { date: formatDateIST(partner.submittedAt, locale) })
                 : fmt(p.registeredOn, { date: formatDateIST(partner.createdAt, locale) })}
             </span>
+            {complaintCount !== null ? (
+              <Link href={`/${locale}/admin/complaints?status=all&mechanic=${partner.id}`} className="font-semibold text-navy-700 hover:underline" data-testid="complaints-count-link">
+                {fmt(t.admin.cp.countLink, { n: complaintCount })}
+              </Link>
+            ) : null}
           </p>
         </div>
       </header>

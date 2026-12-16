@@ -181,11 +181,11 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 | Customer app offline while mechanic arrives | The start code is still visible: the booking detail saves it on the phone when it loads, and the offline page shows it (P3-T11, 02 §8). Opening the app in airplane mode shows the offline page with the active booking (service, code, status, date + slot, address, technician and Call) and its start code, plus the recent bookings, as last saved (P6-T08, ADR-031). Booking actions are disabled until the connection is back |
 | Duplicate booking (double tap) | Client disables the button + server idempotency key (`client_request_id` unique per customer). Same key within 10 min → the first booking is returned; after that → `DUPLICATE_REQUEST` (the wizard makes a new key per attempt) |
 | Wrong OTP 5 times | Locked → support flow (§5) |
-| Payment dispute | Booking flagged → complaint (Phase 8) |
+| Payment dispute | The customer reports a problem ("Charged too much") within 7 days → complaint (§15, P8-T03) |
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
+`AREA_NOT_SERVICEABLE`, `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -297,3 +297,58 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
   - Hide or show a review, with an optional reason (up to 200 characters).
   - A hidden review doesn't count in `rating_avg` / `rating_count` and is shown only to staff and to the customer who wrote it.
   - Each change writes an audit row (`review.hide` / `review.unhide`); hiding a hidden review changes nothing.
+
+## 15. Complaints — P8-T03 (FR-C-21, FR-D-10)
+
+A customer reports a problem with a finished visit; staff work it to a resolution in a queue. One complaint per booking.
+
+**Raising it (customer).**
+- Who and when: the booking's customer, while the booking is `completed` and at most **7 days** after `completed_at` (`COMPLAINT_WINDOW_DAYS`). Otherwise `NOT_ALLOWED` (not completed) or `COMPLAINT_WINDOW_CLOSED`. A second complaint on the same booking: `COMPLAINT_EXISTS`.
+- Screen `/app/bookings/[id]/report` ("Report a problem"), linked from the booking detail while allowed:
+  - **What went wrong?** (one, required):
+    - `quality` "The repair didn't work / poor work"
+    - `behaviour` "Technician's behaviour"
+    - `overcharge` "Charged too much"
+    - `damage` "Something was damaged"
+    - `other` "Something else"
+  - **Tell us what happened** (10–1000 characters, required).
+  - Up to **3 photos**: compressed in the browser like the problem photos (WebP ≤ 400 KB), checked again on the server by magic bytes.
+  - **Send**, then the booking with "We've got your complaint".
+- Service `raiseComplaint` (`lib/services/complaints.ts`):
+  - Photo files are written first. Then, in one transaction with the booking locked:
+    - the `files` rows (kind `complaint_photo`, owner = the customer)
+    - the complaint, which snapshots the booking's technician and city
+    - a `raised` event
+    - the `complaint_received` notification
+  - Files are removed again if the transaction fails.
+
+**Statuses.** `open` → `in_progress` → `resolved`, and `resolved` → `in_progress` when staff reopen it. Anything else: `INVALID_TRANSITION`.
+
+**Working it (staff, `complaint.manage` in the booking's city; otherwise `NOT_FOUND`).**
+- **Start working on it**: `open` → `in_progress`. The staff member becomes the assignee if there is none. Notifies `complaint_in_progress`.
+- **Internal note** (≤ 1000): never shown to the customer.
+- **Resolve**: a **resolution note for the customer** is required (10–1000). It sets `resolution_note`, `resolved_by`, `resolved_at` and notifies `complaint_resolved`. It can be done straight from `open`. Money goes back through Refunds (P7-T08) on the booking; the note says what was done.
+- **Reopen** (with a reason, ≤ 1000): `resolved` → `in_progress`. It clears the resolution fields (the old note stays in the timeline) and notifies `complaint_in_progress` again.
+- Each change locks the complaint row, writes a `complaint_events` row and is audited:
+  - audit actions `complaint.start`, `complaint.note`, `complaint.resolve`, `complaint.reopen`
+  - target `complaints`; payload: from / to status, and the note's length (not its text)
+
+**Timeline.**
+- Staff see every event: who, when, from → to, and the text of notes and reasons.
+- The customer sees, on the booking: the complaint's category, its status, what they wrote and their photos, and the steps "Received", "We're working on it" and "Resolved" with times, plus the resolution note. Internal notes and reopen reasons stay hidden.
+
+**Notifications** (customer, open the booking):
+- `complaint_received` "We've got your complaint" — "About booking {code}. We'll look into it within 2 working days."
+- `complaint_in_progress` "We're working on your complaint" — "Booking {code}: our team is looking into it."
+- `complaint_resolved` "Your complaint is resolved" — "Booking {code}: see what we did."
+
+Staff can edit their text like the other templates (AC-T08).
+
+**Who else sees it.**
+- The technician never sees the complaint or its photos.
+- It counts in their **complaint rate** (complaints about their jobs ÷ jobs completed, 30 days; 09 §6.3 performance and the Quality list).
+
+**Privacy.**
+- Complaint photos are readable only by the customer and by staff with `complaint.manage` in the city.
+- When the customer's account is erased (guides/05 §5.1), the description is emptied and the photos are deleted (rows and files). Category, status, the resolution and the staff events are kept.
+- The data export (§5.1) includes the customer's complaints.

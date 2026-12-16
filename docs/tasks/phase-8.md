@@ -96,14 +96,16 @@
 
 ---
 
-### [ ] P8-T03 · Complaints · `M`
+### [x] P8-T03 · Complaints · `M`
 **Steps:**
 - Migration `complaints`; customer "Report a problem" on the booking (within 7 days of completion; categories: quality, behaviour, overcharge, damage, other; photos); admin queue `/admin/complaints` with statuses and resolution notes; notifications to the customer.
 
 **Done when:**
-- [ ] A complaint can be raised, worked and resolved, with a timeline
+- [x] A complaint can be raised, worked and resolved, with a timeline
 
-**Depends on:** P6-T03 · **Refs:** FR-C-21, FR-D-10
+**Depends on:** P6-T03 · **Refs:** FR-C-21, FR-D-10, 06 §15
+
+**Done (2026-12-16):** migration `0043_complaints`: `complaints` (one per booking, `city` from the booking, null = every scope; photo ids as JSON) and `complaint_events` (timeline), file kind `complaint_photo`. Customer: completed booking → "Report a problem" card → `/app/bookings/[id]/report` (category, 10–1000 characters, ≤ 3 photos compressed in the browser; not completed / older than 7 days / already sent shows why); the booking then shows "Your complaint" with Received · We're working on it · Resolved and the resolution note (internal notes and reopen reasons never). `raiseComplaint` locks the booking, writes the files after the checks and removes them if the transaction fails; notifications `complaint_received` / `complaint_in_progress` / `complaint_resolved`. Staff (`complaint.manage`, their cities; else NOT_FOUND): `/admin/complaints` (Active by default, status / category / Only mine, `customer` / `mechanic` from the people pages) and `/admin/complaints/[id]` (details, photos, links, Start, Resolve with a note for the customer, Reopen with a reason, internal notes, timeline), audited `complaint.start/note/resolve/reopen`; nav item with the open count, dashboard "N open complaints", the admin booking page's complaint link, "Complaints: N" on customer and partner pages. Photos readable by the customer and staff in the city, never the technician. Complaint rate (complaints ÷ completed, 30 days) on the Quality list and partner performance, sortable. Erasure empties the text and deletes the photos; the data export lists complaints raised. Tests: unit (rules, filters, report form, card, staff actions, nav, performance, export; coverage 100%), test:db 540 (20 cases), e2e `complaints.spec.ts`.
 
 ---
 

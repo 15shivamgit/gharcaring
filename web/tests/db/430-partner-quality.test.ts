@@ -163,8 +163,9 @@ describe("performance metrics (30 days)", () => {
       completed: 2,
       revisits: 1,
       outOfRange: 1,
+      complaints: 0,
     });
-    expect(perf.metrics).toEqual({ acceptance: 25, responseSeconds: 30, drop: 67, onTime: 50, rating: 4, revisit: 50, outOfRange: 1, jobs: 2 });
+    expect(perf.metrics).toEqual({ acceptance: 25, responseSeconds: 30, drop: 67, onTime: 50, rating: 4, complaints: 0, revisit: 50, outOfRange: 1, jobs: 2 });
     // With the default sample size (5) nothing is judged yet.
     expect(perf.flags).toEqual([]);
     expect(perf.city).toBe(CITY);

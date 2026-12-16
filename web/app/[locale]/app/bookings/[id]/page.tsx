@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CheckCircle2, LifeBuoy, MapPin, Star } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, LifeBuoy, MapPin, MessageSquareWarning, Star } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
@@ -9,6 +9,9 @@ import { getBookingForCustomer } from "@/lib/data/bookings";
 import { getJourneyLocation } from "@/lib/data/tracking";
 import { getOwnReview } from "@/lib/data/reviews";
 import { reviewBlock } from "@/lib/reviews/rules";
+import { getOwnComplaint } from "@/lib/data/complaints";
+import { complaintBlock } from "@/lib/complaints/rules";
+import { ComplaintCard } from "@/components/complaints/complaint-card";
 import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
 import { canCancel, canReschedule, cancellationFeeFor, feePayableOnline, isFinal } from "@/lib/bookings/state";
@@ -77,12 +80,15 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("slots_enabled"),
     getSetting("late_cancel_fee_next_booking"),
   ]);
-  const [help, live, review] = await Promise.all([
+  const [help, live, review, complaint] = await Promise.all([
     helpSheetProps(locale, booking.code),
     isLiveStatus(booking.status) ? getJourneyLocation(session.actor, booking.id) : null,
     booking.status === "completed" ? getOwnReview(session.actor, booking.id) : null,
+    booking.status === "completed" ? getOwnComplaint(session.actor, booking.id) : null,
   ]);
   const canRate = booking.status === "completed" && reviewBlock(booking, { reviewed: review !== null }) === null;
+  // Report a problem (P8-T03, 06 §15): once, up to 7 days after the visit.
+  const canReport = complaintBlock(booking, { exists: complaint !== null }) === null;
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
   const tb = t.bookings;
@@ -166,6 +172,29 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           </div>
           <Link href={`/${locale}/app/bookings/${booking.id}/review`} className={buttonVariants({ variant: "cta", size: "sm" })}>
             {t.reviews.rateNow}
+          </Link>
+        </section>
+      ) : null}
+
+      {query.reported === "1" ? (
+        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          {t.complaints.received}
+        </p>
+      ) : null}
+      {complaint ? (
+        <ComplaintCard complaint={complaint} locale={locale} t={t.complaints} />
+      ) : canReport ? (
+        <section aria-labelledby="report-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="report-card">
+          <MessageSquareWarning aria-hidden="true" className="size-6 shrink-0 text-navy-700" />
+          <div className="min-w-0 flex-1">
+            <h2 id="report-title" className="font-semibold">
+              {t.complaints.reportLink}
+            </h2>
+            <p className="text-sm text-ink-muted">{t.complaints.reportHint}</p>
+          </div>
+          <Link href={`/${locale}/app/bookings/${booking.id}/report`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            {t.complaints.reportLink}
           </Link>
         </section>
       ) : null}

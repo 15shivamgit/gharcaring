@@ -11,7 +11,7 @@ const T: Thresholds = { minRating: 3.8, maxDropPercent: 15, minAcceptancePercent
 const counts: RawCounts = { ...EMPTY_COUNTS, offers: 10, accepted: 4, responded: 10, responseSeconds: 1250, assigned: 5, dropped: 0, arrivals: 5, onTime: 5, ratings: 6, ratingTotal: 27, completed: 5 };
 
 describe("metricText", () => {
-  it("percent, seconds or minutes, one-decimal rating, counts; complaints and empty values are a dash", () => {
+  it("percent, seconds or minutes, one-decimal rating, counts; empty values are a dash", () => {
     const m = metricsOf(counts);
     expect(metricText("acceptance", m, t)).toBe("40%");
     expect(metricText("responseSeconds", m, t)).toBe("2 min 5 s");
@@ -19,7 +19,8 @@ describe("metricText", () => {
     expect(metricText("rating", m, t)).toBe("4.5");
     expect(metricText("outOfRange", m, t)).toBe("0");
     expect(metricText("jobs", m, t)).toBe("5");
-    expect(metricText("complaints", m, t)).toBe("—");
+    expect(metricText("complaints", m, t)).toBe("0%");
+    expect(metricText("complaints", metricsOf({ ...counts, complaints: 1 }), t)).toBe("20%");
     expect(metricText("revisit", m, t)).toBe("0%");
     expect(metricText("drop", metricsOf(EMPTY_COUNTS), t)).toBe("—");
     expect(metricText("drop", null, t)).toBe("—");

@@ -34,6 +34,10 @@ describe("exportUserData", () => {
         { bookingId: "b1", rating: 5 },
         { bookingId: "gone", rating: 3 },
       ],
+      complaintsRaised: [
+        { bookingId: "b1", category: "damage", description: "Scratched the door", photoFileIds: ["f1", "f2"], status: "resolved" },
+        { bookingId: "gone", category: "other", description: "", photoFileIds: [], status: "open" },
+      ],
       notifications: [],
       optIns: [],
       enquiries: [],
@@ -52,6 +56,10 @@ describe("exportUserData", () => {
       { booking: "GC-1", rating: 5 },
       { booking: null, rating: 3 },
     ]);
+    expect(json.complaintsRaised).toEqual([
+      { booking: "GC-1", category: "damage", description: "Scratched the door", status: "resolved", photos: 2 },
+      { booking: null, category: "other", description: "", status: "open", photos: 0 },
+    ]);
     expect(audit.writeAudit).toHaveBeenCalledWith("db", owner, { action: "privacy.export", targetTable: "profiles", targetId: "c1" });
   });
 
@@ -59,7 +67,7 @@ describe("exportUserData", () => {
     data.loadUserData.mockRejectedValueOnce(new Error("FORBIDDEN"));
     await expect(exportUserData(owner, "x")).rejects.toThrow("FORBIDDEN");
     expect(audit.writeAudit).not.toHaveBeenCalled();
-    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], notifications: [], optIns: [], enquiries: [], partner: null });
+    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], complaintsRaised: [], notifications: [], optIns: [], enquiries: [], partner: null });
     expect((await exportUserData(owner, "x")).filename).toMatch(/^gharcare-data-x-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });

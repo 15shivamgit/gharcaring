@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, isNull, lte, ne, or, sql, sum, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { requireDb } from "@/lib/db/client";
-import { bookingEvents, bookingOffers, bookings, mechanicActions, mechanics, profiles, reviews } from "@/lib/db/schema";
+import { bookingEvents, bookingOffers, bookings, complaints, mechanicActions, mechanics, profiles, reviews } from "@/lib/db/schema";
 import type { MechanicActionType, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -61,7 +61,7 @@ async function rawCounts(ids: readonly string[], now: Date): Promise<Map<string,
   const movedFrom = sql<string | null>`JSON_UNQUOTE(JSON_EXTRACT(${bookingEvents.payload}, '$.previousMechanicId'))`;
   const parent = alias(bookings, "parent");
 
-  const [offers, moves, arrivals, ratings, completed, revisits, outOfRange] = await Promise.all([
+  const [offers, moves, arrivals, ratings, completed, revisits, outOfRange, raised] = await Promise.all([
     db
       .select({ mechanicId: bookingOffers.mechanicId, status: bookingOffers.status, offeredAt: bookingOffers.offeredAt, respondedAt: bookingOffers.respondedAt, expiresAt: bookingOffers.expiresAt })
       .from(bookingOffers)
@@ -109,6 +109,11 @@ async function rawCounts(ids: readonly string[], now: Date): Promise<Map<string,
         ),
       )
       .groupBy(bookings.mechanicId),
+    db
+      .select({ mechanicId: complaints.mechanicId, n: count() })
+      .from(complaints)
+      .where(and(inArray(complaints.mechanicId, idList), gte(complaints.createdAt, since), lte(complaints.createdAt, now)))
+      .groupBy(complaints.mechanicId),
   ]);
 
   for (const o of offers) {
@@ -138,6 +143,7 @@ async function rawCounts(ids: readonly string[], now: Date): Promise<Map<string,
   for (const c of completed) bump(c.mechanicId, { completed: c.n });
   for (const r of revisits) bump(r.mechanicId, { revisits: r.n });
   for (const o of outOfRange) bump(o.mechanicId, { outOfRange: o.n });
+  for (const c of raised) bump(c.mechanicId, { complaints: c.n });
   return result;
 }
 

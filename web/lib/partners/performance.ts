@@ -29,6 +29,8 @@ export type RawCounts = {
   revisits: number;
   /** Their bookings flagged `estimate_out_of_range`. */
   outOfRange: number;
+  /** Complaints raised about their jobs (P8-T03). */
+  complaints: number;
 };
 
 export const EMPTY_COUNTS: Readonly<RawCounts> = Object.freeze({
@@ -45,6 +47,7 @@ export const EMPTY_COUNTS: Readonly<RawCounts> = Object.freeze({
   completed: 0,
   revisits: 0,
   outOfRange: 0,
+  complaints: 0,
 });
 
 export function addCounts(a: RawCounts, b: RawCounts): RawCounts {
@@ -60,6 +63,7 @@ export type Metrics = {
   drop: number | null;
   onTime: number | null;
   rating: number | null;
+  complaints: number | null;
   revisit: number | null;
   outOfRange: number;
   jobs: number;
@@ -74,6 +78,7 @@ export function metricsOf(c: RawCounts): Metrics {
     drop: percent(c.dropped, c.assigned),
     onTime: percent(c.onTime, c.arrivals),
     rating: c.ratings > 0 ? Math.round((c.ratingTotal / c.ratings) * 10) / 10 : null,
+    complaints: percent(c.complaints, c.completed),
     revisit: percent(c.revisits, c.completed),
     outOfRange: c.outOfRange,
     jobs: c.completed,
@@ -118,7 +123,7 @@ export function cityTotals(rows: readonly { city: string | null; counts: RawCoun
 
 // ── The Quality list (`/admin/quality`) ──
 
-export const QUALITY_SORTS = ["name", "jobs", "acceptance", "responseSeconds", "drop", "onTime", "rating", "revisit", "outOfRange"] as const;
+export const QUALITY_SORTS = ["name", "jobs", "acceptance", "responseSeconds", "drop", "onTime", "rating", "complaints", "revisit", "outOfRange"] as const;
 export type QualitySort = (typeof QUALITY_SORTS)[number];
 export type SortDir = "asc" | "desc";
 
@@ -151,6 +156,7 @@ const FIRST_DIR: Record<QualitySort, SortDir> = {
   drop: "desc",
   onTime: "asc",
   rating: "asc",
+  complaints: "desc",
   revisit: "desc",
   outOfRange: "desc",
 };

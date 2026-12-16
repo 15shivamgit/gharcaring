@@ -34,6 +34,7 @@ describe("AdminCommand", () => {
       { label: en.admin.partners, href: "/en/admin/partners" },
       { label: en.admin.qualityNav, href: "/en/admin/quality" },
       { label: en.admin.customers, href: "/en/admin/customers" },
+      { label: en.admin.complaints, href: "/en/admin/complaints" },
       { label: en.admin.leads, href: "/en/admin/leads" },
     ]);
     expect(p?.links).toEqual({ dashboard: "/en/admin", bookings: "/en/admin/bookings", newBooking: "/en/admin/bookings/new" });

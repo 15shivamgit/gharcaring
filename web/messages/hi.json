@@ -730,7 +730,10 @@
       "contentPagesReady": "सभी पेज तैयार हैं: कोई प्लेसहोल्डर या टोकन की गलती नहीं।",
       "contentOpenPages": "पेज खोलें",
       "contentBanners": "बैनर: {live} लाइव · {scheduled} शेड्यूल्ड",
-      "contentOpenBanners": "बैनर खोलें"
+      "contentOpenBanners": "बैनर खोलें",
+      "complaintsOne": "1 खुली शिकायत",
+      "complaintsMany": "{n} खुली शिकायतें",
+      "complaintsOpen": "खोलें"
     },
     "bk": {
       "title": "बुकिंग",
@@ -1869,7 +1872,6 @@
       "inHouse": "इन-हाउस",
       "seconds": "{n} सेकंड",
       "minutes": "{m} मिनट {s} सेकंड",
-      "complaintsLater": "शिकायत दर शिकायतों वाले फ़ीचर के साथ आएगी।",
       "perfTitle": "प्रदर्शन (पिछले 30 दिन)",
       "metric": "पैमाना",
       "them": "यह टेक्नीशियन",
@@ -1957,7 +1959,11 @@
         "otp_locked": "स्टार्ट कोड लॉक",
         "job_not_started": "जॉब शुरू नहीं हुआ",
         "payment_due": "ऑनलाइन भुगतान करें",
-        "payment_received": "ऑनलाइन भुगतान मिला"
+        "payment_received": "ऑनलाइन भुगतान मिला",
+        "refund_processed": "रिफ़ंड हो गया",
+        "complaint_received": "शिकायत मिली",
+        "complaint_in_progress": "शिकायत पर काम",
+        "complaint_resolved": "शिकायत हल"
       },
       "colNotification": "नोटिफ़िकेशन",
       "colTitle": "अभी का शीर्षक",
@@ -3001,7 +3007,85 @@
       "marketingOff": "ऑफ़र और सुझाव: बंद",
       "whatsappOn": "WhatsApp पर जानकारी: {date} से चालू",
       "whatsappOff": "WhatsApp पर जानकारी: बंद"
-    }
+    },
+    "cp": {
+      "title": "शिकायतें",
+      "filtersLabel": "शिकायतें छाँटें",
+      "status": "स्थिति",
+      "statusActive": "चालू (खुली या काम चल रहा)",
+      "any": "कोई भी",
+      "category": "श्रेणी",
+      "mine": "सिर्फ़ मेरी",
+      "apply": "लागू करें",
+      "clear": "हटाएँ",
+      "empty": "इन फ़िल्टर से कोई शिकायत नहीं मिली।",
+      "colRaised": "कब आई",
+      "colBooking": "बुकिंग",
+      "colCustomer": "ग्राहक",
+      "colTechnician": "टेक्नीशियन",
+      "colCategory": "श्रेणी",
+      "colStatus": "स्थिति",
+      "colAssignee": "किसके पास",
+      "colCity": "शहर",
+      "unassigned": "किसी को नहीं दी गई",
+      "forCustomer": "यह ग्राहक",
+      "forTechnician": "यह टेक्नीशियन",
+      "person": "व्यक्ति",
+      "statuses": {
+        "open": "खुली",
+        "in_progress": "काम चल रहा है",
+        "resolved": "हल हो गई"
+      },
+      "categories": {
+        "quality": "ख़राब काम",
+        "behaviour": "व्यवहार",
+        "overcharge": "ज़्यादा पैसे",
+        "damage": "नुकसान",
+        "other": "अन्य"
+      },
+      "back": "सभी शिकायतें",
+      "details": "शिकायत",
+      "description": "ग्राहक ने क्या लिखा",
+      "erased": "ग्राहक के खाते के साथ मिटा दिया गया।",
+      "photos": "फ़ोटो",
+      "photoAlt": "शिकायत की फ़ोटो {n}",
+      "booking": "बुकिंग",
+      "customer": "ग्राहक",
+      "technician": "टेक्नीशियन",
+      "raised": "कब आई",
+      "assignee": "किसके पास",
+      "resolution": "हल का नोट (ग्राहक को भेजा गया)",
+      "resolvedBy": "{name} ने हल किया · {when}",
+      "actionsTitle": "कार्रवाई",
+      "start": "इस पर काम शुरू करें",
+      "started": "काम चल रहा है, यह दर्ज हो गया।",
+      "resolveLabel": "ग्राहक के लिए नोट",
+      "resolveHelp": "बताएँ क्या किया गया (जैसे रिफ़ंड या दोबारा विज़िट), कम से कम {min} अक्षर। ग्राहक इसे देखेगा।",
+      "resolve": "हल करें",
+      "resolvedDone": "हल हो गई। ग्राहक को बता दिया गया।",
+      "reopen": "फिर से खोलें",
+      "reopenLabel": "फिर से क्यों खोल रहे हैं?",
+      "reopenedDone": "फिर से खोल दी गई।",
+      "noteLabel": "अंदरूनी नोट",
+      "noteHelp": "नोट सिर्फ़ स्टाफ़ देखता है।",
+      "addNote": "नोट जोड़ें",
+      "noteAdded": "नोट जुड़ गया।",
+      "timeline": "टाइमलाइन",
+      "events": {
+        "raised": "ग्राहक ने शिकायत की",
+        "started": "काम शुरू हुआ",
+        "note": "नोट",
+        "resolved": "हल हुई",
+        "reopened": "फिर से खोली गई"
+      },
+      "someone": "कोई",
+      "countLink": "शिकायतें: {n}",
+      "bookingComplaint": "शिकायत: {status}",
+      "openComplaint": "शिकायत खोलें",
+      "counter": "{count}/{max}"
+    },
+    "complaints": "शिकायतें",
+    "complaintsDue": "{count} खुली शिकायतें"
   },
   "offline": {
     "title": "आप ऑफ़लाइन हैं",
@@ -3369,7 +3453,9 @@
     "PAYOUT_REFERENCE_USED": "यह रेफ़रेंस (UTR) इस पार्टनर के लिए पहले से दर्ज है।",
     "ACTIVE_BOOKING": "आपकी एक बुकिंग अभी पूरी नहीं हुई है। उसके पूरी या रद्द होने के बाद खाता डिलीट किया जा सकता है।",
     "BALANCE_OPEN": "आपकी कमाई और GharCare का कमीशन अभी बराबर नहीं हुआ है। पहले बैलेंस निपटाने के लिए सपोर्ट को कॉल करें।",
-    "ACCOUNT_DELETED": "यह खाता डिलीट हो चुका है। वापस पाने के लिए फिर से साइन इन करें।"
+    "ACCOUNT_DELETED": "यह खाता डिलीट हो चुका है। वापस पाने के लिए फिर से साइन इन करें।",
+    "COMPLAINT_EXISTS": "इस विज़िट की समस्या आप पहले ही बता चुके हैं।",
+    "COMPLAINT_WINDOW_CLOSED": "विज़िट के 7 दिन तक ही समस्या बताई जा सकती है।"
   },
   "bookings": {
     "tabsLabel": "बुकिंग सूची",
@@ -3778,6 +3864,18 @@
     "payment_received": {
       "title": "ऑनलाइन भुगतान: {amount}",
       "body": "ग्राहक ने {code} के लिए {amount} ऑनलाइन भुगतान कर दिया। कुछ लेना बाकी नहीं।"
+    },
+    "complaint_received": {
+      "title": "आपकी शिकायत मिल गई है",
+      "body": "बुकिंग {code} के बारे में। हम 2 कामकाजी दिनों में इसे देखेंगे।"
+    },
+    "complaint_in_progress": {
+      "title": "आपकी शिकायत पर काम चल रहा है",
+      "body": "बुकिंग {code}: हमारी टीम इसे देख रही है।"
+    },
+    "complaint_resolved": {
+      "title": "आपकी शिकायत हल हो गई",
+      "body": "बुकिंग {code}: देखें हमने क्या किया।"
     }
   },
   "reviews": {
@@ -3826,6 +3924,54 @@
     "cardBodyNoName": "अपनी {service} विज़िट को रेटिंग दें।",
     "notNow": "अभी नहीं",
     "backToBooking": "बुकिंग पर वापस"
+  },
+  "complaints": {
+    "reportLink": "समस्या बताएँ",
+    "reportHint": "इस विज़िट में कुछ गड़बड़ हुई? 7 दिन के अंदर बताएँ।",
+    "title": "समस्या बताएँ",
+    "intro": "{service} · बुकिंग {code}",
+    "categoryLegend": "क्या गड़बड़ हुई?",
+    "categories": {
+      "quality": "रिपेयर ठीक से नहीं हुआ या काम ख़राब था",
+      "behaviour": "टेक्नीशियन का व्यवहार",
+      "overcharge": "ज़्यादा पैसे लिए",
+      "damage": "कुछ टूट-फूट या नुकसान हुआ",
+      "other": "कुछ और"
+    },
+    "descriptionLabel": "बताएँ क्या हुआ",
+    "descriptionHelp": "कम से कम 10 अक्षर। हमारी टीम हर शिकायत पढ़ती है।",
+    "counter": "{n} / {max}",
+    "photosTitle": "फ़ोटो (ज़रूरी नहीं)",
+    "photosHint": "समस्या की ज़्यादा से ज़्यादा 3 फ़ोटो।",
+    "send": "शिकायत भेजें",
+    "sending": "भेजी जा रही है…",
+    "errors": {
+      "category": "चुनें कि क्या गड़बड़ हुई।",
+      "description": "क्या हुआ, कम से कम 10 अक्षर में लिखें।",
+      "failed": "भेजी नहीं जा सकी। इंटरनेट देखकर फिर से कोशिश करें।"
+    },
+    "blocked": {
+      "not_completed": "विज़िट पूरी होने के बाद आप समस्या बता सकते हैं।",
+      "window_closed": "विज़िट के 7 दिन तक ही समस्या बताई जा सकती है। पुरानी विज़िट के लिए सपोर्ट को कॉल करें।",
+      "exists": "इस विज़िट की समस्या आप पहले ही बता चुके हैं।"
+    },
+    "backToBooking": "बुकिंग पर वापस",
+    "received": "आपकी शिकायत हमें मिल गई है। हम 2 कामकाजी दिनों में इसे देखेंगे।",
+    "cardTitle": "आपकी शिकायत",
+    "statuses": {
+      "open": "मिल गई",
+      "in_progress": "हम इस पर काम कर रहे हैं",
+      "resolved": "हल हो गई"
+    },
+    "steps": {
+      "raised": "मिल गई",
+      "started": "हम इस पर काम कर रहे हैं",
+      "resolved": "हल हो गई"
+    },
+    "youWrote": "आपने क्या बताया",
+    "photoAlt": "आपकी फ़ोटो {n}",
+    "resolutionTitle": "हमने क्या किया",
+    "erased": "—"
   },
   "track": {
     "title": "अपनी बुकिंग ट्रैक करें",

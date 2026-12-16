@@ -6,6 +6,7 @@ import {
   account,
   addresses,
   bookings,
+  complaints,
   customerNotes,
   files,
   leads,
@@ -167,6 +168,8 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
         await tx.update(bookings).set({ addressSnapshot: scrubSnapshot(b.snapshot), issueNote: null, lat: null, lng: null }).where(eq(bookings.id, b.id));
       }
       await tx.update(reviews).set({ comment: null }).where(eq(reviews.customerId, id));
+      // Complaints stay for the technician's record and the counts; what the customer wrote goes (06 §15).
+      await tx.update(complaints).set({ description: "", photoFileIds: [] }).where(eq(complaints.raisedBy, id));
 
       await tx.delete(notifications).where(eq(notifications.userId, id));
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
@@ -180,11 +183,11 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
         await tx.delete(mechanicDocuments).where(eq(mechanicDocuments.mechanicId, id));
       }
 
-      // The photo and documents; booking photos belong to their bookings (deleted after 90 days).
+      // The photo, documents and complaint photos; booking photos belong to their bookings (deleted after 90 days).
       const gone = await tx
         .select({ id: files.id, path: files.path })
         .from(files)
-        .where(and(eq(files.ownerId, id), inArray(files.kind, ["avatar", "mechanic_doc"])));
+        .where(and(eq(files.ownerId, id), inArray(files.kind, ["avatar", "mechanic_doc", "complaint_photo"])));
       if (gone.length > 0) await tx.delete(files).where(inArray(files.id, gone.map((f) => f.id)));
 
       afterCommit(async () => {

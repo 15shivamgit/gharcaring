@@ -32,6 +32,8 @@ export async function exportUserData(actor: Actor, userId: string, { now = new D
       invoices: forBooking(r.invoices, id),
     })),
     reviewsGiven: r.reviewsGiven.map(({ bookingId, ...x }) => ({ booking: r.bookings.find((b) => b.id === bookingId)?.code ?? null, ...x })),
+    // P8-T03: the photos as a count (the files are images, not data rows).
+    complaintsRaised: r.complaintsRaised.map(({ bookingId, photoFileIds, ...x }) => ({ booking: r.bookings.find((b) => b.id === bookingId)?.code ?? null, ...x, photos: photoFileIds.length })),
     notifications: r.notifications,
     marketingOptIns: r.optIns,
     enquiries: r.enquiries,

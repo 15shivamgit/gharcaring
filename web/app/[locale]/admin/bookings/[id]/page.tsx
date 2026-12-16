@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileDown, Phone } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
+import { complaintForBooking } from "@/lib/data/complaints";
 import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import type { BookingEvent } from "@/lib/db/schema";
 import { canCancel } from "@/lib/bookings/state";
@@ -82,7 +83,10 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
     unassign: desk && status === "assigned",
     cancel: canCancel(status, "admin") && hasPermission(session.actor, "booking.cancel", booking.city),
   };
-  const mechanics: AssignableMechanic[] = can.assign ? await listAssignableMechanics(session.actor, id) : [];
+  const [mechanics, complaint]: [AssignableMechanic[], Awaited<ReturnType<typeof complaintForBooking>>] = await Promise.all([
+    can.assign ? listAssignableMechanics(session.actor, id) : [],
+    complaintForBooking(session.actor, id),
+  ]);
   const b = t.admin.bk;
   const d = t.admin.dash;
   const a = booking.addressSnapshot;
@@ -111,6 +115,16 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         <span className="text-sm text-ink-muted">
           {name} · {b.sources[booking.source]} · {formatDateTimeIST(booking.createdAt, locale)}
         </span>
+        {complaint ? (
+          <Link
+            href={`/${locale}/admin/complaints/${complaint.id}`}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-red-50 px-3 text-sm font-semibold text-red-600 hover:underline"
+            data-testid="admin-booking-complaint"
+          >
+            <MessageSquareWarning aria-hidden="true" className="size-4" />
+            {fmt(t.admin.cp.bookingComplaint, { status: t.admin.cp.statuses[complaint.status] })}
+          </Link>
+        ) : null}
       </header>
 
       <div className="grid gap-5 lg:grid-cols-3">

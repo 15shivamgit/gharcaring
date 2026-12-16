@@ -16,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t.admin.quality.title} · ${t.admin.title}` };
 }
 
-/** The metric columns of the list (complaints come with P8-T03). */
-const COLUMNS = ["jobs", "acceptance", "responseSeconds", "drop", "onTime", "rating", "revisit", "outOfRange"] as const satisfies readonly (MetricRow & QualitySort)[];
+/** The metric columns of the list. */
+const COLUMNS = ["jobs", "acceptance", "responseSeconds", "drop", "onTime", "rating", "complaints", "revisit", "outOfRange"] as const satisfies readonly (MetricRow & QualitySort)[];
 
 /**
  * The Quality list (AC-T06, 09 §6.3): approved technicians in the staff member's cities with their
@@ -148,7 +148,6 @@ export default async function AdminQualityPage({ searchParams }: PageProps<"/[lo
           ) : null}
         </table>
       </div>
-      <p className="text-xs text-ink-muted">{t2.complaintsLater}</p>
     </div>
   );
 }

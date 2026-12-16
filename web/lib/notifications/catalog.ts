@@ -24,6 +24,9 @@ export const NOTIFICATION_TYPES = [
   "refund_processed",
   "booking_cancelled",
   "visit_reminder",
+  "complaint_received",
+  "complaint_in_progress",
+  "complaint_resolved",
   // technician
   "offer_sent",
   "job_assigned",
@@ -68,6 +71,10 @@ const SPECS: Record<NotificationType, Spec> = {
   refund_processed: { audience: "customer", ttl: "long" }, // a refund went back (P7-T08)
   booking_cancelled: { audience: "customer", ttl: "long" },
   visit_reminder: { audience: "customer", ttl: "short" },
+  // Complaints (P8-T03, 06 §15): open the booking, which shows the complaint.
+  complaint_received: { audience: "customer", ttl: "long" },
+  complaint_in_progress: { audience: "customer", ttl: "long" },
+  complaint_resolved: { audience: "customer", ttl: "long" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
   job_assigned: { audience: "mechanic", ttl: "long" },
   job_removed: { audience: "mechanic", ttl: "long", page: "jobs" }, // no longer theirs to open

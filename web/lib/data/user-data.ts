@@ -4,6 +4,7 @@ import { requireDb } from "@/lib/db/client";
 import {
   addresses,
   bookings,
+  complaints,
   invoices,
   leads,
   marketingSubscribers,
@@ -115,6 +116,20 @@ export async function loadUserData(actor: Actor, userId: string) {
     .select({ bookingId: reviews.bookingId, rating: reviews.rating, tags: reviews.tags, comment: reviews.comment, createdAt: reviews.createdAt })
     .from(reviews)
     .where(eq(reviews.customerId, userId));
+  const complaintsRaised = await db
+    .select({
+      bookingId: complaints.bookingId,
+      category: complaints.category,
+      description: complaints.description,
+      photoFileIds: complaints.photoFileIds,
+      status: complaints.status,
+      resolutionNote: complaints.resolutionNote,
+      createdAt: complaints.createdAt,
+      resolvedAt: complaints.resolvedAt,
+    })
+    .from(complaints)
+    .where(eq(complaints.raisedBy, userId))
+    .orderBy(asc(complaints.createdAt));
   const ownNotifications = await db
     .select({ type: notifications.type, params: notifications.params, readAt: notifications.readAt, createdAt: notifications.createdAt })
     .from(notifications)
@@ -142,6 +157,7 @@ export async function loadUserData(actor: Actor, userId: string) {
     refunds: bookingRefunds,
     invoices: bookingInvoices,
     reviewsGiven,
+    complaintsRaised,
     notifications: ownNotifications,
     optIns,
     enquiries,

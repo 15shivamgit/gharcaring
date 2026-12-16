@@ -730,7 +730,10 @@
       "contentPagesReady": "Every page is ready: no placeholders or token errors.",
       "contentOpenPages": "Open Pages",
       "contentBanners": "Banners: {live} live · {scheduled} scheduled",
-      "contentOpenBanners": "Open banners"
+      "contentOpenBanners": "Open banners",
+      "complaintsOne": "1 open complaint",
+      "complaintsMany": "{n} open complaints",
+      "complaintsOpen": "Open"
     },
     "bk": {
       "title": "Bookings",
@@ -1869,7 +1872,6 @@
       "inHouse": "In-house",
       "seconds": "{n} s",
       "minutes": "{m} min {s} s",
-      "complaintsLater": "Complaint rate arrives with complaints.",
       "perfTitle": "Performance (last 30 days)",
       "metric": "Metric",
       "them": "This technician",
@@ -1957,7 +1959,11 @@
         "otp_locked": "Start code locked",
         "job_not_started": "Job not started",
         "payment_due": "Pay online",
-        "payment_received": "Paid online"
+        "payment_received": "Paid online",
+        "refund_processed": "Refund processed",
+        "complaint_received": "Complaint received",
+        "complaint_in_progress": "Complaint in progress",
+        "complaint_resolved": "Complaint resolved"
       },
       "colNotification": "Notification",
       "colTitle": "Title now",
@@ -3001,7 +3007,85 @@
       "marketingOff": "Offers and tips: off",
       "whatsappOn": "Updates on WhatsApp: on since {date}",
       "whatsappOff": "Updates on WhatsApp: off"
-    }
+    },
+    "cp": {
+      "title": "Complaints",
+      "filtersLabel": "Filter complaints",
+      "status": "Status",
+      "statusActive": "Active (open or in progress)",
+      "any": "Any",
+      "category": "Category",
+      "mine": "Only mine",
+      "apply": "Apply",
+      "clear": "Clear",
+      "empty": "No complaints match these filters.",
+      "colRaised": "Raised",
+      "colBooking": "Booking",
+      "colCustomer": "Customer",
+      "colTechnician": "Technician",
+      "colCategory": "Category",
+      "colStatus": "Status",
+      "colAssignee": "Assigned to",
+      "colCity": "City",
+      "unassigned": "Unassigned",
+      "forCustomer": "This customer",
+      "forTechnician": "This technician",
+      "person": "Person",
+      "statuses": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "resolved": "Resolved"
+      },
+      "categories": {
+        "quality": "Poor work",
+        "behaviour": "Behaviour",
+        "overcharge": "Overcharge",
+        "damage": "Damage",
+        "other": "Other"
+      },
+      "back": "All complaints",
+      "details": "Complaint",
+      "description": "What the customer wrote",
+      "erased": "Erased with the customer's account.",
+      "photos": "Photos",
+      "photoAlt": "Complaint photo {n}",
+      "booking": "Booking",
+      "customer": "Customer",
+      "technician": "Technician",
+      "raised": "Raised",
+      "assignee": "Assigned to",
+      "resolution": "Resolution note (sent to the customer)",
+      "resolvedBy": "Resolved by {name} · {when}",
+      "actionsTitle": "Actions",
+      "start": "Start working on it",
+      "started": "Marked in progress.",
+      "resolveLabel": "Note for the customer",
+      "resolveHelp": "Say what was done (for example a refund or a re-visit), at least {min} characters. The customer sees this.",
+      "resolve": "Resolve",
+      "resolvedDone": "Resolved. The customer has been told.",
+      "reopen": "Reopen",
+      "reopenLabel": "Why reopen it?",
+      "reopenedDone": "Reopened.",
+      "noteLabel": "Internal note",
+      "noteHelp": "Only staff see notes.",
+      "addNote": "Add note",
+      "noteAdded": "Note added.",
+      "timeline": "Timeline",
+      "events": {
+        "raised": "Raised by the customer",
+        "started": "Work started",
+        "note": "Note",
+        "resolved": "Resolved",
+        "reopened": "Reopened"
+      },
+      "someone": "Someone",
+      "countLink": "Complaints: {n}",
+      "bookingComplaint": "Complaint: {status}",
+      "openComplaint": "Open complaint",
+      "counter": "{count}/{max}"
+    },
+    "complaints": "Complaints",
+    "complaintsDue": "{count} open complaints"
   },
   "offline": {
     "title": "You are offline",
@@ -3369,7 +3453,9 @@
     "PAYOUT_REFERENCE_USED": "This reference (UTR) is already recorded for this partner.",
     "ACTIVE_BOOKING": "You have a booking that isn't finished yet. Your account can be deleted once it is completed or cancelled.",
     "BALANCE_OPEN": "Your earnings and GharCare's commission aren't settled yet. Please call support to settle the balance first.",
-    "ACCOUNT_DELETED": "This account has been deleted. Sign in again to restore it."
+    "ACCOUNT_DELETED": "This account has been deleted. Sign in again to restore it.",
+    "COMPLAINT_EXISTS": "You've already reported a problem with this visit.",
+    "COMPLAINT_WINDOW_CLOSED": "Problems can be reported up to 7 days after the visit."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -3778,6 +3864,18 @@
     "payment_received": {
       "title": "Paid online: {amount}",
       "body": "The customer paid {amount} online for {code}. Nothing to collect."
+    },
+    "complaint_received": {
+      "title": "We've got your complaint",
+      "body": "About booking {code}. We'll look into it within 2 working days."
+    },
+    "complaint_in_progress": {
+      "title": "We're working on your complaint",
+      "body": "Booking {code}: our team is looking into it."
+    },
+    "complaint_resolved": {
+      "title": "Your complaint is resolved",
+      "body": "Booking {code}: tap to see what we did."
     }
   },
   "reviews": {
@@ -3826,6 +3924,54 @@
     "cardBodyNoName": "Rate your {service} visit.",
     "notNow": "Not now",
     "backToBooking": "Back to booking"
+  },
+  "complaints": {
+    "reportLink": "Report a problem",
+    "reportHint": "Something wrong with this visit? Tell us within 7 days.",
+    "title": "Report a problem",
+    "intro": "{service} · booking {code}",
+    "categoryLegend": "What went wrong?",
+    "categories": {
+      "quality": "The repair didn't work or was poor",
+      "behaviour": "Technician's behaviour",
+      "overcharge": "Charged too much",
+      "damage": "Something was damaged",
+      "other": "Something else"
+    },
+    "descriptionLabel": "Tell us what happened",
+    "descriptionHelp": "At least 10 characters. Our team reads every complaint.",
+    "counter": "{n} / {max}",
+    "photosTitle": "Photos (optional)",
+    "photosHint": "Up to 3 photos of the problem.",
+    "send": "Send complaint",
+    "sending": "Sending…",
+    "errors": {
+      "category": "Choose what went wrong.",
+      "description": "Write at least 10 characters about what happened.",
+      "failed": "Couldn't send. Check your connection and try again."
+    },
+    "blocked": {
+      "not_completed": "You can report a problem once the visit is completed.",
+      "window_closed": "Problems can be reported up to 7 days after the visit. For an older visit, please call support.",
+      "exists": "You've already reported a problem with this visit."
+    },
+    "backToBooking": "Back to booking",
+    "received": "We've got your complaint. We'll look into it within 2 working days.",
+    "cardTitle": "Your complaint",
+    "statuses": {
+      "open": "Received",
+      "in_progress": "We're working on it",
+      "resolved": "Resolved"
+    },
+    "steps": {
+      "raised": "Received",
+      "started": "We're working on it",
+      "resolved": "Resolved"
+    },
+    "youWrote": "What you told us",
+    "photoAlt": "Your photo {n}",
+    "resolutionTitle": "What we did",
+    "erased": "—"
   },
   "track": {
     "title": "Track your booking",

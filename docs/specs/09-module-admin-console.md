@@ -203,7 +203,7 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
   - **Start code locked:** bookings in `arrived` whose start code took 5 wrong tries and isn't verified (up to 20, oldest first).
   - **Late start:** the dispatch queue's At risk count, linking to the queue.
   - **Estimate above the rate card:** unfinished bookings flagged `estimate_out_of_range` (up to 20).
-  - Complaints (P8-T03) and failed payments (Phase 7) join with their features.
+  - Complaints (P8-T03): "N open complaints" → `/admin/complaints?status=open`, for staff with `complaint.manage`. Failed payments (Phase 7) join with their feature.
 - **Partners now** (ops roles): approved technicians in scope (no base city = every scope). On a job = a booking in `on_the_way` … `in_repair`; online = switched on and not on a job; the rest offline. The **mini map** is an inline SVG: one dot per online / on-job technician with a fresh location (the dispatch rule), placed relative to each other inside their bounding box; no map tiles, so no key, no network and no JS. A tiled live map comes later.
 - **Today by service / city** (super_admin, ops_manager): today's bookings by service (top 6, then "Other") and by city, as bars with numbers.
 - **This week** (super_admin, ops_manager), the 7 days ending today (IST):
@@ -316,7 +316,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - **Addresses.**
     - **Payments:** recorded cash / UPI payments by booking.
     - **Notes:** internal, newest first, author and time.
-    - Complaints and privacy requests join the profile with P8-T03 and AC-T16.
+    - Complaints (P8-T03, 06 §15): the header shows "Complaints: N" linking to `/admin/complaints?status=all&customer=<id>` (staff with `complaint.manage`; counted in their cities); the partner page the same with `?status=all&mechanic=<id>`. The admin booking page shows the booking's complaint (status, link). Privacy requests join with AC-T16.
   - **Tags:**
     - Built-ins `vip`, `corporate` and `frequent_canceller` show translated labels.
     - Custom tags are lowercase letters, digits, `-` and `_`, up to 24 characters (spaces become `-`), at most 10 per customer.
@@ -368,7 +368,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - **Drop rate** = dropped ÷ assigned.
     - **On-time arrival:** of their bookings that reached `arrived` in the window, those that arrived before the slot ended (`slotEnd`).
     - **Avg rating:** the mean of the visible reviews written in the window.
-    - **Complaint rate:** shown as "—" until complaints exist (P8-T03).
+    - **Complaint rate** (P8-T03): complaints raised in the 30 days about their jobs ÷ jobs completed in the 30 days, a whole percent ("—" with no completed jobs). Shown and sortable on the Quality list; not a flag threshold yet.
     - **Re-visit rate** = warranty re-visits created in the window whose original job was theirs ÷ jobs they completed in the window.
     - **Out-of-range estimates:** their bookings created in the window flagged `estimate_out_of_range`.
   - **Thresholds:** a new **Quality** settings tab with these keys.

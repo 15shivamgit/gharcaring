@@ -7,7 +7,7 @@ export const appLocales = ["en", "hi"] as const;
 export type AppLocale = (typeof appLocales)[number];
 
 /** `files.kind` — decides who may read a file (03-data-model §6). */
-export const fileKinds = ["avatar", "mechanic_doc", "booking_photo", "cms_media"] as const;
+export const fileKinds = ["avatar", "mechanic_doc", "booking_photo", "cms_media", "complaint_photo"] as const;
 export type FileKind = (typeof fileKinds)[number];
 
 // Mechanics (P2-T02)
@@ -155,3 +155,11 @@ export const popupAudiences = ["visitors", "customers"] as const;
 export type PopupAudience = (typeof popupAudiences)[number];
 export const popupTriggers = ["delay", "scroll"] as const;
 export type PopupTrigger = (typeof popupTriggers)[number];
+
+/** Complaints (P8-T03, 06 §15): status, what went wrong, and the timeline's event kinds. */
+export const complaintStatuses = ["open", "in_progress", "resolved"] as const;
+export type ComplaintStatus = (typeof complaintStatuses)[number];
+export const complaintCategories = ["quality", "behaviour", "overcharge", "damage", "other"] as const;
+export type ComplaintCategory = (typeof complaintCategories)[number];
+export const complaintEventKinds = ["raised", "started", "note", "resolved", "reopened"] as const;
+export type ComplaintEventKind = (typeof complaintEventKinds)[number];

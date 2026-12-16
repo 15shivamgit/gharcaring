@@ -80,6 +80,9 @@ export const errorCodes = [
   // Reviews (P6-T06, 06 §14)
   "ALREADY_REVIEWED",
   "REVIEW_WINDOW_CLOSED",
+  // Complaints (P8-T03, 06 §15)
+  "COMPLAINT_EXISTS",
+  "COMPLAINT_WINDOW_CLOSED",
   // Account deletion (P8-T02, guides/05 §5.1)
   "ACTIVE_BOOKING",
   "BALANCE_OPEN",

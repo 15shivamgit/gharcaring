@@ -12,6 +12,7 @@ import { listAddressesForUser } from "@/lib/data/addresses";
 import { listBookingsForAdmin } from "@/lib/data/bookings";
 import { addCustomerNoteAction, revealCustomerPhoneAction, setCustomerBlockedAction, setCustomerTagsAction } from "@/lib/actions/admin-customers";
 import { isAppError } from "@/lib/errors";
+import { countComplaintsFor } from "@/lib/data/complaints";
 import { cn } from "@/lib/utils/cn";
 import { formatDateIST, formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
@@ -54,6 +55,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
     throw error;
   }
 
+  const complaintCount = await countComplaintsFor(actor, { customerId: customer.id });
   const c = t.admin.cu;
   const k = t.admin.kit;
   const base = `/${locale}/admin/customers/${id}`;
@@ -98,6 +100,12 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
               <PiiReveal masked={maskPhone(customer.phone)} target={customer.id} action={revealCustomerPhoneAction} labels={k} />
             )}
             {customer.city ? ` · ${customer.city}` : null}
+            {complaintCount !== null ? " · " : null}
+            {complaintCount !== null ? (
+              <Link href={`/${locale}/admin/complaints?status=all&customer=${customer.id}`} className="font-semibold text-navy-700 hover:underline" data-testid="complaints-count-link">
+                {fmt(t.admin.cp.countLink, { n: complaintCount })}
+              </Link>
+            ) : null}
           </p>
         </div>
         {canBook && !customer.isBlocked && !customer.deletedAt ? (

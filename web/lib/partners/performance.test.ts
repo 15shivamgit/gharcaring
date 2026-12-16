@@ -23,13 +23,13 @@ const T: Thresholds = { minRating: 3.8, maxDropPercent: 15, minAcceptancePercent
 describe("metricsOf", () => {
   it("percentages are whole numbers, the rating has one decimal, response is mean seconds", () => {
     const m = metricsOf(
-      counts({ offers: 3, accepted: 2, responded: 3, responseSeconds: 100, assigned: 6, dropped: 1, arrivals: 3, onTime: 2, ratings: 3, ratingTotal: 13, completed: 4, revisits: 1, outOfRange: 2 }),
+      counts({ offers: 3, accepted: 2, responded: 3, responseSeconds: 100, assigned: 6, dropped: 1, arrivals: 3, onTime: 2, ratings: 3, ratingTotal: 13, completed: 4, revisits: 1, outOfRange: 2, complaints: 1 }),
     );
-    expect(m).toEqual({ acceptance: 67, responseSeconds: 33, drop: 17, onTime: 67, rating: 4.3, revisit: 25, outOfRange: 2, jobs: 4 });
+    expect(m).toEqual({ acceptance: 67, responseSeconds: 33, drop: 17, onTime: 67, rating: 4.3, complaints: 25, revisit: 25, outOfRange: 2, jobs: 4 });
   });
 
   it("nothing measured yet → null rates (counts stay numbers)", () => {
-    expect(metricsOf(EMPTY_COUNTS)).toEqual({ acceptance: null, responseSeconds: null, drop: null, onTime: null, rating: null, revisit: null, outOfRange: 0, jobs: 0 });
+    expect(metricsOf(EMPTY_COUNTS)).toEqual({ acceptance: null, responseSeconds: null, drop: null, onTime: null, rating: null, complaints: null, revisit: null, outOfRange: 0, jobs: 0 });
   });
 });
 

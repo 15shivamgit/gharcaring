@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookingPhotos, bookings, files, mechanics, type StoredFile } from "@/lib/db/schema";
+import { bookingPhotos, bookings, complaints, files, mechanics, type StoredFile } from "@/lib/db/schema";
 import type { FileKind } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -47,7 +47,7 @@ export function canRead(actor: Actor | null, file: Pick<StoredFile, "kind" | "ow
 /**
  * canRead, plus booking photos for both booking parties (customer and assigned mechanic), and for
  * staff (AC-T01): a partner's documents with `partner.view`, booking photos with `booking.view`,
- * each only in their cities.
+ * complaint photos with `complaint.manage` (P8-T03; never the technician), each only in their cities.
  */
 export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "id" | "kind" | "ownerId">): Promise<boolean> {
   if (canRead(actor, file)) return true;
@@ -56,6 +56,15 @@ export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "i
     if (!isStaff(actor) || !file.ownerId) return false;
     const [m] = await requireDb().select({ baseCity: mechanics.baseCity }).from(mechanics).where(eq(mechanics.id, file.ownerId)).limit(1);
     return hasPermission(actor, "partner.view", m?.baseCity ?? null);
+  }
+  if (file.kind === "complaint_photo") {
+    if (!isStaff(actor)) return false;
+    const [c] = await requireDb()
+      .select({ city: complaints.city })
+      .from(complaints)
+      .where(sql`JSON_CONTAINS(${complaints.photoFileIds}, JSON_QUOTE(${file.id}))`)
+      .limit(1);
+    return Boolean(c && hasPermission(actor, "complaint.manage", c.city));
   }
   if (file.kind !== "booking_photo") return false;
   const [row] = await requireDb()

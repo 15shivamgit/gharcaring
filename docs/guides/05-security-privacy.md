@@ -126,10 +126,11 @@ Customers and partners delete their own account in the app. Both Play Store apps
 | `addresses` | `label`, `line1`, `area`, `landmark` emptied, `lat`/`lng` null, soft-deleted. City and PIN stay for reports. Rows stay because bookings reference them |
 | `bookings` (as customer) | `address_snapshot` keeps only city and PIN; `issue_note`, `lat`, `lng` null. Status, amounts, events and payments stay |
 | `reviews` (as customer) | `comment` null; the stars stay (partners' averages don't change) |
+| `complaints` (raised by them, P8-T03) | `description` emptied, `photo_file_ids` [], the photo `files` rows deleted. Category, status, the resolution note and the staff timeline stay |
 | `notifications`, `push_subscriptions`, `customer_notes` | Deleted |
 | `marketing_subscribers` (user or same phone), `leads` with the same phone (+ their notes) | Deleted |
 | `mechanics` (partner) | `bio`, `upi_id`, bank fields null; `mechanic_locations` deleted; `mechanic_documents` rows and their files deleted |
-| Files | The avatar and document files are removed from disk after the commit, along with every cached invoice PDF of the customer's bookings (`invoices/{booking_id}/`; a new PDF is made on request with "Deleted user") |
+| Files | The avatar, document and complaint photo files are removed from disk after the commit, along with every cached invoice PDF of the customer's bookings (`invoices/{booking_id}/`; a new PDF is made on request with "Deleted user") |
 | Kept | `sms_messages` (no text stored), `payments`, `refunds`, `invoices`, `mechanic_ledger`, `booking_events`, `admin_audit_log` (3 years) |
 
 **Data export (DPDP access request).**
@@ -139,6 +140,7 @@ Customers and partners delete their own account in the app. Both Play Store apps
   - addresses
   - bookings with their payments, refunds and invoice numbers
   - reviews given
+  - complaints raised (category, what they wrote, status, resolution note, times; P8-T03)
   - notifications
   - marketing opt-ins
   - leads with the same phone

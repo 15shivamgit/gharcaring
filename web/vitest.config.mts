@@ -193,6 +193,10 @@ export default defineConfig({
         "lib/payments/*.ts",
         // Pay online: the customer's button and Checkout loader (P7-T02)
         "components/booking/pay-online.tsx",
+        // Complaints: the rules, the report form, the customer's card and the staff actions (P8-T03)
+        "lib/complaints/*.ts",
+        "components/complaints/*.tsx",
+        "components/admin/complaint-actions.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

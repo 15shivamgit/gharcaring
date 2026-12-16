@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils/cn";
 
 type Q = Messages["admin"]["quality"];
 
-/** The metrics in the order the spec lists them (09 §6.3); complaints are shown as "—" until P8-T03. */
+/** The metrics in the order the spec lists them (09 §6.3). */
 export const METRIC_ROWS = ["acceptance", "responseSeconds", "drop", "onTime", "rating", "complaints", "revisit", "outOfRange", "jobs"] as const;
 export type MetricRow = (typeof METRIC_ROWS)[number];
 
@@ -19,7 +19,7 @@ export function isFlagged(row: MetricRow, flags: readonly FlagKey[]): boolean {
 
 /** One value as shown: "82%", "45 s" / "2 min 5 s", "4.3", a count, or "—". */
 export function metricText(row: MetricRow, m: Metrics | null, t: Q): string {
-  if (!m || row === "complaints") return "—";
+  if (!m) return "—";
   const value = m[row];
   if (value === null) return "—";
   switch (row) {
@@ -112,7 +112,6 @@ export function PartnerPerformance({
       <p className="text-xs text-ink-muted">
         {fmt(t.counts, { offers: counts.offers, assigned: counts.assigned, arrivals: counts.arrivals, ratings: counts.ratings, min: thresholds.minSample })}
       </p>
-      <p className="text-xs text-ink-muted">{t.complaintsLater}</p>
     </section>
   );
 }
