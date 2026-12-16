@@ -120,7 +120,7 @@ export function MarkdownField({
               type="button"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={cn("px-2.5 py-1", mode === m ? "bg-navy-700 text-white" : "text-ink-muted hover:text-ink")}
+              className={cn("px-2.5 py-1", mode === m ? "bg-navy-700 text-on-strong" : "text-ink-muted hover:text-ink")}
             >
               {t[m]}
             </button>

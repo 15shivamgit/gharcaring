@@ -147,7 +147,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
               aria-current={active ? "true" : undefined}
               className={cn(
                 "inline-flex min-h-9 items-center rounded-full border px-3 font-semibold",
-                active ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:bg-navy-50",
+                active ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink hover:bg-navy-50",
               )}
             >
               {p.types[kind ?? "all"]}

@@ -208,7 +208,7 @@ export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolea
       data-testid="offer-alert"
       // Escape doesn't dismiss an offer: the answer is Accept or Reject (or waiting it out).
       onCancel={(event) => event.preventDefault()}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/60 sm:m-auto sm:h-auto sm:max-w-md sm:rounded-(--radius-lg)"
+      className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/60 dark:backdrop:bg-navy-900/80 sm:m-auto sm:h-auto sm:max-w-md sm:rounded-(--radius-lg)"
     >
       {offer && distance ? (
         <div className="flex min-h-full flex-col items-center gap-5 px-5 pt-8 pb-6">

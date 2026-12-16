@@ -11,7 +11,7 @@ export default async function PartnerSetupLayout({ children }: { children: React
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
     <>
-      <AppTopBar homeHref={`/${locale}/partner`} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} partner />
+      <AppTopBar homeHref={`/${locale}/partner`} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} partner />
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28 md:max-w-2xl">
         <Suspense fallback={<GateFallback />}>
           <RoleGate role="mechanic" locale={locale}>

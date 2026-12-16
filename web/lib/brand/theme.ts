@@ -39,6 +39,46 @@ export const ACCENT_KEYS = Object.keys(FESTIVE_ACCENTS) as FestiveAccent[];
 /** Tokens that no preset changes (app/globals.css). */
 const FIXED = { white: "#ffffff", bg: "#f5f7fa", ink: "#17283d", inkMuted: "#475569" } as const;
 
+/** The light neutrals (app/globals.css @theme): the theme preview always shows the light site. */
+export const LIGHT_NEUTRALS = { bg: FIXED.bg, surface: "#ffffff", border: "#e2e8f0", ink: FIXED.ink, "ink-muted": FIXED.inkMuted, "on-strong": FIXED.white } as const;
+
+// ── Dark mode (guides/03 §2.1) ──
+// In dark mode navy-700 / orange-700 are light text colours, navy-50 / navy-100 / orange-50 dark
+// tints and navy-900 the darkest surface. The `navy` preset and the base accent are the `:root.dark`
+// block of app/globals.css; the others are written by themeCss as `html:root.dark`.
+
+export const DARK_PRESETS = {
+  navy: { "navy-50": "#17263a", "navy-100": "#1f3350", "navy-700": "#8fb8eb", "navy-900": "#08111c" },
+  teal: { "navy-50": "#12292a", "navy-100": "#183a3a", "navy-700": "#7fd1c6", "navy-900": "#041a19" },
+  royal: { "navy-50": "#18203d", "navy-100": "#212c55", "navy-700": "#a3b6f5", "navy-900": "#0a1030" },
+} as const satisfies Record<ThemePreset, Palette<typeof NAVY_TOKENS>>;
+
+export const DARK_BASE_ACCENT: Palette<typeof ORANGE_TOKENS> = { "orange-50": "#3a2712", "orange-500": "#f28c20", "orange-700": "#ffb057" };
+
+export const DARK_FESTIVE_ACCENTS = {
+  diwali: { "orange-50": "#3a2c0c", "orange-500": "#f5a623", "orange-700": "#ffc65c" },
+  holi: { "orange-50": "#3b1528", "orange-500": "#f78fc6", "orange-700": "#ff9fd0" },
+  chhath: { "orange-50": "#3a2010", "orange-500": "#fb8c3c", "orange-700": "#ffa66b" },
+} as const satisfies Record<FestiveAccent, Palette<typeof ORANGE_TOKENS>>;
+
+/** The dark neutrals and status colours of app/globals.css (`:root.dark`). */
+export const DARK_FIXED = {
+  bg: "#0d1520",
+  surface: "#151f2d",
+  ink: "#e6ecf3",
+  inkMuted: "#a9b6c6",
+  onStrong: "#0d1520",
+  onAccent: "#17283d",
+  "green-50": "#10291f",
+  "green-700": "#5fd3a4",
+  "red-50": "#3b1618",
+  "red-600": "#f87171",
+  "blue-50": "#14233f",
+  "blue-600": "#7aa7ff",
+  "amber-100": "#3a2d0c",
+  "amber-800": "#f6c453",
+} as const;
+
 /**
  * Light tints written as literal colours on navy surfaces (they don't follow a token, so they are
  * checked against every preset's dark navy here): footer links and texts, the hero's subtitle and
@@ -82,6 +122,42 @@ export function contrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette
   return pairs;
 }
 
+/** Every text / background pair the site uses in dark mode. */
+export function darkContrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette<typeof ORANGE_TOKENS>): ContrastPair[] {
+  const aa = (name: string, fg: string, bg: string): ContrastPair => ({ name, fg, bg, min: 4.5 });
+  const D = DARK_FIXED;
+  const pairs: ContrastPair[] = [];
+  const surfaces = [["surface", D.surface], ["bg", D.bg], ["navy-50", navy["navy-50"]], ["navy-100", navy["navy-100"]]] as const;
+  for (const [name, bg] of surfaces) {
+    pairs.push(aa(`ink on ${name}`, D.ink, bg));
+    pairs.push(aa(`navy-700 on ${name}`, navy["navy-700"], bg));
+  }
+  for (const [name, bg] of [["surface", D.surface], ["bg", D.bg], ["navy-50", navy["navy-50"]]] as const) pairs.push(aa(`ink-muted on ${name}`, D.inkMuted, bg));
+  // Solid fills carry dark text (on-strong); the darkest surfaces keep white and the literal tints.
+  pairs.push(aa("on-strong on navy-700", D.onStrong, navy["navy-700"]));
+  for (const [name, bg] of [["navy-900", navy["navy-900"]], ["navy-100", navy["navy-100"]]] as const) {
+    pairs.push(aa(`white on ${name}`, FIXED.white, bg));
+    pairs.push(aa(`hero text on ${name}`, ON_DARK.heroText, bg));
+    pairs.push(aa(`highlight on ${name}`, ON_DARK.highlight, bg));
+  }
+  pairs.push(aa("footer link on navy-900", ON_DARK.footerLink, navy["navy-900"]));
+  pairs.push(aa("footer text on navy-900", ON_DARK.footerMuted, navy["navy-900"]));
+  pairs.push(aa("sidebar label on navy-900", ON_DARK.sidebarMuted, navy["navy-900"]));
+  // Accent.
+  pairs.push(aa("on-accent on orange-500", D.onAccent, orange["orange-500"]));
+  pairs.push(aa("ink on orange-50", D.ink, orange["orange-50"]));
+  for (const [name, bg] of [["surface", D.surface], ["bg", D.bg], ["orange-50", orange["orange-50"]]] as const) {
+    pairs.push(aa(`orange-700 on ${name}`, orange["orange-700"], bg));
+  }
+  // Status colours: text on cards and on their tint; solid buttons with on-strong.
+  for (const [fg, tint] of [["green-700", "green-50"], ["red-600", "red-50"], ["blue-600", "blue-50"], ["amber-800", "amber-100"]] as const) {
+    pairs.push(aa(`${fg} on surface`, D[fg], D.surface));
+    pairs.push(aa(`${fg} on ${tint}`, D[fg], D[tint]));
+  }
+  for (const fill of ["green-700", "red-600", "blue-600"] as const) pairs.push(aa(`on-strong on ${fill}`, D.onStrong, D[fill]));
+  return pairs;
+}
+
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -96,9 +172,9 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** The pairs below their minimum (empty = the palette passes). */
-export function contrastFailures(navy: Palette<typeof NAVY_TOKENS>, orange: Palette<typeof ORANGE_TOKENS>): string[] {
-  return contrastPairs(navy, orange)
+/** The pairs below their minimum (empty = the palette passes); `dark` checks the dark-mode pairs. */
+export function contrastFailures(navy: Palette<typeof NAVY_TOKENS>, orange: Palette<typeof ORANGE_TOKENS>, mode: "light" | "dark" = "light"): string[] {
+  return (mode === "dark" ? darkContrastPairs(navy, orange) : contrastPairs(navy, orange))
     .filter((p) => contrastRatio(p.fg, p.bg) < p.min)
     .map((p) => `${p.name}: ${contrastRatio(p.fg, p.bg).toFixed(2)}`);
 }
@@ -155,17 +231,25 @@ export function secondsToThemeEdge(theme: Theme, now: Date): number {
 }
 
 /** The CSS variables a preset and accent set (only those that differ from app/globals.css). */
-export function themeVariables(preset: ThemePreset, accent: FestiveAccent | null): Record<string, string> {
+export function themeVariables(preset: ThemePreset, accent: FestiveAccent | null, mode: "light" | "dark" = "light"): Record<string, string> {
   const vars: Record<string, string> = {};
-  if (preset !== DEFAULT_PRESET) for (const token of NAVY_TOKENS) vars[`--color-${token}`] = THEME_PRESETS[preset][token];
-  if (accent) for (const token of ORANGE_TOKENS) vars[`--color-${token}`] = FESTIVE_ACCENTS[accent][token];
+  const presets = mode === "dark" ? DARK_PRESETS : THEME_PRESETS;
+  const accents = mode === "dark" ? DARK_FESTIVE_ACCENTS : FESTIVE_ACCENTS;
+  if (preset !== DEFAULT_PRESET) for (const token of NAVY_TOKENS) vars[`--color-${token}`] = presets[preset][token];
+  if (accent) for (const token of ORANGE_TOKENS) vars[`--color-${token}`] = accents[accent][token];
   return vars;
 }
 
-/** The root layout's `<style>`: empty for today's colours. Values come from the constants above only. */
+/**
+ * The root layout's `<style>`: empty for today's colours. Values come from the constants above only.
+ * The dark block (`html:root.dark`) outranks app/globals.css's `:root.dark` and the light `:root`.
+ */
 export function themeCss(preset: ThemePreset, accent: FestiveAccent | null): string {
-  const vars = Object.entries(themeVariables(preset, accent));
-  return vars.length ? `:root{${vars.map(([k, v]) => `${k}:${v}`).join(";")}}` : "";
+  const block = (selector: string, mode: "light" | "dark") => {
+    const vars = Object.entries(themeVariables(preset, accent, mode));
+    return vars.length ? `${selector}{${vars.map(([k, v]) => `${k}:${v}`).join(";")}}` : "";
+  };
+  return block(":root", "light") + block("html:root.dark", "dark");
 }
 
 /** The browser's toolbar colour (viewport `theme-color`, manifest). */

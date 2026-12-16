@@ -25,7 +25,8 @@
       "fri": "Fri",
       "sat": "Sat",
       "sun": "Sun"
-    }
+    },
+    "colorMode": "Dark mode"
   },
   "language": {
     "label": "Language",

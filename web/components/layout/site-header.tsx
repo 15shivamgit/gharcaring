@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { Logo } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
+import { ColorModeToggle } from "@/components/shared/color-mode-toggle";
 import { ButtonLink } from "@/components/shared/button-link";
 import { ChevronDown } from "lucide-react";
 import { getMenus, getTheme } from "@/lib/cms/cached";
@@ -20,10 +21,11 @@ export async function SiteHeader() {
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
-      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-3 px-4 md:h-18 md:px-6">
+      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 md:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
-          <Logo tagline={t.common.tagline} markSrc={theme.logo} />
+          {/* Phones: no tagline, so the header fits 360 px (the footer still shows it). */}
+          <Logo tagline={t.common.tagline} markSrc={theme.logo} className="max-sm:[&_small]:hidden" />
         </Link>
 
         <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex" data-testid="header-menu">
@@ -49,9 +51,11 @@ export async function SiteHeader() {
           )}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Phones: in the footer instead, so the header fits 360 px (guides/03 §2.1). */}
+          <ColorModeToggle label={t.common.colorMode} className="hidden sm:grid" />
           <LanguageToggle current={locale} label={t.language.label} />
-          <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm">
+          <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm" className="px-3 sm:px-4">
             {t.common.login}
           </ButtonLink>
           <ButtonLink

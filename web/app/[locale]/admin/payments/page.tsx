@@ -50,7 +50,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/[l
             aria-current={key === tab ? "page" : undefined}
             className={cn(
               "flex min-h-10 items-center justify-center rounded-[10px] px-2 text-sm font-semibold",
-              key === tab ? "bg-surface text-navy-700 shadow-sm" : "text-ink-muted hover:text-ink",
+              key === tab ? "bg-surface text-navy-700 shadow-sm dark:bg-navy-100" : "text-ink-muted hover:text-ink",
             )}
           >
             {p.tabs[key]}

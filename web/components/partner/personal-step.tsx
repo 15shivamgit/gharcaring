@@ -170,7 +170,7 @@ export function PersonalStep({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(l)}
-                className={cn("min-h-12 rounded-full border-2 px-5 text-base font-semibold", on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:bg-navy-50")}
+                className={cn("min-h-12 rounded-full border-2 px-5 text-base font-semibold", on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink hover:bg-navy-50")}
               >
                 {t.languageNames[l]}
               </button>

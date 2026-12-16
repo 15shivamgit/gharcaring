@@ -16,7 +16,7 @@ export function OtpDisplay({ code, title, help, id = "otp-title" }: { code: stri
         {[...code].map((digit, i) => (
           <span
             key={i}
-            className="grid h-16 w-13 place-items-center rounded-md bg-navy-50 text-4xl font-bold text-navy-900 tabular-nums"
+            className="grid h-16 w-13 place-items-center rounded-md bg-navy-50 text-4xl font-bold text-ink tabular-nums"
           >
             {digit}
           </span>

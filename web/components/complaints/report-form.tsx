@@ -200,7 +200,7 @@ export function ReportForm({
                 type="button"
                 onClick={() => remove(p)}
                 aria-label={fmt(tb.removePhoto, { n: i + 1 })}
-                className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink/75 text-white hover:bg-ink"
+                className="absolute top-1 right-1 grid size-8 place-items-center rounded-full bg-ink/75 text-white hover:bg-ink dark:bg-navy-900/75 dark:hover:bg-navy-900"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>

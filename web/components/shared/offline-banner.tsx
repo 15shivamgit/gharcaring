@@ -27,7 +27,7 @@ export function OfflineBanner({ message }: { message: string }) {
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-sm text-white"
+      className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-sm text-white dark:bg-navy-900"
       data-testid="offline-banner"
     >
       <WifiOff aria-hidden="true" className="size-4 shrink-0" />

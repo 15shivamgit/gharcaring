@@ -67,7 +67,7 @@ export function EnHiFields({
               onClick={() => setTab(lang)}
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-3 py-1 text-sm font-semibold",
-                tab === lang ? "bg-surface text-navy-700 shadow-sm" : "text-ink-muted hover:text-ink",
+                tab === lang ? "bg-surface text-navy-700 shadow-sm dark:bg-navy-100" : "text-ink-muted hover:text-ink",
               )}
             >
               {name[lang]}

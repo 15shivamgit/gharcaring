@@ -173,6 +173,9 @@ export default defineConfig({
         "components/layout/menu-link.tsx",
         // Theme & branding (AC-T20): presets + contrast, the form, the save action.
         "lib/brand/theme.ts",
+        // Dark mode (P8-T15): the head script, the stored choice and the header switch.
+        "lib/brand/color-mode.ts",
+        "components/shared/color-mode-toggle.tsx",
         "lib/actions/admin-theme.ts",
         "components/admin/theme-form.tsx",
         // Announcement bar, popups, tracking tags (AC-T22): rules, consent, public parts, editors, actions.

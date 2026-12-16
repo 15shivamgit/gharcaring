@@ -105,7 +105,7 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
                     <span
                       aria-hidden="true"
                       data-testid="unread-badge"
-                      className="absolute -top-1.5 left-3.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs leading-none font-bold text-white ring-2 ring-surface"
+                      className="absolute -top-1.5 left-3.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs leading-none font-bold text-on-strong ring-2 ring-surface"
                     >
                       {badge}
                     </span>

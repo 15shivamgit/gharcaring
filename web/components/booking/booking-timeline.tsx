@@ -55,7 +55,7 @@ export function BookingTimeline({
                 aria-hidden="true"
                 className={cn(
                   "relative z-1 grid size-6 shrink-0 place-items-center rounded-full border-2",
-                  item.state === "done" && "border-navy-700 bg-navy-700 text-white",
+                  item.state === "done" && "border-navy-700 bg-navy-700 text-on-strong",
                   item.state === "current" && "border-orange-500 bg-surface",
                   item.state === "upcoming" && "border-border bg-surface",
                   item.key === "cancelled" && "border-red-600 bg-red-600",

@@ -120,7 +120,7 @@ export function PartnerDocuments({ items, t }: { items: PartnerDocumentItem[]; t
         aria-label={current?.label ?? t.documentsTitle}
         onClose={() => setOpen(null)}
         onKeyDown={onKeyDown}
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-ink p-0 text-white backdrop:bg-ink"
+        className="m-0 h-dvh max-h-none w-screen max-w-none bg-ink p-0 text-white backdrop:bg-ink dark:bg-navy-900 dark:backdrop:bg-navy-900"
       >
         {current ? (
           <div className="flex h-full flex-col">
@@ -173,7 +173,7 @@ export function PartnerDocuments({ items, t }: { items: PartnerDocumentItem[]; t
                     type="button"
                     onClick={() => show(open! - 1)}
                     aria-label={t.viewer.previous}
-                    className="absolute top-1/2 left-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-white hover:bg-ink"
+                    className="absolute top-1/2 left-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-white hover:bg-ink dark:bg-navy-900/70 dark:hover:bg-navy-900"
                   >
                     <ChevronLeft aria-hidden="true" className="size-6" />
                   </button>
@@ -181,7 +181,7 @@ export function PartnerDocuments({ items, t }: { items: PartnerDocumentItem[]; t
                     type="button"
                     onClick={() => show(open! + 1)}
                     aria-label={t.viewer.next}
-                    className="absolute top-1/2 right-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-white hover:bg-ink"
+                    className="absolute top-1/2 right-3 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-white hover:bg-ink dark:bg-navy-900/70 dark:hover:bg-navy-900"
                   >
                     <ChevronRight aria-hidden="true" className="size-6" />
                   </button>

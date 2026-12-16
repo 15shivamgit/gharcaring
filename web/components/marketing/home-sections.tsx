@@ -30,7 +30,7 @@ const eyebrowClass = "text-xs font-extrabold tracking-[0.14em] text-orange-700 u
 function Hero({ data, content, locale, t }: { data: Text; content: HomeContent; locale: Locale; t: Messages }) {
   const image = data.imageId ? content.media[data.imageId] : undefined;
   return (
-    <section className="mt-5 flex items-center justify-between gap-6 overflow-hidden rounded-(--radius-xl) bg-linear-to-br from-navy-900 to-navy-700 px-6 py-10 text-white md:mt-8 md:px-12 md:py-14">
+    <section className="mt-5 flex items-center justify-between gap-6 overflow-hidden rounded-(--radius-xl) bg-linear-to-br from-navy-900 to-navy-700 dark:to-navy-100 px-6 py-10 text-white md:mt-8 md:px-12 md:py-14">
       <div className="max-w-xl">
         <p className="text-xs font-extrabold tracking-[0.14em] text-orange-500 uppercase">{data.eyebrow}</p>
         <h1 className="mt-3 text-[2rem] leading-tight font-bold tracking-tight md:text-5xl">
@@ -192,7 +192,7 @@ function section({ type, data }: HomeSection, { content, services, faqs, testimo
                 key={c.key}
                 className={
                   c.pilot
-                    ? "rounded-full bg-navy-700 px-3 py-1.5 text-sm font-semibold text-white"
+                    ? "rounded-full bg-navy-700 px-3 py-1.5 text-sm font-semibold text-on-strong"
                     : "rounded-full border border-navy-100 bg-surface px-3 py-1.5 text-sm font-medium text-navy-700"
                 }
               >

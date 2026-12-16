@@ -36,7 +36,7 @@ export default async function DeleteAccountInfoPage() {
           <Link
             href={login("/app/profile/delete")}
             prefetch={false}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-[10px] bg-navy-700 px-5 font-semibold text-white hover:brightness-110"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-[10px] bg-navy-700 px-5 font-semibold text-on-strong hover:brightness-110"
           >
             <Smartphone aria-hidden="true" className="size-5" />
             {a.webCustomer}

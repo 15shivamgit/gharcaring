@@ -105,7 +105,7 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
                   key={tag}
                   className={cn(
                     "inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-navy-700",
-                    on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink",
+                    on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink",
                   )}
                 >
                   <input type="checkbox" checked={on} onChange={() => toggle(tag)} className="sr-only" />

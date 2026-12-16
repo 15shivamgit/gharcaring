@@ -21,7 +21,7 @@ export default async function PartnerAppLayout({ children }: { children: React.R
 
   return (
     <>
-      <AppTopBar homeHref={base} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} partner />
+      <AppTopBar homeHref={base} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} partner />
       <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
         <PartnerNav base={base} t={t.nav} unreadCount={t.alerts.unreadCount} />
       </div>

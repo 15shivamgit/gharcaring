@@ -46,7 +46,7 @@ function subscribe(listener: () => void) {
 }
 
 const STYLES: Record<BannerStyle, { box: string; Icon: typeof Info; icon: string }> = {
-  info: { box: "bg-navy-50 text-navy-900", Icon: Info, icon: "text-navy-700" },
+  info: { box: "bg-navy-50 text-ink", Icon: Info, icon: "text-navy-700" },
   offer: { box: "bg-orange-50 text-ink", Icon: Tag, icon: "text-orange-700" },
   warning: { box: "bg-amber-100 text-amber-800", Icon: TriangleAlert, icon: "text-amber-800" },
 };

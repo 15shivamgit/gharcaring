@@ -21,7 +21,7 @@ export default async function AccountDeletedPage() {
       <Link
         href={`/${locale}`}
         prefetch={false}
-        className="inline-flex h-12 items-center justify-center rounded-[10px] bg-navy-700 px-6 font-semibold text-white hover:brightness-110"
+        className="inline-flex h-12 items-center justify-center rounded-[10px] bg-navy-700 px-6 font-semibold text-on-strong hover:brightness-110"
       >
         {a.home}
       </Link>

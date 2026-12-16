@@ -60,7 +60,7 @@ export function ConsentSheet({
       ref={ref}
       aria-labelledby={titleId}
       onCancel={(event) => event.preventDefault()}
-      className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-(--radius-lg) bg-surface p-5 text-ink backdrop:bg-ink/60 sm:m-auto sm:max-w-md sm:rounded-(--radius-lg)"
+      className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-(--radius-lg) bg-surface p-5 text-ink backdrop:bg-ink/60 dark:backdrop:bg-navy-900/80 sm:m-auto sm:max-w-md sm:rounded-(--radius-lg)"
       data-testid="consent-sheet"
     >
       <div className="space-y-4">

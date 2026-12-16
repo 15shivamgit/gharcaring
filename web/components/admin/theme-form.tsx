@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Tag } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { MediaOption } from "@/lib/data/cms";
-import { ACCENT_KEYS, BASE_ACCENT, FESTIVE_ACCENTS, PRESET_KEYS, THEME_PRESETS, type FestiveAccent, type Theme, type ThemePreset } from "@/lib/brand/theme";
+import { ACCENT_KEYS, BASE_ACCENT, FESTIVE_ACCENTS, LIGHT_NEUTRALS, PRESET_KEYS, THEME_PRESETS, type FestiveAccent, type Theme, type ThemePreset } from "@/lib/brand/theme";
 import { drawAppIcon } from "@/lib/brand/draw-icon";
 import { istInputToIso, istInputValue } from "@/lib/cms/banners";
 import { saveThemeAction } from "@/lib/actions/admin-theme";
@@ -29,8 +29,10 @@ const media = (id: string) => `/api/files/${id}`;
 
 /** The site's look with these choices: its own CSS variables, so only this box changes. */
 export function ThemePreview({ preset, accent, logoSrc, t }: { preset: ThemePreset; accent: FestiveAccent | null; logoSrc: string | null; t: T["sample"] }) {
-  // Every variable, also today's ones: the page around keeps the live theme.
-  const vars: Record<string, string> = {};
+  // Every variable, also today's ones: the page around keeps the live theme. Always the light
+  // site, also while the console is in dark mode.
+  const vars: Record<string, string> = { colorScheme: "light" };
+  for (const [token, value] of Object.entries(LIGHT_NEUTRALS)) vars[`--color-${token}`] = value;
   for (const [token, value] of Object.entries(THEME_PRESETS[preset])) vars[`--color-${token}`] = value;
   for (const [token, value] of Object.entries(accent ? FESTIVE_ACCENTS[accent] : BASE_ACCENT)) vars[`--color-${token}`] = value;
   return (
@@ -53,13 +55,13 @@ export function ThemePreview({ preset, accent, logoSrc, t }: { preset: ThemePres
         <Button size="sm" variant="outline" tabIndex={-1}>
           {t.outline}
         </Button>
-        <span className="rounded-full bg-orange-500 px-1.5 py-0.5 text-[0.65rem] leading-none font-bold text-ink uppercase">{t.badge}</span>
+        <span className="rounded-full bg-orange-500 px-1.5 py-0.5 text-[0.65rem] leading-none font-bold text-on-accent uppercase">{t.badge}</span>
       </div>
       <p className="flex items-center gap-2 rounded-md bg-orange-50 px-3 py-2 text-sm text-ink">
         <Tag aria-hidden="true" className="size-4 shrink-0 text-orange-700" />
         {t.offer}
       </p>
-      <p className="rounded-md bg-navy-50 px-3 py-2 text-sm text-navy-900">{t.info}</p>
+      <p className="rounded-md bg-navy-50 px-3 py-2 text-sm text-ink">{t.info}</p>
       <div className="rounded-md bg-navy-900 px-3 py-2 text-sm">
         <p className="font-semibold text-[#ffb45c]">{t.footerTitle}</p>
         <p className="text-[#dbe6f2]">{t.footerLink}</p>

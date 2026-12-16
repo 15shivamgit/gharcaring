@@ -40,7 +40,7 @@ export default function PopupDialog({ popup, t, onClose }: { popup: PopupView; t
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
-      className="m-0 mt-auto w-full max-w-none rounded-t-(--radius-xl) bg-surface p-0 text-ink backdrop:bg-ink/50 sm:m-auto sm:max-w-md sm:rounded-(--radius-xl)"
+      className="m-0 mt-auto w-full max-w-none rounded-t-(--radius-xl) bg-surface p-0 text-ink backdrop:bg-ink/50 dark:backdrop:bg-navy-900/80 sm:m-auto sm:max-w-md sm:rounded-(--radius-xl)"
     >
       <div className="relative space-y-3 p-5">
         <button

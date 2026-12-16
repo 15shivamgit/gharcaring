@@ -150,7 +150,7 @@ export function StoreForm({
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleDay(d)}
-                    className={cn("min-h-11 min-w-14 rounded-full border px-3 text-sm font-semibold", on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:bg-navy-50")}
+                    className={cn("min-h-11 min-w-14 rounded-full border px-3 text-sm font-semibold", on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink hover:bg-navy-50")}
                   >
                     {days[d]}
                   </button>

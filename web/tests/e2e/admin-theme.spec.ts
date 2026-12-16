@@ -125,7 +125,9 @@ test("switching the preset recolours the site without moving anything; accent, l
     expect(await cssVar(visitor, "--color-navy-700")).toBe("#183280");
   });
   await expect(visitor.locator("footer")).toHaveCSS("background-color", "rgb(15, 33, 86)");
-  await expect(visitor.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#183280");
+  // The browser bar: the preset in light mode, the fixed dark page colour in dark mode (P8-T15).
+  await expect(visitor.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')).toHaveAttribute("content", "#183280");
+  await expect(visitor.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')).toHaveAttribute("content", "#0d1520");
   expect(await layout(visitor)).toEqual(before);
   expect(await shift(visitor)).toBe(0);
   expect((await (await request.get("/manifest.webmanifest")).json()).theme_color).toBe("#183280");

@@ -53,6 +53,30 @@
 - Never use colour as the only signal. Status chips also have an icon and a text label.
 - Large colour areas: only the hero (navy gradient) and the active-booking card (navy-50).
 
+### 2.1 Dark mode (P8-T15)
+
+Every surface (website, customer app, partner app, admin console, sign-in) has a light and a dark look.
+
+- **Choice:** a sun / moon switch in each header next to the language toggle (on phones the website shows it in the footer, so the header fits 360 px). It is kept on the device (`localStorage` key `gharcare.colorMode`, `light` / `dark`), never on the server, so pages stay cacheable. With no choice the site follows the phone's setting, live.
+- **No flash:** a small fixed script in `<head>` (`lib/brand/color-mode.ts`) puts `dark` on `<html>` before the first paint. Tailwind's `dark:` variant follows that class (`@custom-variant dark`).
+- **Tokens, not per-component colours:** `:root.dark` in `app/globals.css` gives every token a dark value, so most components need nothing extra:
+
+| Token | Dark value | Role in dark |
+|---|---|---|
+| `bg` / `surface` / `border` | `#0D1520` / `#151F2D` / `#2A3749` | page, cards, lines |
+| `ink` / `ink-muted` / `ink-subtle` | `#E6ECF3` / `#A9B6C6` / `#6F7F94` | text |
+| `navy-50` / `navy-100` | `#17263A` / `#1F3350` | tinted sections, selected chips |
+| `navy-700` | `#8FB8EB` | links, outline buttons, selected borders, primary fills |
+| `navy-900` | `#08111C` | stays the darkest surface: footer, admin sidebar, hero, toasts |
+| `orange-500` | unchanged | CTA (text stays dark: `on-accent`) |
+| `orange-50` / `orange-700` | `#3A2712` / `#FFB057` | offer tints / orange text |
+| `green-*`, `red-*`, `blue-*`, `amber-*` | dark tints (`-50`, `-100`), light text colours | status chips, banners |
+
+- **Two text tokens for solid fills:** `on-strong` (white in light, `#0D1520` in dark) on `bg-navy-700`, `bg-green-700`, `bg-red-600`, `bg-blue-600`; `on-accent` (`#17283D` always) on `bg-orange-500`. Never `text-white` / `text-ink` on those fills.
+- White text stays white only on `navy-900` (and the hero gradient, which ends on `navy-100` in dark). Overlays drawn with `bg-ink` add `dark:bg-navy-900`.
+- Brand presets and festive accents (AC-T20) have their own dark values (`lib/brand/theme.ts`, written as `html:root.dark`). `lib/brand/theme.test.ts` checks every dark text / background pair for 4.5 : 1 in every preset × accent, and that the default values match `globals.css`.
+- The browser toolbar colour follows the phone's setting (`theme-color` with `prefers-color-scheme`). The admin theme preview always shows the light site.
+
 ### Status chip mapping (booking_status)
 
 | Status | Chip | Icon (lucide) |

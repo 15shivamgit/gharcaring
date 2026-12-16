@@ -75,19 +75,19 @@ export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
               <Icon aria-hidden="true" className="size-5" />
               {label}
               {href.endsWith("/leads") && leadsDue > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink" data-testid="leads-badge">
+                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="leads-badge">
                   <span aria-hidden="true">{leadsDue}</span>
                   <span className="sr-only">{fmt(t.admin.leadsDue, { count: leadsDue })}</span>
                 </span>
               ) : null}
               {href.endsWith("/complaints") && complaintsOpen > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink" data-testid="complaints-badge">
+                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="complaints-badge">
                   <span aria-hidden="true">{complaintsOpen}</span>
                   <span className="sr-only">{fmt(t.admin.complaintsDue, { count: complaintsOpen })}</span>
                 </span>
               ) : null}
               {href.endsWith("/dispatch") && dispatchDue > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink" data-testid="dispatch-badge">
+                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="dispatch-badge">
                   <span aria-hidden="true">{dispatchDue}</span>
                   <span className="sr-only">{fmt(t.admin.dispatchDue, { count: dispatchDue })}</span>
                 </span>

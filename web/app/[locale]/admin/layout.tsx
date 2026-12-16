@@ -7,6 +7,7 @@ import { RoleGate } from "@/components/auth/role-gate";
 import { GateFallback } from "@/components/auth/gate-fallback";
 import { LogoMark } from "@/components/shared/logo";
 import { LanguageToggle } from "@/components/shared/language-toggle";
+import { ColorModeToggle } from "@/components/shared/color-mode-toggle";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { savePreferredLocaleAction } from "@/lib/actions/profile";
 import { PushSyncGate } from "@/components/push/push-sync-gate";
@@ -57,6 +58,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/[locale]/a
             <Suspense fallback={null}>
               <AdminCommand t={t} locale={locale} />
             </Suspense>
+            <ColorModeToggle label={t.common.colorMode} />
             <LanguageToggle current={locale} label={t.language.label} remember persist={savePreferredLocaleAction} />
             <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" size="sm" />
           </div>

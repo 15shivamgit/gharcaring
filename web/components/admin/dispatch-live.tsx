@@ -116,7 +116,7 @@ export function DispatchSound({ ids, label }: { ids: readonly string[]; label: s
       onClick={toggle}
       className={cn(
         "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
-        on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink-muted hover:bg-navy-50",
+        on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink-muted hover:bg-navy-50",
       )}
     >
       <Icon aria-hidden="true" className="size-4" />

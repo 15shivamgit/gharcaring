@@ -4,8 +4,13 @@ import { describe, expect, it } from "vitest";
 import {
   ACCENT_KEYS,
   BASE_ACCENT,
+  DARK_BASE_ACCENT,
+  DARK_FESTIVE_ACCENTS,
+  DARK_FIXED,
+  DARK_PRESETS,
   DEFAULT_THEME,
   FESTIVE_ACCENTS,
+  LIGHT_NEUTRALS,
   NAVY_TOKENS,
   ORANGE_TOKENS,
   PRESET_KEYS,
@@ -14,6 +19,7 @@ import {
   contrastFailures,
   contrastPairs,
   contrastRatio,
+  darkContrastPairs,
   parseTheme,
   secondsToThemeEdge,
   themeColor,
@@ -35,6 +41,34 @@ describe("contrast (WCAG AA for every preset × accent)", () => {
     }
   }
 
+  const darkAccents = [["base", DARK_BASE_ACCENT] as const, ...ACCENT_KEYS.map((k) => [k, DARK_FESTIVE_ACCENTS[k]] as const)];
+  for (const preset of PRESET_KEYS) {
+    for (const [name, accent] of darkAccents) {
+      it(`dark mode, ${preset} + ${name}: every text / background pair reaches 4.5 : 1`, () => {
+        expect(contrastFailures(DARK_PRESETS[preset], accent, "dark")).toEqual([]);
+      });
+    }
+  }
+
+  it("dark mode checks the pairs the components use", () => {
+    const names = darkContrastPairs(DARK_PRESETS.navy, DARK_BASE_ACCENT).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["ink on surface", "navy-700 on navy-50", "on-strong on navy-700", "white on navy-100", "on-accent on orange-500", "on-strong on red-600"]));
+    const dim = { ...DARK_PRESETS.navy, "navy-700": "#3d5a80" };
+    expect(contrastFailures(dim, DARK_BASE_ACCENT, "dark").some((f) => f.startsWith("navy-700 on surface"))).toBe(true);
+  });
+
+  it("the dark default preset, base accent and neutrals are app/globals.css's :root.dark", () => {
+    const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+    const dark = css.slice(css.indexOf(":root.dark {"));
+    const token = (name: string) => dark.match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))?.[1];
+    for (const t of NAVY_TOKENS) expect(token(t)).toBe(DARK_PRESETS.navy[t]);
+    for (const t of ["orange-50", "orange-700"] as const) expect(token(t)).toBe(DARK_BASE_ACCENT[t]);
+    expect(DARK_BASE_ACCENT["orange-500"]).toBe(BASE_ACCENT["orange-500"]);
+    expect([token("bg"), token("surface"), token("ink"), token("ink-muted"), token("on-strong")]).toEqual([DARK_FIXED.bg, DARK_FIXED.surface, DARK_FIXED.ink, DARK_FIXED.inkMuted, DARK_FIXED.onStrong]);
+    for (const t of ["green-50", "green-700", "red-50", "red-600", "blue-50", "blue-600", "amber-100", "amber-800"] as const) expect(token(t)).toBe(DARK_FIXED[t]);
+    expect(css.match(/--color-on-accent: (#[0-9a-f]{6});/)?.[1]).toBe(DARK_FIXED.onAccent);
+  });
+
   it("fails a palette edited to a colour that doesn't contrast", () => {
     const light = { ...THEME_PRESETS.navy, "navy-700": "#4f86c6" };
     expect(contrastFailures(light, BASE_ACCENT)).toContain("white on navy-700: 3.78");
@@ -54,6 +88,7 @@ describe("contrast (WCAG AA for every preset × accent)", () => {
     const token = (name: string) => css.match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))?.[1];
     for (const t of NAVY_TOKENS) expect(token(t)).toBe(THEME_PRESETS.navy[t]);
     for (const t of ORANGE_TOKENS) expect(token(t)).toBe(BASE_ACCENT[t]);
+    for (const [t, value] of Object.entries(LIGHT_NEUTRALS)) expect(token(t)).toBe(value);
   });
 });
 
@@ -95,7 +130,11 @@ describe("the stored theme", () => {
   it("writes only the variables that differ from today's colours", () => {
     expect(themeCss("navy", null)).toBe("");
     expect(themeVariables("navy", "diwali")).toEqual({ "--color-orange-50": "#fff8e1", "--color-orange-500": "#f5a623", "--color-orange-700": "#8f5600" });
-    expect(themeCss("royal", null)).toBe(":root{--color-navy-50:#eef2fd;--color-navy-100:#dce4fa;--color-navy-700:#183280;--color-navy-900:#0f2156}");
+    expect(themeCss("royal", null)).toBe(
+      ":root{--color-navy-50:#eef2fd;--color-navy-100:#dce4fa;--color-navy-700:#183280;--color-navy-900:#0f2156}" +
+        "html:root.dark{--color-navy-50:#18203d;--color-navy-100:#212c55;--color-navy-700:#a3b6f5;--color-navy-900:#0a1030}",
+    );
+    expect(themeCss("navy", "holi")).toContain("html:root.dark{--color-orange-50:#3b1528;--color-orange-500:#f78fc6;--color-orange-700:#ff9fd0}");
     expect(themeCss("teal", "chhath")).toContain("--color-navy-700:#0a403c;--color-navy-900:#052c29;--color-orange-50:#fff1e6");
     expect(themeColor("navy")).toBe("#123b69");
     expect(themeColor("teal")).toBe("#0a403c");

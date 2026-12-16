@@ -16,7 +16,7 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
   return (
     <>
       <MaintenanceBanner />
-      <AppTopBar homeHref={base} title={t.common.appName} locale={locale} languageLabel={t.language.label} />
+      <AppTopBar homeHref={base} title={t.common.appName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} />
       <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
         <BottomNav
           label={t.nav.appNav}

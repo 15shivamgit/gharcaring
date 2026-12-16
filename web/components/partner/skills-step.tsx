@@ -83,7 +83,7 @@ export function SkillsStep({
                 )}
               >
                 {on ? (
-                  <span aria-hidden="true" className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-navy-700 text-white">
+                  <span aria-hidden="true" className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-navy-700 text-on-strong">
                     <Check className="size-4" />
                   </span>
                 ) : null}

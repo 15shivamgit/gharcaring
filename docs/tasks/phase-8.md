@@ -234,6 +234,19 @@
 
 ---
 
+### [x] P8-T15 · Dark mode · `M`
+**Steps:**
+- Owner asked for it (2026-12-16, moved from the parking lot). Light / dark switch on every surface, kept on the device, following the phone by default; dark values for every token and every brand preset / accent, contrast-checked; fix components whose colours change role in dark.
+
+**Done when:**
+- [x] Website, customer app, partner app, admin and sign-in readable in both modes, no flash of the wrong mode, every dark text / background pair ≥ 4.5 : 1
+
+**Depends on:** AC-T20 · **Refs:** guides/03 §2.1
+
+**Done (2026-12-16):** `ColorModeToggle` (moon / sun, `aria-pressed`) in every header: customer and partner top bars, admin, sign-in, and the website header from 640 px up; on phones the website has it in the footer (the header did not fit 360 px). The choice is kept on the device (`localStorage` `gharcare.colorMode`); with no choice the site follows the phone, live. `COLOR_MODE_SCRIPT` in `<head>` sets `html.dark` before paint (no flash); `<meta name="theme-color">` has a light and a dark value. Tokens: `:root.dark` in `globals.css` (navy-900 stays dark for the footer / sidebar / hero; navy-700 turns light blue), new `on-strong` (text on navy-700 / green-700 / red-600 / blue-600 buttons) and `on-accent` (text on orange) used across components instead of `text-white` / `text-ink`. Brand presets and festive accents get dark values (`DARK_PRESETS`, `DARK_BASE_ACCENT`, `DARK_FESTIVE_ACCENTS`, written as `html:root.dark`); `contrastFailures(…, "dark")` checks every dark pair for every preset × accent (all ≥ 4.5 : 1). The admin theme preview always shows the light site. Fixed in the browser check: website header and sign-in header overflowed at 360 px (also the logo tagline, which was there before — now hidden below 640 px), cancelled status chip, selected segmented tab, theme preview, modal backdrops, and the profile name field, which was 25 px tall on phones (`flex-1` in a column; was there before). Tests: unit (`color-mode`, toggle, dark contrast and globals ↔ theme.ts sync; coverage 100%), e2e header 360 px checks.
+
+---
+
 ### [ ] P8-T12 · 🚀 Public launch gate · `S`
 - [ ] M4 criteria met (`04-roadmap.md`)
 - [ ] **Zero `[OWNER: …]` placeholders** on any published page; business, GSTIN (if registered) and grievance officer details filled (AC-T24)

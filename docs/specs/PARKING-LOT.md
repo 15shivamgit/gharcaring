@@ -49,7 +49,6 @@ Anything that is **not in the current scope** goes here instead of into the code
 - Multiple services in one booking.
 - Customer wallet / credits for refunds.
 - TWA (Trusted Web Activity) Play Store listing of the customer PWA — Play Store presence without native code.
-- Dark mode.
 - **Blog / "Tips & guides"** in the CMS (e.g. "AC service before summer: 5 checks") — strong for local SEO. Planned as an extra content type on top of the CMS foundation.
 - **UI copy overrides** — let staff change app button/label texts from admin (overrides on top of `messages/*.json`).
 - **Shared cache** if the app ever runs as multiple self-hosted instances (Kratavo is limited to one PM2 instance because its cache is per-process; GharCare on Hostinger Business also runs a single instance, ADR-030).

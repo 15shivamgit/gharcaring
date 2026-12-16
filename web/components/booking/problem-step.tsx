@@ -74,7 +74,7 @@ function ProblemForm({ service, issues, nextHref, t, rates }: Props) {
                 onClick={() => toggle(issue.value)}
                 className={
                   on
-                    ? "inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-navy-700 bg-navy-700 px-4 text-sm font-semibold text-white"
+                    ? "inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-navy-700 bg-navy-700 px-4 text-sm font-semibold text-on-strong"
                     : "inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-border bg-surface px-4 text-sm font-medium text-ink hover:border-navy-700"
                 }
               >

@@ -30,7 +30,7 @@ export function NameForm({ defaultName, t }: { defaultName: string; t: Messages[
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           className={cn(
-            "h-12 w-full min-w-0 flex-1 rounded-[10px] border-2 bg-surface px-3 text-lg text-ink outline-none focus:border-navy-700",
+            "h-12 w-full min-w-0 rounded-[10px] border-2 bg-surface px-3 text-lg text-ink outline-none focus:border-navy-700 sm:flex-1",
             error ? "border-red-600" : "border-border",
           )}
         />

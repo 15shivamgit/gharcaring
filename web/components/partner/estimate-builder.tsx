@@ -212,7 +212,7 @@ export function EstimateBuilder({
                                 key={k}
                                 className={cn(
                                   "flex h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-navy-700",
-                                  r.kind === k ? "border-navy-700 bg-navy-700 text-white" : "border-border text-ink-muted",
+                                  r.kind === k ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border text-ink-muted",
                                 )}
                               >
                                 <input type="radio" name={`${r.uid}-kind`} value={k} checked={r.kind === k} onChange={() => update(r.uid, { kind: k })} className="sr-only" />

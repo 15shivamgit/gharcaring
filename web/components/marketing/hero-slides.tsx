@@ -51,7 +51,7 @@ export function HeroSlides({ slides, heading, t }: { slides: SlideView[]; headin
     <section
       aria-roledescription="carousel"
       aria-label={t.label}
-      className="mt-5 overflow-hidden rounded-(--radius-xl) bg-linear-to-br from-navy-900 to-navy-700 text-white md:mt-8"
+      className="mt-5 overflow-hidden rounded-(--radius-xl) bg-linear-to-br from-navy-900 to-navy-700 dark:to-navy-100 text-white md:mt-8"
       data-section="hero"
       data-testid="hero-slides"
       onMouseEnter={() => setHeld(true)}

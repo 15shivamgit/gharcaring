@@ -146,7 +146,7 @@ export function MfaSetup({ t, locale }: { t: MfaStrings; locale: Locale }) {
         <div className="space-y-1.5">
           <p className="text-sm font-semibold text-ink">{t.keyLabel}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <code data-testid="mfa-key" className="rounded-md bg-navy-50 px-3 py-2 font-mono text-base break-all text-navy-900">
+            <code data-testid="mfa-key" className="rounded-md bg-navy-50 px-3 py-2 font-mono text-base break-all text-ink">
               {enrolment.key}
             </code>
             <CopyButton text={enrolment.key.replaceAll(" ", "")} label={t.copy} copiedLabel={t.copied} />

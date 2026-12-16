@@ -36,7 +36,7 @@ export default async function PartnerLanguagePage() {
     <main id="main" className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12 text-center">
       <div className="flex flex-col items-center gap-3">
         <PartnerLogoMark className="size-16" />
-        <p className="font-semibold text-navy-900">{t.common.partnerAppName}</p>
+        <p className="font-semibold text-ink">{t.common.partnerAppName}</p>
       </div>
       <h1 className="space-y-1">
         <span lang="hi" className="block text-3xl font-bold">

@@ -47,7 +47,7 @@ export default async function PartnerStatusPage() {
             <ol className="space-y-3">
               {[s.next1, s.next2, s.next3].map((step, i) => (
                 <li key={i} className="flex gap-3">
-                  <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-navy-700 text-sm font-bold text-white">
+                  <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-navy-700 text-sm font-bold text-on-strong">
                     {i + 1}
                   </span>
                   <span className="pt-0.5">{step}</span>

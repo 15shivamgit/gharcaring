@@ -91,4 +91,4 @@ Extra effort ≈ **18–24 days** in total. Together with the 10 suggestions add
 
 ## What is deliberately *not* in v1
 
-Background GPS with the screen off, in-app chat, masked calling, coupons, referrals, AMC subscriptions, spare-parts inventory, multi-city franchise accounting, dark mode, iOS App Store listing. All are listed in `PARKING-LOT.md`.
+Background GPS with the screen off, in-app chat, masked calling, coupons, referrals, AMC subscriptions, spare-parts inventory, multi-city franchise accounting, iOS App Store listing. All are listed in `PARKING-LOT.md`.

@@ -36,7 +36,7 @@ export function FeaturedServices({
               <ServiceIcon icon={s.icon} className="size-12 shrink-0" />
               <span className="min-w-0 space-y-1">
                 {s.featuredLabel ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent">
                     <Sparkles aria-hidden="true" className="size-3" />
                     {localized(s.featuredLabel, locale)}
                   </span>

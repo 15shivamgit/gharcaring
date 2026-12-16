@@ -11,12 +11,12 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        cta: "bg-orange-500 text-ink hover:brightness-95 active:brightness-90",
-        primary: "bg-navy-700 text-white hover:bg-navy-900",
+        cta: "bg-orange-500 text-on-accent hover:brightness-95 active:brightness-90",
+        primary: "bg-navy-700 text-on-strong hover:brightness-90",
         outline: "border border-border bg-surface text-navy-700 hover:bg-navy-50",
         ghost: "text-navy-700 hover:bg-navy-50",
-        success: "bg-green-700 text-white hover:brightness-95",
-        danger: "bg-red-600 text-white hover:brightness-95",
+        success: "bg-green-700 text-on-strong hover:brightness-95",
+        danger: "bg-red-600 text-on-strong hover:brightness-95",
         light: "bg-navy-50 text-navy-700 hover:bg-navy-100",
       },
       size: {

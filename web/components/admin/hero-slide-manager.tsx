@@ -229,11 +229,11 @@ export function HeroSlideManager({
     const L = lang === "hi" ? "Hi" : "En";
     const text = (key: TextKey) => bannerText(draft[key], values[lang]);
     return (
-      <div lang={lang} className="flex items-center justify-between gap-4 rounded-(--radius-lg) bg-linear-to-br from-navy-900 to-navy-700 p-4 text-white">
+      <div lang={lang} className="flex items-center justify-between gap-4 rounded-(--radius-lg) bg-linear-to-br from-navy-900 to-navy-700 dark:to-navy-100 p-4 text-white">
         <div className="min-w-0">
           <p className="text-lg leading-tight font-bold">{text(`title${L}`) || t.previewEmpty}</p>
           {text(`subtitle${L}`) ? <p className="mt-1 text-sm text-[#d6e2f0]">{text(`subtitle${L}`)}</p> : null}
-          {text(`ctaLabel${L}`) ? <span className="mt-2 inline-block rounded-md bg-orange-500 px-3 py-1.5 text-sm font-semibold text-ink">{text(`ctaLabel${L}`)}</span> : null}
+          {text(`ctaLabel${L}`) ? <span className="mt-2 inline-block rounded-md bg-orange-500 px-3 py-1.5 text-sm font-semibold text-on-accent">{text(`ctaLabel${L}`)}</span> : null}
         </div>
         {thumb(draft.desktopAssetId || null, "h-16 w-28 shrink-0")}
       </div>

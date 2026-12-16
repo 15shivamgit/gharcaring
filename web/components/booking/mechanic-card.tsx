@@ -44,7 +44,7 @@ export function MechanicCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/api/files/${mechanic.avatarFileId}`} alt="" className="size-12 shrink-0 rounded-full object-cover" />
         ) : (
-          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-navy-700 text-lg font-bold text-white">
+          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-navy-700 text-lg font-bold text-on-strong">
             {name.charAt(0).toUpperCase()}
           </span>
         )}

@@ -62,7 +62,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
               <div>
                 <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{localized(service.name, locale)}</h1>
                 {service.featuredLabel ? (
-                  <p className="mt-1 inline-block rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-ink">
+                  <p className="mt-1 inline-block rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent">
                     {localized(service.featuredLabel, locale)}
                   </p>
                 ) : null}

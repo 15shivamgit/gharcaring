@@ -228,9 +228,9 @@ export function BroadcastForm({
         <h2 className="font-semibold">{t.preview}</h2>
         {(["en", "hi"] as const).map((lang) => (
           <div key={lang} lang={lang} className="space-y-1 rounded-(--radius-lg) bg-navy-900 p-3 text-white">
-            <p className="text-xs text-navy-100">GharCare · {lang === "en" ? t.english : t.hindi}</p>
+            <p className="text-xs text-white/80">GharCare · {lang === "en" ? t.english : t.hindi}</p>
             <p className="text-sm font-semibold break-words">{lang === "en" ? texts.titleEn : texts.titleHi}</p>
-            <p className="text-sm break-words text-navy-50">{lang === "en" ? texts.bodyEn : texts.bodyHi}</p>
+            <p className="text-sm break-words text-white">{lang === "en" ? texts.bodyEn : texts.bodyHi}</p>
           </div>
         ))}
       </aside>

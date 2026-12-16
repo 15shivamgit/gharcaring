@@ -4,6 +4,7 @@ import { Logo } from "@/components/shared/logo";
 import { getMenus, getSiteSettings, getTheme } from "@/lib/cms/cached";
 import { tagKinds } from "@/lib/consent/consent";
 import { CookieChoices } from "@/components/shared/cookie-choices";
+import { ColorModeToggle } from "@/components/shared/color-mode-toggle";
 import { MenuAnchor } from "./menu-link";
 
 async function currentYear() {
@@ -22,7 +23,11 @@ export async function SiteFooter() {
     <footer className="mt-auto bg-navy-900 text-white">
       <div className="mx-auto grid max-w-280 gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
         <div className="space-y-3">
-          <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} markSrc={theme.logo} />
+          <div className="flex items-center justify-between gap-3">
+            <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} markSrc={theme.logo} />
+            {/* Phones: the header has no room for it (guides/03 §2.1). */}
+            <ColorModeToggle label={t.common.colorMode} className="sm:hidden" />
+          </div>
           <p className="max-w-sm text-sm text-[#c1d0df]">{site.footerText}</p>
           {site.email || site.address || site.hours ? (
             <ul className="space-y-1 text-sm text-[#dbe6f2]" data-testid="footer-contact">

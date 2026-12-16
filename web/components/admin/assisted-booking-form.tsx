@@ -197,7 +197,7 @@ export function AssistedBookingForm({
           {t.smsStatus}
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link href={`/${locale}/admin/bookings/${done.id}`} className="inline-flex h-11 items-center rounded-[10px] bg-navy-700 px-4 text-sm font-semibold text-white hover:bg-navy-900">
+          <Link href={`/${locale}/admin/bookings/${done.id}`} className="inline-flex h-11 items-center rounded-[10px] bg-navy-700 px-4 text-sm font-semibold text-on-strong hover:brightness-90">
             {t.open}
           </Link>
           <Button variant="outline" size="sm" className="h-11" onClick={() => setDone(null)}>
@@ -394,7 +394,7 @@ export function AssistedBookingForm({
                         onClick={() => setIssues(on ? issues.filter((i) => i !== issue.en) : [...issues, issue.en])}
                         className={cn(
                           "min-h-10 rounded-full border px-3 text-sm font-medium",
-                          on ? "border-navy-700 bg-navy-700 text-white" : "border-border bg-surface text-ink hover:bg-navy-50",
+                          on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink hover:bg-navy-50",
                         )}
                       >
                         {label}

@@ -43,7 +43,7 @@ export function Sheet({
         if (event.target === ref.current) onClose();
       }}
       className={cn(
-        "mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-(--radius-lg) bg-surface p-0 text-ink backdrop:bg-ink/50",
+        "mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-(--radius-lg) bg-surface p-0 text-ink backdrop:bg-ink/50 dark:backdrop:bg-navy-900/80",
         "sm:m-auto sm:max-w-md sm:rounded-(--radius-lg)",
         className,
       )}

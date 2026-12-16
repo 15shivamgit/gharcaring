@@ -62,7 +62,7 @@ export default async function FaqPage() {
         <p className="text-ink-muted">{phone || whatsapp ? t.faq.stillNeedHelpBody : t.help.noNumber}</p>
         <div className="flex flex-wrap gap-3">
           {phone ? (
-            <a href={telHref(phone)} className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-navy-700 px-4 text-sm font-semibold text-white hover:bg-navy-900">
+            <a href={telHref(phone)} className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-navy-700 px-4 text-sm font-semibold text-on-strong hover:brightness-90">
               <Phone aria-hidden="true" className="size-4" />
               {t.help.call} · <span className="tabular-nums">{formatPhoneDisplay(phone)}</span>
             </a>
@@ -72,7 +72,7 @@ export default async function FaqPage() {
               href={whatsappHref(whatsapp, greeting[locale])}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-green-700 px-4 text-sm font-semibold text-white hover:brightness-95"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-green-700 px-4 text-sm font-semibold text-on-strong hover:brightness-95"
             >
               <MessageCircle aria-hidden="true" className="size-4" />
               {t.help.whatsapp}

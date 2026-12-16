@@ -226,9 +226,9 @@ export function TemplateEditor({
           const text = previewText(type, draft, lang, previewMessages[lang]);
           return (
             <div key={lang} lang={lang} className="space-y-1 rounded-(--radius-lg) bg-navy-900 p-3 text-white" data-testid={`preview-${lang}`}>
-              <p className="text-xs text-navy-100">GharCare · {lang === "en" ? t.english : t.hindi}</p>
+              <p className="text-xs text-white/80">GharCare · {lang === "en" ? t.english : t.hindi}</p>
               <p className="text-sm font-semibold break-words">{text.title}</p>
-              <p className="text-sm break-words text-navy-50">{text.body}</p>
+              <p className="text-sm break-words text-white">{text.body}</p>
             </div>
           );
         })}

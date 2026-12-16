@@ -66,7 +66,7 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
             aria-current={key === data.period ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center justify-center rounded-[10px] px-2 text-sm font-semibold",
-              key === data.period ? "bg-surface text-navy-700 shadow-sm" : "text-ink-muted hover:text-ink",
+              key === data.period ? "bg-surface text-navy-700 shadow-sm dark:bg-navy-100" : "text-ink-muted hover:text-ink",
             )}
           >
             {e.periods[key]}

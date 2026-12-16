@@ -46,7 +46,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/[locale
             aria-current={tab === which ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center justify-center rounded-full text-sm font-semibold",
-              tab === which ? "bg-surface text-navy-700 shadow-sm" : "text-ink-muted hover:text-ink",
+              tab === which ? "bg-surface text-navy-700 shadow-sm dark:bg-navy-100" : "text-ink-muted hover:text-ink",
             )}
           >
             {which === "past" ? tb.tabPast : tb.tabActive}

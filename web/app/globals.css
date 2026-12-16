@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
+/* Dark mode (guides/03 §2.1): the `dark` class on <html>, set before paint by the colour-mode script. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * GharCare design tokens — see docs/guides/03-ui-design-system.md.
- * Every text/background pair used here passes WCAG AA.
+ * Every text/background pair used here passes WCAG AA (light and dark, lib/brand/theme.test.ts).
  */
 @theme {
   --color-navy-50: #eef3f9;
@@ -31,6 +34,9 @@
   --color-border: #e2e8f0;
   --color-bg: #f5f7fa;
   --color-surface: #ffffff;
+  /* Text on solid navy-700 / green-700 / red-600 / blue-600 fills, and on orange-500 (always dark). */
+  --color-on-strong: #ffffff;
+  --color-on-accent: #17283d;
 
   --font-sans:
     var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
@@ -44,9 +50,49 @@
   --shadow-sheet: 0 -8px 24px rgb(16 24 40 / 0.12);
 }
 
+/*
+ * Dark palette: neutrals and tints turn dark, text colours (navy-700, orange-700, green, red, blue,
+ * amber) turn light, navy-900 stays the darkest surface (footer, admin sidebar, hero) and orange-500
+ * keeps its dark text. Brand presets and festive accents add their own dark values
+ * (lib/brand/theme.ts, `html:root.dark`).
+ */
+:root.dark {
+  color-scheme: dark;
+  --color-navy-50: #17263a;
+  --color-navy-100: #1f3350;
+  --color-navy-700: #8fb8eb;
+  --color-navy-900: #08111c;
+
+  --color-orange-50: #3a2712;
+  --color-orange-700: #ffb057;
+
+  --color-green-50: #10291f;
+  --color-green-600: #3cc28d;
+  --color-green-700: #5fd3a4;
+
+  --color-red-50: #3b1618;
+  --color-red-600: #f87171;
+  --color-blue-50: #14233f;
+  --color-blue-600: #7aa7ff;
+  --color-amber-100: #3a2d0c;
+  --color-amber-800: #f6c453;
+
+  --color-ink: #e6ecf3;
+  --color-ink-muted: #a9b6c6;
+  --color-ink-subtle: #6f7f94;
+  --color-border: #2a3749;
+  --color-bg: #0d1520;
+  --color-surface: #151f2d;
+  --color-on-strong: #0d1520;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.5);
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    color-scheme: light;
   }
 
   /* Browsers give fieldsets min-width: min-content, so a horizontally scrolling row inside one

@@ -33,7 +33,7 @@ const STATUS_STYLE: Record<BookingStatus, { className: string; Icon: LucideIcon 
   estimate_sent: { className: "bg-orange-50 text-orange-700", Icon: FileText },
   in_repair: { className: "bg-blue-50 text-blue-600", Icon: Wrench },
   completed: { className: "bg-green-50 text-green-700", Icon: CheckCircle2 },
-  cancelled: { className: "bg-slate-100 text-ink-muted", Icon: XCircle },
+  cancelled: { className: "bg-slate-100 text-ink-muted dark:bg-navy-50", Icon: XCircle },
 };
 
 export function StatusChip({ status, label }: { status: BookingStatus; label: string }) {

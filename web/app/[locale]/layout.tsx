@@ -7,6 +7,8 @@ import { OfflineBanner } from "@/components/shared/offline-banner";
 import { ServiceWorkerProvider } from "@/components/shared/service-worker-provider";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 import { TopLoader } from "@/components/shared/top-loader";
+import { COLOR_MODE_SCRIPT } from "@/lib/brand/color-mode";
+import { DARK_FIXED } from "@/lib/brand/theme";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -51,24 +53,34 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  // The browser toolbar follows the colour preset (AC-T20).
+  // The browser toolbar follows the colour preset (AC-T20), and the phone's dark mode.
   const { color } = await getTheme();
-  return { themeColor: color, width: "device-width", initialScale: 1, viewportFit: "cover" };
+  return {
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color },
+      { media: "(prefers-color-scheme: dark)", color: DARK_FIXED.bg },
+    ],
+    width: "device-width", initialScale: 1, viewportFit: "cover" };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/[locale]">) {
   const [t, locale, theme] = await Promise.all([getDictionary(), getLocale(), getTheme()]);
 
   return (
-    <html lang={locale} className={`${inter.variable} ${devanagari.variable} antialiased`}>
-      {/* The colour preset and festive accent (AC-T20): CSS variables from code constants, server-rendered. */}
-      <head>{theme.css ? <style id="theme-colours" dangerouslySetInnerHTML={{ __html: theme.css }} /> : null}</head>
+    // The colour-mode script adds `dark` to <html> before React hydrates (guides/03 §2.1).
+    <html lang={locale} className={`${inter.variable} ${devanagari.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Light / dark before the first paint: a fixed script from code, no user data. */}
+        <script id="color-mode" dangerouslySetInnerHTML={{ __html: COLOR_MODE_SCRIPT }} />
+        {/* The colour preset and festive accent (AC-T20): CSS variables from code constants, server-rendered. */}
+        {theme.css ? <style id="theme-colours" dangerouslySetInnerHTML={{ __html: theme.css }} /> : null}
+      </head>
       <body className="flex min-h-dvh flex-col">
         {/* The loading bar for page changes, on every screen (P6-T12). */}
         <TopLoader />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-md focus:bg-navy-700 focus:px-4 focus:py-2 focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-md focus:bg-navy-700 focus:px-4 focus:py-2 focus:text-on-strong"
         >
           {t.common.skipToContent}
         </a>

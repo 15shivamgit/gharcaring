@@ -39,7 +39,7 @@ export default async function PartnerJobsPage({ searchParams }: PageProps<"/[loc
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] px-2 text-sm font-semibold",
-                active ? "bg-surface text-navy-700 shadow-sm" : "text-ink-muted hover:text-ink",
+                active ? "bg-surface text-navy-700 shadow-sm dark:bg-navy-100" : "text-ink-muted hover:text-ink",
               )}
             >
               {j.tabs[key]}

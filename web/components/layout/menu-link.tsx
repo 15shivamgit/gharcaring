@@ -15,7 +15,7 @@ export function MenuAnchor({ link, t, className }: { link: MenuLink; t: MenuLink
       {link.label}
       {/* A real space: screen readers would read "CareersNew" across a margin. */}
       {link.badge ? " " : null}
-      {link.badge ? <span className="ms-1 rounded-full bg-orange-500 px-1.5 py-0.5 align-middle text-[0.65rem] leading-none font-bold text-ink uppercase">{t.badge}</span> : null}
+      {link.badge ? <span className="ms-1 rounded-full bg-orange-500 px-1.5 py-0.5 align-middle text-[0.65rem] leading-none font-bold text-on-accent uppercase">{t.badge}</span> : null}
       {link.newTab ? " " : null}
       {link.newTab ? <span className="sr-only">{t.newTab}</span> : null}
     </>
