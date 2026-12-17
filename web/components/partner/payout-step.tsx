@@ -7,7 +7,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Landmark, Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
-import { IFSC, UPI_ID } from "@/lib/validation/mechanic";
+import { IFSC, UPI_ID } from "@/lib/validation/mechanic-limits";
 import { savePayoutAction } from "@/lib/actions/partner-onboarding";
 import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";

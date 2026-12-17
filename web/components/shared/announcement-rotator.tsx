@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronRight, Pause, Play } from "lucide-react";
-import { ANNOUNCE_INTERVAL_MS, type AnnouncementLineView } from "@/lib/cms/announcement";
+import { ANNOUNCE_INTERVAL_MS, type AnnouncementLineView } from "@/lib/cms/announcement-view";
 
 /*
  * The announcement bar's lines (AC-T22, 09 §7.13). Every line is in the server HTML, stacked in one

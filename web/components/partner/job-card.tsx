@@ -35,7 +35,7 @@ export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: str
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate">{[job.addressSnapshot.area, job.addressSnapshot.city].filter(Boolean).join(", ")}</span>
         </p>
-        <p className="flex items-center justify-between gap-2 text-xs text-ink-subtle">
+        <p className="flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="tabular-nums">{job.code}</span>
           {job.status === "completed" ? (
             <span className="text-sm font-semibold text-green-700 tabular-nums">{fmt(j.collected, { amount: formatINR(job.totalDuePaise, locale) })}</span>

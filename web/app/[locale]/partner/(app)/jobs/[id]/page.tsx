@@ -159,21 +159,28 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               {j.address}
             </h2>
             <p className="font-medium" data-testid="job-address-text">
-              {a.line1}, {a.area}, {a.city} {a.pincode}
+              {[a.line1, a.area].filter(Boolean).join(", ")}, {a.city} {a.pincode}
             </p>
             {a.landmark ? <p className="text-ink-muted">{fmt(j.landmark, { landmark: a.landmark })}</p> : null}
+            {job.streetHidden ? (
+              <p className="text-ink-muted" data-testid="street-hidden">
+                {j.streetHidden}
+              </p>
+            ) : null}
           </div>
         </div>
-        <a
-          href={navigateHref(job)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonVariants({ variant: "outline", size: "sm", block: true })}
-          data-testid="navigate"
-        >
-          <Navigation aria-hidden="true" />
-          {j.navigate}
-        </a>
+        {job.streetHidden ? null : (
+          <a
+            href={navigateHref(job)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm", block: true })}
+            data-testid="navigate"
+          >
+            <Navigation aria-hidden="true" />
+            {j.navigate}
+          </a>
+        )}
       </section>
 
       <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">

@@ -234,7 +234,7 @@ export function ServiceForm({
           </h2>
           <p className="text-sm text-ink-muted">{t.sectionIssuesHint}</p>
         </div>
-        {form.commonIssues.length === 0 ? <p className="text-sm text-ink-subtle">{t.noRows}</p> : null}
+        {form.commonIssues.length === 0 ? <p className="text-sm text-ink-muted">{t.noRows}</p> : null}
         <ol className="space-y-3">
           {form.commonIssues.map((row, i) => (
             <li key={row.uid} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" aria-label={fmt(t.rowName, { n: i + 1 })}>
@@ -279,7 +279,7 @@ export function ServiceForm({
           </h2>
           <p className="text-sm text-ink-muted">{t.sectionRatesHint}</p>
         </div>
-        {form.rateCard.length === 0 ? <p className="text-sm text-ink-subtle">{t.noRows}</p> : null}
+        {form.rateCard.length === 0 ? <p className="text-sm text-ink-muted">{t.noRows}</p> : null}
         <ol className="space-y-3" data-testid="rate-card-editor">
           {form.rateCard.map((row, i) => (
             <li

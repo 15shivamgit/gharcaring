@@ -43,6 +43,17 @@ export function smsTemplateId(config: SmsConfig | null, template: SmsTemplate, l
   return locale === "hi" && ids.hi ? ids.hi : ids.en;
 }
 
+/**
+ * The login OTP's MSG91 settings (P1-T02, 05 §3): the shared auth key and `MSG91_TEMPLATE_ID`, the
+ * MSG91 template id of the DLT-approved OTP template (one variable, `otp`). Null while either is
+ * missing — then no sign-in code can be sent (development and e2e use the test OTP instead).
+ */
+export function readOtpSmsConfig(env: Env = process.env): { authKey: string; templateId: string } | null {
+  const authKey = env.MSG91_AUTH_KEY?.trim();
+  const templateId = idFrom(env.MSG91_TEMPLATE_ID);
+  return authKey && templateId ? { authKey, templateId } : null;
+}
+
 /** This template can be sent here (auth key and its id are set). */
 export function smsReady(template: SmsTemplate, env: Env = process.env): boolean {
   return smsTemplateId(readSmsConfig(env), template, "en") !== null;

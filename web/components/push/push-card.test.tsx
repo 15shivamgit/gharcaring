@@ -182,7 +182,7 @@ describe("PushCard", () => {
   });
 
   it("a browser error while checking: no card", async () => {
-    const b = fakeBrowser();
+    const b = fakeBrowser({ permission: "granted" });
     b.pushManager.getSubscription.mockRejectedValueOnce(new Error("broken"));
     await show();
     expect(card()).toBeNull();

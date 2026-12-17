@@ -87,13 +87,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
     { key: "service", header: l.colService, cell: (r) => (r.serviceEn ? (locale === "hi" ? r.serviceHi : r.serviceEn) : "—") },
     { key: "city", header: l.colCity, cell: (r) => r.city ?? "—" },
     { key: "status", header: l.colStatus, cell: (r) => <LeadStatusChip status={r.status} label={l.statuses[r.status]} /> },
-    { key: "assignee", header: l.colAssignee, cell: (r) => r.assigneeName ?? <span className="text-ink-subtle">{l.unassigned}</span> },
+    { key: "assignee", header: l.colAssignee, cell: (r) => r.assigneeName ?? <span className="text-ink-muted">{l.unassigned}</span> },
     {
       key: "follow_up",
       header: l.colFollowUp,
       sort: "follow_up",
       className: "whitespace-nowrap",
-      cell: (r) => (r.followUpAt ? formatDateTimeIST(r.followUpAt, locale) : <span className="text-ink-subtle">—</span>),
+      cell: (r) => (r.followUpAt ? formatDateTimeIST(r.followUpAt, locale) : <span className="text-ink-muted">—</span>),
     },
   ];
 
@@ -106,7 +106,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{l.search}</span>
           <span className="relative block">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-subtle" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={l.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>

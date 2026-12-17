@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { NO_CHOICES, asksMarketing, messageChoicesInput, nextOptInAt, readMessageChoices } from "./message-choices";
+import { NO_CHOICES, asksMarketing, nextOptInAt, readMessageChoices } from "./message-choices";
+import { messageChoicesInput } from "@/lib/validation/message-choices";
 
 describe("message choices", () => {
   it("are both off by default", () => {

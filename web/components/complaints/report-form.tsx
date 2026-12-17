@@ -7,7 +7,7 @@ import { Camera, Loader2, X } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { complaintCategories, type ComplaintCategory } from "@/lib/db/schema/enums";
-import { COMPLAINT_TEXT_MAX, COMPLAINT_TEXT_MIN, MAX_COMPLAINT_PHOTOS } from "@/lib/complaints/rules";
+import { COMPLAINT_TEXT_MAX, COMPLAINT_TEXT_MIN, MAX_COMPLAINT_PHOTOS } from "@/lib/complaints/limits";
 import { PICKER_MAX_BYTES } from "@/lib/files/limits";
 import { raiseComplaintAction } from "@/lib/actions/complaints";
 import { useHydrated } from "@/lib/hooks/use-hydrated";

@@ -49,6 +49,9 @@ export default defineConfig({
     // The announcement bar, popups and the cookie banner (AC-T22) show on every page: after the theme run.
     // On its own: `playwright test --project=promos --no-deps`.
     { name: "promos", use: { ...devices["Desktop Chrome"], channel }, testMatch: /admin-promos\.spec\.ts/, dependencies: ["theme"] },
+    // Lighthouse budgets (P8-T06, guides/04): last, with nothing else loading the machine.
+    // On its own: `pnpm perf:audit` (= `playwright test --project=perf --no-deps`).
+    { name: "perf", testDir: "tests/perf", use: { ...devices["Desktop Chrome"], channel }, dependencies: ["promos"] },
   ],
   // Tests run against the production build (service worker on, like real users).
   webServer: [

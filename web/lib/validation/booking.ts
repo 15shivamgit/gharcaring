@@ -11,9 +11,9 @@ const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "invalid");
 const clean = (s: string) => s.trim().replace(/\s+/g, " ");
 
-export const MAX_ISSUE_TAGS = 10;
-export const ISSUE_NOTE_MAX = 500;
-export const CANCEL_REASON_MAX = 500;
+import { CANCEL_REASON_MAX, ISSUE_NOTE_MAX, MAX_ISSUE_TAGS } from "./booking-limits";
+
+export { CANCEL_REASON_MAX, ISSUE_NOTE_MAX, MAX_ISSUE_TAGS };
 
 export const createBookingInput = z.object({
   categoryId: uuid,

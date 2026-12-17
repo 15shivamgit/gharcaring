@@ -8,7 +8,8 @@ import type { Actor } from "@/lib/auth/actor";
 import { AppError } from "@/lib/errors";
 import { liveMarketingRow } from "@/lib/data/message-choices";
 import { consentAudience } from "@/lib/legal/consent";
-import { asksMarketing, messageChoicesInput, nextOptInAt } from "@/lib/privacy/message-choices";
+import { asksMarketing, nextOptInAt } from "@/lib/privacy/message-choices";
+import { messageChoicesInput } from "@/lib/validation/message-choices";
 
 /*
  * Saving the message choices (P8-T01, guides/05 §5.2) from sign-up, the re-consent sheet and the

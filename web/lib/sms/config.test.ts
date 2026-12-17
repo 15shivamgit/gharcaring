@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSmsConfig, smsReady, smsTemplateId, templateEnvName } from "./config";
+import { readOtpSmsConfig, readSmsConfig, smsReady, smsTemplateId, templateEnvName } from "./config";
 
 // P6-T10 (05 §3.1): MSG91 settings come from the environment; anything missing turns that part off.
 
@@ -10,6 +10,15 @@ const ENV = {
   MSG91_TEMPLATE_ON_THE_WAY: "tpl_en_3",
   MSG91_TEMPLATE_JOB_COMPLETED: "not a valid id!",
 };
+
+describe("readOtpSmsConfig (P1-T02)", () => {
+  it("needs the auth key and a valid OTP template id", () => {
+    expect(readOtpSmsConfig({ MSG91_AUTH_KEY: " k ", MSG91_TEMPLATE_ID: " t-1 " })).toEqual({ authKey: "k", templateId: "t-1" });
+    expect(readOtpSmsConfig({ MSG91_AUTH_KEY: "k" })).toBeNull();
+    expect(readOtpSmsConfig({ MSG91_TEMPLATE_ID: "t-1" })).toBeNull();
+    expect(readOtpSmsConfig({ MSG91_AUTH_KEY: "k", MSG91_TEMPLATE_ID: "bad id!" })).toBeNull();
+  });
+});
 
 describe("readSmsConfig", () => {
   it("no auth key → SMS off", () => {

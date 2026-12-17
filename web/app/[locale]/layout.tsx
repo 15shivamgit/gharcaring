@@ -13,10 +13,12 @@ import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
-// unicode-range means the Devanagari file only downloads when Hindi text is on the page.
+// unicode-range means the Devanagari file only downloads when Hindi text is on the page; not
+// preloaded, so English pages don't fetch its ~120 KB (P8-T06, guides/04: ≤ 2 font files).
 const devanagari = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   display: "swap",
+  preload: false,
   variable: "--font-devanagari",
 });
 

@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
-import { ISSUE_NOTE_MAX } from "@/lib/validation/booking";
+import { ISSUE_NOTE_MAX } from "@/lib/validation/booking-limits";
 import { loadDraft, saveDraft, type BookingDraft } from "@/lib/booking/draft";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
 import { PhotoPicker } from "./photo-picker";
 
@@ -24,37 +23,42 @@ type Props = {
   rates: ReactNode;
 };
 
-/** Wizard step 1 (FR-C-06/07): quick-pick issues, optional note, optional photos. */
-export function ProblemStep(props: Props) {
-  // The draft lives in sessionStorage, so render the form only in the browser.
-  const hydrated = useHydrated();
-  if (!hydrated) return <ProblemSkeleton label={props.t.loading} />;
-  return <ProblemForm {...props} />;
-}
+/** What the server renders: nothing picked yet (the draft lives in sessionStorage). */
+const BLANK = { issues: [] as string[], note: "" };
 
-function ProblemForm({ service, issues, nextHref, t, rates }: Props) {
+/**
+ * Wizard step 1 (FR-C-06/07): quick-pick issues, optional note, optional photos. The form is in
+ * the server HTML, so it paints before the page's JavaScript runs (LCP, P8-T06); the saved draft
+ * fills it in right after hydration.
+ */
+export function ProblemStep({ service, issues, nextHref, t, rates }: Props) {
   const router = useRouter();
   const noteId = useId();
   const errorId = useId();
-  const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service));
+  const hydrated = useHydrated();
+  // Read once after hydration; edits then live in state (and are saved as they happen).
+  const saved = useMemo(() => (hydrated ? loadDraft(service) : null), [hydrated, service]);
+  const [edited, setEdited] = useState<BookingDraft | null>(null);
   const [showError, setShowError] = useState(false);
   const [photoCount, setPhotoCount] = useState(0);
   const onPhotoCount = useCallback((n: number) => setPhotoCount(n), []);
+  const stored = edited ?? saved;
+  const draft = stored ?? BLANK;
 
-  const update = (next: BookingDraft) => {
-    setDraft(next);
+  const update = (change: Partial<BookingDraft>) => {
+    const next = { ...(stored ?? loadDraft(service)), ...change };
+    setEdited(next);
     saveDraft(service, next);
     if (showError) setShowError(false);
   };
-  const toggle = (value: string) =>
-    update({ ...draft, issues: draft.issues.includes(value) ? draft.issues.filter((i) => i !== value) : [...draft.issues, value] });
+  const toggle = (value: string) => update({ issues: draft.issues.includes(value) ? draft.issues.filter((i) => i !== value) : [...draft.issues, value] });
 
   const valid = draft.issues.length > 0 || draft.note.trim().length >= 3;
 
   function next(event: React.FormEvent) {
     event.preventDefault();
     if (!valid) return setShowError(true);
-    saveDraft(service, draft);
+    if (stored) saveDraft(service, stored);
     router.push(nextHref);
   }
 
@@ -98,7 +102,7 @@ function ProblemForm({ service, issues, nextHref, t, rates }: Props) {
           maxLength={ISSUE_NOTE_MAX}
           rows={3}
           placeholder={t.notePlaceholder}
-          onChange={(e) => update({ ...draft, note: e.target.value })}
+          onChange={(e) => update({ note: e.target.value })}
           className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base focus:border-navy-700 focus:outline-none"
         />
         <p className="text-right text-xs text-ink-muted tabular-nums" aria-live="polite">
@@ -120,20 +124,5 @@ function ProblemForm({ service, issues, nextHref, t, rates }: Props) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function ProblemSkeleton({ label }: { label: string }) {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label={label}>
-      <Skeleton className="h-6 w-48" />
-      <div className="flex flex-wrap gap-2">
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-11 w-28 rounded-full" />
-        ))}
-      </div>
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-28 w-full" />
-    </div>
   );
 }

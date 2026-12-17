@@ -13,6 +13,7 @@ import {
   payments,
   profiles,
   serviceCategories,
+  type AddressSnapshot,
   type BookingEvent,
   type EstimateItem,
   type LocalizedText,
@@ -25,7 +26,7 @@ import { cityScope, hasPermission, seesFullPhones } from "@/lib/auth/permissions
 import { maskPhone } from "@/lib/auth/phone";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
-import { MAX_OTP_ATTEMPTS, phonesVisible } from "@/lib/bookings/job-rules";
+import { MAX_OTP_ATTEMPTS, addressForTechnician, phonesVisible, streetVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import type { AdminBookingSort } from "@/lib/admin/booking-filters";
 import { getMechanicPublic } from "./mechanics";
@@ -300,21 +301,33 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
     : [];
 
   const { mechanicId, mechanicPhone, lat, lng, ...booking } = row;
+  const paid = row.paymentStatus !== "unpaid";
+  // One round trip for the parts (P8-T06: the page streams sooner).
+  const [mechanic, estimate, payment, invoiceNumber, refunds, feeCarriedTo, events, photos] = await Promise.all([
+    mechanicId ? getMechanicPublic(mechanicId) : null,
+    HAS_ESTIMATE.includes(row.status) ? visibleEstimate(id, row.category.id) : null,
+    // Paid, or partly / fully refunded since (P7-T08): the receipt stays, with the refunds.
+    paid ? receiptFor(id) : null,
+    paid ? invoiceNumberOf(id) : null,
+    paid ? refundSummaryOf(id) : null,
+    carriedToOf(row.feeCarriedTo),
+    eventsFor(id, false),
+    photosFor(id),
+  ]);
   return {
     ...booking,
     home: lat !== null && lng !== null ? { lat, lng } : null,
-    mechanic: mechanicId ? await getMechanicPublic(mechanicId) : null,
+    mechanic,
     mechanicPhone: mechanicId && mechanicPhone && phonesVisible(row.status, row.completedAt, now) ? mechanicPhone : null,
     startOtp: otpRow?.otp ?? null,
-    estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
-    // Paid, or partly / fully refunded since (P7-T08): the receipt stays, with the refunds.
-    payment: row.paymentStatus !== "unpaid" ? await receiptFor(id) : null,
-    invoiceNumber: row.paymentStatus !== "unpaid" ? await invoiceNumberOf(id) : null,
-    refunds: row.paymentStatus !== "unpaid" ? await refundSummaryOf(id) : null,
+    estimate,
+    payment,
+    invoiceNumber,
+    refunds,
     /** P7-T08: the later booking this cancelled booking's late-cancel fee was added to. */
-    feeCarriedTo: await carriedToOf(row.feeCarriedTo),
-    events: (await eventsFor(id, false)) as PublicBookingEvent[],
-    photos: await photosFor(id),
+    feeCarriedTo,
+    events: events as PublicBookingEvent[],
+    photos,
   };
 }
 
@@ -375,6 +388,11 @@ const OPEN_JOB: readonly BookingStatus[] = ["assigned", "on_the_way", "arrived",
 
 const jobColumns = { ...listColumns, addressSnapshot: bookings.addressSnapshot, completedAt: bookings.completedAt };
 
+/** Job lists show only the area and city (job-card), so they never carry the street line (Q19). */
+function withoutStreet<T extends { addressSnapshot: AddressSnapshot }>(job: T): T {
+  return { ...job, addressSnapshot: addressForTechnician(job.addressSnapshot, false) };
+}
+
 function requireMechanicRole(actor: Actor) {
   if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
 }
@@ -418,7 +436,7 @@ export async function listPartnerJobs(actor: Actor, tab: PartnerJobTab, { now = 
     countOf(where.upcoming),
     countOf(where.completed),
   ]);
-  return { items, today, counts: { today: Number(t?.n ?? 0), upcoming: Number(u?.n ?? 0), completed: Number(c?.n ?? 0) } };
+  return { items: items.map(withoutStreet), today, counts: { today: Number(t?.n ?? 0), upcoming: Number(u?.n ?? 0), completed: Number(c?.n ?? 0) } };
 }
 
 export type PartnerJob = Awaited<ReturnType<typeof listPartnerJobs>>["items"][number];
@@ -459,7 +477,7 @@ export async function getPartnerHome(actor: Actor, { now = new Date() }: { now?:
     isOnline: mechanic.isOnline,
     today,
     summary: { jobsToday: Number(scheduled?.n ?? 0), doneToday: Number(done?.n ?? 0), collectedTodayPaise: Number(done?.paise ?? 0) },
-    nextJob: next ?? null,
+    nextJob: next ? withoutStreet(next) : null,
   };
 }
 
@@ -486,13 +504,24 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
   const { mechanicId: _assigned, customerName, customerPhone, otpAttempts, ...booking } = row;
+  // Q19: a week after the job ended, the street line, landmark and map pin are gone.
+  const street = streetVisible(row, now);
+  const [estimate, events, photos] = await Promise.all([
+    HAS_ESTIMATE.includes(row.status) ? visibleEstimate(id, row.category.id) : null,
+    eventsFor(id, false),
+    photosFor(id),
+  ]);
   return {
     ...booking,
+    addressSnapshot: addressForTechnician(row.addressSnapshot, street),
+    lat: street ? row.lat : null,
+    lng: street ? row.lng : null,
+    streetHidden: !street,
     customer: { fullName: customerName, phone: phonesVisible(row.status, row.completedAt, now) ? customerPhone : null },
     startCodeTriesLeft: Math.max(0, MAX_OTP_ATTEMPTS - (otpAttempts ?? 0)),
-    estimate: HAS_ESTIMATE.includes(row.status) ? await visibleEstimate(id, row.category.id) : null,
-    events: (await eventsFor(id, false)) as PublicBookingEvent[],
-    photos: await photosFor(id),
+    estimate,
+    events: events as PublicBookingEvent[],
+    photos,
   };
 }
 

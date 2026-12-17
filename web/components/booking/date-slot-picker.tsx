@@ -57,7 +57,7 @@ export function DateSlotPicker({
                 className={cn(
                   "min-h-12 shrink-0 rounded-full border-2 px-4 text-sm font-semibold whitespace-nowrap",
                   on ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border bg-surface text-ink hover:border-navy-700",
-                  !open && !on && "text-ink-subtle",
+                  !open && !on && "text-ink-muted",
                 )}
               >
                 {d.label}

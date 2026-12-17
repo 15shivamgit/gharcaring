@@ -4,6 +4,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * The rupee sign (₹) from the phone's own font (P8-T06, guides/04): Inter has it only in its
+ * latin-ext file (~86 KB) and Noto Sans Devanagari in its whole file, so without this face every
+ * page with a price downloads one of them. A face that isn't installed is skipped, falling back to
+ * Inter as before.
+ */
+@font-face {
+  font-family: "Rupee Local";
+  src: local("Roboto"), local("Noto Sans"), local("Segoe UI"), local("Arial"), local("Helvetica Neue"), local("DejaVu Sans");
+  unicode-range: U+20B9;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/*
  * GharCare design tokens — see docs/guides/03-ui-design-system.md.
  * Every text/background pair used here passes WCAG AA (light and dark, lib/brand/theme.test.ts).
  */
@@ -39,7 +53,10 @@
   --color-on-accent: #17283d;
 
   --font-sans:
-    var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+    "Rupee Local", var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  /* The phone's own fonts only: "हिंदी" in the language switch on English pages, so they don't
+     download Noto Sans Devanagari for one word (P8-T06). */
+  --font-system: ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 8px;
   --radius-md: 12px;

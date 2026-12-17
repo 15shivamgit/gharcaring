@@ -54,7 +54,7 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
     { key: "technician", header: c.colTechnician, cell: (r) => r.technicianName ?? "—" },
     { key: "city", header: c.colCity, cell: (r) => r.city ?? "—" },
     { key: "status", header: c.colStatus, cell: (r) => <ComplaintStatusChip status={r.status} label={c.statuses[r.status]} /> },
-    { key: "assignee", header: c.colAssignee, cell: (r) => r.assigneeName ?? <span className="text-ink-subtle">{c.unassigned}</span> },
+    { key: "assignee", header: c.colAssignee, cell: (r) => r.assigneeName ?? <span className="text-ink-muted">{c.unassigned}</span> },
   ];
 
   return (

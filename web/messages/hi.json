@@ -438,6 +438,7 @@
       "address": "पता",
       "landmark": "पास में: {landmark}",
       "navigate": "रास्ता देखें",
+      "streetHidden": "काम ख़त्म होने के 7 दिन बाद मकान और गली का पता छिप जाता है।",
       "problem": "समस्या",
       "noProblem": "नहीं बताई गई",
       "photos": "फ़ोटो",

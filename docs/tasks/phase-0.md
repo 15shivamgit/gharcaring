@@ -213,7 +213,7 @@ Format: `[ ]` status · ID · title · size (S ≤ ½ day, M ≤ 2 days)
 - Hostinger **staging** Node.js app on `staging.<domain>`, deployed from `main` via GitHub (setup per `guides/07 §2`); env vars in hPanel.
 - Staging MySQL database in hPanel; apply migrations with `pnpm db:migrate` (method decided in P0-T13).
 - Sentry (Next.js SDK, `beforeSend` scrubbing) + `web-vitals` beacon (`guides/04 §1`).
-- Lighthouse CI workflow in CI against `pnpm build && pnpm start`, with the assertions from `guides/04 §3`.
+- Lighthouse CI workflow in CI against `pnpm build && pnpm start`, with the assertions from `guides/04 §3`. **Done in P8-T06:** `pnpm perf:audit` (Playwright `perf` project) runs in the CI e2e job on every push and PR; what's left here is a PageSpeed run against the staging URL.
 - `/api/health` route (returns ok + version + DB reachable).
 
 **Done when:**

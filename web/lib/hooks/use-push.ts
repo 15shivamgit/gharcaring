@@ -31,16 +31,25 @@ export function usePush({ publicKey, app, userId, sync = false }: { publicKey: s
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<PushProblem>(null);
   const registration = useRef<ServiceWorkerRegistration | null>(null);
+  /** This browser can take push (not an iPhone tab, an in-app browser or blocked). */
+  const available = useRef(false);
 
   useEffect(() => {
     let live = true;
     (async () => {
-      const availability = pushAvailability(readPushEnv());
+      const env = readPushEnv();
+      const availability = pushAvailability(env);
       if (availability !== "ready") return setView(availability);
+      available.current = true;
+      // No permission yet means no subscription: "off" right away, without waiting for the service
+      // worker, whose first install can take seconds on a phone (P8-T06).
+      const granted = env.permission === "granted";
+      if (!granted) setView("off");
       const reg = await pushRegistration();
       if (!live) return;
       if (!reg) return setView("unsupported");
       registration.current = reg;
+      if (!granted) return;
       const sub = await reg.pushManager.getSubscription();
       if (!live) return;
       const on = Boolean(sub) && pushOwner.get() === userId;
@@ -59,8 +68,7 @@ export function usePush({ publicKey, app, userId, sync = false }: { publicKey: s
 
   /** Call straight from a tap: Safari only asks for permission inside the gesture. */
   const turnOn = useCallback(async () => {
-    const reg = registration.current;
-    if (!reg) return;
+    if (!available.current) return;
     setBusy(true);
     setProblem(null);
     try {
@@ -72,6 +80,10 @@ export function usePush({ publicKey, app, userId, sync = false }: { publicKey: s
         }
         return;
       }
+      // Tapped while the service worker was still installing: wait for it here.
+      const reg = registration.current ?? (await pushRegistration());
+      if (!reg) return setProblem("failed");
+      registration.current = reg;
       let sub = await reg.pushManager.getSubscription();
       if (sub && !madeForKey(sub, publicKey)) {
         await sub.unsubscribe(); // made for an old key pair: the push services would refuse our sends

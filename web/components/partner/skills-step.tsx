@@ -6,7 +6,7 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Check, Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
-import { SERVICE_RADIUS_KM } from "@/lib/validation/mechanic";
+import { SERVICE_RADIUS_KM } from "@/lib/validation/mechanic-limits";
 import { saveSkillsStepAction } from "@/lib/actions/partner-onboarding";
 import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { ServiceIcon } from "@/components/shared/service-icon";

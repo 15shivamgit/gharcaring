@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/dictionaries";
@@ -23,6 +23,9 @@ import { BannerSlot } from "@/components/layout/banner-slot";
 import { PopupSlot } from "@/components/layout/popup-slot";
 
 type Props = { t: Messages; locale: Locale };
+
+/** ActiveBooking and PushPrompt both ask: one query per request. */
+const activeBookingOf = cache(getActiveBookingForCustomer);
 
 /**
  * Customer home (P2-T04, FR-C-01/24): greeting, address chip, open booking, "How was your visit?"
@@ -55,6 +58,10 @@ export default async function CustomerHomePage() {
       >
         <Catalog t={t} locale={locale} />
       </Suspense>
+      {/* Last: it shows only after the browser checks, so nothing above it moves (CLS, P8-T06). */}
+      <Suspense fallback={null}>
+        <PushPrompt t={t} locale={locale} />
+      </Suspense>
     </div>
   );
 }
@@ -80,19 +87,24 @@ async function AppBanner({ locale }: { locale: Locale }) {
 
 async function ActiveBooking({ t, locale }: Props) {
   const session = await requireRole("customer", locale);
-  const booking = await getActiveBookingForCustomer(session.actor);
+  const booking = await activeBookingOf(session.actor);
   // No open booking means none is active: the phone's copy can drop its active ones.
   const remember = <RememberBookings owner={session.actor.userId} bookings={booking ? [snapshotOf(booking)] : []} complete={!booking} />;
   if (!booking) return remember;
-  const publicKey = vapidPublicKey();
   return (
     <>
       {remember}
       <ActiveBookingCard booking={booking} t={t} locale={locale} />
-      {/* After the first booking: updates even with the app closed (P6-T02). */}
-      {publicKey ? <PushCard publicKey={publicKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
     </>
   );
+}
+
+/** With an open booking: updates even with the app closed (P6-T02). */
+async function PushPrompt({ t, locale }: Props) {
+  const session = await requireRole("customer", locale);
+  const publicKey = vapidPublicKey();
+  if (!publicKey || !(await activeBookingOf(session.actor))) return null;
+  return <PushCard publicKey={publicKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} />;
 }
 
 async function RatePrompt({ t, locale }: Props) {

@@ -8,7 +8,7 @@
 | **Unit** | Vitest | Pure logic: money/date helpers, tracking throttle, ETA, zod schemas, error mapping | `web/tests/unit/**` or `*.test.ts` next to the file |
 | **Component** | Vitest + Testing Library | Complex components: OtpInput, BookingTimeline, EstimateBuilder | `*.test.tsx` |
 | **End-to-end** | Playwright (Chromium, mobile viewport 360×800 + Pixel 7 + iPhone 13 profiles) | Critical user flows across roles | `web/tests/e2e/**` |
-| **Performance & a11y** | Lighthouse CI | Budgets (guide 04), accessibility score ≥ 95 | CI workflow |
+| **Performance & a11y** | Lighthouse from Playwright (`pnpm perf:audit`, project `perf`) | Budgets (guide 04), accessibility score ≥ 95 | Last project of the CI e2e job |
 | **Manual device testing** | Real phones | Install, push, GPS, offline, low-end performance | Checklist §5 |
 
 ## 2. What must be tested (minimum)
@@ -60,8 +60,8 @@ web:      install (pnpm, cache) → lint → typecheck → i18n:check → unit t
 database: mysql:8.4 service container → pnpm db:migrate → pnpm test:db
 e2e:      mysql:8.4 service container → pnpm db:migrate → build → playwright install chromium
           → pnpm test:e2e (production `pnpm start`, Pixel 7 + desktop projects, test OTP for
-            +9199999XXXXX only) → traces uploaded as an artifact when it fails
-later:    Lighthouse CI against `pnpm start` (guides/04)
+            +9199999XXXXX only; last, the `perf` project: Lighthouse on the key routes, guides/04 §3,
+            table in the job summary) → traces uploaded as an artifact when it fails
 ```
 The e2e job sets a throwaway `BETTER_AUTH_SECRET` and `NEXT_PUBLIC_SITE_URL=http://localhost:3200`; the test-only auth settings (`AUTH_TEST_OTP`, `AUTH_TEST_PHONES`, `AUTH_RATE_LIMIT=off`, `UPLOADS_DIR`) come from `playwright.config.ts` and never from server env. E2E locators: Next keeps recently visited pages mounted but hidden, so use the `field()` helper (`tests/e2e/helpers.ts`, visible elements only) for form fields.
 A PR can merge only when all steps pass.

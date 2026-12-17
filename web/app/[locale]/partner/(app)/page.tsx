@@ -46,9 +46,6 @@ export default async function PartnerHomePage() {
 
       <OnlineToggle initial={isOnline} t={h} te={t.errors} />
 
-      {/* New jobs and job changes even with the app closed (P6-T02). */}
-      {pushKey ? <PushCard publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null}
-
       <section aria-labelledby="today-title" className="space-y-2">
         <h2 id="today-title" className="text-lg font-bold">
           {h.todayTitle}
@@ -86,6 +83,10 @@ export default async function PartnerHomePage() {
           </div>
         )}
       </section>
+
+      {/* New jobs and job changes even with the app closed (P6-T02). Last: it shows only after the
+          browser checks, so nothing above it moves (CLS, P8-T06). */}
+      {pushKey ? <PushCard publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null}
     </div>
   );
 }

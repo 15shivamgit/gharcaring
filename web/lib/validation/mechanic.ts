@@ -12,9 +12,9 @@ import { PAUSE_LENGTHS } from "@/lib/partners/performance";
  */
 
 /** Languages a technician can list (FR-M-01). Codes, shown translated in the UI. */
-export const MECHANIC_LANGUAGES = ["hi", "en", "mai", "bho", "mag", "ur"] as const;
+import { IFSC, MECHANIC_LANGUAGES, SERVICE_RADIUS_KM, UPI_ID } from "./mechanic-limits";
 
-export const SERVICE_RADIUS_KM = { min: 3, max: 20 } as const;
+export { IFSC, MECHANIC_LANGUAGES, SERVICE_RADIUS_KM, UPI_ID };
 
 const text = (min: number, max: number) =>
   z
@@ -32,11 +32,6 @@ const optionalText = (max: number) =>
       return v === "" ? null : v;
     })
     .pipe(z.string().max(max, "tooLong").nullable());
-
-/** UPI VPA, e.g. ramesh.k@okaxis. */
-export const UPI_ID = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
-/** IFSC: 4 letters, 0, 6 letters/digits. */
-export const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 const nullableMatch = (re: RegExp, message: string, normalise: (s: string) => string = (s) => s) =>
   z

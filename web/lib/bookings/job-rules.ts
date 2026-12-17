@@ -14,6 +14,8 @@ export const ARRIVAL_RADIUS_M = 300;
 export const MAX_OTP_ATTEMPTS = 5;
 /** NFR-S-05: the two parties see each other's number until this long after completion. */
 export const CUSTOMER_PHONE_AFTER_DONE_MS = 24 * 60 * 60 * 1000;
+/** Q19 (ADR-036): the technician sees a finished job's street line and pin this long after it ended. */
+export const STREET_AFTER_DONE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Estimate limits (06 §6) — checked by lib/validation/job.ts and shown by the builder.
 export const ESTIMATE_MAX_ITEMS = 20;
@@ -37,4 +39,23 @@ export function journeyOpensAt(date: string, slot: TimeSlot): Date {
 export function phonesVisible(status: BookingStatus, completedAt: Date | null, now: Date = new Date()): boolean {
   if (ON_JOB.includes(status)) return true;
   return status === "completed" && completedAt !== null && now.getTime() - completedAt.getTime() < CUSTOMER_PHONE_AFTER_DONE_MS;
+}
+
+/**
+ * Q19 (ADR-036): the technician's view of the customer's street line, landmark and map pin —
+ * while the job is on, and for 7 days after it was completed or cancelled. After that their job
+ * history keeps only the area, city and PIN.
+ */
+export function streetVisible(
+  job: { status: BookingStatus; completedAt: Date | null; cancelledAt: Date | null },
+  now: Date = new Date(),
+): boolean {
+  if (ON_JOB.includes(job.status)) return true;
+  const endedAt = job.status === "completed" ? job.completedAt : job.status === "cancelled" ? job.cancelledAt : null;
+  return endedAt !== null && now.getTime() - endedAt.getTime() < STREET_AFTER_DONE_MS;
+}
+
+/** The address the technician may see now: past the window, no street line or landmark. */
+export function addressForTechnician<A extends { line1: string; landmark: string | null }>(address: A, visible: boolean): A {
+  return visible ? address : { ...address, line1: "", landmark: null };
 }

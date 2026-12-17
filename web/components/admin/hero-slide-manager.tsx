@@ -221,7 +221,7 @@ export function HeroSlideManager({
       // eslint-disable-next-line @next/next/no-img-element -- media-library thumbnail
       <img src={`/api/files/${image.id}`} alt={image.altEn} width={image.width} height={image.height} loading="lazy" className={cn("rounded-md border border-border object-cover", className)} />
     ) : (
-      <span className={cn("grid place-items-center rounded-md border border-dashed border-border text-xs text-ink-subtle", className)}>{t.noImage}</span>
+      <span className={cn("grid place-items-center rounded-md border border-dashed border-border text-xs text-ink-muted", className)}>{t.noImage}</span>
     );
   };
 

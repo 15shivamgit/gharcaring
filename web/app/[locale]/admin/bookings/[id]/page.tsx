@@ -148,7 +148,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                       {line}
                     </p>
                   ))}
-                  <p className="text-xs text-ink-subtle">{formatDateTimeIST(e.createdAt, locale)}</p>
+                  <p className="text-xs text-ink-muted">{formatDateTimeIST(e.createdAt, locale)}</p>
                 </li>
               ))}
             </ol>
@@ -204,7 +204,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
             <div>
               <dt className="text-ink-muted">{b.mechanicTitle}</dt>
               <dd className="font-semibold" data-testid="admin-booking-mechanic">
-                {booking.mechanic ? (booking.mechanic.fullName ?? "—") : <span className="font-normal text-ink-subtle">{b.noMechanic}</span>}
+                {booking.mechanic ? (booking.mechanic.fullName ?? "—") : <span className="font-normal text-ink-muted">{b.noMechanic}</span>}
               </dd>
             </div>
             <div>
@@ -335,7 +335,7 @@ function PaymentsCard({
               </span>
               <span className="font-semibold tabular-nums">{formatINR(pay.amountPaise, locale)}</span>
             </p>
-            <p className="text-xs text-ink-subtle">
+            <p className="text-xs text-ink-muted">
               {formatDateTimeIST(pay.capturedAt ?? pay.createdAt, locale)}
               {pay.razorpayPaymentId ? ` · ${p.razorpayId} ${pay.razorpayPaymentId}` : ""}
             </p>

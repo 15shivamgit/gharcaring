@@ -232,7 +232,7 @@ export function CommandCenter({
             if (inGroup.length === 0) return null;
             return (
               <div key={group} role="group" aria-label={labels[group]}>
-                <p className="px-2 pb-1 text-xs font-semibold tracking-wide text-ink-subtle uppercase" aria-hidden="true">
+                <p className="px-2 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase" aria-hidden="true">
                   {labels[group]}
                 </p>
                 {inGroup.map(({ item, index }) => (
@@ -262,7 +262,7 @@ export function CommandCenter({
               <dt className="flex items-center gap-1">
                 {keys.map((key, i) => (
                   <span key={key} className="flex items-center gap-1">
-                    {i > 0 ? <span className="text-xs text-ink-subtle">{labels.then}</span> : null}
+                    {i > 0 ? <span className="text-xs text-ink-muted">{labels.then}</span> : null}
                     <kbd className="rounded border border-border bg-navy-50 px-1.5 py-0.5 text-xs font-semibold">{key}</kbd>
                   </span>
                 ))}

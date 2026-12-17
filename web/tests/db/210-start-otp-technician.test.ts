@@ -180,3 +180,34 @@ describe("the technician's number for the customer (NFR-S-05)", () => {
     expect(await getMechanicPublic(m.userId)).not.toHaveProperty("phone");
   });
 });
+
+describe("old job addresses for the technician (Q19, ADR-036)", () => {
+  it("street line, landmark and pin while the job is on and 7 days after it ended; then area, city and PIN only", async () => {
+    const doneAt = new Date("2026-12-10T10:00:00Z");
+    const done = await bookingAt("completed", { completedAt: doneAt });
+    await db.update(bookings).set({ lat: 25.4182, lng: 86.1272, addressSnapshot: { label: "Home", line1: "Ward 7", area: "Ulao", landmark: "Near the school", city: "Begusarai", pincode: "851134" } }).where(eq(bookings.id, done));
+    const at = (days: number) => ({ now: new Date(doneAt.getTime() + days * 24 * 3600_000) });
+
+    const week = await getBookingForMechanic(m, done, at(6.9));
+    expect(week.addressSnapshot).toMatchObject({ line1: "Ward 7", landmark: "Near the school" });
+    expect([week.lat, week.lng, week.streetHidden]).toEqual([25.4182, 86.1272, false]);
+
+    const later = await getBookingForMechanic(m, done, at(7));
+    expect(later.addressSnapshot).toEqual({ label: "Home", line1: "", area: "Ulao", landmark: null, city: "Begusarai", pincode: "851134" });
+    expect([later.lat, later.lng, later.streetHidden]).toEqual([null, null, true]);
+
+    const cancelled = await bookingAt("cancelled");
+    await db.update(bookings).set({ cancelledAt: new Date(doneAt.getTime() - 8 * 24 * 3600_000) }).where(eq(bookings.id, cancelled));
+    expect((await getBookingForMechanic(m, cancelled, at(0))).streetHidden).toBe(true);
+    expect((await getBookingForMechanic(m, await bookingAt("assigned"), at(30))).streetHidden).toBe(false);
+  });
+
+  it("job lists and the home card never carry the street line (they show area and city)", async () => {
+    await bookingAt("assigned");
+    const { items } = await listPartnerJobs(m, "today");
+    expect(items.length).toBeGreaterThan(0);
+    for (const job of items) expect(job.addressSnapshot).toMatchObject({ line1: "", landmark: null, area: "Ulao", city: "Begusarai" });
+    const { nextJob } = await getPartnerHome(m);
+    expect(nextJob?.addressSnapshot.line1).toBe("");
+  });
+});

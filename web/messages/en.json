@@ -438,6 +438,7 @@
       "address": "Address",
       "landmark": "Landmark: {landmark}",
       "navigate": "Navigate",
+      "streetHidden": "The street address is hidden 7 days after a job ends.",
       "problem": "Problem",
       "noProblem": "Not described",
       "photos": "Photos",

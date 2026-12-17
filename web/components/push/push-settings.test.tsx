@@ -160,6 +160,56 @@ describe("PushSync", () => {
   });
 });
 
+describe("usePush before the service worker is ready (P8-T06)", () => {
+  it("no permission yet: off at once; a tap waits for the worker, then subscribes", async () => {
+    const b = fakeBrowser();
+    let install!: () => void;
+    const installed = new Promise<void>((r) => (install = r));
+    b.getRegistration.mockImplementation(async () => {
+      await installed;
+      return b.registration;
+    });
+    const { result } = renderHook(() => usePush({ publicKey: KEY, app: "customer", userId: "u1" }));
+    await act(async () => undefined);
+    expect(result.current.view).toBe("off");
+    expect(b.pushManager.getSubscription).not.toHaveBeenCalled();
+
+    let tapped!: Promise<void>;
+    act(() => {
+      tapped = result.current.turnOn();
+    });
+    await act(async () => undefined);
+    expect(b.requestPermission).toHaveBeenCalledTimes(1); // inside the tap, before any wait
+    expect(b.pushManager.subscribe).not.toHaveBeenCalled();
+    await act(async () => {
+      install();
+      await tapped;
+    });
+    expect(b.pushManager.subscribe).toHaveBeenCalledTimes(1);
+    expect(result.current.view).toBe("on");
+  });
+
+  it("a tap when the worker never comes: failed", async () => {
+    vi.useFakeTimers();
+    const b = fakeBrowser({ registered: false });
+    const { result } = renderHook(() => usePush({ publicKey: KEY, app: "customer", userId: "u1" }));
+    await act(async () => undefined);
+    expect(result.current.view).toBe("off");
+    let tapped!: Promise<void>;
+    act(() => {
+      tapped = result.current.turnOn();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await tapped;
+    });
+    expect(b.pushManager.subscribe).not.toHaveBeenCalled();
+    expect(result.current.problem).toBe("failed");
+    expect(result.current.view).toBe("unsupported");
+    vi.useRealTimers();
+  });
+});
+
 describe("usePush guards", () => {
   it("turn on/off do nothing before there is a worker", async () => {
     const b = fakeBrowser({ userAgent: IPHONE_UA });
@@ -172,7 +222,7 @@ describe("usePush guards", () => {
   });
 
   it("a browser error while checking: unsupported", async () => {
-    const b = fakeBrowser();
+    const b = fakeBrowser({ permission: "granted" });
     b.pushManager.getSubscription.mockImplementationOnce(async () => {
       throw new Error("broken");
     });
@@ -197,7 +247,7 @@ describe("usePush guards", () => {
 
   it("leaving while the browser answers: no late updates", async () => {
     let release!: () => void;
-    const b = fakeBrowser();
+    const b = fakeBrowser({ permission: "granted" });
     const gate = new Promise<void>((r) => (release = r));
     b.getRegistration.mockImplementationOnce(async () => {
       await gate;

@@ -77,7 +77,7 @@ export function OfflineBookings({ locale, t }: { locale: Locale; t: OfflineText 
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{name(b)}</p>
-                    <p className="text-xs text-ink-subtle tabular-nums">
+                    <p className="text-xs text-ink-muted tabular-nums">
                       {t.codeLabel}: {b.code}
                     </p>
                   </div>

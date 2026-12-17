@@ -57,10 +57,12 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **India DLT (TRAI) is mandatory:**
   1. Register the business entity on a DLT portal (e.g. Jio, Airtel, Vi, BSNL).
   2. Register a **Sender ID / header** (e.g. `GHRCRE`).
-  3. Register the **OTP template**, e.g. `{#var#} is your GharCare login OTP. Valid for 10 minutes. Do not share it with anyone. - GharCare`.
-  4. Link the DLT entity ID + template ID in MSG91.
+  3. Register the **OTP template** (category: OTP / service implicit), e.g. `{#var#} is your GharCare login OTP. Valid for 10 minutes. Do not share it with anyone. - GharCare @gharcare.in #{#var#}` — the last line `@<domain> #<code>` lets Android Chrome fill the code in by itself (WebOTP, P1-T03); use the real domain.
+  4. Link the DLT entity ID + template ID in MSG91, and add the template in MSG91 with the variable named **`otp`** (both `{#var#}` are the same code).
+  5. Put the key and the MSG91 template id on the server (hPanel env): `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`. Nothing else changes: the code is ready (P1-T02).
 
   ⏱️ This can take days to weeks — **start in Phase 0**.
+- **Code (P1-T02, `lib/sms/index.ts` `sendOtpSms`):** Flow API (`POST https://control.msg91.com/api/v5/flow`, header `authkey`, `{ template_id, short_url: "0", recipients: [{ mobiles: "91XXXXXXXXXX", otp }] }`), 10 s timeout, after the per-number limit (5 / hour, 10 / day, P8-T05). Not set up, or MSG91 refuses → 503 and the sign-in screen says "We couldn't send the OTP"; the server log says why (`not set`, `http_401_error`, `timeout` …) without the number or the code.
 - **Development:** a fixed test OTP, so no SMS is sent.
 - **Fallback:** WhatsApp OTP via MSG91 or Meta Cloud API (Phase 9) is often cheaper and more reliable.
 - **Docs:**

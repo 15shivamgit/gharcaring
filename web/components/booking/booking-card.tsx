@@ -26,7 +26,7 @@ export function BookingCard({ booking, href, locale, t }: { booking: BookingList
         <p className="text-sm text-ink-muted">
           {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
         </p>
-        <p className="text-xs text-ink-subtle tabular-nums">{booking.code}</p>
+        <p className="text-xs text-ink-muted tabular-nums">{booking.code}</p>
       </div>
       <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" />
     </Link>

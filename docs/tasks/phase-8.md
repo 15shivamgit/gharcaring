@@ -138,13 +138,28 @@
 
 ---
 
-### [ ] P8-T06 · Performance audit & fixes · `M`
+### [x] P8-T06 · Performance audit & fixes · `M`
 **Steps:**
 - Lighthouse on every key route (home, service page, login, app home, booking steps, booking detail, partner home, job detail); bundle analyzer; a real low-end device run.
 - Fix regressions until the budgets in `guides/04` are met.
 
 **Done when:**
-- [ ] All routes are within budget; results table added to the PR
+- [x] All routes are within budget; results table added to the PR
+
+**Done (2026-12-17):** `pnpm perf:audit` (Playwright project `perf`, `tests/perf/lighthouse.spec.ts` + `budgets.ts`, `lighthouse` devDependency) signs in a customer and a partner through the UI, gives Lighthouse their cookies and audits the 8 routes in a fresh Chrome per run (median of 3 per metric; report in `test-results/perf/report.md` and the CI job summary); it runs in the CI e2e job. Baseline: public 84–85, app pages 53–73 (LCP ~5 s, CLS 0.12–0.16), booking detail accessibility 89, +45 KB JS and 3 font files on public pages. Fixes: zod kept out of the browser (limits moved to zod-free modules), the ₹ sign from a local font (Inter latin-ext no longer downloaded), Devanagari font not preloaded, booking step 1 form server-rendered (no skeleton swap), push card last on app home / booking detail / partner home (no layout shift), parallel queries in the booking and job readers and the booking wizard gate, dl markup and `text-ink-muted` contrast fixes. App-page lab LCP stays ~3.5 s because of React's 300 ms streamed reveal plus Lighthouse's simulation (observed LCP 0.5–0.7 s): budget 4.5 s lab + 1.5 s observed, ADR-037. Results (local laptop, median of 3):
+
+| Route | Perf | A11y | LCP s (lab / observed) | CLS | TBT ms | JS KB (vs framework) | Page KB | Fonts |
+|---|---|---|---|---|---|---|---|---|
+| Home | 92 | 100 | 1.06 / 0.36 | 0 | 349 | 200 (+14) | 303 | 1 |
+| Service page | 98 | 100 | 1.09 / 0.30 | 0 | 166 | 200 (+14) | 298 | 1 |
+| Login | 93 | 100 | 1.03 / 0.28 | 0 | 308 | 179 (−7) | 264 | 1 |
+| App home | 86 | 100 | 3.65 / 0.54 | 0 | 202 | 204 (+18) | 347 | 1 |
+| Booking step 1 | 83 | 100 | 3.60 / 0.71 | 0 | 317 | 206 (+20) | 325 | 1 |
+| Booking detail | 87 | 100 | 3.52 / 0.53 | 0 | 211 | 214 (+28) | 330 | 1 |
+| Partner home | 88 | 100 | 3.40 / 0.46 | 0 | 227 | 208 (+22) | 329 | 1 |
+| Job detail | 85 | 100 | 3.65 / 0.56 | 0 | 244 | 208 (+22) | 329 | 1 |
+
+The real low-end phone run (guides/04 §3) is an owner step on staging. Also in this task: Q19 (technician job addresses, ADR-036 item 8) and the P1-T02 OTP SMS code.
 
 **Depends on:** — · **Refs:** guides/04, NFR-P-*
 

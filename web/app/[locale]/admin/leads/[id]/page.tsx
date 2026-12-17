@@ -62,10 +62,10 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
     ...(serviceName ? ([[l.colService, serviceName]] as [string, React.ReactNode][]) : []),
     [l.colCity, lead.city ?? l.noCity],
     ...(lead.email ? ([[l.email, lead.email]] as [string, React.ReactNode][]) : []),
-    [l.message, lead.message ? <span className="whitespace-pre-line">{lead.message}</span> : <span className="text-ink-subtle">—</span>],
+    [l.message, lead.message ? <span className="whitespace-pre-line">{lead.message}</span> : <span className="text-ink-muted">—</span>],
     ...(utm.length ? ([[l.utm, utm.join(" · ")]] as [string, React.ReactNode][]) : []),
-    [l.colAssignee, lead.assigneeName ?? <span className="text-ink-subtle">{l.unassigned}</span>],
-    [l.colFollowUp, lead.followUpAt ? formatDateTimeIST(lead.followUpAt, locale) : <span className="text-ink-subtle">—</span>],
+    [l.colAssignee, lead.assigneeName ?? <span className="text-ink-muted">{l.unassigned}</span>],
+    [l.colFollowUp, lead.followUpAt ? formatDateTimeIST(lead.followUpAt, locale) : <span className="text-ink-muted">—</span>],
     ...(lead.closedReason ? ([[l.closedReason, lead.closedReason]] as [string, React.ReactNode][]) : []),
   ];
 

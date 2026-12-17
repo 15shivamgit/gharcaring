@@ -18,7 +18,7 @@ Our users are on ₹8,000–15,000 Android phones with patchy 4G. **Performance 
 | Web fonts | ≤ 2 files on first paint (Inter Latin + Devanagari only when needed) | same | same |
 | Hero image / illustration | Inline SVG ≤ 8 KB, or AVIF/WebP ≤ 60 KB | — | — |
 
-Lab test profile: Lighthouse **mobile** (Moto G Power class emulation, Slow 4G throttling). Field data comes from a tiny `web-vitals` beacon (~2 KB, loaded after page load) posting to `/api/vitals`, stored in the first-party events table (ADR-018).
+Lab test profile: Lighthouse **mobile** (Moto G Power class emulation, Slow 4G throttling). The lab check (`pnpm perf:audit`, §3) holds public pages to **lab LCP ≤ 2.5 s** and signed-in app pages to **lab LCP ≤ 4.5 s** (ADR-037: their content streams in after the shell, and Lighthouse's simulation counts all page JS before it; the 2.5 s field p75 target above is unchanged), every page to an **observed (unthrottled) LCP ≤ 1.5 s**, and, on top of the table above, **accessibility ≥ 95**. The budgets it uses live in `web/tests/perf/budgets.ts` — change them here first, then there. Field data will come from a tiny `web-vitals` beacon (~2 KB, loaded after page load) posting to `/api/vitals`, stored in the first-party events table (ADR-018) — **not built yet** (P0-T10).
 
 Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1, measured at the 75th percentile.
 
@@ -39,6 +39,7 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 6. **Forbidden on customer/partner pages** without an ADR: moment.js, full lodash, chart libraries, animation libraries (framer-motion is OK only in admin), Google Maps JS SDK on non-map pages, jQuery, CSS-in-JS runtimes.
 7. Prefer native platform features: `<dialog>`, CSS `scroll-snap`, `Intl.NumberFormat` (₹ formatting), `Intl.DateTimeFormat`, CSS animations.
 8. Use `optimizePackageImports` for icon libraries. Import icons individually.
+8a. **No zod in the browser** (~34 KB gzip). A `"use client"` file imports limits and patterns from a zod-free module (`lib/validation/booking-limits.ts`, `mechanic-limits.ts`, `lib/complaints/limits.ts`, `lib/cms/announcement-view.ts`); the schema module re-exports them for the server. A module with a top-level `z.object(…)` is never tree-shaken (P8-T06).
 9. Use third-party scripts (analytics, chat widgets) only via `next/script` with `strategy="lazyOnload"`, and none on the critical path.
 
 ### Images & fonts
@@ -46,6 +47,8 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 11. Compress user uploads in the browser before upload: WebP, max 1600 px, ≤ 400 KB.
 12. Fonts via `next/font` (self-hosted, `display: swap`, subsetted). No external font CSS requests.
 13. Always reserve space for images, maps and embeds (`width`/`height` or `aspect-ratio`) to prevent CLS.
+13a. The **₹ sign** comes from the phone's own font (`"Rupee Local"` in `globals.css`, `local()` sources): Inter has it only in its latin-ext file (~86 KB) and Noto Sans Devanagari only in its whole file. Noto Sans Devanagari is **not preloaded** (`preload: false`); its unicode-range loads it only on pages with Hindi text.
+13b. Don't hide a page's main content until hydration (no "render only in the browser" skeleton for a form): render it on the server and fill in browser-only state (sessionStorage drafts) right after hydration. A card that only the browser can decide on (the push card) goes **last** on the page, so nothing moves when it appears (P8-T06).
 
 ### Data
 14. Select only the columns you need (`db.select({ id: bookings.id, code: bookings.code, status: bookings.status })`), never all columns in list queries.
@@ -67,28 +70,16 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 
 | Tool | When | What |
 |---|---|---|
-| `pnpm build` output | Every PR (CI prints it) | First-load JS per route — compare with the budget |
-| `@next/bundle-analyzer` (`ANALYZE=true pnpm build`) | When a route grows | Which module is big |
-| **Lighthouse CI** (`.github/workflows/lighthouse.yml`) | Every PR, against `pnpm build && pnpm start` in CI (no preview URLs on Hostinger) | Scores + assertions (`budgets.json`) — fails the check if below budget |
-| `web-vitals` beacon → events table | Continuous | Real-user LCP/INP/CLS per route (admin report) |
+| `pnpm build` output | Every PR (CI prints it) | Which routes are static / partial prerender / dynamic |
+| `pnpm next analyze` (built into Next.js 16, Turbopack; `--output` writes `.next/diagnostics/analyze`, `next analyze export --route …` streams JSON Lines) | When a route grows | Which module is big, and who imports it |
+| **Lighthouse audit** — `pnpm perf:audit` (Playwright project `perf`, `web/tests/perf/lighthouse.spec.ts`) | Every push: the last project of the CI `e2e` job, against `pnpm build && pnpm start` (no preview URLs on Hostinger). Locally after `pnpm build` | Mobile Lighthouse on the key routes (home, service page, login, app home, booking step 1, booking detail, partner home, job detail) with a fresh customer + booking and a partner with that job; median of `PERF_RUNS` (default 3) runs per route. Fails if any route is over budget. Table in `web/test-results/perf/report.md` and the CI job summary; full reports per run next to it. `PERF_ROUTES="home,job detail"` audits only those |
+| `web-vitals` beacon → events table | Continuous (not built yet, P0-T10) | Real-user LCP/INP/CLS per route (admin report) |
 | Real low-end phone test | End of each phase | Manual run of the key flows on a ~₹8–10K Android phone over mobile data |
 
-### `lighthouserc` assertions (starting point)
-```json
-{
-  "ci": {
-    "assert": {
-      "assertions": {
-        "categories:performance": ["error", { "minScore": 0.9 }],
-        "categories:accessibility": ["error", { "minScore": 0.95 }],
-        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
-        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
-        "total-byte-weight": ["warn", { "maxNumericValue": 512000 }]
-      }
-    }
-  }
-}
-```
+### What the audit checks (per route, `web/tests/perf/budgets.ts`)
+Performance score, accessibility score (≥ 95), lab LCP (public ≤ 2.5 s, app ≤ 4.5 s — ADR-037), observed LCP in the unthrottled browser (≤ 1.5 s), CLS, script transfer minus the framework baseline (186 KB), total page weight and font files — each against the public or app column of §1. Lighthouse CI (`lhci`, `budgets.json`) was the first plan; the audit runs Lighthouse from Playwright instead, because the signed-in routes need a real session (customer and partner made through the UI, cookies passed to Lighthouse) and the e2e job already has the built server, the database and the fake services (P8-T06).
+
+**Lab numbers depend on the machine.** Lighthouse's simulated throttling multiplies the host's own CPU time by 4, so a busy laptop scores lower than the CI runner. The CI number is the one that counts; locally, close other heavy programs or use `PERF_RUNS=3`.
 
 ## 4. Performance review checklist (per PR touching UI)
 
@@ -97,4 +88,4 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 - [ ] Heavy components lazy-loaded
 - [ ] Images sized, optimized, and space reserved
 - [ ] Lists paginated, queries select specific columns, indexes exist
-- [ ] Lighthouse CI green
+- [ ] `pnpm perf:audit` green (the CI e2e job runs it)

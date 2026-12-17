@@ -1,13 +1,34 @@
 import "server-only";
-import { AppError } from "@/lib/errors";
+import { APIError } from "better-auth/api";
+import { readOtpSmsConfig } from "./config";
+import { sendTemplate } from "./msg91";
+import { msg91Mobile } from "./templates";
 
-/**
- * Sends a login OTP by SMS. The MSG91 + DLT implementation lands in P1-T02;
- * until then production refuses to send, and development uses the test OTP (lib/auth/test-otp.ts).
+/*
+ * The login OTP by SMS (P1-T02, 05 §3): MSG91's Flow API with the DLT-approved OTP template, whose
+ * one variable is `otp`. The approved text must end with the WebOTP line `@<domain> #<otp>` (e.g.
+ * `@gharcare.in #123456`) so Android Chrome fills the code in by itself (P1-T03).
+ *
+ * Better Auth calls this from `sendOTP` (lib/auth/config.ts) after the per-number limit. Any
+ * failure answers 503, which the sign-in screen shows as "We couldn't send the OTP"; the code and
+ * the number are never logged.
  */
-export async function sendOtpSms(_phone: string, _code: string): Promise<void> {
-  if (!process.env.MSG91_AUTH_KEY || !process.env.MSG91_TEMPLATE_ID) {
-    throw new AppError("SMS_NOT_CONFIGURED", "MSG91 is not configured (P1-T02).");
+
+export const OTP_SMS_VAR = "otp";
+
+function unavailable(code: "SMS_NOT_CONFIGURED" | "SMS_SEND_FAILED"): APIError {
+  return new APIError("SERVICE_UNAVAILABLE", { message: "We couldn't send the OTP. Please try again.", code });
+}
+
+export async function sendOtpSms(phone: string, code: string, { fetchImpl = fetch }: { fetchImpl?: typeof fetch } = {}): Promise<void> {
+  const config = readOtpSmsConfig();
+  if (!config) {
+    console.error("[sms] sign-in code not sent: MSG91_AUTH_KEY / MSG91_TEMPLATE_ID are not set (P1-T02)");
+    throw unavailable("SMS_NOT_CONFIGURED");
   }
-  throw new AppError("SMS_NOT_CONFIGURED", "MSG91 sending is implemented in P1-T02.");
+  const result = await sendTemplate(config.authKey, config.templateId, msg91Mobile(phone), { [OTP_SMS_VAR]: code }, { fetchImpl });
+  if (!result.ok) {
+    console.error(`[sms] sign-in code not sent: ${result.error}`);
+    throw unavailable("SMS_SEND_FAILED");
+  }
 }

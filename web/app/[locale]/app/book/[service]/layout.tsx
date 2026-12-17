@@ -32,7 +32,8 @@ export default function BookWizardLayout({ children }: LayoutProps<"/[locale]/ap
 async function BlockedGate({ children }: { children: ReactNode }) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireRole("customer", locale);
-  const settings = await getAllSettings();
+  // Both after the session (keeps the build away from the DB), in one round trip (P8-T06).
+  const [settings, city] = await Promise.all([getAllSettings(), bannerCityFor(session.actor)]);
   const support = supportContactFrom(settings);
   const maintenance = settings.maintenance_mode ? settings.maintenance_message : null;
   if (maintenance) {
@@ -54,7 +55,7 @@ async function BlockedGate({ children }: { children: ReactNode }) {
   if (!session.profile.isBlocked) {
     return (
       <>
-        <BannerSlot placement="booking_flow" city={await bannerCityFor(session.actor)} className="mb-4" />
+        <BannerSlot placement="booking_flow" city={city} className="mb-4" />
         {children}
       </>
     );

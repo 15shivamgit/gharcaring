@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journeyOpensAt, phonesVisible } from "./job-rules";
+import { addressForTechnician, journeyOpensAt, phonesVisible, streetVisible } from "./job-rules";
 import { formatDistance } from "@/lib/utils/geo";
 
 describe("job rules (06 §2, NFR-S-05)", () => {
@@ -18,6 +18,25 @@ describe("job rules (06 §2, NFR-S-05)", () => {
     expect(phonesVisible("completed", new Date("2026-12-09T12:00:01Z"), now)).toBe(true);
     expect(phonesVisible("completed", new Date("2026-12-09T12:00:00Z"), now)).toBe(false);
     expect(phonesVisible("completed", null, now)).toBe(false);
+  });
+
+  it("the street line: while the job is on and 7 days after it was completed or cancelled (Q19)", () => {
+    const now = new Date("2026-12-10T12:00:00Z");
+    const job = (status: Parameters<typeof streetVisible>[0]["status"], completedAt: Date | null = null, cancelledAt: Date | null = null) =>
+      streetVisible({ status, completedAt, cancelledAt }, now);
+    for (const s of ["assigned", "on_the_way", "arrived", "inspecting", "estimate_sent", "in_repair"] as const) expect(job(s)).toBe(true);
+    expect(job("pending")).toBe(false);
+    expect(job("completed", new Date("2026-12-03T12:00:01Z"))).toBe(true);
+    expect(job("completed", new Date("2026-12-03T12:00:00Z"))).toBe(false);
+    expect(job("completed")).toBe(false);
+    expect(job("cancelled", null, new Date("2026-12-03T12:00:01Z"))).toBe(true);
+    expect(job("cancelled", null, new Date("2026-12-03T12:00:00Z"))).toBe(false);
+    expect(job("cancelled")).toBe(false);
+    expect(streetVisible({ status: "completed", completedAt: new Date(), cancelledAt: null })).toBe(true);
+
+    const address = { label: "Home", line1: "Ward 12", area: "Vishnupur", landmark: "Durga Mandir", city: "Begusarai", pincode: "851101" };
+    expect(addressForTechnician(address, true)).toBe(address);
+    expect(addressForTechnician(address, false)).toEqual({ ...address, line1: "", landmark: null });
   });
 
   it("distances read naturally", () => {

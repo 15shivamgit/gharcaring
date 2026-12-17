@@ -65,7 +65,7 @@ export default async function AdminComplaintPage({ params }: PageProps<"/[locale
       ),
     ],
     [c.colCity, complaint.city ?? "—"],
-    [c.assignee, complaint.assigneeName ?? <span className="text-ink-subtle">{c.unassigned}</span>],
+    [c.assignee, complaint.assigneeName ?? <span className="text-ink-muted">{c.unassigned}</span>],
   ];
 
   return (

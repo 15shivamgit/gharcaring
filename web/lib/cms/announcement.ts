@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Locale } from "@/lib/i18n/config";
 import { bannerHref, bannerText, isBannerLink } from "./banners";
 import { checkTemplate, type TokenValues } from "./tokens";
+import type { AnnouncementLineView } from "./announcement-view";
 
 /*
  * Announcement bar (AC-T22, 09 §7.13 "How AC-T22 builds it"): a thin strip above the website's
@@ -14,7 +15,7 @@ export const ANNOUNCEMENT_KEY = "announcement";
 export const ANNOUNCE_LINE_MAX = 100;
 export const ANNOUNCE_LINES_MAX = 5;
 /** Next line after this long (never with reduced motion; paused on hover / focus or by Pause). */
-export const ANNOUNCE_INTERVAL_MS = 6_000;
+export { ANNOUNCE_INTERVAL_MS } from "./announcement-view";
 export const DERIVED_LINES = ["cities", "fee"] as const;
 export type DerivedLine = (typeof DERIVED_LINES)[number];
 
@@ -86,7 +87,7 @@ export function announcementProblems(a: Announcement, values: Record<Locale, Tok
 }
 
 /** One line as the page gets it: plain text with today's values; `key` is stable for React. */
-export type AnnouncementLineView = { key: string; text: string; href: string | null; external: boolean };
+export type { AnnouncementLineView } from "./announcement-view";
 
 /**
  * The bar's lines in one language: own lines, then the derived ones switched on. A derived line

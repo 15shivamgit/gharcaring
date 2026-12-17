@@ -351,7 +351,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
                       {a.type === "warning" ? (
                         <p className="text-xs text-ink-muted">{a.seenAt ? fmt(q.seen, { time: formatDateTimeIST(a.seenAt, locale) }) : q.notSeen}</p>
                       ) : null}
-                      <p className="text-xs text-ink-subtle">{formatDateTimeIST(a.createdAt, locale)}</p>
+                      <p className="text-xs text-ink-muted">{formatDateTimeIST(a.createdAt, locale)}</p>
                     </li>
                   ))}
                 </ol>
@@ -417,7 +417,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
                         {line}
                       </p>
                     ))}
-                    <p className="text-xs text-ink-subtle">{formatDateTimeIST(e.createdAt, locale)}</p>
+                    <p className="text-xs text-ink-muted">{formatDateTimeIST(e.createdAt, locale)}</p>
                   </li>
                 ))}
               </ol>

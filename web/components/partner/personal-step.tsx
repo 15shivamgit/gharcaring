@@ -8,7 +8,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { ImageTooLargeError, prepareAvatar, preparePhoto } from "@/lib/files/compress";
 import { MECHANIC_DOC_MAX_BYTES, PICKER_MAX_BYTES } from "@/lib/files/limits";
-import { MECHANIC_LANGUAGES } from "@/lib/validation/mechanic";
+import { MECHANIC_LANGUAGES } from "@/lib/validation/mechanic-limits";
 import { savePersonalStepAction } from "@/lib/actions/partner-onboarding";
 import type { WizardTarget } from "@/lib/mechanics/wizard";
 import { Button } from "@/components/ui/button";

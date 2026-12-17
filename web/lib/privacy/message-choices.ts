@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * The two optional message choices (P8-T01, guides/05 §5.2): marketing "Offers and tips" on
  * WhatsApp / SMS (customers only) and booking / job "Updates on WhatsApp" (customers and partners).
@@ -8,8 +6,6 @@ import { z } from "zod";
 export type MessageChoices = { marketing: boolean; whatsapp: boolean };
 
 export const NO_CHOICES: MessageChoices = { marketing: false, whatsapp: false };
-
-export const messageChoicesInput = z.object({ marketing: z.boolean(), whatsapp: z.boolean() }).strict();
 
 /** The checkboxes `marketing` and `whatsapp` of a posted form (a ticked box sends "on"). */
 export function readMessageChoices(formData: FormData): MessageChoices {

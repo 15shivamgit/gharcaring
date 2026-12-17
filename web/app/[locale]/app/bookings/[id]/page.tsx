@@ -214,9 +214,6 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         />
       ) : null}
 
-      {/* Updates for this booking even with the app closed (P6-T02). */}
-      {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
-
       {!isFinal(booking.status) || booking.mechanic ? (
         <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
       ) : null}
@@ -282,21 +279,22 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
 
       <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
-        <div className="flex gap-2">
-          <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy-700" />
-          <div>
-            <dt className="text-ink-muted">{t.book.summaryWhen}</dt>
-            <dd className="font-medium" data-testid="booking-when">
-              {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
-            </dd>
-          </div>
+        {/* The icon sits inside the <dt>: a <dl> group may hold only <dt> and <dd> (axe). */}
+        <div className="pl-6">
+          <dt className="relative text-ink-muted">
+            <CalendarClock aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
+            {t.book.summaryWhen}
+          </dt>
+          <dd className="font-medium" data-testid="booking-when">
+            {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
+          </dd>
         </div>
-        <div className="flex gap-2">
-          <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-navy-700" />
-          <div>
-            <dt className="text-ink-muted">{t.book.summaryAddress}</dt>
-            <dd className="font-medium">{address}</dd>
-          </div>
+        <div className="pl-6">
+          <dt className="relative text-ink-muted">
+            <MapPin aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
+            {t.book.summaryAddress}
+          </dt>
+          <dd className="font-medium">{address}</dd>
         </div>
         <div>
           <dt className="text-ink-muted">{t.book.summaryProblem}</dt>
@@ -356,6 +354,10 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <HelpSheet {...help} className="mt-1" />
         </div>
       </section>
+
+      {/* Updates for this booking even with the app closed (P6-T02). Last: it shows only after the
+          browser checks, so nothing above it moves (CLS, P8-T06). */}
+      {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
     </div>
   );
 }

@@ -114,7 +114,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
     {
       key: "mechanic",
       header: b.colMechanic,
-      cell: (r) => (r.mechanicId ? (r.mechanicName ?? "—") : <span className="text-ink-subtle">{b.unassigned}</span>),
+      cell: (r) => (r.mechanicId ? (r.mechanicName ?? "—") : <span className="text-ink-muted">{b.unassigned}</span>),
     },
     { key: "source", header: b.colSource, cell: (r) => b.sources[r.source] },
     { key: "amount", header: b.colAmount, sort: "amount", align: "right", cell: (r) => formatINR(r.totalDuePaise, locale) },
@@ -141,7 +141,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{b.search}</span>
           <span className="relative block">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-subtle" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={b.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>

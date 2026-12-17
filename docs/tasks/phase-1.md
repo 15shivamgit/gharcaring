@@ -25,7 +25,7 @@
 
 ---
 
-### [ ] P1-T02 · Phone OTP sending → MSG91 (Better Auth `sendOTP`) · `M`
+### [~] P1-T02 · Phone OTP sending → MSG91 (Better Auth `sendOTP`) · `M`
 **Steps:**
 - Better Auth phone plugin `sendOTP({ phoneNumber, code })` → `lib/sms` `sendOtp(phone, otp)` interface → MSG91 OTP/flow API with the DLT template ID (server-only).
 - Env vars (hPanel / `.env.local`): `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`.
@@ -34,8 +34,10 @@
 - Development uses a fixed test OTP (`123456`) and never calls MSG91. Staging uses MSG91 once DLT is approved (until then, the test OTP on staging too, behind an env flag).
 
 **Done when:**
-- [ ] Unit test for the MSG91 request building and error handling; `test:db` test for the rate limit
-- [ ] On staging with real credentials: a real phone receives the OTP within 10 s *(may be blocked on DLT approval — mark `[!]` if so and continue)*
+- [x] Unit test for the MSG91 request building and error handling; `test:db` test for the rate limit
+- [!] On staging with real credentials: a real phone receives the OTP within 10 s *(may be blocked on DLT approval — mark `[!]` if so and continue)* — **blocked: no MSG91 account / DLT yet (owner, budget)**
+
+> **Code done (2026-12-17, with P8-T06):** `sendOtpSms` (`lib/sms/index.ts`) sends the sign-in code through MSG91's Flow API with the DLT OTP template (`MSG91_AUTH_KEY` + `MSG91_TEMPLATE_ID`, variable `otp`, read at request time by `readOtpSmsConfig`), reusing the status-SMS client (`lib/sms/msg91.ts`, 10 s timeout). It runs after the per-number limit (5 / hour, 10 / day, P8-T05, `test:db` 560) on top of Better Auth's per-IP limit. Not set up or refused by MSG91 → 503 with `SMS_NOT_CONFIGURED` / `SMS_SEND_FAILED`, shown as "We couldn't send the OTP"; the log never holds the number or the code. Unit tests: `lib/sms/index.test.ts`, `config.test.ts`. **Owner, when there's budget:** MSG91 account → DLT entity, header and the OTP template (05 §3, with the WebOTP last line) → put the two values in hPanel → on staging, sign in with a real phone (this item). Until then real numbers can't sign in; development and e2e use the test OTP.
 
 **Depends on:** P0-T10, P0-T11 (DLT) · **Refs:** 05-external-services §3
 

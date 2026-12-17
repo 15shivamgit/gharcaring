@@ -162,7 +162,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
         <label className="min-w-0 flex-1 space-y-1 text-sm font-medium sm:max-w-md">
           <span>{p.search}</span>
           <span className="relative block">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-subtle" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={q} placeholder={p.searchPlaceholder} className={`${inputClass} pl-10`} />
           </span>
         </label>
@@ -211,7 +211,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
                   </td>
                   <td className="px-4 py-3">{r.skills.map((s) => (locale === "hi" ? s.nameHi : s.nameEn)).join(", ") || "—"}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {r.ratingCount > 0 ? fmt(p.rating, { avg: r.ratingAvg.toFixed(1), count: r.ratingCount }) : <span className="text-ink-subtle">{p.noRating}</span>}
+                    {r.ratingCount > 0 ? fmt(p.rating, { avg: r.ratingAvg.toFixed(1), count: r.ratingCount }) : <span className="text-ink-muted">{p.noRating}</span>}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.jobsCompleted}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{lastCell(r)}</td>

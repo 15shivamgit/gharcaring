@@ -65,7 +65,7 @@ export function BookingTimeline({
                 {item.state === "current" ? <span className="size-2.5 rounded-full bg-orange-500" /> : null}
               </span>
               <div className="min-w-0 pt-0.5">
-                <p className={cn("text-sm font-semibold", item.state === "upcoming" && "font-medium text-ink-subtle")}>{label}</p>
+                <p className={cn("text-sm font-semibold", item.state === "upcoming" && "font-medium text-ink-muted")}>{label}</p>
                 {item.at ? <p className="text-xs text-ink-muted">{formatDateTimeIST(item.at, locale)}</p> : null}
               </div>
             </li>

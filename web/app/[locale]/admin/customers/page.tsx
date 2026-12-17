@@ -85,7 +85,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
       header: c.colLastBooking,
       sort: "last_booking",
       className: "whitespace-nowrap",
-      cell: (r) => (r.lastBookingAt ? formatDateIST(r.lastBookingAt, locale) : <span className="text-ink-subtle">—</span>),
+      cell: (r) => (r.lastBookingAt ? formatDateIST(r.lastBookingAt, locale) : <span className="text-ink-muted">—</span>),
     },
     { key: "ltv", header: c.colLtv, sort: "ltv", align: "right", cell: (r) => formatINR(r.lifetimePaise, locale) },
     { key: "rating", header: c.colRating, align: "right", cell: (r) => (r.ratingAvg === null ? "—" : `★ ${r.ratingAvg.toFixed(1)}`) },
@@ -124,7 +124,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{c.search}</span>
           <span className="relative block">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-subtle" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={c.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>

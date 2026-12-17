@@ -22,7 +22,7 @@
 | Payments | Cash/UPI recorded in v1 → **Razorpay** (Phase 7), Razorpay Route for payouts later | Indian standard, UPI-first |
 | Hosting | **Hostinger Business** ("Unlimited") web hosting: Next.js runs as a Node.js app, MySQL on the same plan, deployed from GitHub | One plan, one bill. Business is the cheapest Hostinger web plan that runs Node.js (ADR-030) |
 | Monitoring | **Sentry** (errors) + real-user Web Vitals via Next.js `useReportWebVitals` → first-party events (sampled) | Know about problems before users complain |
-| Testing | **Vitest**, **Playwright** (mobile viewports), DB integration tests with Vitest against MySQL 8.4 in Docker (`pnpm test:db`), **Lighthouse CI** | See `guides/06-testing.md` |
+| Testing | **Vitest**, **Playwright** (mobile viewports), DB integration tests with Vitest against MySQL 8.4 in Docker (`pnpm test:db`), **Lighthouse** budgets from Playwright (`pnpm perf:audit`, guides/04 §3) | See `guides/06-testing.md` |
 | Tooling | **pnpm**, ESLint, Prettier, Husky + lint-staged, GitHub Actions | |
 | Native wrapper (Phase 9) | **Capacitor** + background-geolocation plugin for the partner app | Background GPS when the screen is off (a PWA can't do this) |
 
@@ -118,7 +118,7 @@ gharCare/
 │   ├── public/                    icons, partner manifest, static images (build-time only)
 │   └── tests/                     unit + DB integration (vitest) and e2e (playwright)
 ├── docker-compose.yml             local MySQL 8.4
-└── .github/workflows/             ci.yml, lighthouse.yml
+└── .github/workflows/             ci.yml (web, database, e2e + Lighthouse budgets)
 ```
 
 Uploaded files live outside the repo and the app directory (e.g. `~/gharcare-files/`, path from env `UPLOADS_DIR`), so redeploys don't delete them.

@@ -9,9 +9,9 @@ import { complaintCategories, type BookingStatus, type ComplaintEventKind, type 
 /** A completed booking can be complained about for this long after `completed_at`. */
 export const COMPLAINT_WINDOW_DAYS = 7;
 export const COMPLAINT_WINDOW_MS = COMPLAINT_WINDOW_DAYS * 24 * 60 * 60_000;
-export const COMPLAINT_TEXT_MIN = 10;
-export const COMPLAINT_TEXT_MAX = 1000;
-export const MAX_COMPLAINT_PHOTOS = 3;
+import { COMPLAINT_TEXT_MAX, COMPLAINT_TEXT_MIN, MAX_COMPLAINT_PHOTOS } from "./limits";
+
+export { COMPLAINT_TEXT_MAX, COMPLAINT_TEXT_MIN, MAX_COMPLAINT_PHOTOS };
 
 export type ComplaintBlock = "not_completed" | "window_closed" | "exists";
 
