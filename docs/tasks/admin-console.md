@@ -546,7 +546,7 @@
 
 ---
 
-### [ ] AC-T14 · CMS: SEO & city × service content · `S` · Schedule with: **Phase 8** (with P8-T07)
+### [~] AC-T14 · CMS: SEO & city × service content · `S` · Schedule with: **Phase 8** (with P8-T07)
 **Steps:**
 - `cms_city_service_content` editor (intro en/hi, local areas, SEO) in a city × service grid with completion status; SEO fields for the service pages; an OG image picker; sitemap reads published entries only.
 
@@ -554,6 +554,11 @@
 - [ ] All 36 city × service pages have unique published intros (or are excluded from the sitemap if empty)
 
 **Depends on:** AC-T09, P8-T07 · **Refs:** spec §7.1
+
+> **Code done (2026-12-18), with P8-T07** — the rule is enforced (publishing needs both intros 80–1000 characters and unique; unpublished pages are noindex and out of the sitemap). Left: the owner / content editor writes and publishes the 36 intros.
+> - **Storage:** `cms_city_service_content` (migration 0046_city_pages): PK (city, service), intro en/hi, areas en/hi, SEO title/description en/hi, published. Saves via `saveCityPage` (`cms.edit`; publishing, unpublishing or changing a live page needs `cms.publish`), `updatedAt` lock, publish check (CONTENT_INCOMPLETE: intro length, `:duplicate`, one-sided SEO pairs), audit `cms.city_page_save`, tag `cms:city-pages`.
+> - **Website → SEO & city pages** (`/admin/website/seo`): city × service grid (Not started / Draft / Published, "N of 36 published") → editor `/admin/website/seo/[city]/[service]` (intro, areas one per line, SEO fields with the defaults as placeholders and counters, Published, Preview en/hi through Draft Mode). Service-page cards: search title / description en/hi and a share image from the media library (Save draft / Publish of the `seo` block; publish checks the pairs and the image's alt texts).
+> - City links in the footer's "auto: all cities" column stay plain text: there is no city hub page yet.
 
 ---
 

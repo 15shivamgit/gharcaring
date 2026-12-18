@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { seoAlternates } from "@/lib/seo/alternates";
 import Link from "next/link";
 import { BadgeCheck, ClipboardList, Languages, MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
@@ -7,8 +8,8 @@ import { LeadForm } from "@/components/leads/lead-form";
 import { getPublicSettings } from "@/lib/settings/cached";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.partnerLanding.title, description: t.partnerLanding.intro };
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  return { title: t.partnerLanding.title, description: t.partnerLanding.intro, alternates: seoAlternates(locale, "/become-a-partner") };
 }
 
 /**

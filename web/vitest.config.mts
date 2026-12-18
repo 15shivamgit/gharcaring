@@ -212,6 +212,16 @@ export default defineConfig({
         "lib/complaints/*.ts",
         "components/complaints/*.tsx",
         "components/admin/complaint-actions.tsx",
+        // Local SEO (P8-T07 + AC-T14): city-page rules, service-page SEO, canonical / hreflang and
+        // JSON-LD, the save action and the SEO editors.
+        "lib/cms/city-pages.ts",
+        "lib/cms/service-seo.ts",
+        "lib/seo/*.ts",
+        "lib/actions/admin-city-pages.ts",
+        "components/admin/seo-fields.tsx",
+        "components/admin/city-page-editor.tsx",
+        "components/admin/service-seo-card.tsx",
+        "components/marketing/faq-list.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

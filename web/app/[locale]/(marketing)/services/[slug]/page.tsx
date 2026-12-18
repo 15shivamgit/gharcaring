@@ -1,19 +1,25 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, Info } from "lucide-react";
+import { ArrowLeft, Info, MapPin } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
-import { getFaqs } from "@/lib/cms/cached";
-import { Markdown } from "@/components/cms/markdown";
+import { getFaqs, getServiceSeo, getSiteSettings } from "@/lib/cms/cached";
+import { getPublicSettings } from "@/lib/settings/cached";
 import { localized } from "@/lib/catalog/model";
-import { formatINR } from "@/lib/utils/money";
+import { CITIES } from "@/lib/catalog/cities";
+import { cityPagePath } from "@/lib/cms/city-pages";
+import { fmt } from "@/lib/i18n/format";
+import { seoAlternates } from "@/lib/seo/alternates";
+import { serviceGraph } from "@/lib/seo/structured-data";
+import { jsonLdHtml } from "@/lib/utils/json-ld";
+import { siteUrl } from "@/lib/seo/site-url";
 import { ServiceIcon } from "@/components/shared/service-icon";
-import { PriceRow } from "@/components/shared/price-row";
 import { RateCard } from "@/components/shared/rate-card";
-import { Card } from "@/components/ui/card";
 import { ServiceViewed } from "@/components/booking/step-viewed";
-import { LeadForm } from "@/components/leads/lead-form";
+import { CommonIssues } from "@/components/marketing/common-issues";
+import { FaqList } from "@/components/marketing/faq-list";
+import { ServiceSideCard } from "@/components/marketing/service-side-card";
 
 /**
  * The whole page is static (like the content pages): a new or unlisted service waits for its full
@@ -26,11 +32,19 @@ export async function generateStaticParams() {
   return (await getCatalog()).map((s) => ({ slug: s.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/[locale]/services/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/[locale]/services/[slug]">, parent: ResolvingMetadata): Promise<Metadata> {
   const { slug } = await params;
   const [service, locale] = await Promise.all([getCatalogService(slug), getLocale()]);
   if (!service) return {};
-  return { title: localized(service.name, locale), description: localized(service.description, locale) };
+  // Website → SEO & city pages (P8-T07): published search texts and share image, else the service's own.
+  const seo = await getServiceSeo(service.slug, locale);
+  return {
+    title: seo.title || localized(service.name, locale),
+    description: seo.description || localized(service.description, locale),
+    alternates: seoAlternates(locale, `/services/${service.slug}`),
+    // The layout's share settings stay (site name, locale); only the image changes.
+    ...(seo.imageId ? { openGraph: { ...(await parent).openGraph, images: [`/api/files/${seo.imageId}`] } } : {}),
+  };
 }
 
 /** Service page (P2-T04, FR-C-23): description, common issues, inspection fee, the rate card and its FAQs (AC-T12). */
@@ -39,10 +53,24 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
   const [service, catalog, t, locale] = await Promise.all([getCatalogService(slug), getCatalog(), getDictionary(), getLocale()]);
   if (!service) notFound();
   const others = catalog.filter((s) => s.slug !== service.slug);
-  const faqs = await getFaqs("service", locale, service.id);
+  const [faqs, site, settings] = await Promise.all([getFaqs("service", locale, service.id), getSiteSettings(locale), getPublicSettings()]);
+  const name = localized(service.name, locale);
+  const jsonLd = serviceGraph({
+    siteUrl,
+    locale,
+    business: { name: t.common.appName, phone: settings.support.phone ?? "", address: site.address, cities: CITIES.map((c) => c[locale]) },
+    service: { name, description: localized(service.description, locale), feeRupees: service.inspectionFeePaise / 100, path: `/services/${service.slug}` },
+    city: null,
+    crumbs: [
+      { name: t.nav.home, path: "" },
+      { name, path: `/services/${service.slug}` },
+    ],
+    faqs: faqs.map((f) => ({ q: f.q, a: f.text })),
+  });
 
   return (
     <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <ServiceViewed service={service.slug} />
       <Link
         href={`/${locale}#services`}
@@ -75,65 +103,34 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
             </p>
           </section>
 
-          {service.commonIssues.length > 0 ? (
-            <section aria-labelledby="issues-title">
-              <h2 id="issues-title" className="mb-3 text-lg font-semibold">
-                {t.services.commonIssuesTitle}
-              </h2>
-              <ul className="flex flex-wrap gap-2">
-                {service.commonIssues.map((issue) => (
-                  <li
-                    key={issue.en}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm"
-                  >
-                    <Check aria-hidden="true" className="size-4 text-green-700" />
-                    {localized(issue, locale)}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <CommonIssues service={service} locale={locale} title={t.services.commonIssuesTitle} />
 
           <RateCard items={service.rateCard} t={t} locale={locale} />
 
-          {faqs.length > 0 ? (
-            <section aria-labelledby="faq-title" data-testid="service-faqs">
-              <h2 id="faq-title" className="mb-3 text-lg font-semibold">
-                {t.services.faqTitle}
-              </h2>
-              <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
-                {faqs.map((item) => (
-                  <details key={item.id} className="group">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-medium [&::-webkit-details-marker]:hidden">
-                      {item.q}
-                      <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
-                    </summary>
-                    <Markdown source={item.a} className="px-4 pb-4 text-ink-muted" />
-                  </details>
-                ))}
-              </div>
-            </section>
-          ) : null}
+          <FaqList title={t.services.faqTitle} items={faqs} />
+
+          {/* P8-T07: every city page is reachable by a link. */}
+          <section aria-labelledby="cities-title" data-testid="service-cities">
+            <h2 id="cities-title" className="mb-3 text-lg font-semibold">
+              {fmt(t.services.inCitiesTitle, { service: name })}
+            </h2>
+            <ul className="flex flex-wrap gap-2">
+              {CITIES.map((c) => (
+                <li key={c.key}>
+                  <Link
+                    href={`/${locale}${cityPagePath(c.key, service.slug)}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:border-navy-700"
+                  >
+                    <MapPin aria-hidden="true" className="size-4 text-navy-700" />
+                    {c[locale]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
-        <Card className="h-fit space-y-4 md:sticky md:top-24">
-          <PriceRow label={t.common.inspectionFee} amount={formatINR(service.inspectionFeePaise, locale)} emphasis />
-          <div className="rounded-md bg-orange-50 p-4">
-            <p className="font-semibold">{t.services.bookingSoonTitle}</p>
-            <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>
-          </div>
-          {/* AC-T23: a call-back request → Leads, with this service. */}
-          <details className="group rounded-md border border-border" data-testid="callback">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-              {t.leads.callbackTitle}
-              <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="space-y-3 border-t border-border p-4">
-              <p className="text-sm text-ink-muted">{t.leads.callbackBody}</p>
-              <LeadForm form="callback" source="service_page" service={service.slug} locale={locale} t={t.leads} />
-            </div>
-          </details>
-        </Card>
+        <ServiceSideCard service={service} locale={locale} t={t} />
       </div>
 
       {others.length > 0 ? (

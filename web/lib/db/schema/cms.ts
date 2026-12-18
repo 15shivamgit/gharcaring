@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, datetime, index, int, json, mysqlEnum, mysqlTable, smallint, tinyint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { boolean, check, date, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, tinyint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 import { bannerAudiences, bannerPlaces, bannerStyles, cmsPageTypes, cmsStatuses, popupAudiences, popupTriggers } from "./enums";
 import { files } from "./files";
@@ -7,6 +7,7 @@ import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
 import { reviews } from "./reviews";
 import type { MenuContent } from "@/lib/cms/menus";
+import type { CityPageAreas, CityPageSeo } from "@/lib/cms/city-pages";
 
 const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
 
@@ -300,3 +301,29 @@ export const cmsPopups = mysqlTable(
   (t) => [index("cms_popups_audience_idx").on(t.audience, t.isPublished)],
 );
 export type CmsPopup = typeof cmsPopups.$inferSelect;
+
+
+/**
+ * City × service landing pages (P8-T07 + AC-T14, 09 §7.3): the local intro, areas and SEO texts of
+ * `/{locale}/{city}/{service}`. A row that is not published is the draft; no row = code defaults.
+ */
+export const cmsCityServiceContent = mysqlTable(
+  "cms_city_service_content",
+  {
+    // A key from lib/catalog/cities.ts.
+    city: asciiVarchar("city", { length: 40 }).notNull(),
+    serviceId: uuidColumn("service_id")
+      .notNull()
+      .references(() => serviceCategories.id, { onDelete: "restrict" }),
+    introEn: varchar("intro_en", { length: 1000 }).notNull().default(""),
+    introHi: varchar("intro_hi", { length: 1000 }).notNull().default(""),
+    areas: json("areas").$type<CityPageAreas>().notNull(),
+    seo: json("seo").$type<CityPageSeo>().notNull(),
+    isPublished: boolean("is_published").notNull().default(false),
+    updatedBy: uuidColumn("updated_by").references(() => profiles.id, { onDelete: "restrict" }),
+    updatedAt: updatedAt(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.city, t.serviceId] }), index("cms_city_service_content_service_idx").on(t.serviceId)],
+);
+export type CmsCityServiceContent = typeof cmsCityServiceContent.$inferSelect;

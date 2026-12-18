@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { seoAlternates } from "@/lib/seo/alternates";
 import { notFound } from "next/navigation";
 import { getPage, getPublishedPageSlugs, getTokenValues } from "@/lib/cms/cached";
 import { renderTemplate } from "@/lib/cms/tokens";
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/[slug]">
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const page = await pageView(slug, locale, t);
   if (!page) return {};
-  return { title: page.seoTitle ?? page.title, ...(page.seoDescription ? { description: page.seoDescription } : {}) };
+  return { title: page.seoTitle ?? page.title, ...(page.seoDescription ? { description: page.seoDescription } : {}), alternates: seoAlternates(locale, `/${slug}`) };
 }
 
 export default async function ContentPage({ params }: PageProps<"/[locale]/[slug]">) {

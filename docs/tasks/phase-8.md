@@ -165,7 +165,7 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 
 ---
 
-### [ ] P8-T07 · Local SEO · `M`
+### [~] P8-T07 · Local SEO · `M`
 **Steps:**
 - SSG pages `/[locale]/[city]/[service]` for 6 cities × 6 services (unique, useful copy: local areas served, fees, FAQs).
 - JSON-LD (`LocalBusiness`, `Service`, `FAQPage`), sitemap with hreflang hi/en, canonical tags, OG images (generated).
@@ -175,6 +175,13 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 - [ ] Rich-results test passes; sitemap is submitted; pages are within the performance budget
 
 **Depends on:** P0-T08 · **Refs:** 08-screens §1.1
+
+> **Code done (2026-12-18), with AC-T14** — spec 09 §7.3 "How P8-T07 + AC-T14 build it". Left for the owner after the first deploy: Google Business Profile, Search Console + submit `/sitemap.xml`, Rich Results test on a live city page.
+> - **City pages** `/[locale]/[city]/[service]` (route `(marketing)/[slug]/[service]`, city key in `slug`; 6 × 6 × en/hi prerendered, `ensureStatic`): h1 "{Service} in {City}", local intro and areas from the CMS (else a code default), common problems, rate card, FAQs (local cost question + the service's), the service page's side card (fee, booking-soon note, call-back form), links to the other services in the city and the service in the other cities. Unknown city or service → 404.
+> - **Search:** canonical + hreflang en / hi / x-default on every public page (`lib/seo/alternates.ts`; the layout-wide languages removed); city pages `noindex, follow` until their CMS content is published; JSON-LD `@graph` LocalBusiness + Service + BreadcrumbList (+ FAQPage) on service and city pages (`lib/seo/structured-data.ts`, through `jsonLdHtml`); share image `opengraph-image` (1200 × 630, English only: Satori can't shape Devanagari), made on request.
+> - **Sitemap:** x-default per URL, published city pages only (active services). Made per request (`connection()`): prerendered at build time its city-page read stalled the build worker's MySQL connection on every build.
+> - **Service pages:** search title / description / share image from the `seo` block (else name / description), JSON-LD, "AC Repair in your city" links to the six city pages. Menus accept `/<city>/<service>` addresses.
+> - **Checks:** unit (coverage 100%), test:db 594 (new 570-city-pages), both builds, e2e `city-pages` (desktop + mobile) + smoke, admin home editor / pages / media / menus / FAQs, customer home, support. Lighthouse city page: perf 87–92 on a busy laptop (service page 82–98 in the same runs), a11y 100, LCP 1.1 s, CLS 0, JS +14 KB; added to `pnpm perf:audit`. Browser check: city page en/hi, light/dark, phone/desktop; admin grid and editor; OG image.
 
 ---
 

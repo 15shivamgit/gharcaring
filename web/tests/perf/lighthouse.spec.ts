@@ -93,6 +93,7 @@ test("key routes are within the performance budget (guides/04)", async ({ browse
   const allRoutes: Route[] = [
     { name: "Home", path: "/en", kind: "public" },
     { name: "Service page", path: "/en/services/ac-repair", kind: "public" },
+    { name: "City page", path: "/en/begusarai/ac-repair", kind: "public" },
     { name: "Login", path: "/en/login", kind: "app" },
     { name: "App home", path: "/en/app", kind: "app", as: "customer" },
     { name: "Booking step 1", path: "/en/app/book/ac-repair", kind: "app", as: "customer" },

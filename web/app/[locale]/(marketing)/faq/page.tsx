@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { seoAlternates } from "@/lib/seo/alternates";
 import { ChevronDown, MessageCircle, Phone } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getPublicSettings } from "@/lib/settings/cached";
@@ -9,8 +10,8 @@ import { Markdown } from "@/components/cms/markdown";
 import { jsonLdHtml } from "@/lib/utils/json-ld";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.faq.title, description: t.faq.intro };
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  return { title: t.faq.title, description: t.faq.intro, alternates: seoAlternates(locale, "/faq") };
 }
 
 /**

@@ -42,9 +42,6 @@ export async function generateMetadata(): Promise<Metadata> {
       : { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], apple: "/icons/apple-180.png" },
     appleWebApp: { capable: true, title: t.common.appName, statusBarStyle: "default" },
     formatDetection: { telephone: false },
-    alternates: {
-      languages: { en: "/en", hi: "/hi", "x-default": "/en" },
-    },
     openGraph: {
       type: "website",
       siteName: t.common.appName,

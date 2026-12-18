@@ -16,7 +16,8 @@ import type { TokenValues } from "@/lib/cms/tokens";
 import { readTokenValues } from "@/lib/data/token-values";
 import type { Locale } from "@/lib/i18n/config";
 import { CONSENT_SETTINGS_KEY, nextConsentVersion, parseConsentState, withBump } from "@/lib/legal/consent";
-import { blockDraftInput, legalReviewInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "@/lib/validation/cms";
+import { serviceSeoProblems, SERVICE_SEO_BLOCK } from "@/lib/cms/service-seo";
+import { blockDraftInput, serviceSeoData, type ServiceSeoData, legalReviewInput, newPageInput, pageDraftInput, publishNote, schedulePageInput, uuid } from "@/lib/validation/cms";
 import { todayIST } from "@/lib/utils/dates";
 import { writeAudit } from "./audit";
 
@@ -55,18 +56,28 @@ export type SavedDraft = { id: string; updatedAt: string };
 
 /** Home page blocks (AC-T10) must be a known section with data of its shape. */
 function checkSection(page: string, type: string, data: Record<string, unknown>) {
-  if (page !== HOME_PAGE) return;
+  if (page !== HOME_PAGE) {
+    // A service page's search texts and share image (P8-T07) have a fixed shape.
+    if (type === SERVICE_SEO_BLOCK) parse(serviceSeoData, data);
+    return;
+  }
   const def = sectionDef(type);
   if (!def) throw new AppError("VALIDATION", `type: unknown home section ${type}`);
   parse(sectionSchema(def), data);
 }
 
 /**
- * Before a home page publish (09 §7.2): every text in both languages (or neither), and the
- * hero image present with alt text in both languages. Answers the problems as `type.field`.
+ * Before a publish (09 §7.2): on the home page every text in both languages (or neither), on a
+ * service page each SEO pair (P8-T07); and a chosen image with alt text in both languages.
+ * Answers the problems as `type.field`.
  */
-async function publishProblems(rows: { type: string; draft: BlockContent }[]): Promise<string[]> {
-  const problems = rows.flatMap((row) => missingLanguages(sectionDef(row.type)!, row.draft.data).map((field) => `${row.type}.${field}`));
+async function publishProblems(all: { type: string; draft: BlockContent }[], page: string): Promise<string[]> {
+  // Other blocks on a service page are free-form (AC-T09) and aren't checked.
+  const rows = page === HOME_PAGE ? all : all.filter((row) => row.type === SERVICE_SEO_BLOCK);
+  const problems =
+    page === HOME_PAGE
+      ? rows.flatMap((row) => missingLanguages(sectionDef(row.type)!, row.draft.data).map((field) => `${row.type}.${field}`))
+      : rows.flatMap((row) => serviceSeoProblems(row.draft.data as ServiceSeoData).map((field) => `${row.type}.${field}`));
   const images = rows.filter((row) => typeof row.draft.data.imageId === "string" && row.draft.data.imageId);
   if (images.length) {
     const ids = images.map((row) => row.draft.data.imageId as string);
@@ -124,10 +135,8 @@ export async function publishBlocks(actor: Actor, page: unknown, note?: unknown,
         .from(cmsBlocks)
         .where(and(eq(cmsBlocks.page, page), eq(cmsBlocks.status, "draft")))
         .for("update");
-      if (page === HOME_PAGE) {
-        const problems = await publishProblems(rows);
-        if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
-      }
+      const problems = await publishProblems(rows, page);
+      if (problems.length) throw new AppError("CONTENT_INCOMPLETE", problems.join(","));
       for (const row of rows) {
         await tx.update(cmsBlocks).set({ published: row.draft, status: "published", publishedAt: now, updatedAt: now }).where(eq(cmsBlocks.id, row.id));
         await tx.insert(cmsBlockVersions).values({ id: uuidv7(), blockId: row.id, data: row.draft, publishedBy: actor.userId, publishedAt: now, note: text });

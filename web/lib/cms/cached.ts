@@ -17,7 +17,10 @@ import { loadMessages } from "@/lib/i18n/messages";
 import { buildHome, HOME_PAGE, homeDefaults, type HomeSection } from "./home";
 import { mergeSiteSettings, publicSiteSettings, siteSettingDefaults, type PublicSiteSettings } from "./site-settings";
 import { localize } from "./localize";
-import { blockTag, CMS_ANNOUNCEMENT_TAG, CMS_BANNERS_TAG, CMS_CONSENT_TAG, CMS_POPUPS_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, CMS_THEME_TAG, pageTag } from "./tags";
+import { readCityPage, readPublishedCityPages } from "@/lib/data/cms-city-pages";
+import { areasFor, isCityKey, pick } from "./city-pages";
+import { seoTexts, SERVICE_SEO_BLOCK, servicePage } from "./service-seo";
+import { blockTag, CMS_ANNOUNCEMENT_TAG, CMS_BANNERS_TAG, CMS_CITY_PAGES_TAG, CMS_CONSENT_TAG, CMS_POPUPS_TAG, CMS_HERO_SLIDES_TAG, CMS_FAQS_TAG, CMS_MEDIA_TAG, CMS_MENUS_TAG, CMS_PAGES_TAG, CMS_SETTINGS_TAG, CMS_TESTIMONIALS_TAG, CMS_THEME_TAG, pageTag } from "./tags";
 import { readFaqs, readTestimonials } from "@/lib/data/cms-lists";
 import { builtinFaqs, faqsFor, type FaqPlace, type FaqView } from "./faqs";
 import { cityName } from "./testimonials";
@@ -319,4 +322,39 @@ export async function getPopup(audience: PopupAudience, locale: Locale): Promise
   if (!live) return null;
   const [values, media] = await Promise.all([getTokenValues(locale), readMediaInfo(live.imageAssetId ? [live.imageAssetId] : [])]);
   return popupView(live, media, values, locale);
+}
+
+export type CityPageView = { intro: string; areas: string[]; title: string; description: string; published: boolean };
+
+/**
+ * A city page's CMS texts in one language (P8-T07): published, or in Draft Mode the saved row
+ * whatever its state; null = nothing (the page uses its code defaults and is `noindex`).
+ */
+export async function getCityPage(city: string, serviceId: string, locale: Locale): Promise<CityPageView | null> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_CITY_PAGES_TAG);
+  const { isEnabled } = await draftMode();
+  if (!getDb()) return null;
+  const row = await readCityPage(city, serviceId, { draft: isEnabled });
+  if (!row) return null;
+  const seo = seoTexts(row.seo, locale);
+  return { intro: pick(row.introEn, row.introHi, locale), areas: areasFor(row.areas, locale), ...seo, published: row.isPublished };
+}
+
+/** The published city pages (sitemap); the caller keeps those of active services. */
+export async function getPublishedCityPages(): Promise<{ city: string; serviceId: string }[]> {
+  "use cache";
+  cacheLife("settings");
+  cacheTag(CMS_CITY_PAGES_TAG);
+  if (!getDb()) return [];
+  return (await readPublishedCityPages()).filter((r) => isCityKey(r.city));
+}
+
+/** A service page's published search texts and share image (P8-T07); empty strings = the defaults. */
+export async function getServiceSeo(slug: string, locale: Locale): Promise<{ title: string; description: string; imageId: string }> {
+  const blocks = await getBlocks(servicePage(slug), locale);
+  const data = blocks.find((b) => b.type === SERVICE_SEO_BLOCK)?.data ?? {};
+  const text = (key: string) => (typeof data[key] === "string" ? (data[key] as string).trim() : "");
+  return { title: text("title"), description: text("description"), imageId: text("imageId") };
 }

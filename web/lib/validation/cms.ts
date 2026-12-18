@@ -20,6 +20,7 @@ import {
   type MenuContent,
   type MenuKey,
 } from "@/lib/cms/menus";
+import { CITY_AREA_MAX, CITY_AREAS_MAX, CITY_INTRO_MAX, SEO_DESCRIPTION_MAX, SEO_TITLE_MAX } from "@/lib/cms/city-pages";
 import { BANNER_MESSAGE_MAX, BANNER_PLACES, BANNER_PRIORITY_MAX, BANNER_PRIORITY_MIN, BANNER_STYLES, isBannerLink, placeHasCities } from "@/lib/cms/banners";
 
 /*
@@ -332,3 +333,38 @@ export const menuInput = z
     loaded: l,
   }));
 export type MenuInput = z.output<typeof menuInput>;
+
+/** A city page as its editor saves it (P8-T07 + AC-T14). Lengths are checked here; publishing adds lib/cms/city-pages.ts. */
+const areaList = z.array(trimmed(CITY_AREA_MAX).pipe(z.string().min(1, "required"))).max(CITY_AREAS_MAX, "tooMany");
+export const cityPageInput = z
+  .object({
+    city: z.enum(CITIES.map((c) => c.key) as [string, ...string[]]),
+    serviceId: uuid,
+    introEn: trimmed(CITY_INTRO_MAX),
+    introHi: trimmed(CITY_INTRO_MAX),
+    areas: z.object({ en: areaList, hi: areaList }).strict(),
+    seo: z
+      .object({
+        titleEn: trimmed(SEO_TITLE_MAX),
+        titleHi: trimmed(SEO_TITLE_MAX),
+        descriptionEn: trimmed(SEO_DESCRIPTION_MAX),
+        descriptionHi: trimmed(SEO_DESCRIPTION_MAX),
+      })
+      .strict(),
+    isPublished: z.boolean(),
+    loaded,
+  })
+  .strict();
+export type CityPageInput = z.output<typeof cityPageInput>;
+
+/** The `seo` block of a service page (`service:<slug>`, P8-T07): the texts "" = the service's own; imageId "" = the site default. */
+export const serviceSeoData = z
+  .object({
+    titleEn: trimmed(SEO_TITLE_MAX),
+    titleHi: trimmed(SEO_TITLE_MAX),
+    descriptionEn: trimmed(SEO_DESCRIPTION_MAX),
+    descriptionHi: trimmed(SEO_DESCRIPTION_MAX),
+    imageId: z.union([z.literal(""), uuid]),
+  })
+  .strict();
+export type ServiceSeoData = z.output<typeof serviceSeoData>;

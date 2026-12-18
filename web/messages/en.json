@@ -119,7 +119,22 @@
     "labour": "Labour",
     "emptyTitle": "Services are coming soon",
     "emptyBody": "We are adding services in your city. Please check again shortly.",
-    "faqTitle": "Common questions"
+    "faqTitle": "Common questions",
+    "inCitiesTitle": "{service} in your city"
+  },
+  "cityPage": {
+    "title": "{service} in {city}",
+    "metaTitle": "{service} in {city} — inspection fee {fee}",
+    "metaDescription": "Verified {service} technicians in {city}, Bihar. Inspection fee {fee}; you approve the repair price before any work starts.",
+    "introDefault": "Need {service} in {city}? GharCare sends a verified technician to your home in {city}. The inspection fee is {fee}. The technician checks the problem and tells you the repair price, and work starts only after you approve it.",
+    "areasTitle": "Areas we cover in {city}",
+    "costQ": "How much does {service} cost in {city}?",
+    "costA": "The inspection fee is {fee}. After checking, the technician tells you the repair price (the usual prices are listed above), and work starts only after you approve it.",
+    "otherServicesTitle": "Other services in {city}",
+    "otherCitiesTitle": "{service} in other cities",
+    "moreLabel": "More from GharCare",
+    "ogLine": "Inspection fee {fee} · Verified technicians",
+    "ogFooter": "Bihar · Home appliance repair"
   },
   "footer": {
     "about": "GharCare connects you with verified local technicians for home appliance repair and service.",
@@ -2121,7 +2136,8 @@
       "testimonials": "Testimonials",
       "banners": "Banners",
       "menus": "Menus",
-      "theme": "Theme"
+      "theme": "Theme",
+      "seo": "SEO & city pages"
     },
     "homeEditor": {
       "title": "Home page",
@@ -2590,6 +2606,65 @@
       "liveLabel": "Live on the website",
       "noPublish": "You can save it as a draft; someone with publish rights makes it live.",
       "incomplete": "Fill these in before publishing:"
+    },
+    "seoPages": {
+      "title": "SEO & city pages",
+      "intro": "Search titles and share images of the service pages, and a local page for every city and service. A city page that isn't published shows a standard text and stays out of Google.",
+      "servicesTitle": "Service pages",
+      "servicesIntro": "Empty fields use the service's own name and description (Services).",
+      "citiesTitle": "City pages",
+      "citiesIntro": "Open a page to write its local intro and areas. Publish it once the intro is written for that city.",
+      "publishedCount": "{count} of {total} published",
+      "gridCaption": "City pages by city and service",
+      "cityColumn": "City",
+      "state": {
+        "default": "Default",
+        "draft": "Changes not published",
+        "published": "Published",
+        "empty": "Not started"
+      },
+      "cell": {
+        "published": "Published",
+        "draft": "Draft",
+        "empty": "Not started"
+      },
+      "english": "English",
+      "hindi": "हिंदी",
+      "counter": "{count}/{max}",
+      "seoTitle": "Search title",
+      "seoDescription": "Search description",
+      "seoHint": "Empty = the standard text.",
+      "shareImage": "Share image",
+      "noImage": "Site default image",
+      "libraryLink": "Media library",
+      "saveDraft": "Save draft",
+      "publish": "Publish",
+      "save": "Save",
+      "saved": "Saved.",
+      "publishedDone": "Published.",
+      "noChanges": "Nothing new to publish.",
+      "incomplete": "Fix these before publishing:",
+      "editTitle": "{service} in {city}",
+      "back": "SEO & city pages",
+      "introLabel": "Intro",
+      "introHint": "{min}–{max} characters, written for this city: the problems people here ask about, the areas, how soon a technician comes.",
+      "areasLabel": "Areas covered",
+      "areasHint": "One per line, up to {max}. The Hindi list can stay empty: the English one is shown.",
+      "publishedLabel": "Published (on the site and in Google)",
+      "publishHint": "Publishing, or changing a published page, needs the right to publish website changes.",
+      "preview": "Preview",
+      "previewHi": "Preview in Hindi",
+      "fields": {
+        "introEn": "Intro (English): {min}–{max} characters",
+        "introHi": "Intro (Hindi): {min}–{max} characters",
+        "introEn:duplicate": "Intro (English) is the same as another city page's",
+        "introHi:duplicate": "Intro (Hindi) is the same as another city page's",
+        "seoTitle": "Search title: fill in both languages or neither",
+        "seoDescription": "Search description: fill in both languages or neither",
+        "seo:title": "Search title: fill in both languages or neither",
+        "seo:description": "Search description: fill in both languages or neither",
+        "seo:image": "Share image: needs alt text in both languages (Media library)"
+      }
     },
     "banners": {
       "title": "Banners",

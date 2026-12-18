@@ -54,3 +54,5 @@ export const CMS_THEME_TAG = "cms:theme";
 export const CMS_ANNOUNCEMENT_TAG = "cms:announcement";
 /** Popups (AC-T22). */
 export const CMS_POPUPS_TAG = "cms:popups";
+/** City × service pages (P8-T07): their content and the published list (sitemap). */
+export const CMS_CITY_PAGES_TAG = "cms:city-pages";

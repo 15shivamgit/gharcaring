@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { isCityKey } from "./city-pages";
 import type { Messages } from "@/lib/i18n/messages";
 import { isBannerLink } from "./banners";
 
@@ -57,7 +58,10 @@ export type MenuTargets = {
   services: readonly { slug: string; en: string; hi: string }[];
 };
 
-/** A site address (`/`, `/#…`, `/track`, `/services/<active>`, `/<live page>`) or any `https://` address. */
+/**
+ * A site address (`/`, `/#…`, `/track`, `/services/<active>`, `/<live page>`, a city page
+ * `/<city>/<active service>` — P8-T07) or any `https://` address.
+ */
 export function menuLinkOk(link: string, targets: MenuTargets): boolean {
   if (!isBannerLink(link)) return false;
   if (!link.startsWith("/")) return true;
@@ -65,7 +69,9 @@ export function menuLinkOk(link: string, targets: MenuTargets): boolean {
   if (path === "") return true;
   const parts = path.slice(1).split("/");
   if (parts.length === 1) return (APP_PATHS as readonly string[]).includes(parts[0]!) || targets.pages.has(parts[0]!);
-  return parts.length === 2 && parts[0] === "services" && targets.services.some((s) => s.slug === parts[1]);
+  if (parts.length !== 2) return false;
+  const activeService = targets.services.some((s) => s.slug === parts[1]);
+  return activeService && (parts[0] === "services" || isCityKey(parts[0]));
 }
 
 /** Where a site address goes in this language (`/#services` → `/hi#services`); `https://` stays. */

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { seoAlternates } from "@/lib/seo/alternates";
 import { Suspense } from "react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { TrackForm, TrackFormFromLink } from "@/components/track/track-form";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getDictionary();
-  return { title: t.track.title, description: t.track.intro };
+  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  return { title: t.track.title, description: t.track.intro, alternates: seoAlternates(locale, "/track") };
 }
 
 /**

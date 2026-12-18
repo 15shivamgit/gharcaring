@@ -53,7 +53,7 @@ test("a content editor makes a page in both languages, publishes it, and a sched
   await loginWithTestOtp(page, await contentEditor());
   await expect(page).toHaveURL(/\/en\/admin$/);
   await page.getByRole("complementary").getByRole("link", { name: "Website" }).click();
-  await page.getByRole("navigation", { name: "Website" }).filter({ visible: true }).getByRole("link", { name: "Pages" }).click();
+  await page.getByRole("navigation", { name: "Website" }).filter({ visible: true }).getByRole("link", { name: "Pages", exact: true }).click();
   await expect(page).toHaveURL(/\/en\/admin\/website\/pages$/);
   const table = page.getByTestId("pages-table").filter({ visible: true });
   for (const slug of ["about", "contact", "privacy", "terms", "refund-policy", "partner-terms"]) await expect(table.getByTestId(`page-row-${slug}`)).toContainText(`/${slug} · built in`);

@@ -17,6 +17,7 @@ import {
   cmsFaqs,
   cmsHeroSlides,
   cmsMenus,
+  cmsCityServiceContent,
   cmsTestimonials,
   cmsBlockVersions,
   cmsPages,
@@ -136,6 +137,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   // Before media_assets: a slide's images are a restrict foreign key.
   await db.delete(cmsHeroSlides).where(inArray(cmsHeroSlides.updatedBy, ids));
   await db.delete(cmsMenus).where(inArray(cmsMenus.updatedBy, ids));
+  await db.delete(cmsCityServiceContent).where(inArray(cmsCityServiceContent.updatedBy, ids));
   // Complaints (P8-T03) on test bookings or raised by test users; their events cascade.
   await db
     .delete(complaints)

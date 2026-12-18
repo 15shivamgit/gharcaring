@@ -46,9 +46,9 @@ describe("menus and their kinds", () => {
 
 describe("links", () => {
   it("a site address must lead to a page that exists; https anywhere", () => {
-    for (const ok of ["/", "/#services", "/?ref=menu", "/track", "/faq/", "/contact", "/careers", "/services/ac-repair", "/services/ac-repair#rates", "https://example.org/jobs"])
+    for (const ok of ["/", "/#services", "/?ref=menu", "/track", "/faq/", "/contact", "/careers", "/services/ac-repair", "/services/ac-repair#rates", "/begusarai/ac-repair", "/patna/ac-repair/", "https://example.org/jobs"])
       expect(menuLinkOk(ok, targets), ok).toBe(true);
-    for (const bad of ["/nope", "/services/tv-repair", "/services", "/en/track", "/a/b/c", "//evil.example", "http://example.org", "javascript:alert(1)", "track"])
+    for (const bad of ["/nope", "/services/tv-repair", "/services", "/begusarai/tv-repair", "/gaya/ac-repair", "/begusarai", "/en/track", "/a/b/c", "//evil.example", "http://example.org", "javascript:alert(1)", "track"])
       expect(menuLinkOk(bad, targets), bad).toBe(false);
   });
 

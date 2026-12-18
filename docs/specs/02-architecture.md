@@ -86,7 +86,7 @@ gharCare/
 ├── web/                           ← Next.js app
 │   ├── app/
 │   │   ├── [locale]/
-│   │   │   ├── (marketing)/       home, services/[slug], [city]/[service], about, legal
+│   │   │   ├── (marketing)/       home, services/[slug], [slug]/[service] (city pages: the city key sits in [slug]), about, legal
 │   │   │   ├── (auth)/login       phone → OTP → role select
 │   │   │   ├── (customer)/        app/…  bookings, book, addresses, profile, notifications
 │   │   │   ├── partner/           partner app: onboarding, home, jobs/[id], earnings

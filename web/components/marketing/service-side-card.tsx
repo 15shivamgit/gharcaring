@@ -1,0 +1,35 @@
+import { ChevronDown } from "lucide-react";
+import type { Messages } from "@/lib/i18n/messages";
+import type { Locale } from "@/lib/i18n/config";
+import type { PublicService } from "@/lib/catalog/model";
+import { formatINR } from "@/lib/utils/money";
+import { PriceRow } from "@/components/shared/price-row";
+import { Card } from "@/components/ui/card";
+import { LeadForm } from "@/components/leads/lead-form";
+
+/**
+ * The side card of the service and city pages (P2-T04, P8-T07): inspection fee, the "booking opens
+ * soon" note until the public launch, and the call-back request (AC-T23 → leads, with the service).
+ * One component, so a later "Book now" changes both pages.
+ */
+export function ServiceSideCard({ service, locale, t }: { service: PublicService; locale: Locale; t: Messages }) {
+  return (
+    <Card className="h-fit space-y-4 md:sticky md:top-24">
+      <PriceRow label={t.common.inspectionFee} amount={formatINR(service.inspectionFeePaise, locale)} emphasis />
+      <div className="rounded-md bg-orange-50 p-4">
+        <p className="font-semibold">{t.services.bookingSoonTitle}</p>
+        <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>
+      </div>
+      <details className="group rounded-md border border-border" data-testid="callback">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          {t.leads.callbackTitle}
+          <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-3 border-t border-border p-4">
+          <p className="text-sm text-ink-muted">{t.leads.callbackBody}</p>
+          <LeadForm form="callback" source="service_page" service={service.slug} locale={locale} t={t.leads} />
+        </div>
+      </details>
+    </Card>
+  );
+}

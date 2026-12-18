@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { seoAlternates } from "@/lib/seo/alternates";
 import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
 import { getPage, getSiteSettings, getTokenValues } from "@/lib/cms/cached";
 import { renderTemplate } from "@/lib/cms/tokens";
@@ -13,7 +14,11 @@ import { LeadForm } from "@/components/leads/lead-form";
 export async function generateMetadata(): Promise<Metadata> {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const page = await getPage("contact", locale);
-  return { title: page?.seoTitle ?? page?.title ?? pageDefault("contact", t)!.title, ...(page?.seoDescription ? { description: page.seoDescription } : {}) };
+  return {
+    title: page?.seoTitle ?? page?.title ?? pageDefault("contact", t)!.title,
+    ...(page?.seoDescription ? { description: page.seoDescription } : {}),
+    alternates: seoAlternates(locale, "/contact"),
+  };
 }
 
 /**

@@ -3,6 +3,8 @@ import {
   BLOCK_DATA_MAX_CHARS,
   bannerInput,
   blockDraftInput,
+  cityPageInput,
+  serviceSeoData,
   faqInput,
   heroSlideInput,
   menuInput,
@@ -301,5 +303,48 @@ describe("popupInput (AC-T22)", () => {
       { extra: 1 },
     ])
       expect(popupInput.safeParse({ ...popup, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe("city pages and service-page SEO (P8-T07)", () => {
+  const id = "01a2820a-c5ec-74d8-9fda-8997af5c29af";
+  const page = {
+    city: "begusarai",
+    serviceId: id,
+    introEn: "  Intro  ",
+    introHi: "",
+    areas: { en: [" Vishnupur "], hi: [] },
+    seo: { titleEn: "", titleHi: "", descriptionEn: "", descriptionHi: "" },
+    isPublished: false,
+    loaded: null,
+  };
+
+  it("takes a page and trims its texts", () => {
+    const r = cityPageInput.safeParse(page);
+    expect(r.success && r.data.introEn).toBe("Intro");
+    expect(r.success && r.data.areas.en).toEqual(["Vishnupur"]);
+    expect(cityPageInput.safeParse({ ...page, loaded: "2026-12-18T05:00:00.000Z" }).success).toBe(true);
+  });
+
+  it("refuses unknown cities, long texts, too many or empty areas and extra keys", () => {
+    for (const bad of [
+      { city: "gaya" },
+      { serviceId: "ac-repair" },
+      { introEn: "x".repeat(1001) },
+      { areas: { en: Array.from({ length: 21 }, (_, i) => `Area ${i}`), hi: [] } },
+      { areas: { en: ["  "], hi: [] } },
+      { areas: { en: ["x".repeat(61)], hi: [] } },
+      { seo: { ...page.seo, titleEn: "x".repeat(61) } },
+      { seo: { ...page.seo, descriptionHi: "x".repeat(161) } },
+      { extra: 1 },
+    ])
+      expect(cityPageInput.safeParse({ ...page, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it("service SEO: texts up to the limits and a media id or nothing", () => {
+    const seo = { titleEn: "AC repair", titleHi: "", descriptionEn: "", descriptionHi: "", imageId: "" };
+    expect(serviceSeoData.safeParse(seo).success).toBe(true);
+    expect(serviceSeoData.safeParse({ ...seo, imageId: id }).success).toBe(true);
+    for (const bad of [{ imageId: "pic.png" }, { titleHi: "x".repeat(61) }, { extra: 1 }]) expect(serviceSeoData.safeParse({ ...seo, ...bad }).success).toBe(false);
   });
 });
