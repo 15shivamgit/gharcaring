@@ -140,7 +140,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 - **Two keys:** `NEXT_PUBLIC_OLA_MAPS_API_KEY` (browser: map tiles only, restricted to our domains) and `OLA_MAPS_API_KEY` (server only: geocoding, autocomplete and directions behind `/api/maps/*` from P4-T02, and `pnpm maps:baseline`). If Ola can't issue a key usable without a browser referrer, use the OAuth token on the server instead — P4-T01 finds out. **Checked 2026-12-06:** a Maps Credentials key with whitelisted domains answers `403 "Domain  is not allowed."` to a server call (no `Origin`), and works when the request comes from a whitelisted origin (`http://localhost:3000` → 200). So the browser key is fine as is. The server needs the OAuth client-credentials token, or a second key without a domain list if Ola allows one. Decide in P4-T02; `pnpm maps:baseline` needs the same server credential. A Krutrim Cloud key from Administration → API keys (models/SDK) is not a Maps key (401).
 
 ### Ola quality baseline (P4-T01)
-**Status:** method, places and mitigations ready; **results pending the Ola key** (owner task P0-T11). Fill in the table below from the script's report, then mark P4-T01 done.
+**Status:** run on **2026-12-18** (P4-T01 done). Verdicts below are provisional, judged from the names and distances in the answers; the owner may correct any row from local knowledge.
 
 **Method**
 1. Put `OLA_MAPS_API_KEY` in `web/.env.local`, then run `pnpm maps:baseline` in `web/` (`scripts/maps-baseline.mjs`). For each place in `scripts/maps-baseline-places.json` it calls Autocomplete (biased to the city centre), Geocode, and Reverse geocode of the best point. It writes `baseline.md` (one row per place, with a Google Maps link to the point) and the raw JSON to the OS temp folder, never the repo. The key is stripped from everything it saves. About 45 calls, inside the free tier.
@@ -150,16 +150,28 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 
 **Places** (public places only, 15): Begusarai — Begusarai Junction (station), Kali Asthan (temple), Sadar Hospital, GD College, Kachahari Chowk, Vishnupur (mohalla), "Ward 12 Vishnupur" (ward), "काली स्थान बेगूसराय" (Hindi), "begusaray pokharia" (misspelt). Patna — Gandhi Maidan, Mahavir Mandir, PMCH (abbreviation), Kankarbagh (mohalla), "Rajendra Nagar Road No 5" (lane), "बोरिंग रोड पटना" (Hindi). The owner may swap in places they know better.
 
-**Results** — pending:
+**Results (2026-12-18)** — 15 places, 45 calls, all answered within 0.5 s:
 
 | Measure | Begusarai | Patna |
 |---|---|---|
-| Autocomplete found (✅) / 9 · 6 | – | – |
-| Geocode found (✅) | – | – |
-| Reverse geocode names the mohalla/ward (not just the city) | – | – |
-| Hindi-script query works | – | – |
-| Lanes visible and named at zoom 17 | – | – |
-| Median latency (autocomplete) | – | – |
+| Autocomplete found within 15 km | 8 / 9 | 6 / 6 |
+| Autocomplete right place in the top 3 (✅ / ⚠️ / ❌) | 4 / 3 / 2 | 4 / 2 / 0 |
+| Geocode (text → point) right place | 3 / 9 (station → Marwar Junction, Rajasthan; Kali Asthan → 92 km away) | 3 / 6 |
+| Reverse geocode names the mohalla (`neighborhood` / `sublocality`) and PIN | yes (Vishnupur, Ulao, Chitragupta Nagar; 8511xx) | yes (Kankarbagh, Rajendra Nagar; 8000xx) |
+| Hindi-script query | autocomplete ❌ (results 40–160 km away), geocode HTTP 500 | autocomplete ✅ (Boring Road), geocode HTTP 500 |
+| Lanes at zoom 17 (Ola static map) | drawn, densely, but **unnamed**; many shops / banks / schools as POIs | drawn **and named** (Road No. 1, 2, 7…), building outlines |
+| Median latency | autocomplete 258 ms · geocode 173 ms · reverse 158 ms | (same run) |
+
+Per place (autocomplete): ✅ Begusarai Junction, Sadar Hospital, Vishnupur, "begusaray pokharia" (misspelt), Gandhi Maidan, Mahavir Mandir, Rajendra Nagar Road No 5, "बोरिंग रोड पटना" · ⚠️ Kali Asthan (several Kali temples; the 8 km one ranked first), GD College (the road, not the college), Kachahari Chowk (the road), PMCH (an unrelated clinic ranked first; PMCH second), Kankarbagh (a hospital in Kankarbagh, not the mohalla) · ❌ "Ward 12 Vishnupur" (Ward 12 of Ulao, 4 km off), "काली स्थान बेगूसराय".
+
+**Outcome: build as planned (Ola for everything).** Landmarks are found; mohallas come back as nearby places; wards and Begusarai Hindi queries fail — the second case under "What the results decide": the pin carries the job and search only gets the customer near it. No new ADR.
+
+**What this changes for P4-T02 / P4-T03:**
+- **No forward Geocode on what the customer types**: it returned other states for plain landmark names and HTTP 500 for every Devanagari query. Search = Autocomplete only. Each prediction carries `geometry.location`, so no Place Details call is needed (one call per search).
+- **Drop suggestions farther than 15 km from the chosen city** (Autocomplete is only biased by `location`, not limited): e.g. "Begusarai Railway Station … Ajhour" 12 km and "Sadar Hospital, Hasanpur Bagar" 14 km came back next to the right ones; ordering by distance puts the right one first.
+- **Reverse geocode: read `address_components`**, not `formatted_address`: the first result is the nearest POI ("Mega Shop, Vishnupur…"). Suggest `neighborhood` → `sublocality` → `locality` as the area and `postal_code` as the PIN.
+- **Two keys**: the server key (`OLA_MAPS_API_KEY`, for `/api/maps/*`, static maps and this script) must have **no domain restriction** — a domain-restricted key answers 403 "Domain is not allowed" to server calls. The browser key (`NEXT_PUBLIC_OLA_MAPS_API_KEY`) stays restricted to our domains (+ `localhost` for development).
+- **Static maps** (booking summary, job card) work with the server key at `GET /tiles/v1/styles/default-light-standard/static/{lng},{lat},{zoom}/{w}x{h}.png`; serve them through our own route so the key never reaches the browser.
 
 **What the results decide**
 - Autocomplete ✅ for ≥ 10 of 15, and landmarks reliably found → build as planned (Ola for everything).
@@ -175,6 +187,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 6. The booking summary and the technician's job card show the pin on a small static map, so a wrong pin is noticed before the visit.
 7. Technicians navigate to the **coordinates** (Google Maps deep link), never to the geocoded text, so a bad geocode can't send them wrong.
 8. If Ola is down (errors or timeouts), the picker still saves a GPS or typed address. The booking is flagged "location not confirmed", and support confirms it by phone (P4-T04 decides the admin side).
+9. A Hindi-script search that finds nothing in the city adds "Try the name in English letters (e.g. Kali Asthan)" to the "Can't find it?" hint (baseline: Hindi worked in Patna, not in Begusarai).
 
 **Measuring the ADR-006 switch triggers (analytics plan, built in P4-T03)** — first-party events, allow-listed, no address text (ADR-018):
 - `maps_lookup_failed` `{ surface: "address_picker", outcome: "no_results" | "error", city, query_length }` — one per failed search string (after the debounce): no usable suggestion within 15 km of the city, or the provider failed. `query_length` is a number, never the text. New allowed prop key: `query_length`.

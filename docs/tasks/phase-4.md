@@ -6,7 +6,7 @@
 
 ---
 
-### [ ] P4-T01 · Spike: Ola Maps quality baseline · `S`
+### [x] P4-T01 · Spike: Ola Maps quality baseline · `S`
 **Goal:** Ola Maps is decided (ADR-006). Know its weak spots in our towns before building on it.
 **Steps:**
 - Take 15 real addresses/landmarks in Begusarai and Patna (mohallas, wards, landmarks like temples and schools).
@@ -16,14 +16,16 @@
 - Tooling: `pnpm maps:baseline` (`web/scripts/maps-baseline.mjs` + `maps-baseline-places.json`) runs the 15 places against Ola and writes a report to fill in.
 
 **Done when:**
-- [ ] Baseline results and mitigations are documented
+- [x] Baseline results and mitigations are documented
 
 **Depends on:** P0-T11 (API keys) · **Refs:** ADR-006
 
 > **Progress (2026-12-05) — blocked on the Ola key (P0-T11):**
 > - **Done:** the "Ola quality baseline" section in 05 §4 — method, the 15 places, the results table to fill in, what the results decide, eight UX mitigations, and the analytics plan (`maps_lookup_failed` + new `address_pin_set`, the 15% trigger formula; ADR-006 and P4-T03 updated). The REST basics from Ola's guides (endpoints, `api_key`, `X-Request-Id`, domain whitelisting) and the two-key setup (`OLA_MAPS_API_KEY` added to `.env.example` and guides/01).
 > - **Tooling:** `pnpm maps:baseline` (`web/scripts/maps-baseline.mjs`, places in `maps-baseline-places.json`). It was tried with faked Ola answers: errors, non-JSON answers, results in the wrong city, no results, and the key stripped from the saved files.
-> - **To finish:** the owner adds `OLA_MAPS_API_KEY` to `web/.env.local`; run `pnpm maps:baseline`; someone who knows the towns fills in the Verdicts and checks lane detail; copy the numbers into the results table and pick the outcome under "What the results decide".
+> - **2026-12-18 — run, refused:** every call answered 403 "Domain is not allowed". Both `OLA_MAPS_API_KEY` and `NEXT_PUBLIC_OLA_MAPS_API_KEY` in `web/.env.local` hold the same key, and it is limited to whitelisted domains; a server call carries no domain. Owner: in the Ola Maps console make a **second key without a domain restriction** (server use only, never in the browser) and put it in `OLA_MAPS_API_KEY`; keep the domain-restricted one as `NEXT_PUBLIC_OLA_MAPS_API_KEY` (add `localhost` to its domains for local testing).
+> - **Done (2026-12-18):** the owner added a second, unrestricted server key; `pnpm maps:baseline` ran (45 calls, all answered, autocomplete median 258 ms) and the lanes were checked on Ola static maps at zoom 16–17. Results in 05 §4: autocomplete found 14 / 15 within 15 km (provisional verdicts 8 ✅ · 5 ⚠️ · 2 ❌ — the ward and Hindi Begusarai query fail), forward geocode is unreliable (other states, HTTP 500 for Devanagari), reverse geocode gives the mohalla and PIN in `address_components`, Begusarai lanes are drawn but unnamed, Patna's named. **Outcome: build as planned, pin + landmark; no new ADR.** New for P4-T02/T03: autocomplete only (no geocode of typed text, no Place Details), drop suggestions > 15 km from the city, area/PIN from `address_components`, static maps through our own route, mitigation 9 (Hindi → "try English letters"). Owner may correct any verdict in 05 §4 from local knowledge.
+> - **Was to finish:** the owner adds `OLA_MAPS_API_KEY` to `web/.env.local`; run `pnpm maps:baseline`; someone who knows the towns fills in the Verdicts and checks lane detail; copy the numbers into the results table and pick the outcome under "What the results decide".
 
 ---
 
@@ -33,6 +35,7 @@
 - Ola implementation (`lib/maps/ola.ts`).
 - Server route handlers `/api/maps/*` proxy geocode/autocomplete/directions (hides usage patterns, adds caching, rate-limits per user). Tiles use the referrer-restricted public key.
 - Cache: reverse-geocode results by rounded coordinate (5 decimals) for 30 days; autocomplete 1 day.
+- From the baseline (05 §4): search is Autocomplete only (predictions carry the point; `geocode(text)` is not used on customer text — wrong states, HTTP 500 on Hindi); drop predictions > 15 km from the city and sort by distance; reverse geocode returns area (`neighborhood` → `sublocality` → `locality`) and PIN from `address_components`; static map images through our own route with the server key.
 
 **Done when:**
 - [ ] Unit tests with a mocked fetch; switching provider needs changes in one file only

@@ -35,8 +35,8 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `NEXT_PUBLIC_SITE_URL` | Links, manifest | `http://localhost:3000` |
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | **Server only** — sessions (Phase 1) | random 32+ chars / the site URL |
 | `UPLOADS_DIR` | **Server only** — private upload folder outside `public/` and outside the deploy folder. Required in production; defaults to `../.uploads` in dev | e.g. `../.uploads` locally (git-ignored) |
-| `NEXT_PUBLIC_OLA_MAPS_API_KEY` | Maps (Phase 4) | Ola Maps console — restrict by HTTP referrer |
-| `OLA_MAPS_API_KEY` | Server-only Ola key: `pnpm maps:baseline` (P4-T01), `/api/maps/*` (P4-T02) | Krutrim Cloud → Ola Maps → Maps Credentials (05-external-services §4) |
+| `NEXT_PUBLIC_OLA_MAPS_API_KEY` | Maps (Phase 4) | Ola Maps console — restrict to our domains (+ `localhost` for development) |
+| `OLA_MAPS_API_KEY` | Server-only Ola key: `pnpm maps:baseline` (P4-T01), `/api/maps/*` and static maps (P4-T02) | Krutrim Cloud → Ola Maps → Maps Credentials: a **second key with no domain restriction** (a domain-restricted key answers 403 "Domain is not allowed" to server calls). Never in the browser (05-external-services §4) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push (P6-T02) | `pnpm push:keys` prints a pair (one per environment; the private key is a secret); subject `mailto:support@<domain>`. Unset → push is simply off. Locally the service worker is off in `pnpm dev`, so test push with `pnpm build && pnpm start` |
 | `AUTH_TEST_OTP` / `AUTH_TEST_PHONES` | **Server only** — fixed test OTP, no SMS (`lib/auth/test-otp.ts`) | `123456` locally. Production builds ignore it unless `AUTH_TEST_PHONES` (comma list; a trailing `*` matches a prefix — automated tests only) is set — staging before DLT only |
 | `AUTH_RATE_LIMIT` | Server only | `off` disables Better Auth's rate limiter in a production build (Playwright only; never on staging/production) |
