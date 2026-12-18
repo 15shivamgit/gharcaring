@@ -91,7 +91,7 @@ gharCare/
 │   │   │   ├── (customer)/        app/…  bookings, book, addresses, profile, notifications
 │   │   │   ├── partner/           partner app: onboarding, home, jobs/[id], earnings
 │   │   │   └── admin/             dashboard, bookings, partners, services, areas, settings, live-map
-│   │   ├── api/                   route handlers: webhooks/razorpay, track/[bookingId], files/[id], cron/*
+│   │   ├── api/                   route handlers: webhooks/razorpay, track/[bookingId], files/[id], cron/*, maps/{autocomplete,reverse,static}
 │   │   ├── manifest.ts            customer PWA manifest
 │   │   ├── sw.ts                  Serwist service worker source
 │   │   └── offline/               offline fallback page
@@ -106,7 +106,7 @@ gharCare/
 │   │   ├── services/              transactional business rules (createBooking, respondOffer, …)
 │   │   ├── auth/                  Better Auth config (phone OTP plugin, sendOTP → lib/sms)
 │   │   ├── sms/                   MSG91 provider
-│   │   ├── maps/                  provider interface + ola.ts (+ google.ts later)
+│   │   ├── maps/                  provider.ts interface, ola.ts, index.ts (picks the vendor), cached.ts, geo.ts (05 §4)
 │   │   ├── payments/              razorpay.ts
 │   │   ├── push/                  subscribe.ts, send.ts
 │   │   ├── validation/            zod schemas shared by client & server

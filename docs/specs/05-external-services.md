@@ -194,6 +194,33 @@ Per place (autocomplete): ✅ Begusarai Junction, Sadar Hospital, Vishnupur, "be
 - `address_pin_set` (new event) `{ method: "search" | "drag" | "gps", outcome: "found" | "not_found" | "no_search", city }` — once when the customer saves the pin. `found`: they picked a suggestion; `not_found`: they typed a search but didn't pick one; `no_search`: they never searched.
 - **Trigger 1 (ADR-006):** per city and week, with at least 30 pins: `not_found` ÷ (`found` + `not_found`) > **15%** → plan the Google switch (P9-E10). `maps_lookup_failed` with `error` > 2% of searches → check Ola's availability (trigger 3). Shown in the Phase 8 funnel report.
 
+### Maps provider layer (P4-T02)
+Screens never call Ola. Everything goes through `web/lib/maps/` (02-architecture §3 rule 7):
+- **`provider.ts`** — the interface every vendor implements, and the shared types:
+  - `autocomplete(query, near)` → suggestions `{ id, title, subtitle, lat, lng }` (Ola: `GET /places/v1/autocomplete?input&location`; each prediction carries its point, so no Place Details call).
+  - `reverseGeocode(point)` → `{ area, locality, district, pincode }` from the first result's `address_components` (`neighborhood` → `sublocality` → `locality` for the area; the POI name and `formatted_address` are ignored), or null when nothing is there.
+  - `directions(from, to)` → `{ distanceM, durationS, path }` (Ola: `POST /routing/v1/directions?origin&destination`; `overview_polyline` decoded at precision 5), or null when there is no route.
+  - `staticMap({ center, zoom, width, height, mode })` → PNG bytes with a pin at the centre (Ola: `GET /tiles/v1/styles/default-{light|dark}-standard/static/{lng},{lat},{zoom}/{w}x{h}.png?marker=`).
+  - `styleUrl(mode)` → the vector style for MapLibre (`/tiles/vector/v1/styles/default-{light|dark}-standard/style.json`); the browser adds the public key (P4-T03).
+  - No `geocode(text)`: the baseline showed forward geocoding of typed text is unreliable.
+  - Every call answers `{ ok: true, value } | { ok: false, error }` (`timeout`, `network`, `http_<status>`, `bad_answer`) and never throws. 8 s timeout, an `X-Request-Id` per call, `cache: "no-store"`. The key is never logged or returned; nothing the customer typed or where they are is logged.
+- **`ola.ts`** — the Ola implementation (`createOlaProvider(key, { fetchImpl })`).
+- **`index.ts`** — `getMapsProvider()`: the Ola provider when `OLA_MAPS_API_KEY` is set (read per request), else null (maps off: the routes answer 503 and screens fall back to typed addresses). **Switching vendor = this file** (plus the new implementation).
+- **`cached.ts`** — server caches (`"use cache"`): autocomplete per (city, normalised query) for **1 day**; reverse geocode per point rounded to **5 decimals** (~1 m) for **30 days** (profiles `mapsSearch`, `mapsPlaces` in `next.config.ts`). A failed answer is kept only for a minute (`cacheLife("seconds")`), so a short Ola outage doesn't stick.
+- **`geo.ts`** (pure) — polyline decoding, rounding, the city filter: suggestions farther than **15 km** from the chosen city's centre are dropped, the rest sorted by distance, at most 5.
+
+**Routes** (`app/api/maps/*`, GET, signed-in users only — `getActiveSession`; 401 otherwise; answers `Cache-Control: private`):
+
+| Route | Input | Answer | Limits |
+|---|---|---|---|
+| `/api/maps/autocomplete` | `city` (a key from `lib/catalog/cities.ts`), `q` (3–80 characters after trimming) | `{ suggestions: [{ id, title, subtitle, lat, lng, distanceM }] }` | 60 / min per user, 120 / min per IP |
+| `/api/maps/reverse` | `lat`, `lng` (inside India's box: 6–37 °N, 68–98 °E) | `{ place: { area, locality, district, pincode } \| null }` | 30 / min per user |
+| `/api/maps/static` | `lat`, `lng`, `zoom` 12–18, `w` / `h` 80–640 px, `mode` light / dark | PNG, `private, max-age=86400` | 60 / min per user |
+
+Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error: "MAPS_UNAVAILABLE" }` (the picker then shows "Search isn't working right now — move the pin or type your address", mitigation 8).
+
+**Directions has no public route:** the server asks for a route for a booking (07-module-live-tracking §4, P5-T06: ≤ 6 calls per booking, counted by the server), so `provider.directions` is called from server code only.
+
 ### Google Maps Platform (fallback / comparison)
 - Since **1 Mar 2025**, the old $200 credit was replaced by **free monthly caps per SKU**.
 - **India pricing (for India-billed accounts):** most **Essentials** SKUs get **70,000 free requests / month**, Map Tiles get 700,000, Pro SKUs get 35,000, and Enterprise SKUs get 7,000. Global accounts get 10K / 100K / 5K / 1K.

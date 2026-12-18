@@ -29,6 +29,9 @@ const nextConfig: NextConfig = {
   cacheLife: {
     catalog: { stale: 5 * 60, revalidate: catalogRevalidate, expire: 24 * 60 * 60 },
     settings: { stale: 5 * 60, revalidate: catalogRevalidate, expire: 24 * 60 * 60 },
+    // Maps vendor answers (P4-T02, 05 §4): searches for a day, reverse geocodes for 30 days.
+    mapsSearch: { stale: 5 * 60, revalidate: 24 * 60 * 60, expire: 24 * 60 * 60 },
+    mapsPlaces: { stale: 5 * 60, revalidate: 30 * 24 * 60 * 60, expire: 30 * 24 * 60 * 60 },
   },
   // Static shell + streamed dynamic parts (see docs/specs/02-architecture.md).
   cacheComponents: true,

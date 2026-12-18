@@ -75,6 +75,12 @@ export default defineConfig({
         "lib/sms/config.ts",
         "lib/sms/msg91.ts",
         "lib/sms/index.ts",
+        "lib/maps/geo.ts",
+        "lib/maps/ola.ts",
+        "lib/maps/index.ts",
+        "lib/maps/cached.ts",
+        "lib/maps/requests.ts",
+        "lib/maps/http.ts",
         "components/admin/booking-sms.tsx",
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",

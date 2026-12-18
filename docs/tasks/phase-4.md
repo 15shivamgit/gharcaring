@@ -29,18 +29,24 @@
 
 ---
 
-### [ ] P4-T02 · Maps provider layer · `M`
+### [x] P4-T02 · Maps provider layer · `M`
 **Steps:**
 - `lib/maps/provider.ts` interface: `autocomplete(q, near)`, `geocode(text)`, `reverseGeocode(lat,lng)`, `directions(from,to)`, `staticMapUrl(points)`, `styleUrl()`.
 - Ola implementation (`lib/maps/ola.ts`).
 - Server route handlers `/api/maps/*` proxy geocode/autocomplete/directions (hides usage patterns, adds caching, rate-limits per user). Tiles use the referrer-restricted public key.
 - Cache: reverse-geocode results by rounded coordinate (5 decimals) for 30 days; autocomplete 1 day.
+- How it's built: 05 §4 "Maps provider layer (P4-T02)" (no `geocode(text)`; directions is server-only, no public route; `staticMap` returns the image through `/api/maps/static`).
 - From the baseline (05 §4): search is Autocomplete only (predictions carry the point; `geocode(text)` is not used on customer text — wrong states, HTTP 500 on Hindi); drop predictions > 15 km from the city and sort by distance; reverse geocode returns area (`neighborhood` → `sublocality` → `locality`) and PIN from `address_components`; static map images through our own route with the server key.
 
 **Done when:**
-- [ ] Unit tests with a mocked fetch; switching provider needs changes in one file only
+- [x] Unit tests with a mocked fetch; switching provider needs changes in one file only
 
 **Depends on:** P4-T01 · **Refs:** 02-architecture §3 rule 7
+
+> **Done (2026-12-18):** spec 05 §4 "Maps provider layer (P4-T02)".
+> - `lib/maps/provider.ts` (interface + types: `autocomplete`, `reverseGeocode`, `directions`, `staticMap`, `styleUrl`; results `{ ok, value } | { ok: false, error }`, never throws), `ola.ts` (8 s timeout, `X-Request-Id`, key only in `api_key`), `index.ts` (`getMapsProvider()` — the one file to change to switch vendor; null without `OLA_MAPS_API_KEY`), `cached.ts` (`"use cache"`: searches 1 day per city + normalised query, reverse geocodes 30 days per point at 5 decimals; failures 1 minute; profiles `mapsSearch` / `mapsPlaces`), `geo.ts` (polyline, India box, rounding, ≤ 15 km / nearest first / ≤ 5), `requests.ts` (zod query parsing), `http.ts` (private answers; 503 logs only the vendor's error code). City centres added to `lib/catalog/cities.ts`.
+> - Routes (signed in, `getActiveSession`): `GET /api/maps/autocomplete` (60/min per user, 120/min per IP), `/api/maps/reverse` (30/min), `/api/maps/static` (PNG, 60/min, browser keeps it a day). Directions has no public route (server-side for P5-T06). No CSP change: the browser only talks to our origin until MapView (P4-T03).
+> - **Checks:** unit tests on a mocked fetch with the answer shapes the baseline recorded (100% coverage of `lib/maps`), both builds, e2e `maps-api` (401 / 400, and with the local key real answers: "Begusarai Junction" found, reverse → an area + 8511xx PIN, a dark PNG; in CI without the key it checks the 503s). Browser: the static map and a Patna "PMCH" search opened signed in.
 
 ---
 
