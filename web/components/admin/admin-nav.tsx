@@ -19,6 +19,7 @@ import {
   Users,
   Wrench,
   type LucideIcon,
+  Map as MapIcon,
 } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
 import { hasPermission, type Permission } from "@/lib/auth/permissions";
@@ -37,6 +38,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, permission: "dashboard.view", ready: true },
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view", ready: true },
     { href: `${base}/dispatch`, label: t.admin.dispatch, Icon: TrafficCone, permission: "booking.assign", ready: true },
+    { href: `${base}/live-map`, label: t.admin.liveMap, Icon: MapIcon, permission: "booking.assign", ready: true },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view", ready: true },
     { href: `${base}/quality`, label: t.admin.qualityNav, Icon: Gauge, permission: "partner.view", ready: true },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },

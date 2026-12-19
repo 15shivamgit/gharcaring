@@ -147,6 +147,21 @@ Database: one `booking_live_location` row per active journey (deleted at the end
 - Click a booking marker → side panel with the booking, plus a live mechanic marker (polls that booking's `/api/bookings/{id}/location` every ~10 s, same permission check as above).
 - Everything is polling, so load stays flat and predictable.
 
+As built (P5-T07):
+- **Who:** staff with `booking.assign` (ops manager, ops agent, super admin), in their cities. Admin nav: **Live map**, after Dispatch.
+- **Data** `getLiveMap(actor, { city, status })` (`lib/data/admin-live-map.ts`), and the poll `refreshLiveMapAction({ city, status })` (`lib/actions/admin-live-map.ts`, a server action wrapped in `adminAction("booking.assign")` like every admin endpoint — 09 §9; signed out or without the permission it answers a code and the page reloads into the usual redirect):
+  - **Bookings:** every unfinished booking (`pending` … `in_repair`) in scope with a home pin, at most 500, waiting ones first. Each has its code, status, service, city, day and slot, and the technician's name. Unfinished bookings without a pin are only counted ("3 more have no map pin").
+  - **Technicians:** approved, and online or on a job, with a location fresher than the stale rule (20 min, the dispatch rule). Each has its name, online / on a job, and when the location was saved. A technician with no base city shows in every city.
+  - **Filters:** city (the staff member's cities; one outside them is ignored) and status group: all · waiting (`pending`) · assigned · travelling (`on_the_way`, `arrived`) · working (`inspecting`, `estimate_sent`, `in_repair`). The status filter narrows the bookings only.
+- **Screen:**
+  - The map (MapView, lazy) shows bookings as filled dots coloured by group: waiting orange, assigned navy, travelling blue, working green. Technicians are rings: green online, blue on a job.
+  - It fits all markers once; after that it stays where staff put it.
+  - Next to it (under it on phones) is a **list**: the counts, then the bookings (waiting first) and the technicians. It works without the map. Clicking a dot or a row selects that booking.
+  - **Selected booking panel:** code (a link to the booking page), status chip, service, day and slot, technician.
+    - While `on_the_way` / `arrived`, it polls the booking's live location (~10 s, the customer card's poller). It shows "Updated N min ago" and the technician's bike on the map (the gliding marker, P5-T06).
+    - Another status shows no live point.
+- **Polling:** the list and markers every 30 s while the tab is visible, paused while hidden, and refreshed at once on return. A failed poll keeps the last data and says "Couldn't refresh — showing the last update".
+
 ## 9. Testing
 
 - **Unit:** `sender.ts` throttle/filter rules and `eta.ts` maths (Vitest, fake timers).

@@ -42,6 +42,10 @@ export default defineConfig({
         // Customer live map (P5-T06): the bike's glide and the map box.
         "lib/tracking/glide.ts",
         "components/booking/tracking-map.tsx",
+        // Admin live map (P5-T07): the rules, the 30 s visible-only poll, the board.
+        "lib/admin/live-map.ts",
+        "lib/utils/visible-poller.ts",
+        "components/admin/live-map-board.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",

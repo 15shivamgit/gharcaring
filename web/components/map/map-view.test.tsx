@@ -5,7 +5,7 @@ import type { MapViewProps } from "./map-view";
 // P4-T03 (05 §4): the MapLibre wrapper, with a fake map (no WebGL in tests).
 
 const fake = vi.hoisted(() => {
-  type Handler = (e: { originalEvent?: unknown }) => void;
+  type Handler = (e: { originalEvent?: unknown; features?: { properties: Record<string, unknown> }[] }) => void;
   class FakeMap {
     static instances: FakeMap[] = [];
     static fail = false;
@@ -32,11 +32,13 @@ const fake = vi.hoisted(() => {
       if (FakeMap.fail) throw new Error("Failed to initialize WebGL");
       FakeMap.instances.push(this);
     }
-    on(event: string, fn: Handler) {
-      (this.handlers[event] ??= []).push(fn);
+    /** `on(event, fn)`, or `on(event, layerId, fn)` — kept as "event:layerId". */
+    on(event: string, a: Handler | string, b?: Handler) {
+      const [key, fn] = typeof a === "string" ? [`${event}:${a}`, b!] : [event, a];
+      (this.handlers[key] ??= []).push(fn);
       return this;
     }
-    fire(event: string, e: { originalEvent?: unknown } = {}) {
+    fire(event: string, e: Parameters<Handler>[0] = {}) {
       for (const fn of this.handlers[event] ?? []) fn(e);
     }
     getCanvas() {
@@ -174,6 +176,47 @@ describe("MapView route, markers and fit (P5-T04)", () => {
     map.inView = false;
     rerender({ fit: { corners: [HOME, ME], ifHidden: ME } });
     expect(map.fitBounds).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("MapView marks (P5-T07)", () => {
+  const MARKS = [
+    { id: "b1", at: { lat: 25.41, lng: 86.12 }, colour: "orange" as const },
+    { id: "m1", at: { lat: 25.42, lng: 86.13 }, colour: "green" as const, ring: true },
+  ];
+
+  it("draws dots and rings, coloured from the tokens; a click picks the mark; the pointer shows they're clickable", () => {
+    document.documentElement.style.setProperty("--color-blue-600", "#2563eb");
+    const onMarkClick = vi.fn();
+    const { map, rerender } = setup({ marks: MARKS, onMarkClick });
+    map.fire("style.load");
+    const layer = map.layers.find((l) => l.id === "map-marks-dot")!;
+    const colour = ["match", ["get", "colour"], "orange", "#f28c20", "blue", "#2563eb", "green", "#15966a", "#123b69"];
+    expect(layer.paint["circle-color"]).toEqual(["case", ["==", ["get", "ring"], 1], "#ffffff", colour]);
+    expect(layer.paint["circle-stroke-color"]).toEqual(["case", ["==", ["get", "ring"], 1], colour, "#ffffff"]);
+    const features = (map.sources["map-marks"]!.data as { features: { properties: unknown; geometry: { coordinates: number[] } }[] }).features;
+    expect(features.map((f) => f.properties)).toEqual([
+      { id: "b1", colour: "orange", ring: 0 },
+      { id: "m1", colour: "green", ring: 1 },
+    ]);
+    expect(features[0]!.geometry.coordinates).toEqual([86.12, 25.41]);
+    document.documentElement.style.removeProperty("--color-blue-600");
+
+    map.fire("click:map-marks-dot", { features: [{ properties: { id: "m1" } }] });
+    map.fire("click:map-marks-dot", { features: [] });
+    expect(onMarkClick).toHaveBeenCalledExactlyOnceWith("m1");
+    map.fire("mouseenter:map-marks-dot");
+    expect(map.canvas.style.cursor).toBe("pointer");
+    map.fire("mouseleave:map-marks-dot");
+    expect(map.canvas.style.cursor).toBe("");
+
+    rerender({ marks: [], onMarkClick });
+    expect((map.sources["map-marks"]!.setData.mock.calls[0]![0] as { features: unknown[] }).features).toEqual([]);
+  });
+
+  it("a click without a handler does nothing", () => {
+    const { map } = setup({ marks: MARKS });
+    map.fire("click:map-marks-dot", { features: [{ properties: { id: "b1" } }] });
   });
 });
 

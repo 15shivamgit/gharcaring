@@ -255,14 +255,16 @@
 
 ---
 
-### [ ] P5-T07 · Admin live map · `M`
+### [x] P5-T07 · Admin live map · `M`
 **Steps:**
 - `/admin/live-map`: online mechanics from `mechanic_locations` (poll 30 s while visible), active bookings coloured by status, filters (city, status), side panel; clicking an on-the-way booking polls its location endpoint (~10 s) as admin.
 
 **Done when:**
-- [ ] The admin sees all online mechanics and active bookings; polling pauses when the tab is hidden
+- [x] The admin sees all online mechanics and active bookings; polling pauses when the tab is hidden
 
 **Depends on:** P5-T01, P4-T06 · **Refs:** FR-D-06, 07 §8
+
+**Built (2026-12-19):** `/admin/live-map` (nav **Live map** after Dispatch, `booking.assign`): `getLiveMap` (`lib/data/admin-live-map.ts`), poll = server action `refreshLiveMapAction` every 30 s via `createVisiblePoller` (paused while hidden, at once on return), city + status-group filters, MapView dots/rings beside a list that works without the map, selected-booking panel with the live bike (~10 s). Tests: unit (rules, poller, board, MapView marks), test:db 610, e2e `admin-live-map.spec.ts` (lists, filter, live panel, technician denied, no polls while hidden). The drawn map isn't checked locally (Ola browser key 403 on localhost until the owner adds localhost:3200/3201).
 
 ---
 

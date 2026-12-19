@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bike } from "lucide-react";
-import { Map as MapLibre, Marker, getVersion, setWorkerUrl, type GeoJSONSource, type LayerSpecification } from "maplibre-gl";
+import { Map as MapLibre, Marker, getVersion, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type LayerSpecification } from "maplibre-gl";
 import { INDIA_BOX, circleRing } from "@/lib/maps/geo";
 import { GLIDE_MS, glideAt, turnTo } from "@/lib/tracking/glide";
 import { olaStyleUrl, olaTransformRequest } from "@/lib/maps/style";
@@ -27,6 +27,8 @@ export const AREA_SOURCE = "service-area";
 /** The technician's route line and the two points on it (P5-T04). */
 export const ROUTE_SOURCE = "journey-route";
 export const POINTS_SOURCE = "journey-points";
+/** Many clickable marks (the admin live map, P5-T07). */
+export const MARKS_SOURCE = "map-marks";
 
 export type MapMarkers = { home?: LatLng | null; me?: LatLng | null };
 /**
@@ -37,6 +39,9 @@ export type MapMarkers = { home?: LatLng | null; me?: LatLng | null };
 export type MapFit = { corners: [LatLng, LatLng]; ifHidden?: LatLng };
 /** The technician's bike (customer map, P5-T06): glides to each new point; the arrow shows `heading`. */
 export type MapVehicle = { at: LatLng; heading: number | null };
+export type MapColour = "navy" | "orange" | "blue" | "green";
+/** A clickable mark: a filled dot, or a ring (hollow, coloured edge). */
+export type MapMark = { id: string; at: LatLng; colour: MapColour; ring?: boolean };
 
 export type MapViewProps = {
   /** The public, domain-restricted Ola key (NEXT_PUBLIC_OLA_MAPS_API_KEY). */
@@ -62,10 +67,13 @@ export type MapViewProps = {
   vehicle?: MapVehicle | null;
   /** Read by screen readers on the bike marker. */
   vehicleLabel?: string;
+  marks?: MapMark[];
+  /** A mark was clicked (its id). */
+  onMarkClick?: (id: string) => void;
 };
 
 type GeoJson = Parameters<GeoJSONSource["setData"]>[0];
-type Colours = { navy: string; orange: string; surface: string };
+type Colours = Record<MapColour, string> & { surface: string };
 type Overlay = { id: string; data: GeoJson; layers: (c: Colours) => LayerSpecification[] };
 
 /** The circle as GeoJSON; none → an empty collection. */
@@ -83,6 +91,13 @@ function routeData(route: LatLng[] | null): GeoJson {
   };
 }
 
+function marksData(marks: MapMark[]): GeoJson {
+  return {
+    type: "FeatureCollection",
+    features: marks.map((m) => ({ type: "Feature", properties: { id: m.id, colour: m.colour, ring: m.ring ? 1 : 0 }, geometry: { type: "Point", coordinates: [m.at.lng, m.at.lat] } })),
+  };
+}
+
 function pointsData(markers: MapMarkers): GeoJson {
   const features = (["home", "me"] as const).flatMap((kind) => {
     const p = markers[kind];
@@ -95,7 +110,13 @@ function pointsData(markers: MapMarkers): GeoJson {
 function colours(container: HTMLElement): Colours {
   const style = getComputedStyle(container);
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  return { navy: token("--color-navy-700", "#123b69"), orange: token("--color-orange-500", "#f28c20"), surface: token("--color-surface", "#ffffff") };
+  return {
+    navy: token("--color-navy-700", "#123b69"),
+    orange: token("--color-orange-500", "#f28c20"),
+    blue: token("--color-blue-600", "#2563eb"),
+    green: token("--color-green-600", "#15966a"),
+    surface: token("--color-surface", "#ffffff"),
+  };
 }
 
 /** Where our copy of MapLibre's worker is served (written at build / dev start). */
@@ -105,7 +126,7 @@ export function workerUrl(version: string = getVersion()): string {
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, onReady, onFail, circle, route, markers, fit, vehicle, vehicleLabel }: MapViewProps) {
+export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, onReady, onFail, circle, route, markers, fit, vehicle, vehicleLabel, marks, onMarkClick }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const shownMode = useRef<MapMode>(mode);
@@ -137,6 +158,29 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
         layers: (c) => [
           { id: `${ROUTE_SOURCE}-line`, type: "line", source: ROUTE_SOURCE, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": c.navy, "line-width": 5, "line-opacity": 0.85 } },
         ],
+      });
+    }
+    if (marks !== undefined) {
+      list.push({
+        id: MARKS_SOURCE,
+        data: marksData(marks),
+        layers: (c) => {
+          const colour: ExpressionSpecification = ["match", ["get", "colour"], "orange", c.orange, "blue", c.blue, "green", c.green, c.navy];
+          const ring: ExpressionSpecification = ["==", ["get", "ring"], 1];
+          return [
+            {
+              id: `${MARKS_SOURCE}-dot`,
+              type: "circle",
+              source: MARKS_SOURCE,
+              paint: {
+                "circle-radius": 7,
+                "circle-color": ["case", ring, c.surface, colour],
+                "circle-stroke-width": ["case", ring, 4, 2],
+                "circle-stroke-color": ["case", ring, colour, c.surface],
+              },
+            },
+          ];
+        },
       });
     }
     if (markers !== undefined) {
@@ -177,6 +221,7 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
   });
 
   const moved = useEffectEvent(onMoveEnd);
+  const picked = useEffectEvent((id: string) => onMarkClick?.(id));
   const ready = useEffectEvent(onReady);
   const failed = useEffectEvent(onFail);
   const create = useEffectEvent((container: HTMLDivElement): MapLibre | null => {
@@ -226,6 +271,17 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
     // Before the style loads an error means no map at all; later ones (a tile) are not fatal.
     m.on("error", () => {
       if (!styled) failed();
+    });
+    // Marks (if any): a click picks one; the pointer says they can be clicked.
+    m.on("click", `${MARKS_SOURCE}-dot`, (e) => {
+      const id = e.features?.[0]?.properties?.id;
+      if (typeof id === "string") picked(id);
+    });
+    m.on("mouseenter", `${MARKS_SOURCE}-dot`, () => {
+      m.getCanvas().style.cursor = "pointer";
+    });
+    m.on("mouseleave", `${MARKS_SOURCE}-dot`, () => {
+      m.getCanvas().style.cursor = "";
     });
     m.on("moveend", (e) => {
       const c = m.getCenter();
@@ -282,7 +338,7 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
 
   useEffect(() => {
     if (map.current && styleReady.current) draw(map.current);
-  }, [circle, route, markers]);
+  }, [circle, route, markers, marks]);
 
   useEffect(() => {
     const m = map.current;

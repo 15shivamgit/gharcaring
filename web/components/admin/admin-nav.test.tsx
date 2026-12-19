@@ -37,6 +37,7 @@ describe("AdminNav", () => {
       en.admin.dashboard,
       en.admin.bookings,
       en.admin.dispatch,
+      en.admin.liveMap,
       en.admin.partners,
       en.admin.qualityNav,
       en.admin.customers,
@@ -61,7 +62,7 @@ describe("AdminNav", () => {
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {
     as("ops_agent", ["Begusarai"]);
     render(await AdminNav({ t: en, locale: "hi" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.complaints, en.admin.leads]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.liveMap, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.complaints, en.admin.leads]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
     expect(screen.queryByTestId("leads-badge")).toBeNull();
     expect(screen.queryByTestId("dispatch-badge")).toBeNull();
@@ -94,6 +95,7 @@ describe("AdminNav", () => {
     render(await AdminNav({ t: en, locale: "en" }));
     const link = screen.getByRole("link", { name: /^Dispatch/ });
     expect(link).toHaveAttribute("href", "/en/admin/dispatch");
+    expect(screen.getByRole("link", { name: en.admin.liveMap })).toHaveAttribute("href", "/en/admin/live-map");
     expect(within(link).getByTestId("dispatch-badge")).toHaveTextContent("3");
     expect(link).toHaveTextContent("3 bookings need action");
   });
