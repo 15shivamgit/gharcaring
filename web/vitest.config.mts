@@ -46,6 +46,13 @@ export default defineConfig({
         "lib/admin/live-map.ts",
         "lib/utils/visible-poller.ts",
         "components/admin/live-map-board.tsx",
+        // System pages (AC-T16): cron run records, privacy requests (lib/admin/*.ts and lib/export/*.ts are above).
+        "lib/cron/run.ts",
+        "lib/cron/jobs.ts",
+        "lib/validation/privacy.ts",
+        "components/admin/privacy-request-actions.tsx",
+        "components/admin/privacy-request-form.tsx",
+        "components/admin/privacy-sla-chip.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",

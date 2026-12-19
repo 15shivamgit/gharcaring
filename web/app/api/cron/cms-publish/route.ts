@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { cronGuard } from "@/lib/cron/auth";
+import { runCronJob } from "@/lib/cron/run";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { publishDuePages } from "@/lib/services/cms";
 
@@ -12,9 +13,12 @@ export async function GET(request: Request) {
   const denied = cronGuard(request);
   if (denied) return denied;
   if (!getDatabaseUrl()) return json({ error: "NO_DATABASE" }, 503);
-  const { published, tags } = await publishDuePages();
-  for (const tag of tags) revalidateTag(tag, { expire: 0 });
-  if (published) console.info(`[cms] cron published ${published} → expired cache tag ${tags.join(", ")}`);
+  const published = await runCronJob("cms-publish", async () => {
+    const { published, tags } = await publishDuePages();
+    for (const tag of tags) revalidateTag(tag, { expire: 0 });
+    if (published) console.info(`[cms] cron published ${published} → expired cache tag ${tags.join(", ")}`);
+    return published;
+  });
   return json({ published }, 200);
 }
 

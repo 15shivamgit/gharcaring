@@ -72,7 +72,7 @@
     "serwist": "^9.6.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^7",
+    "typescript": "^5",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.25.1"

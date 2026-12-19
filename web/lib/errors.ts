@@ -89,6 +89,8 @@ export const errorCodes = [
   "ACTIVE_BOOKING",
   "BALANCE_OPEN",
   "ACCOUNT_DELETED",
+  // Privacy requests (AC-T16, 09 §6.8)
+  "REQUEST_CLOSED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

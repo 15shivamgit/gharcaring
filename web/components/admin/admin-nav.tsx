@@ -2,6 +2,9 @@ import Link from "next/link";
 import {
   Banknote,
   ClipboardList,
+  Activity,
+  FileLock,
+  ScrollText,
   CreditCard,
   Gauge,
   Globe,
@@ -54,6 +57,9 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/communication`, label: t.admin.communication, Icon: Megaphone, permission: "comms.templates", ready: true },
     { href: `${base}/staff`, label: t.admin.staff, Icon: ShieldCheck, permission: "staff.manage", ready: false },
     { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, permission: "settings.edit", ready: true },
+    { href: `${base}/audit`, label: t.admin.auditLog, Icon: ScrollText, permission: "audit.view", ready: true },
+    { href: `${base}/privacy`, label: t.admin.privacyRequests, Icon: FileLock, permission: "privacy.requests", ready: true },
+    { href: `${base}/health`, label: t.admin.health, Icon: Activity, permission: "settings.edit", ready: true },
   ];
 }
 

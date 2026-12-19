@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { requireDb } from "@/lib/db/client";
+import { requireDb, type Tx } from "@/lib/db/client";
 import { afterCommit, withTxRetry } from "@/lib/db/retry";
 import {
   account,
@@ -48,36 +48,40 @@ function selfRole(actor: Actor): "customer" | "mechanic" {
  */
 export async function deleteOwnAccount(actor: Actor, { now = new Date() }: { now?: Date } = {}): Promise<{ eraseOn: Date }> {
   const role = selfRole(actor);
-  const id = actor.userId;
-  return withTxRetry(() =>
-    requireDb().transaction(async (tx) => {
-      // Locked first, so the checks below can't race a second delete or a restore.
-      const [profile] = await tx.select({ deletedAt: profiles.deletedAt, phone: profiles.phone }).from(profiles).where(eq(profiles.id, id)).for("update");
-      if (!profile) throw new AppError("NOT_FOUND");
-      if (profile.deletedAt) return { eraseOn: eraseOn(profile.deletedAt) };
+  return withTxRetry(() => requireDb().transaction((tx) => softDeleteAccount(tx, actor.userId, role, now)));
+}
 
-      const block = await findDeletionBlock(tx, id, role);
-      if (block) throw new AppError(block.reason);
+/**
+ * The soft delete itself, in the caller's transaction: the app's own delete above, and staff
+ * completing a DPDP deletion request (AC-T16, lib/services/privacy-requests.ts). Same blocks, same
+ * effects; erased by the daily cron 30 days after `now`.
+ */
+export async function softDeleteAccount(tx: Tx, id: string, role: "customer" | "mechanic", now: Date): Promise<{ eraseOn: Date }> {
+  // Locked first, so the checks below can't race a second delete or a restore.
+  const [profile] = await tx.select({ deletedAt: profiles.deletedAt, phone: profiles.phone }).from(profiles).where(eq(profiles.id, id)).for("update");
+  if (!profile) throw new AppError("NOT_FOUND");
+  if (profile.deletedAt) return { eraseOn: eraseOn(profile.deletedAt) };
 
-      // Deleting withdraws message consent at once (DPDP, guides/05 §5.2), not only after 30 days.
-      await tx.update(profiles).set({ deletedAt: now, whatsappOptInAt: null }).where(eq(profiles.id, id));
-      if (role === "mechanic") {
-        await tx.update(mechanics).set({ isOnline: false, onlineSince: null }).where(eq(mechanics.id, id));
-        await tx.delete(mechanicLocations).where(eq(mechanicLocations.mechanicId, id));
-      }
-      await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
-      // The phone's row too: it may come from a website form sent before signing in.
-      await tx
-        .update(marketingSubscribers)
-        .set({ unsubscribedAt: now, unsubscribedBy: id })
-        .where(
-          and(or(eq(marketingSubscribers.userId, id), eq(marketingSubscribers.phone, profile.phone)), isNull(marketingSubscribers.unsubscribedAt)),
-        );
-      // Signed out on every phone.
-      await tx.delete(session).where(eq(session.userId, id));
-      return { eraseOn: eraseOn(now) };
-    }),
-  );
+  const block = await findDeletionBlock(tx, id, role);
+  if (block) throw new AppError(block.reason);
+
+  // Deleting withdraws message consent at once (DPDP, guides/05 §5.2), not only after 30 days.
+  await tx.update(profiles).set({ deletedAt: now, whatsappOptInAt: null }).where(eq(profiles.id, id));
+  if (role === "mechanic") {
+    await tx.update(mechanics).set({ isOnline: false, onlineSince: null }).where(eq(mechanics.id, id));
+    await tx.delete(mechanicLocations).where(eq(mechanicLocations.mechanicId, id));
+  }
+  await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
+  // The phone's row too: it may come from a website form sent before signing in.
+  await tx
+    .update(marketingSubscribers)
+    .set({ unsubscribedAt: now, unsubscribedBy: id })
+    .where(
+      and(or(eq(marketingSubscribers.userId, id), eq(marketingSubscribers.phone, profile.phone)), isNull(marketingSubscribers.unsubscribedAt)),
+    );
+  // Signed out on every phone.
+  await tx.delete(session).where(eq(session.userId, id));
+  return { eraseOn: eraseOn(now) };
 }
 
 /** A deleted account signed in again within 30 days and keeps it. */

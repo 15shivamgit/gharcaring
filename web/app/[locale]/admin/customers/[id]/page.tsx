@@ -23,6 +23,7 @@ import { PiiReveal } from "@/components/admin/kit/pii-reveal";
 import { CustomerBlockButton, CustomerNoteForm, CustomerTags } from "@/components/admin/customer-actions";
 import { AccountDeletedNote } from "@/components/admin/account-deleted-note";
 import { UserDataExport } from "@/components/admin/user-data-export";
+import { PrivacyRequestsPanel } from "@/components/admin/privacy-requests-panel";
 import { MessageChoicesNote } from "@/components/admin/message-choices-note";
 import { messageChoiceTimes } from "@/lib/data/message-choices";
 import { exportUserDataAction } from "@/lib/actions/admin-exports";
@@ -199,6 +200,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
               </h2>
               <MessageChoicesNote times={await messageChoiceTimes(customer.id)} partner={false} locale={locale} t={t.admin.privacy} />
               <UserDataExport userId={customer.id} action={exportUserDataAction} t={t.admin.privacy} />
+              <PrivacyRequestsPanel actor={actor} userId={customer.id} locale={locale} t={t.admin.pr} te={t.errors} />
             </section>
           ) : null}
         </aside>

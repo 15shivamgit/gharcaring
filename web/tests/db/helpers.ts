@@ -5,6 +5,7 @@ import {
   addresses,
   serviceAreas,
   adminAuditLog,
+  privacyRequests,
   bookingEvents,
   bookingLiveLocation,
   bookingRoutes,
@@ -178,6 +179,10 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   // Refunds staff started on other people's bookings (P7-T08).
   await db.delete(refunds).where(inArray(refunds.createdBy, ids));
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));
+  // Privacy requests (AC-T16): about them, or logged / handled by them.
+  await db
+    .delete(privacyRequests)
+    .where(or(inArray(privacyRequests.userId, ids), inArray(privacyRequests.createdBy, ids), inArray(privacyRequests.handledBy, ids)));
   // Communication (AC-T08): staff-made broadcasts and template versions.
   await db.delete(broadcasts).where(or(inArray(broadcasts.createdBy, ids), inArray(broadcasts.cancelledBy, ids)));
   await db.delete(messageTemplates).where(inArray(messageTemplates.updatedBy, ids));

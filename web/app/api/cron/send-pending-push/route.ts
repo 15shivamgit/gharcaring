@@ -1,4 +1,5 @@
 import { cronGuard } from "@/lib/cron/auth";
+import { runCronJob } from "@/lib/cron/run";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { retryPendingPushes } from "@/lib/services/notify";
 import { retryPendingSms } from "@/lib/services/sms";
@@ -15,8 +16,7 @@ export async function GET(request: Request) {
   const denied = cronGuard(request);
   if (denied) return denied;
   if (!getDatabaseUrl()) return json({ error: "NO_DATABASE" }, 503);
-  const push = await retryPendingPushes();
-  return json({ ...push, sms: await retryPendingSms() }, 200);
+  return json(await runCronJob("send-pending-push", async () => ({ ...(await retryPendingPushes()), sms: await retryPendingSms() })), 200);
 }
 
 export const POST = GET;

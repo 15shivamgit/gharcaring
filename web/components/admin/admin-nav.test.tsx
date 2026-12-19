@@ -53,8 +53,15 @@ describe("AdminNav", () => {
       en.admin.communication,
       en.admin.staff,
       en.admin.settings,
+      en.admin.auditLog,
+      en.admin.privacyRequests,
+      en.admin.health,
     ]);
     expect(screen.getByRole("link", { name: en.admin.settings })).toHaveAttribute("href", "/en/admin/settings");
+    // AC-T16: the System pages.
+    expect(screen.getByRole("link", { name: en.admin.auditLog })).toHaveAttribute("href", "/en/admin/audit");
+    expect(screen.getByRole("link", { name: en.admin.privacyRequests })).toHaveAttribute("href", "/en/admin/privacy");
+    expect(screen.getByRole("link", { name: en.admin.health })).toHaveAttribute("href", "/en/admin/health");
     expect(screen.queryByRole("link", { name: en.admin.staff })).toBeNull();
     expect(screen.getByRole("link", { name: en.admin.areas })).toHaveAttribute("href", "/en/admin/areas");
   });
@@ -87,6 +94,10 @@ describe("AdminNav", () => {
     expect(link).toHaveAttribute("href", "/en/admin/leads");
     expect(within(link).getByTestId("leads-badge")).toHaveTextContent("3");
     expect(link).toHaveTextContent("3 need attention");
+    // An ops manager reads the audit log (own cities) but not privacy requests or health (AC-T16).
+    expect(screen.getByRole("link", { name: en.admin.auditLog })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: en.admin.privacyRequests })).toBeNull();
+    expect(screen.queryByRole("link", { name: en.admin.health })).toBeNull();
   });
 
   it("Dispatch shows the queue's Unassigned + At risk (AC-T04)", async () => {

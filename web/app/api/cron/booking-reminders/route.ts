@@ -1,4 +1,5 @@
 import { cronGuard } from "@/lib/cron/auth";
+import { runCronJob } from "@/lib/cron/run";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { sendBookingReminders } from "@/lib/services/reminders";
 
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const denied = cronGuard(request);
   if (denied) return denied;
   if (!getDatabaseUrl()) return json({ error: "NO_DATABASE" }, 503);
-  return json(await sendBookingReminders(), 200);
+  return json(await runCronJob("booking-reminders", () => sendBookingReminders()), 200);
 }
 
 export const POST = GET;

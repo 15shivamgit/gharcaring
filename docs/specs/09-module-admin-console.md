@@ -591,6 +591,32 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
 - **Integrations health:**
   - last SMS sent / failures, last Razorpay webhook received, cron jobs (last run, status, duration vs the 120 s limit), database size vs the 3 GB limit, disk use, Maps API errors today.
   - Red / amber / green states.
+- **As built (AC-T16):** three pages in the System group of the admin nav.
+  - **Audit log** `/admin/audit` (`audit.view`; read-only):
+    - Newest first, 50 a page (`?page=`). Filters in the URL: staff member, action (one of the actions in the log), target (table, plus an optional id), from / to day (IST).
+    - Each row: when, who, the action, the target (a link for bookings, customers and partners), and **Details**: for a payload with `before` / `after` (settings, catalog, CMS) the changed fields only, `old → new` (`lib/admin/audit-diff.ts`); otherwise the payload's fields.
+    - **Scope:** a super admin, or an ops manager with all cities, sees every entry. An ops manager with cities sees their own entries and those of staff whose cities are all inside theirs (an entry has no city of its own; staff with all cities count as outside).
+    - **CSV** (super admin only, the filtered rows, at most 10,000 like every export): audit `audit.export` with the filters and the count.
+  - **Privacy requests (DPDP)** `/admin/privacy` (`privacy.requests`) — table `privacy_requests` (migration 0050): `id`, `user_id`, `type` (`export` / `delete` / `correct`), `channel` (`phone` / `whatsapp` / `email` / `in_person` / `letter`), `details` (≤ 1000), `status` (`open` / `done` / `rejected`), `due_at` (received + **30 days**, `PRIVACY_SLA_DAYS`; the privacy policy, P8-L1, must promise the same), `created_by`, `handled_by`, `resolution` (≤ 1000), `completed_at`, timestamps.
+    - **Logged by staff** from the customer or partner page (**Log a privacy request**: type, channel, details), for a request that came by phone, WhatsApp, email, in person or letter. In-app deletion (P8-T02) needs no request.
+    - **Queue:** open ones first, the soonest due first; filters status and type. The SLA chip: "N days left" (amber from 7 days), "Overdue by N days" (red).
+    - **Request page** `/admin/privacy/[id]`: the person (link), the details, who logged it, and the actions:
+      - **Export:** the existing **Download data (JSON)** (P8-T02, audit `privacy.export`), then **Mark done** with a note.
+      - **Delete:** **Delete the account** runs the same soft delete as the app (`softDeleteAccount`, guides/05 §5.1: refused with an unfinished booking or an open partner balance; signed out everywhere; erased by the daily cron after 30 days unless they sign in and restore). The request is done in the same transaction, its resolution saying when the data will be erased.
+      - **Correct:** staff fix the data where it lives, then **Mark done** with what was changed (required).
+      - **Reject** (any type), with the reason (required), e.g. the caller couldn't be verified.
+      - Done or rejected requests are read-only: the completion record (who, when, resolution).
+    - Audit: `privacy.request_create`, `privacy.request_done`, `privacy.request_reject`, `privacy.account_delete`.
+  - **Integrations health** `/admin/health` (`settings.edit`). Each line is green / amber / red (or grey "Off"), worked out by `lib/admin/health.ts` (pure):
+    - **Cron jobs** — table `cron_runs` (migration 0050): one row per job (`job`, `last_started_at`, `last_finished_at`, `last_status` `running` / `ok` / `error`, `last_duration_ms`, `last_error` code). Every `/api/cron/<job>` route runs its work through `runCronJob(job, fn)` (`lib/cron/run.ts`), which writes the row (a failure to write it never stops the job). The schedule of each job is in `lib/cron/jobs.ts`.
+      - Red: never ran; the last run failed; **late** (started longer ago than 1.5 × its interval, so a stopped 5-minute job is red within one cycle); still `running` after 120 s.
+      - Amber: the last run took over 60 s (half the 120 s limit). Else green.
+    - **Status SMS** (P6-T10): Off when the setting is off; amber when MSG91 isn't configured; the last sent, failures in 24 h — amber 1–4, red 5+ or a message pending over 15 minutes.
+    - **Razorpay:** Off when online payment is off; red when its keys or webhook secret are missing; the last webhook received — amber when none for 7 days.
+    - **Database size** (information_schema) vs the 3 GB plan limit: amber from 70 %, red from 90 %.
+    - **Maps:** amber when the server key isn't configured; Ola errors today (IST) from `integration_counters` (`maps`, counted by the `/api/maps/*` routes and the route fetch) — amber 1–19, red 20+. Errors of the map in the browser aren't counted.
+    - **Disk use** isn't measured (shared hosting gives no quota to the app): the page points to hPanel → Disk usage.
+    - **Needs attention:** the dashboard gains "N integrations need attention" (red lines, `settings.edit`) and "N privacy requests due within 7 days or overdue" (`privacy.requests`).
 
 ## 7. Website CMS (manage the public site without code) — ADR-022
 

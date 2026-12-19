@@ -590,16 +590,25 @@
 
 ---
 
-### [ ] AC-T16 · Audit log viewer, privacy requests & integrations health · `M` · Schedule with: **Phase 8**
+### [x] AC-T16 · Audit log viewer, privacy requests & integrations health · `M` · Schedule with: **Phase 8**
 **Steps:**
 - Audit log viewer (filters, before/after diff for settings, catalog and CMS).
 - `privacy_requests` queue (export / delete / correct) with an SLA timer, connected to P8-T02.
 - Integrations health page: last SMS sent and failures, last Razorpay webhook, cron last runs, plan resource usage + DB size vs 3 GB, Maps errors today — red/amber/green, with a "Needs attention" hook.
 
 **Done when:**
-- [ ] Stopping a cron job shows red on the health page within one cycle; a deletion request can be completed from the queue
+- [x] Stopping a cron job shows red on the health page within one cycle; a deletion request can be completed from the queue
 
 **Depends on:** P8-T02, AC-T01 · **Refs:** spec §6.8
+
+> **Built (2026-12-19).** Spec: 09 §6.8 "As built (AC-T16)", 03 §7–8.
+> - **Audit log** `/admin/audit` (`audit.view`): filters (staff, action, table, target id, IST dates), 50 a page, a Details diff of before / after payloads; ops managers see staff entries but not super admins'. CSV for super admins only (≤ 10,000 rows, itself audited).
+> - **Privacy requests** `/admin/privacy` (`privacy.requests`, super admin): new `privacy_requests` table (export / delete / correct; phone, WhatsApp, email, in person, letter), logged from a customer's or partner's admin page, 30-day SLA chip (amber in the last 7 days, red when late). The request page shows the data download for an export, Mark done (a correct request needs a note of what changed), Reject (reason) and, for a delete request, Delete the account: the app's own soft delete (`softDeleteAccount`, shared with self-service deletion; 30-day erase), refused while a booking is active. Every step is audited.
+> - **Integrations health** `/admin/health` (`settings.edit`): every cron route now runs through `runCronJob`, which records start, finish, duration and error in `cron_runs`. Red = never ran / failed / late (> 1.5× its interval) / stuck (> 120 s); amber = slow (> 60 s). Cards: status SMS (MSG91), Razorpay webhooks, DB size vs 3 GB (amber 70 %, red 90 %), Ola Maps errors today (`integration_counters`, amber 1–19, red 20+), disk = see hPanel. Red count on the dashboard's Needs attention, plus privacy requests due within 7 days.
+> - **Migration 0050** (`privacy_requests`, `cron_runs`, `integration_counters`).
+> - **Found on the way:** the log-request form's selects could be reset by React if chosen before hydration (the e2e logged an export instead of a delete) — the fields now sit in a fieldset disabled until hydrated; the note box on the request page likewise. On phones the cron table drops the Runs every / Took columns (interval under the name) and the queue shows the due date second.
+> - **Checks:** unit 252 files / 1732 tests at 100 % coverage; `test:db` 73 files / 632 tests (new `620-system-pages`); lint, typecheck, i18n (3934 keys); both builds. E2E (no retries): new `admin-system.spec.ts` (cron red within one cycle; a phone deletion request logged on the customer page, completed from the queue, in the audit log) passed 3 times; staff-roles, dashboard, customers, partners, account-deletion pass on desktop + mobile. Browser check: health, audit, queue, request and customer panel in English light (desktop) and Hindi dark (phone).
+> - **Owner:** run `pnpm db:migrate` on the server (0050); set every hPanel cron (list in `lib/cron/jobs.ts`) — the health page shows red until each has run once; the privacy policy should promise a reply within 30 days.
 
 ---
 

@@ -163,3 +163,14 @@ export const complaintCategories = ["quality", "behaviour", "overcharge", "damag
 export type ComplaintCategory = (typeof complaintCategories)[number];
 export const complaintEventKinds = ["raised", "started", "note", "resolved", "reopened"] as const;
 export type ComplaintEventKind = (typeof complaintEventKinds)[number];
+
+/** Privacy requests (AC-T16, 09 §6.8): what the person asks for, how it came in, and where it stands. */
+export const privacyRequestTypes = ["export", "delete", "correct"] as const;
+export type PrivacyRequestType = (typeof privacyRequestTypes)[number];
+export const privacyRequestChannels = ["phone", "whatsapp", "email", "in_person", "letter"] as const;
+export type PrivacyRequestChannel = (typeof privacyRequestChannels)[number];
+export const privacyRequestStatuses = ["open", "done", "rejected"] as const;
+export type PrivacyRequestStatus = (typeof privacyRequestStatuses)[number];
+/** `cron_runs.last_status` (AC-T16). */
+export const cronRunStatuses = ["running", "ok", "error"] as const;
+export type CronRunStatus = (typeof cronRunStatuses)[number];

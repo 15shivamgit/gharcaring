@@ -9,6 +9,7 @@ import { getMapsProvider } from "@/lib/maps";
 import { round5 } from "@/lib/maps/geo";
 import type { MapsProvider } from "@/lib/maps/provider";
 import { directionsDue, nearestOnRoute, OFF_ROUTE_M } from "@/lib/tracking/eta";
+import { countIntegrationError } from "@/lib/system/counters";
 import type { JourneyRouteAnswer, RouteWire } from "@/lib/tracking/route";
 
 /*
@@ -77,6 +78,7 @@ export async function getJourneyRoute(actor: Actor, bookingId: string, { now = n
 
   const result = await provider.directions(live, { lat: row.homeLat, lng: row.homeLng });
   // Failed or no road: the call still counts (07 §4); the last route stays.
+  if (!result.ok) void countIntegrationError("maps", now); // Integrations health (AC-T16)
   if (!result.ok || !result.value) return answer(cached);
   const route: RouteWire = {
     path: result.value.path.slice(0, MAX_PATH_POINTS).map((p) => [round5(p.lat), round5(p.lng)]),

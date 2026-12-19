@@ -704,6 +704,8 @@ Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upl
 
 Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`. Each route checks the secret (`lib/cron/auth.ts`, constant-time compare: wrong or missing header → 401; `CRON_SECRET` unset or shorter than 32 characters → 503, so a misconfigured server never runs jobs) and works in small batches so it finishes well within the 120 s request limit. Jobs must be safe to run twice (row locks / conditional updates).
 
+Every route runs its work through `runCronJob(job, fn)` (`lib/cron/run.ts`, AC-T16), which keeps one row per job in `cron_runs` (last start and finish, `running` / `ok` / `error`, duration, error code) for Integrations health (09 §6.8). The intervals below are also in `lib/cron/jobs.ts`.
+
 | Job | Route | Every | Does |
 |---|---|---|---|
 | `dispatch` | `/api/cron/dispatch` | 1 min* | `runDispatchSweep` (P4-T07): offers past `expires_at` → expired → next round; due retries of bookings nobody was found for |
@@ -724,6 +726,7 @@ Hostinger cron runs `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>
 Staff roles (`staff_members`, `role_permissions`), customer CRM fields (`profiles.tags`, `is_blocked`, `customer_notes`), partner quality actions (`mechanic_actions`), CMS (`cms_settings`, `cms_blocks`, `cms_pages`, versions, `cms_faqs`, `cms_testimonials`, `cms_banners`, `cms_city_service_content`, `media_assets`), communication (`message_templates`, `broadcasts`) and `privacy_requests` are specified in **`09-module-admin-console.md §8`**. They follow the conventions above (MySQL types, access rules in `lib/data`, `files` instead of buckets).
 
 Admin checks use `hasPermission(actor, perm, city)` (`web/lib/auth/permissions.ts`) instead of a plain "is admin" check (AC-T01, 09 §2).
+- System pages (migration 0050, AC-T16, 09 §6.8): `privacy_requests` (`id`, `user_id` → profiles, `type`, `channel`, `details`, `status`, `due_at`, `created_by` / `handled_by` → profiles, `resolution`, `completed_at`, timestamps; index (`status`, `due_at`)), `cron_runs` (`job` PK, last run), `integration_counters` ((`day` IST, `name`) PK, `count`; `maps` = failed Ola calls).
 - `staff_members` (migration 0021): `user_id` PK → profiles, `staff_role`, `cities` JSON array (empty = all), `is_active`, `invited_by` → profiles (null), timestamps.
 - `role_permissions`: (`staff_role`, `permission`) PK, seeded by the same migration from the code matrix. A new permission comes with its own migration (0022 adds `booking.export`, AC-T02).
 - Every profile with `role = 'admin'` at migration time became a `super_admin`.

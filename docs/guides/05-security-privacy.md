@@ -79,7 +79,7 @@ export async function getBookingForViewer(session: Session, code: string) {
 - **Recovery** (lost phone and no backup code left): the owner runs `pnpm staff:mfa-reset --phone 98xxxxxxxx` on the server (guides/07). It removes the person's second step and signs them out everywhere; at the next sign-in they enrol again. Audited `staff.mfa_reset`. Before running it, confirm the person's identity by a call to their registered number **and** in person or by video. The Staff management screen (AC-T17) gets the same action for `super_admin`.
 - [x] File uploads: allow only image MIME types, re-encoded client-side, random filenames. The server checks the type from the bytes and the per-kind size limit in `lib/files/limits.ts` (avatar 100 KB, photos and partner documents 400 KB). Certificates are photographed too; PDF upload is not supported (P3-T03)
 - [ ] Sentry `beforeSend` removes phone numbers, addresses, OTPs and coordinates — when Sentry is added (P8-T08)
-- [x] Dependencies: Dependabot weekly (`.github/dependabot.yml`) and `pnpm audit` (P8-T05: 2 moderate, build/dev tools only — ADR-036); no abandoned packages
+- [x] Dependencies: Dependabot weekly (`.github/dependabot.yml`; TypeScript major updates ignored until typescript-eslint supports TS 7 — the 7.0.2 bump crashed lint, reverted 2026-12-19) and `pnpm audit` (P8-T05: 2 moderate, build/dev tools only — ADR-036); no abandoned packages
 
 ## 5. Privacy & DPDP Act compliance
 

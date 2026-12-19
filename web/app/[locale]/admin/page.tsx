@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, Gauge, IndianRupee, Activity, Inbox, KeyRound, ListChecks, MessageSquareWarning, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, FileLock, Gauge, IndianRupee, Activity, Inbox, KeyRound, ListChecks, MessageSquareWarning, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -12,6 +12,8 @@ import { getAdminDashboard, STALE_PENDING_MINUTES } from "@/lib/data/admin-dashb
 import { getCollectionsToday, getFieldAgentBoard, getPartnersNow, getRevenue, getTodayBreakdown, getWeeklyTrends } from "@/lib/data/admin-dashboard-widgets";
 import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
 import { countOpenComplaints } from "@/lib/data/complaints";
+import { countPrivacyDueSoon } from "@/lib/data/admin-privacy";
+import { countRedIntegrations } from "@/lib/data/admin-health";
 import { countPartnersBelowThresholds } from "@/lib/data/mechanic-performance";
 import { countDispatchQueue, type DispatchCounts } from "@/lib/data/admin-dispatch";
 import { listActiveAreas } from "@/lib/data/areas";
@@ -80,7 +82,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const city = pickCity(query.city, cityChoices);
   const opts = { now, city };
 
-  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue, qualityFlagged, payoutsDue, financePayments, complaintsOpen] = await Promise.all([
+  const [board, revenue, partners, breakdown, weekly, field, collections, sms, leadsDue, queue, qualityFlagged, payoutsDue, financePayments, complaintsOpen, privacyDue, healthRed] = await Promise.all([
     show("kpis", "booking.view") || show("attention", "booking.view") ? getAdminDashboard(actor, opts) : null,
     show("revenue", "payment.view") ? getRevenue(actor, opts) : null,
     show("partnersNow", "booking.assign") ? getPartnersNow(actor, opts) : null,
@@ -98,6 +100,9 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
     show("finance", "payment.view") ? financeCounts(actor, { now }) : null,
     // P8-T03: open complaints in the staff member's cities.
     widgets.has("attention") ? countOpenComplaints(actor) : 0,
+    // AC-T16: privacy requests due within 7 days or overdue; red lines on Integrations health.
+    widgets.has("attention") ? countPrivacyDueSoon(actor, { now }) : 0,
+    widgets.has("attention") ? countRedIntegrations(actor, { now }) : 0,
   ]);
   // AC-T24: pages with placeholders or token errors (the public-launch gate wants zero).
   const pagesToFix = show("content", "cms.edit") ? pagesNeedingAttention(await pagesAttention(actor)) : 0;
@@ -136,7 +141,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
 
       {(board && widgets.has("attention")) || partners || breakdown ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue, qualityFlagged, complaintsOpen }} /> : null}
+          {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue, qualityFlagged, complaintsOpen, privacyDue, healthRed }} /> : null}
           {partners || breakdown ? (
             <div className="space-y-6">
               {partners ? <PartnersNowCard data={partners} d={d} locale={locale} /> : null}
@@ -305,6 +310,8 @@ function Attention({
   queue,
   qualityFlagged,
   complaintsOpen,
+  privacyDue,
+  healthRed,
 }: {
   t: Messages;
   locale: Locale;
@@ -314,10 +321,12 @@ function Attention({
   queue: DispatchCounts | null;
   qualityFlagged: number;
   complaintsOpen: number;
+  privacyDue: number;
+  healthRed: number;
 }) {
   const { stalePending, stalePendingCount, partnerApplications, maxAttempts, otpLocked, outOfRange } = board;
   const d = t.admin.dash;
-  const others = partnerApplications > 0 || leadsDue > 0 || complaintsOpen > 0 || qualityFlagged > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
+  const others = partnerApplications > 0 || leadsDue > 0 || complaintsOpen > 0 || privacyDue > 0 || healthRed > 0 || qualityFlagged > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
   return (
     <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="attention">
       <div>
@@ -360,6 +369,16 @@ function Attention({
       {complaintsOpen > 0 ? (
         <AttentionLink href={`/${locale}/admin/complaints?status=open`} tone="bg-red-50 text-red-600" Icon={MessageSquareWarning} testId="attention-complaints" action={d.complaintsOpen}>
           {complaintsOpen === 1 ? d.complaintsOne : fmt(d.complaintsMany, { n: complaintsOpen })}
+        </AttentionLink>
+      ) : null}
+      {healthRed > 0 ? (
+        <AttentionLink href={`/${locale}/admin/health`} tone="bg-red-50 text-red-600" Icon={Activity} testId="attention-health" action={d.healthOpen}>
+          {healthRed === 1 ? d.healthRedOne : fmt(d.healthRedMany, { n: healthRed })}
+        </AttentionLink>
+      ) : null}
+      {privacyDue > 0 ? (
+        <AttentionLink href={`/${locale}/admin/privacy`} tone="bg-amber-100 text-amber-800" Icon={FileLock} testId="attention-privacy" action={d.privacyOpen}>
+          {privacyDue === 1 ? d.privacyDueOne : fmt(d.privacyDueMany, { n: privacyDue })}
         </AttentionLink>
       ) : null}
       {leadsDue > 0 ? (
