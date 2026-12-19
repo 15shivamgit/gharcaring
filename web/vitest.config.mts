@@ -53,6 +53,10 @@ export default defineConfig({
         "components/admin/privacy-request-actions.tsx",
         "components/admin/privacy-request-form.tsx",
         "components/admin/privacy-sla-chip.tsx",
+        // Staff & roles (AC-T17; lib/admin/staff.ts is under lib/admin/*.ts).
+        "lib/validation/staff.ts",
+        "components/admin/staff-form.tsx",
+        "components/admin/staff-access-actions.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",

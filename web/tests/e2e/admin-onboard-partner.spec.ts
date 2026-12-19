@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { PRIVACY_CONSENT, loginWithTestOtp, queryDb, randomTestNumber } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { PRIVACY_CONSENT, loginWithTestOtp, photo, queryDb, randomTestNumber } from "./helpers";
 
 /*
  * P3-T14 (FR-D-14): a field agent registers a technician on their phone during a visit — number,
@@ -11,21 +11,6 @@ import { PRIVACY_CONSENT, loginWithTestOtp, queryDb, randomTestNumber } from "./
 const DEMO_ADMIN = "9999900001";
 
 test.skip(({ isMobile }) => !isMobile, "field staff do this on a phone");
-
-async function photo(page: Page, name: string) {
-  const dataUrl = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 900;
-    canvas.height = 1200;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#c8a27a";
-    ctx.fillRect(0, 0, 900, 1200);
-    ctx.fillStyle = "#3b2a1a";
-    ctx.fillRect(200, 300, 500, 600);
-    return canvas.toDataURL("image/png");
-  });
-  return { name, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1]!, "base64") };
-}
 
 test("a field agent registers and approves a technician on a phone; the technician logs in with OTP and goes online", async ({ page: agent, browser }) => {
   test.setTimeout(240_000);

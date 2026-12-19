@@ -1,25 +1,22 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { loginWithTestOtp, queryDb, seedBooking, unusedTestNumber } from "./helpers";
+import { loginWithTestOtp, queryDb, seedBooking, staffMember } from "./helpers";
 
 /*
  * AC-T01 (ADR-021, 09 §2) "done when": an ops agent for Begusarai can't see Patna bookings, edit
  * prices or open Staff; a content editor sees only the Website and Communication menus.
+ * AC-T17 (09 §6.8): one test per staff role — the menus it sees and a page it may not open.
  */
 
 test.skip(({ isMobile }) => isMobile, "the desktop sidebar; run once");
 
-/** A signed-up staff member (name + consent done) with this role and cities. */
-async function staffMember(role: string, cities: string[], name: string): Promise<string> {
-  const phone = await unusedTestNumber();
-  const id = randomUUID();
-  await queryDb("INSERT INTO user (id, name, email, phone_number, phone_number_verified) VALUES (?, ?, ?, ?, 1)", [id, name, `${phone}@test.gharcare.invalid`, `+91${phone}`]);
-  await queryDb("INSERT INTO profiles (id, phone, role, full_name, consent_version, consent_at) VALUES (?, ?, 'admin', ?, '2026-12-01', UTC_TIMESTAMP(3))", [id, `+91${phone}`, name]);
-  await queryDb("INSERT INTO staff_members (user_id, staff_role, cities) VALUES (?, ?, ?)", [id, role, JSON.stringify(cities)]);
-  return phone;
-}
-
 const menu = (page: Page) => page.getByRole("complementary").getByTestId("admin-nav").getByRole("listitem");
+
+/** A page this role may not open sends it back to the dashboard with a note. */
+async function denied(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/en\/admin\?denied=1$/);
+  await expect(page.getByTestId("access-denied")).toHaveText("You don't have access to that page.");
+}
 
 async function codeOf(id: string) {
   const [row] = await queryDb<{ code: string }>("SELECT code FROM bookings WHERE id = ?", [id]);
@@ -51,12 +48,8 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
   await page.goto(`/en/admin/bookings/${patna.id}`);
   await expect(page.getByRole("heading", { name: /Page not found/ })).toBeVisible();
 
-  // Prices, settings and stores: back to the dashboard with a note.
-  for (const path of ["/en/admin/services", "/en/admin/settings", "/en/admin/stores"]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/en\/admin\?denied=1$/);
-    await expect(page.getByTestId("access-denied")).toHaveText("You don't have access to that page.");
-  }
+  // Prices, settings, stores and staff: back to the dashboard with a note.
+  for (const path of ["/en/admin/services", "/en/admin/settings", "/en/admin/stores", "/en/admin/staff"]) await denied(page, path);
 });
 
 test("a content editor sees only Dashboard, Website and Communication", async ({ page }) => {
@@ -66,8 +59,7 @@ test("a content editor sees only Dashboard, Website and Communication", async ({
   await expect(page.getByTestId("content-card")).toBeVisible(); // their dashboard widget (AC-T03)
   await expect(page.getByTestId("sms-usage")).toHaveCount(0);
 
-  await page.goto("/en/admin/bookings");
-  await expect(page).toHaveURL(/\/en\/admin\?denied=1$/);
+  await denied(page, "/en/admin/bookings");
 });
 
 test("an admin without an active staff role sees No access", async ({ page }) => {
@@ -77,4 +69,75 @@ test("an admin without an active staff role sees No access", async ({ page }) =>
   await expect(page).toHaveURL(/\/en\/admin\/no-access$/);
   await expect(page.getByRole("heading", { name: "No access" })).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
+});
+
+test("a super admin sees every menu; their own access can't be changed from the staff page", async ({ page }) => {
+  await loginWithTestOtp(page, await staffMember("super_admin", [], "Second Owner"));
+  await expect(page).toHaveURL(/\/en\/admin$/);
+  await expect(menu(page)).toHaveText([
+    "Dashboard",
+    "Bookings",
+    /^Dispatch/,
+    "Live map",
+    "Partners",
+    "Quality",
+    /^Customers/,
+    /^Complaints/,
+    /^Leads/,
+    "Subscribers",
+    "Payments",
+    "Payouts",
+    "Services",
+    "Stores",
+    "Service areas",
+    /^Website/,
+    /^Communication/,
+    "Staff & roles",
+    "Settings",
+    "Audit log",
+    "Privacy requests",
+    "Integrations health",
+  ]);
+  const [me] = await queryDb<{ id: string }>("SELECT id FROM profiles WHERE full_name = 'Second Owner' ORDER BY created_at DESC LIMIT 1");
+  await page.goto(`/en/admin/staff/${me!.id}`);
+  await expect(page.getByTestId("staff-self")).toHaveText("This is you. Another super admin can change your access.");
+  await expect(page.getByRole("button", { name: "Deactivate" })).toHaveCount(0);
+});
+
+test("an ops manager for Begusarai: operations, money read-only, no staff, settings or payouts", async ({ page }) => {
+  await loginWithTestOtp(page, await staffMember("ops_manager", ["Begusarai"], "City Head"));
+  await expect(page).toHaveURL(/\/en\/admin$/);
+  await expect(menu(page)).toHaveText([
+    "Dashboard",
+    "Bookings",
+    /^Dispatch/,
+    "Live map",
+    "Partners",
+    "Quality",
+    /^Customers/,
+    /^Complaints/,
+    /^Leads/,
+    "Subscribers",
+    "Payments",
+    "Services",
+    "Stores",
+    "Service areas",
+    /^Communication/,
+    "Audit log",
+  ]);
+  for (const path of ["/en/admin/staff", "/en/admin/settings", "/en/admin/payouts"]) await denied(page, path);
+});
+
+test("a field agent sees Partners and Quality only; bookings and customers are closed", async ({ page }) => {
+  await loginWithTestOtp(page, await staffMember("field_agent", ["Begusarai"], "Field Agent"));
+  await expect(page).toHaveURL(/\/en\/admin$/);
+  await expect(menu(page)).toHaveText(["Dashboard", "Partners", "Quality"]);
+  for (const path of ["/en/admin/bookings", "/en/admin/customers"]) await denied(page, path);
+});
+
+test("finance sees bookings, partners, customers and money; no dispatch, prices or website", async ({ page }) => {
+  await loginWithTestOtp(page, await staffMember("finance", [], "Accounts"));
+  await expect(page).toHaveURL(/\/en\/admin$/);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
+  for (const path of ["/en/admin/dispatch", "/en/admin/services", "/en/admin/website"]) await denied(page, path);
 });

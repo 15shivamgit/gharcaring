@@ -20,7 +20,7 @@ const { Can } = await import("./can");
 const as = (role: StaffRole, cities: string[] = []) =>
   auth.getSession.mockResolvedValue({ actor: { userId: "u1", role: "admin", staff: { role, cities, permissions: ROLE_PERMISSIONS[role] } } });
 
-const labels = () => within(screen.getByTestId("admin-nav")).getAllByRole("listitem").map((li) => li.textContent?.replace(en.common.comingSoon, "").trim());
+const labels = () => within(screen.getByTestId("admin-nav")).getAllByRole("listitem").map((li) => li.textContent?.trim());
 
 beforeEach(() => {
   auth.getSession.mockReset();
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("AdminNav", () => {
-  it("the owner sees every menu; links for what is built, 'coming soon' for the rest", async () => {
+  it("the owner sees every menu, each a link", async () => {
     as("super_admin");
     render(await AdminNav({ t: en, locale: "en" }));
     expect(labels()).toEqual([
@@ -62,7 +62,9 @@ describe("AdminNav", () => {
     expect(screen.getByRole("link", { name: en.admin.auditLog })).toHaveAttribute("href", "/en/admin/audit");
     expect(screen.getByRole("link", { name: en.admin.privacyRequests })).toHaveAttribute("href", "/en/admin/privacy");
     expect(screen.getByRole("link", { name: en.admin.health })).toHaveAttribute("href", "/en/admin/health");
-    expect(screen.queryByRole("link", { name: en.admin.staff })).toBeNull();
+    // AC-T17: Staff & roles.
+    expect(screen.getByRole("link", { name: en.admin.staff })).toHaveAttribute("href", "/en/admin/staff");
+    expect(screen.getAllByRole("link")).toHaveLength(labels().length);
     expect(screen.getByRole("link", { name: en.admin.areas })).toHaveAttribute("href", "/en/admin/areas");
   });
 

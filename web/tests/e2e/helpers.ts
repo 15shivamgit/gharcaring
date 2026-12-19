@@ -140,6 +140,39 @@ export async function unusedTestNumber(): Promise<string> {
   }
 }
 
+/** A plain PNG drawn in the page, for the camera / photo inputs (a selfie, an ID side). */
+export async function photo(page: Page, name: string) {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1200;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#c8a27a";
+    ctx.fillRect(0, 0, 900, 1200);
+    ctx.fillStyle = "#3b2a1a";
+    ctx.fillRect(200, 300, 500, 600);
+    return canvas.toDataURL("image/png");
+  });
+  return { name, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1]!, "base64") };
+}
+
+/** No sideways page scroll (AC-T17's 360 px pass); wide tables scroll inside their own box. */
+export async function expectNoSidewaysScroll(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `sideways scroll on ${page.url()}` })
+    .toBeLessThanOrEqual(0);
+}
+
+/** A signed-up staff member (name + consent done) with this staff role and cities (AC-T01); returns the 10 digits. */
+export async function staffMember(role: string, cities: string[], name: string): Promise<string> {
+  const phone = await unusedTestNumber();
+  const id = randomUUID();
+  await queryDb("INSERT INTO user (id, name, email, phone_number, phone_number_verified) VALUES (?, ?, ?, ?, 1)", [id, name, `${phone}@test.gharcare.invalid`, `+91${phone}`]);
+  await queryDb("INSERT INTO profiles (id, phone, role, full_name, consent_version, consent_at) VALUES (?, ?, 'admin', ?, '2026-12-01', UTC_TIMESTAMP(3))", [id, `+91${phone}`, name]);
+  await queryDb("INSERT INTO staff_members (user_id, staff_role, cities) VALUES (?, ?, ?)", [id, role, JSON.stringify(cities)]);
+  return phone;
+}
+
 export async function bookingsOf(phone: string) {
   return queryDb<{ id: string; code: string; status: string; cancel_reason: string | null; cancellation_fee_paise: number }>(
     "SELECT b.id, b.code, b.status, b.cancel_reason, b.cancellation_fee_paise FROM bookings b JOIN profiles p ON p.id = b.customer_id WHERE p.phone = ? ORDER BY b.id",

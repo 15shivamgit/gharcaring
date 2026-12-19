@@ -623,6 +623,13 @@
 
 **Depends on:** AC-T01, P8-T04 · **Refs:** spec §2, §9
 
+> **Built (2026-12-19)** — tick once the CI run after this push is green. Spec: 09 §6.8 "As built (AC-T17)".
+> - **`/admin/staff`** (`staff.manage`): the list (role, cities, status, two-step sign-in, last active, invited by) and **Invite** (number, name, role with what it may do, cities). `inviteStaff` creates the account for a new number or turns a customer's / profile-less one into staff; refuses a technician or deleted account (`STAFF_NUMBER_IN_USE`) and someone already on staff (`ALREADY_STAFF`). No SMS: the new staff page says what to tell them.
+> - **Staff page** `/admin/staff/[id]`: role & cities (audited before / after), Deactivate (reason; sessions deleted, "No access" at once — the 5-minute cookie cache can keep them signed in that long, ADR-036), Reactivate, Reset two-step sign-in (reason; same as `pnpm staff:mfa-reset`). Nobody changes their own access (`CANT_CHANGE_SELF`); the last active super admin stays (`LAST_SUPER_ADMIN`). Every admin menu is now built, so the nav's "coming soon" state is gone.
+> - **Role tests:** `admin-staff-roles.spec.ts` has one test per role (super admin, ops manager, ops agent, field agent, finance, content editor) — menus plus pages it may not open. CMS publish: `admin-pages` / `admin-home-editor` specs.
+> - **Mobile pass:** new `admin-mobile.spec.ts` at 360 px — a field agent registers a technician through every wizard step, and an ops manager opens the dashboard, bookings, a booking and the dispatch queue, with no sideways page scroll. They already fit; no layout change was needed.
+> - **Checks:** unit 256 files / 1745 tests at 100 %; `test:db` new `630-staff` (7 tests) passes; the full run had 2 timeouts in `270-settings-alerts` / `310-notify` that pass alone — the local database has ~450 active test staff and ~400 unassigned bookings from earlier e2e runs, and the unassigned alert notifies every staff member (CI starts empty). Lint, typecheck, i18n (3995 keys); both builds. E2E (no retries): new `admin-staff.spec.ts` (invite → they sign in with name + consent → finance → deactivate → reactivate, all audited), staff-roles (7), admin-mobile (2), onboarding, dashboard, kit. Browser check: list and staff page in English light (desktop) and Hindi dark (360 px).
+
 ---
 
 ### [x] AC-T18 · Hero slides · `S` · Schedule with: **Phase 7** (with AC-T10)

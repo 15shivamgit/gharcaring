@@ -15,7 +15,7 @@ export async function AdminCommand({ t, locale }: { t: Messages; locale: string 
   const actor = session!.actor;
   const base = `/${locale}/admin`;
   const pages = adminNavItems(t, locale)
-    .filter((item) => item.ready && hasPermission(actor, item.permission))
+    .filter((item) => hasPermission(actor, item.permission))
     .map(({ label, href }) => ({ label, href }));
   return (
     <CommandCenter

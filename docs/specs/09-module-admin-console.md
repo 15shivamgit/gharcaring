@@ -617,6 +617,20 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
     - **Maps:** amber when the server key isn't configured; Ola errors today (IST) from `integration_counters` (`maps`, counted by the `/api/maps/*` routes and the route fetch) — amber 1–19, red 20+. Errors of the map in the browser aren't counted.
     - **Disk use** isn't measured (shared hosting gives no quota to the app): the page points to hPanel → Disk usage.
     - **Needs attention:** the dashboard gains "N integrations need attention" (red lines, `settings.edit`) and "N privacy requests due within 7 days or overdue" (`privacy.requests`).
+- **As built (AC-T17): Staff & roles** `/admin/staff` (`staff.manage`, super admin only).
+  - **List:** every staff member, active ones first, by name: name, full phone, staff role, cities ("All cities" when none), status (Active / Deactivated), two-step sign-in (On / Not set up), last active (their newest session), who invited them.
+  - **Invite** (form on the list page): mobile number, full name, staff role, cities (tick boxes from `lib/catalog/cities.ts`; none ticked = every city). `inviteStaff` (`lib/services/staff.ts`), in one transaction:
+    - a new number → Better Auth `user` (phone marked verified, as in `pnpm db:seed --admin`) + `profiles` (role `admin`, the name; consent left empty — they accept the privacy notice themselves at first sign-in) + `staff_members` (`invited_by` = this admin);
+    - a number that signed up but has no profile, or a customer → becomes an admin account (a customer can no longer book from that number; the form says so);
+    - a technician's number, or a deleted account → refused (`STAFF_NUMBER_IN_USE`); someone already on staff → refused (`ALREADY_STAFF`; reactivate them from their page instead). An admin profile without a staff row gets one.
+    - Audit `staff.invite` (`{ after: { staffRole, cities }, newAccount, previousRole }`). No SMS is sent: the list shows "Tell them: sign in at /login with +91…". At the first sign-in they give their name and consent, then set up two-step sign-in (P8-T04).
+  - **Staff page** `/admin/staff/[id]`:
+    - **Role & cities:** save → `staff.update` with `before` / `after`. Applies on their next request (getSession reads the staff row each request).
+    - **Deactivate** (reason required): `is_active` off and every session of theirs deleted. Their next request shows "No access" at once (permissions are re-read every request); the session cookie cache can keep them signed in for up to 5 minutes (ADR-036), after which they are signed out, and signing in again shows "No access". Audit `staff.deactivate` (`{ reason, endedSessions }`). **Reactivate** → `staff.reactivate`.
+    - **Reset two-step sign-in** (a lost phone; the same as `pnpm staff:mfa-reset`, guides/05 §4.1 — check who they are first, by a call to their number **and** in person or by video): their `two_factor` row is deleted, `two_factor_enabled` off and their sessions deleted; the next sign-in enrols a new authenticator. Reason required; audit `staff.mfa_reset` (`{ reason, endedSessions }`).
+    - **Guards:** nobody changes their own role, deactivates or resets themselves (`CANT_CHANGE_SELF`); the last active super admin can't lose that role or be deactivated (`LAST_SUPER_ADMIN`).
+- **As built (AC-T17): admin on a 360 px phone.** The dashboard, bookings list, dispatch queue and the partner onboarding wizard have no sideways page scroll at 360 px; wide tables scroll inside their own box. Checked by `tests/e2e/admin-mobile.spec.ts` (a field agent registers a technician at 360 px; an ops manager opens the dashboard, bookings and dispatch).
+- **As built (AC-T17): role tests.** `tests/e2e/admin-staff-roles.spec.ts` has one test per staff role (super admin, ops manager, ops agent, field agent, finance, content editor): the menus it sees, and a page it may not open sending it back with "You don't have access to that page". The CMS publish flow is covered by `admin-pages.spec.ts` and `admin-home-editor.spec.ts`.
 
 ## 7. Website CMS (manage the public site without code) — ADR-022
 

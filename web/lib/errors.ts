@@ -91,6 +91,11 @@ export const errorCodes = [
   "ACCOUNT_DELETED",
   // Privacy requests (AC-T16, 09 §6.8)
   "REQUEST_CLOSED",
+  // Staff & roles (AC-T17, 09 §6.8)
+  "ALREADY_STAFF",
+  "STAFF_NUMBER_IN_USE",
+  "LAST_SUPER_ADMIN",
+  "CANT_CHANGE_SELF",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

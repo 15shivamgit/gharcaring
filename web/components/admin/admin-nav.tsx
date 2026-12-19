@@ -32,34 +32,34 @@ import { countOpenComplaints } from "@/lib/data/complaints";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
-type Item = { href: string; label: string; Icon: LucideIcon; permission: Permission; ready: boolean };
+type Item = { href: string; label: string; Icon: LucideIcon; permission: Permission };
 
 /** The sidebar items for a locale (09 §3; items light up phase by phase). */
 export function adminNavItems(t: Messages, locale: string): Item[] {
   const base = `/${locale}/admin`;
   return [
-    { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, permission: "dashboard.view", ready: true },
-    { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view", ready: true },
-    { href: `${base}/dispatch`, label: t.admin.dispatch, Icon: TrafficCone, permission: "booking.assign", ready: true },
-    { href: `${base}/live-map`, label: t.admin.liveMap, Icon: MapIcon, permission: "booking.assign", ready: true },
-    { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view", ready: true },
-    { href: `${base}/quality`, label: t.admin.qualityNav, Icon: Gauge, permission: "partner.view", ready: true },
-    { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view", ready: true },
-    { href: `${base}/complaints`, label: t.admin.complaints, Icon: MessageSquareWarning, permission: "complaint.manage", ready: true },
-    { href: `${base}/leads`, label: t.admin.leads, Icon: Inbox, permission: "lead.view", ready: true },
-    { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage", ready: true },
-    { href: `${base}/payments`, label: t.admin.payments, Icon: CreditCard, permission: "payment.view", ready: true },
-    { href: `${base}/payouts`, label: t.admin.payouts, Icon: Banknote, permission: "payout.manage", ready: true },
-    { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit", ready: true },
-    { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit", ready: true },
-    { href: `${base}/areas`, label: t.admin.areas, Icon: MapPinned, permission: "areas.edit", ready: true },
-    { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit", ready: true },
-    { href: `${base}/communication`, label: t.admin.communication, Icon: Megaphone, permission: "comms.templates", ready: true },
-    { href: `${base}/staff`, label: t.admin.staff, Icon: ShieldCheck, permission: "staff.manage", ready: false },
-    { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, permission: "settings.edit", ready: true },
-    { href: `${base}/audit`, label: t.admin.auditLog, Icon: ScrollText, permission: "audit.view", ready: true },
-    { href: `${base}/privacy`, label: t.admin.privacyRequests, Icon: FileLock, permission: "privacy.requests", ready: true },
-    { href: `${base}/health`, label: t.admin.health, Icon: Activity, permission: "settings.edit", ready: true },
+    { href: base, label: t.admin.dashboard, Icon: LayoutDashboard, permission: "dashboard.view" },
+    { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view" },
+    { href: `${base}/dispatch`, label: t.admin.dispatch, Icon: TrafficCone, permission: "booking.assign" },
+    { href: `${base}/live-map`, label: t.admin.liveMap, Icon: MapIcon, permission: "booking.assign" },
+    { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view" },
+    { href: `${base}/quality`, label: t.admin.qualityNav, Icon: Gauge, permission: "partner.view" },
+    { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view" },
+    { href: `${base}/complaints`, label: t.admin.complaints, Icon: MessageSquareWarning, permission: "complaint.manage" },
+    { href: `${base}/leads`, label: t.admin.leads, Icon: Inbox, permission: "lead.view" },
+    { href: `${base}/subscribers`, label: t.admin.subscribers, Icon: MailCheck, permission: "subscriber.manage" },
+    { href: `${base}/payments`, label: t.admin.payments, Icon: CreditCard, permission: "payment.view" },
+    { href: `${base}/payouts`, label: t.admin.payouts, Icon: Banknote, permission: "payout.manage" },
+    { href: `${base}/services`, label: t.admin.services, Icon: Package, permission: "catalog.edit" },
+    { href: `${base}/stores`, label: t.admin.stores, Icon: Store, permission: "areas.edit" },
+    { href: `${base}/areas`, label: t.admin.areas, Icon: MapPinned, permission: "areas.edit" },
+    { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit" },
+    { href: `${base}/communication`, label: t.admin.communication, Icon: Megaphone, permission: "comms.templates" },
+    { href: `${base}/staff`, label: t.admin.staff, Icon: ShieldCheck, permission: "staff.manage" },
+    { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, permission: "settings.edit" },
+    { href: `${base}/audit`, label: t.admin.auditLog, Icon: ScrollText, permission: "audit.view" },
+    { href: `${base}/privacy`, label: t.admin.privacyRequests, Icon: FileLock, permission: "privacy.requests" },
+    { href: `${base}/health`, label: t.admin.health, Icon: Activity, permission: "settings.edit" },
   ];
 }
 
@@ -78,38 +78,30 @@ export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
   const dispatchDue = queue ? queue.unassigned + queue.atRisk : 0;
   return (
     <ul className="space-y-1" data-testid="admin-nav">
-      {items.map(({ href, label, Icon, ready }) => (
+      {items.map(({ href, label, Icon }) => (
         <li key={href}>
-          {ready ? (
-            <Link href={href} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10">
-              <Icon aria-hidden="true" className="size-5" />
-              {label}
-              {href.endsWith("/leads") && leadsDue > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="leads-badge">
-                  <span aria-hidden="true">{leadsDue}</span>
-                  <span className="sr-only">{fmt(t.admin.leadsDue, { count: leadsDue })}</span>
-                </span>
-              ) : null}
-              {href.endsWith("/complaints") && complaintsOpen > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="complaints-badge">
-                  <span aria-hidden="true">{complaintsOpen}</span>
-                  <span className="sr-only">{fmt(t.admin.complaintsDue, { count: complaintsOpen })}</span>
-                </span>
-              ) : null}
-              {href.endsWith("/dispatch") && dispatchDue > 0 ? (
-                <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="dispatch-badge">
-                  <span aria-hidden="true">{dispatchDue}</span>
-                  <span className="sr-only">{fmt(t.admin.dispatchDue, { count: dispatchDue })}</span>
-                </span>
-              ) : null}
-            </Link>
-          ) : (
-            <span className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-[#9fb3c8]">
-              <Icon aria-hidden="true" className="size-5" />
-              {label}
-              <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase">{t.common.comingSoon}</span>
-            </span>
-          )}
+          <Link href={href} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10">
+            <Icon aria-hidden="true" className="size-5" />
+            {label}
+            {href.endsWith("/leads") && leadsDue > 0 ? (
+              <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="leads-badge">
+                <span aria-hidden="true">{leadsDue}</span>
+                <span className="sr-only">{fmt(t.admin.leadsDue, { count: leadsDue })}</span>
+              </span>
+            ) : null}
+            {href.endsWith("/complaints") && complaintsOpen > 0 ? (
+              <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="complaints-badge">
+                <span aria-hidden="true">{complaintsOpen}</span>
+                <span className="sr-only">{fmt(t.admin.complaintsDue, { count: complaintsOpen })}</span>
+              </span>
+            ) : null}
+            {href.endsWith("/dispatch") && dispatchDue > 0 ? (
+              <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="dispatch-badge">
+                <span aria-hidden="true">{dispatchDue}</span>
+                <span className="sr-only">{fmt(t.admin.dispatchDue, { count: dispatchDue })}</span>
+              </span>
+            ) : null}
+          </Link>
         </li>
       ))}
     </ul>
