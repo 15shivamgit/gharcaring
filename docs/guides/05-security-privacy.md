@@ -203,6 +203,7 @@ Rules:
 | Verbal consent records (assisted bookings) | As long as the account exists | Deleted with the account |
 | Server logs (Hostinger) | Platform defaults (short) | — |
 | Deleted accounts | Soft delete → anonymised after 30 days | — |
+| Database backups (our weekly file on the server and the owner's off-server copies, P8-T09) | 4 weeks, so a deleted account's data is gone from backups at most 4 weeks after it is anonymised | Deleted by the `db-backup` job (server) / by the owner (copies). Hostinger's own backups: its retention (P0-T13). After a restore, deletions made since the backup are done again (`09-ops-runbook.md §7.3`) |
 
 ## 7. Incident response (short runbook)
 

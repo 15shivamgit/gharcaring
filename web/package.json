@@ -29,6 +29,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx db/seed.ts",
     "staff:mfa-reset": "tsx db/mfa-reset.ts",
+    "db:backup": "tsx db/backup.ts",
+    "db:restore-drill": "tsx db/restore-drill.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

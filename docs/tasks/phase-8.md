@@ -210,6 +210,8 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 - Weekly own export: Hostinger cron `db-backup` (`mysqldump`, gzip, 4-week retention) + a copy pulled off the server; Hostinger backups confirmed (P0-T13).
 - Restore drill: restore the latest backup into a temporary MySQL database (hPanel or local Docker) and verify row counts. Document the time it took.
 
+> **Built (2026-12-20)** — `mysqldump` isn't confirmed on Hostinger (P0-T13 not done), so the export is the app-level one the step allows: cron `db-backup` (weekly) writes one consistent-snapshot SQL file into `BACKUP_DIR`, 4-week retention, newest always kept; `pnpm db:backup` by hand; `pnpm db:restore-drill` loads a backup into an empty database and checks every table's row count (guides/07 §7, guides/09 §7). Off-server copy = the owner's weekly download to an encrypted computer (no server login stored in GitHub). Local rehearsal on the dev database logged in guides/09 §6 (68 tables, 110 714 rows, restore 53 s, all counts and checksums equal). **Left for the owner (on staging):** set `BACKUP_DIR` + the weekly cron, run it once, download the file, do the drill in guides/09 §7.2 and log it, and confirm Hostinger's backups in hPanel. Tick then.
+
 **Done when:**
 - [ ] The drill is documented with the date and duration
 

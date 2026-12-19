@@ -67,6 +67,8 @@ export default defineConfig({
         "lib/monitoring/server.ts",
         "lib/monitoring/intake.ts",
         "lib/monitoring/client.ts",
+        // Backups (P8-T09): file names, retention, the SQL format and the restore check.
+        "lib/backup/sql.ts",
         "components/shared/error-reporter.tsx",
         "components/admin/staff-access-actions.tsx",
         "lib/hooks/use-now.ts",

@@ -16,6 +16,7 @@ export const CRON_JOBS = {
   "dispatch-future": { everyMinutes: 24 * 60 },
   "purge-location-data": { everyMinutes: 24 * 60 },
   "anonymise-deleted-users": { everyMinutes: 24 * 60 },
+  "db-backup": { everyMinutes: 7 * 24 * 60 },
 } as const satisfies Record<string, { everyMinutes: number }>;
 
 export type CronJob = keyof typeof CRON_JOBS;

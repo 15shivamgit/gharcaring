@@ -17,6 +17,8 @@ next-env.d.ts
 
 # private uploads (ADR-030 — never in git)
 .uploads/
+# database backups (P8-T09 — personal data, never in git)
+.backups/
 
 # testing
 coverage/

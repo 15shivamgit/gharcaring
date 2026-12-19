@@ -3439,6 +3439,7 @@
       "everyMinute": "मिनट",
       "everyMinutes": "{n} मिनट",
       "everyDay": "दिन",
+      "everyWeek": "सप्ताह",
       "never": "कभी नहीं",
       "agoNow": "अभी",
       "agoMin": "{n} मिनट पहले",

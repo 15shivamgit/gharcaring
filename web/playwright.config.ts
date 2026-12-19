@@ -78,6 +78,8 @@ export default defineConfig({
         BETTER_AUTH_URL: `http://localhost:${PORT}`,
         // Production builds require an explicit upload folder (lib/files/storage.ts).
         UPLOADS_DIR: "../.uploads/e2e",
+        // The weekly db-backup cron (tests/e2e/monitoring.spec.ts); git-ignored like the uploads.
+        BACKUP_DIR: "../.backups/e2e",
         // Cron routes (tests/e2e/partner-location.spec.ts). A test value; production sets its own in hPanel.
         CRON_SECRET: "e2e-cron-secret-for-tests-only-000000",
         // Web Push (tests/e2e/push.spec.ts): a key pair made for these tests only, used nowhere else.

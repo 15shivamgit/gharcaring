@@ -45,6 +45,7 @@ function ago(at: Date | null, now: Date, h: He): string {
 
 function every(minutes: number, h: He): string {
   if (minutes === 1) return h.everyMinute;
+  if (minutes >= 7 * 24 * 60) return h.everyWeek;
   if (minutes >= 24 * 60) return h.everyDay;
   return fmt(h.everyMinutes, { n: minutes });
 }

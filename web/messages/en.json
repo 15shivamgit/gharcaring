@@ -3439,6 +3439,7 @@
       "everyMinute": "minute",
       "everyMinutes": "{n} minutes",
       "everyDay": "day",
+      "everyWeek": "week",
       "never": "Never",
       "agoNow": "just now",
       "agoMin": "{n} min ago",

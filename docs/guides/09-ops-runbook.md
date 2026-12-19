@@ -13,6 +13,7 @@ What watches the live site, how to set the alerts up once, and what to do when o
 | **Unassigned bookings, technician not started** | Booking alerts (P4-T10, P6-T05) | Admin push |
 | **Vendors' own alerts** | Ola Maps spending, MSG91 balance, Razorpay issues | Owner e-mail |
 | **hPanel resource usage** | Plan limits: CPU, RAM, processes, entry processes, 503s; disk | Weekly look (§5) |
+| **Cron `db-backup`** (weekly, P8-T09) | Its own run: a backup that is late or failed turns its line on Integrations health red, so `ops-watch` and monitor 2 alert | Ops phone; restore drills in §7 |
 
 ## 2. One-time setup (per environment: staging first, then production)
 
@@ -27,6 +28,9 @@ What watches the live site, how to set the alerts up once, and what to do when o
    - Alert contact: the monitor's mobile app (push) on the ops phone, plus e-mail. (SMS alerts usually cost money; the app push is free.)
 3. **Cron `ops-watch`** in hPanel → Cron Jobs, every 15 minutes, like the other jobs (`07-deployment.md`):
    `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/ops-watch`
+   And **`db-backup`** once a week (Saturday 21:30 UTC = Sunday 3:00 IST), after setting `BACKUP_DIR` (e.g. `~/gharcare-backups/<env>`) in hPanel env:
+   `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/db-backup`
+   Run it once by hand: it answers the file name, size, table and row counts.
 4. **Push on the ops phone:** sign in to the admin console on that phone as a super admin (or a role with Settings), and allow notifications when asked.
 5. **Vendor alerts:**
    - Ola Maps console: set a monthly budget / usage alert e-mail.
@@ -61,11 +65,43 @@ After any outage longer than 30 minutes: write two lines here (what happened, wh
 
 ## 5. Regular checks
 
-- **Weekly (Monday):** Integrations health all green; hPanel resource usage (CPU, RAM, processes, entry processes, 503 count) — act at 80 % of any limit (ADR-030); Sentry issues of the week (resolve or assign); Web Vitals report.
-- **Monthly:** database size (alert at 2.4 GB of 3 GB); backups exist and a restore was tried (P8-T09); vendor bills match usage; staff list (Admin → Staff & roles) — remove people who left.
+- **Weekly (Monday):** copy the newest backup off the server (§7.1); Integrations health all green; hPanel resource usage (CPU, RAM, processes, entry processes, 503 count) — act at 80 % of any limit (ADR-030); Sentry issues of the week (resolve or assign); Web Vitals report.
+- **Monthly:** database size (alert at 2.4 GB of 3 GB); a restore drill (§7.2) and Hostinger's backups still listed in hPanel; vendor bills match usage; staff list (Admin → Staff & roles) — remove people who left.
 
 ## 6. Drill log
 
+For a restore drill, "Alert after" is the time the restore took (`pnpm db:restore-drill` prints the whole line).
+
 | Date | Environment | Drill | Alert after | Notes |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-20 | local (dev database, rehearsal) | restore of the 2026-12-19 backup | 53.1 s | 68 tables, 110714 rows, counts match; `CHECKSUM TABLE` equal on all 68 tables. Backup: 3.1 MB, 12.9 s. Not yet a staging/production backup |
+
+## 7. Backups & restore (P8-T09)
+
+How backups are made is in `07-deployment.md §7`. Two kinds exist: **Hostinger's own** (hPanel → Files → Backups) and **ours**, a weekly `gharcare-<time>.sql.gz` in `BACKUP_DIR` kept for 4 weeks. Both hold personal data: treat a backup file like the database itself.
+
+### 7.1 Weekly copy off the server (Monday)
+1. hPanel → File Manager → the `BACKUP_DIR` folder (or SFTP). Download the newest `gharcare-….sql.gz`.
+2. Keep it on a computer with disk encryption on (Windows BitLocker / macOS FileVault), in one folder. Keep the last 4, delete older ones. Never e-mail it or put it in a shared or public folder.
+3. No new file this week? Integrations health shows why (`db-backup` late or failed); run the job once by hand (§2 step 3).
+
+### 7.2 Restore drill (monthly, and once before launch)
+On the developer machine with Docker (no risk to the live site):
+1. Download the newest backup (7.1). Start the local database: in `web/`, `pnpm db:up`.
+2. Make an empty database:
+   `docker exec gharcare-mysql mysql -uroot -pgharcare-root -e "CREATE DATABASE gharcare_restore; GRANT ALL ON gharcare_restore.* TO 'gharcare'@'%';"`
+3. Load and check it, in `web/` (Git Bash):
+   `RESTORE_DATABASE_URL=mysql://gharcare:gharcare@localhost:3307/gharcare_restore pnpm db:restore-drill --file <the file> --env staging`
+   PowerShell: `$env:RESTORE_DATABASE_URL="mysql://gharcare:gharcare@localhost:3307/gharcare_restore"; pnpm db:restore-drill --file <the file> --env staging`
+4. It must end with "All row counts match the backup". Copy the drill-log line it prints into §6.
+5. Clean up: `docker exec gharcare-mysql mysql -uroot -pgharcare-root -e "DROP DATABASE gharcare_restore;"`.
+
+Without Docker: create a temporary database and user in hPanel → Databases, run step 3 over SSH in the app folder with `RESTORE_DATABASE_URL` pointing at it, then delete that database. Also once: in hPanel → Backups, check that Hostinger offers a database restore and how old its newest backup is; write it in §6.
+
+### 7.3 Real restore (data lost or damaged)
+1. **Stop further damage:** stop the Node.js app in hPanel and pause the cron jobs. Keep the damaged database (don't delete it): it shows what happened and may hold rows newer than the backup.
+2. **Pick the backup:** Hostinger's newest database backup if it is newer than ours (less is lost), else our newest file.
+3. **Load it into a new database:** create one in hPanel (new name), then either restore Hostinger's backup into it from hPanel, or run `pnpm db:restore-drill --file …` with `RESTORE_DATABASE_URL` pointing at it (SSH, or locally with remote MySQL access). It must say the counts match.
+4. **Switch:** put the new database in `DATABASE_URL` (hPanel env), run `pnpm db:migrate` (only migrations newer than the backup run), start the app, resume the cron jobs, and run the smoke test (`07-deployment.md §5`).
+5. **Make up the gap** between the backup's time and the incident: payments in the Razorpay dashboard that have no booking now (call the customer; refund or re-create by hand), bookings customers mention, technician sign-ups. Accounts deleted after the backup's date (in the kept damaged database: `profiles.deleted_at` after that time; and Admin → Privacy requests): delete them again — the restored database doesn't know about them, so the daily anonymise job won't either.
+6. Tell affected customers and technicians. If the cause was an attack or a leak, follow the incident response in `05-security-privacy.md`. Write two lines in §4's note.

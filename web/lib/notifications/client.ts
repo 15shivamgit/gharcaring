@@ -13,8 +13,12 @@ export const UNREAD_EVENT = "gharcare:unread";
 export async function fetchUnread(): Promise<number | "gone" | null> {
   try {
     const res = await fetch(UNREAD_URL, { cache: "no-store", headers: { accept: "application/json" } });
-    if (res.status === 401) return "gone";
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // Close the unread body: a response left open counts as still loading (Lighthouse then
+      // waited its full 45 s on every signed-in page, P8-T09).
+      void res.body?.cancel().catch(() => {});
+      return res.status === 401 ? "gone" : null;
+    }
     return unreadOf(await res.json());
   } catch {
     return null;

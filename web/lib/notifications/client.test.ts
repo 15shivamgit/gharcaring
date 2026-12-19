@@ -35,6 +35,22 @@ describe("fetchUnread", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(await fetchUnread()).toBe(expected);
   });
+
+  it("closes the body of a refused answer, even an empty one or one that can't be closed", async () => {
+    const cancel = vi.fn(async () => {});
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, body: { cancel } })));
+    expect(await fetchUnread()).toBe("gone");
+    expect(cancel).toHaveBeenCalled();
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+    expect(await fetchUnread()).toBe("gone");
+
+    const failing = vi.fn(() => Promise.reject(new Error("already closed")));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, body: { cancel: failing } })));
+    expect(await fetchUnread()).toBeNull();
+    await Promise.resolve();
+    expect(failing).toHaveBeenCalled();
+  });
 });
 
 describe("markNotificationsRead", () => {
