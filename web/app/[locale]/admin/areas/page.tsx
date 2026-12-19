@@ -108,10 +108,10 @@ export default async function AdminAreasPage({ searchParams }: PageProps<"/[loca
                 <table className="w-full text-left text-sm" data-testid="admin-pincodes">
                   <thead className="border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase">
                     <tr>
-                      <th scope="col" className="px-4 py-2">{a.colPin}</th>
-                      <th scope="col" className="px-4 py-2">{a.colCity}</th>
-                      <th scope="col" className="px-4 py-2">{a.colStatus}</th>
-                      <th scope="col" className="px-4 py-2 text-right">
+                      <th scope="col" className="px-3 py-2 sm:px-4">{a.colPin}</th>
+                      <th scope="col" className="hidden px-4 py-2 sm:table-cell">{a.colCity}</th>
+                      <th scope="col" className="px-3 py-2 sm:px-4">{a.colStatus}</th>
+                      <th scope="col" className="px-3 py-2 text-right sm:px-4">
                         <span className="sr-only">{a.colAction}</span>
                       </th>
                     </tr>
@@ -119,12 +119,16 @@ export default async function AdminAreasPage({ searchParams }: PageProps<"/[loca
                   <tbody className="divide-y divide-border">
                     {pins.rows.map((pin) => (
                       <tr key={pin.pincode} data-pincode={pin.pincode}>
-                        <td className="px-4 py-2 font-semibold tabular-nums">{pin.pincode}</td>
-                        <td className="px-4 py-2">{cityName(pin.city)}</td>
-                        <td className="px-4 py-2">
+                        <td className="px-3 py-2 sm:px-4">
+                          <span className="font-semibold tabular-nums">{pin.pincode}</span>
+                          {/* Phones: the city under the PIN, so the switch never needs a sideways scroll. */}
+                          <span className="block text-xs text-ink-muted sm:hidden">{cityName(pin.city)}</span>
+                        </td>
+                        <td className="hidden px-4 py-2 sm:table-cell">{cityName(pin.city)}</td>
+                        <td className="px-3 py-2 sm:px-4">
                           <span className={chip(pin.isActive)}>{pin.isActive ? a.active : a.inactive}</span>
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="px-3 py-2 text-right sm:px-4">
                           <PincodeSwitch pincode={pin.pincode} active={pin.isActive} t={a} te={t.errors} />
                         </td>
                       </tr>

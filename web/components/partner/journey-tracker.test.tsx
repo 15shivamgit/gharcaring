@@ -214,3 +214,40 @@ describe("useWakeLock (through JourneyTracker)", () => {
     expect(card()).toHaveTextContent(t.locating);
   });
 });
+
+describe("JourneyTracker and the Route card (P5-T04)", () => {
+  const visible = (state: "visible" | "hidden") => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+
+  it("shares each fix with the Route card, and clears it when the card goes", async () => {
+    const { currentFix } = await import("@/lib/partner/journey-state");
+    const view = render(<JourneyTracker bookingId="b1" t={t} />);
+    await fixAndTick(25.41);
+    expect(currentFix()).toEqual({ lat: 25.41, lng: 86.1272, heading: 90, at: expect.any(Number) });
+    act(() => onFix({ coords: { latitude: 25.42, longitude: 86.1, accuracy: 10, heading: Number.NaN, speed: null }, timestamp: Date.now() } as unknown as GeolocationPosition));
+    expect(currentFix()).toMatchObject({ lat: 25.42, heading: null });
+    view.unmount();
+    expect(currentFix()).toBeNull();
+  });
+
+  it("back from another app with no fix for 10 s: the GPS watch starts again; sooner, or still hidden, it doesn't", async () => {
+    render(<JourneyTracker bookingId="b1" t={t} />);
+    await fixAndTick();
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    visible("visible");
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    visible("hidden");
+    expect(watchPosition).toHaveBeenCalledTimes(1);
+    visible("visible");
+    expect(clearWatch).toHaveBeenCalledWith(7);
+    expect(watchPosition).toHaveBeenCalledTimes(2);
+    // The new watch's first fix goes out at once (the heartbeat is due).
+    const before = fetchMock.mock.calls.length;
+    await fixAndTick(25.43);
+    expect(fetchMock.mock.calls.length).toBe(before + 1);
+  });
+});

@@ -2,7 +2,7 @@ import "server-only";
 import { eq, inArray, notInArray } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingLiveLocation, bookings } from "@/lib/db/schema";
+import { bookingLiveLocation, bookingRoutes, bookings } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -74,8 +74,9 @@ export async function shareJourneyLocation(actor: Actor, bookingId: string, inpu
  */
 export async function purgeLiveLocations(): Promise<{ purged: number }> {
   const db = requireDb();
-  const [deleted] = await db
-    .delete(bookingLiveLocation)
-    .where(inArray(bookingLiveLocation.bookingId, db.select({ id: bookings.id }).from(bookings).where(notInArray(bookings.status, [...LIVE_STATUSES]))));
+  const ended = () => db.select({ id: bookings.id }).from(bookings).where(notInArray(bookings.status, [...LIVE_STATUSES]));
+  const [deleted] = await db.delete(bookingLiveLocation).where(inArray(bookingLiveLocation.bookingId, ended()));
+  // The trip's Directions cache goes with it (P5-T04, 03 `booking_routes`).
+  await db.delete(bookingRoutes).where(inArray(bookingRoutes.bookingId, ended()));
   return { purged: deleted.affectedRows };
 }

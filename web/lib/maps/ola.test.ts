@@ -153,8 +153,18 @@ describe("directions", () => {
           {
             overview_polyline: "}wdzC}`vlOVcBzAX",
             legs: [
-              { distance: 1000.4, duration: 120 },
-              { distance: 401, duration: 75.6 },
+              {
+                distance: 1000.4,
+                duration: 120,
+                steps: [
+                  { maneuver: "depart", start_location: { lat: 25.4249, lng: 86.1341 } },
+                  { maneuver: "turn-right", start_location: { lat: 25.4246, lng: 86.1346 } },
+                  { maneuver: "", start_location: { lat: 25.4, lng: 86.1 } },
+                  { maneuver: "turn-left", start_location: { lat: "x", lng: 86.1 } },
+                  null,
+                ],
+              },
+              { distance: 401, duration: 75.6, steps: "none" },
             ],
           },
         ],
@@ -162,11 +172,23 @@ describe("directions", () => {
     );
     const to = { lat: 25.4189, lng: 86.1352 };
     const result = await provider.directions({ lat: 25.4249, lng: 86.1341 }, to);
-    expect(result).toEqual({ ok: true, value: { distanceM: 1401, durationS: 196, path: [expect.objectContaining({ lat: 25.42479 }), expect.anything(), expect.anything()] } });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        distanceM: 1401,
+        durationS: 196,
+        path: [expect.objectContaining({ lat: 25.42479 }), expect.anything(), expect.anything()],
+        steps: [
+          { maneuver: "depart", at: { lat: 25.4249, lng: 86.1341 } },
+          { maneuver: "turn-right", at: { lat: 25.4246, lng: 86.1346 } },
+        ],
+      },
+    });
     expect(calls[0]!.init.method).toBe("POST");
     expect(calls[0]!.url.pathname).toBe("/routing/v1/directions");
     expect(calls[0]!.url.searchParams.get("origin")).toBe("25.4249,86.1341");
     expect(calls[0]!.url.searchParams.get("destination")).toBe("25.4189,86.1352");
+    expect(calls[0]!.url.searchParams.get("mode")).toBe("bike");
   });
 
   it("no route → null; incomplete routes are bad answers", async () => {

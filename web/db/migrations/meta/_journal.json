@@ -344,6 +344,13 @@
       "when": 1797667014365,
       "tag": "0048_service_pincodes",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "5",
+      "when": 1797671779251,
+      "tag": "0049_booking_routes",
+      "breakpoints": true
     }
   ]
 }

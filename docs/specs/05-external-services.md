@@ -199,7 +199,7 @@ Screens never call Ola. Everything goes through `web/lib/maps/` (02-architecture
 - **`provider.ts`** — the interface every vendor implements, and the shared types:
   - `autocomplete(query, near)` → suggestions `{ id, title, subtitle, lat, lng }` (Ola: `GET /places/v1/autocomplete?input&location`; each prediction carries its point, so no Place Details call).
   - `reverseGeocode(point)` → `{ area, locality, district, pincode }` from the first result's `address_components` (`neighborhood` → `sublocality` → `locality` for the area; the POI name and `formatted_address` are ignored), or null when nothing is there.
-  - `directions(from, to)` → `{ distanceM, durationS, path }` (Ola: `POST /routing/v1/directions?origin&destination`; `overview_polyline` decoded at precision 5), or null when there is no route.
+  - `directions(from, to)` → `{ distanceM, durationS, path, steps }` (Ola: `POST /routing/v1/directions?origin&destination&mode=bike` — technicians ride two-wheelers; `overview_polyline` decoded at precision 5; `steps` = each leg step's `maneuver` and `start_location`, e.g. `depart`, `turn-right`, `turn-slight-left`, `arrive` — checked against a live answer 2026-12-19), or null when there is no route.
   - `staticMap({ center, zoom, width, height, mode })` → PNG bytes with a pin at the centre (Ola: `GET /tiles/v1/styles/default-{light|dark}-standard/static/{lng},{lat},{zoom}/{w}x{h}.png?marker=`).
   - `styleUrl(mode)` → the vector style for MapLibre (`/tiles/vector/v1/styles/default-{light|dark}-standard/style.json`); the browser adds the public key (P4-T03).
   - No `geocode(text)`: the baseline showed forward geocoding of typed text is unreliable.
@@ -219,7 +219,7 @@ Screens never call Ola. Everything goes through `web/lib/maps/` (02-architecture
 
 Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error: "MAPS_UNAVAILABLE" }` (the picker then shows "Search isn't working right now — move the pin or type your address", mitigation 8).
 
-**Directions has no public route:** the server asks for a route for a booking (07-module-live-tracking §4, P5-T06: ≤ 6 calls per booking, counted by the server), so `provider.directions` is called from server code only.
+**Directions has no public route:** the server asks for a route for a booking (07-module-live-tracking §4: ≤ 6 calls per booking, counted by the server in `booking_routes`, P5-T04), so `provider.directions` is called from server code only. The booking's route is read through `GET /api/bookings/[id]/route` (07 §5).
 
 ### Google Maps Platform (fallback / comparison)
 - Since **1 Mar 2025**, the old $200 credit was replaced by **free monthly caps per SKU**.

@@ -7,6 +7,7 @@ import {
   adminAuditLog,
   bookingEvents,
   bookingLiveLocation,
+  bookingRoutes,
   bookingOtps,
   bookingPhotos,
   bookings,
@@ -161,6 +162,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(reviews).where(inArray(reviews.bookingId, bookingIds));
     await db.delete(bookingEvents).where(inArray(bookingEvents.bookingId, bookingIds));
     await db.delete(bookingLiveLocation).where(inArray(bookingLiveLocation.bookingId, bookingIds));
+    await db.delete(bookingRoutes).where(inArray(bookingRoutes.bookingId, bookingIds));
     await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));
     await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
     await db.delete(estimates).where(inArray(estimates.bookingId, bookingIds));

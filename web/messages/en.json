@@ -213,6 +213,36 @@
       "unsupported": "This browser can't share your location. Call the customer to tell them where you are.",
       "keepOpen": "Keep this screen open while travelling. Sharing pauses if the screen locks or you switch to another app."
     },
+    "route": {
+      "title": "Route",
+      "loading": "Finding the route…",
+      "left": "{distance} left",
+      "nextTurn": "In {distance}: {turn}",
+      "arriveIn": "Destination in {distance}",
+      "turns": {
+        "left": "Turn left",
+        "right": "Turn right",
+        "slightLeft": "Bear left",
+        "slightRight": "Bear right",
+        "sharpLeft": "Sharp left",
+        "sharpRight": "Sharp right",
+        "uturn": "Make a U-turn",
+        "roundabout": "Take the roundabout",
+        "straight": "Continue straight"
+      },
+      "offRoute": "You're off the route — finding a new one…",
+      "straight": "{distance} away in a straight line",
+      "noRoute": "Route not available right now — follow the map pin, or open Google Maps.",
+      "waitingFix": "Waiting for your location…",
+      "mapLabel": "Route map with your position and the customer's home",
+      "mapLoading": "Loading map…",
+      "mapUnavailable": "The map isn't available right now — the directions above still work.",
+      "showMe": "Show me",
+      "google": "Open in Google Maps",
+      "googleNote": "Live tracking pauses while Google Maps is open. Come back to GharCare to share your location again.",
+      "googleGo": "Open Google Maps",
+      "stay": "Stay here"
+    },
     "offer": {
       "title": "New job request",
       "secondsUnit": "sec",

@@ -8,6 +8,7 @@ import { withTxRetry } from "@/lib/db/retry";
 import {
   addresses,
   bookingLiveLocation,
+  bookingRoutes,
   bookingEvents,
   bookingOtps,
   bookings,
@@ -309,6 +310,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
       await withdrawOpenOffer(tx, id, "cancelled", { type: by, id: actor.userId });
       // Location sharing ends with the trip (07 §7): no live point outlives the cancellation.
       await tx.delete(bookingLiveLocation).where(eq(bookingLiveLocation.bookingId, id));
+      await tx.delete(bookingRoutes).where(eq(bookingRoutes.bookingId, id));
       // 06 §8: nothing was delivered on a cancelled booking, so only the cancellation fee is due —
       // its own late fee plus any carried over from an earlier booking (P7-T08), which stays owed.
       const carried = booking.cancellationFeePaise;

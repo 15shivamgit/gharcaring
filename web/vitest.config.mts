@@ -36,6 +36,9 @@ export default defineConfig({
         "lib/tracking/post.ts",
         "lib/tracking/replay.ts",
         "lib/tracking/receiver.ts",
+        // In-app route (P5-T04): distance left and the next turn; the Route card.
+        "lib/tracking/route.ts",
+        "components/partner/route-card.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",

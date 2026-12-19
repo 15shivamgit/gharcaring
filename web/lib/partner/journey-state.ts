@@ -18,3 +18,21 @@ export function beginJourney(): () => void {
 }
 
 export const journeyActive = (): boolean => active > 0;
+
+/** The tracker's latest GPS fix, for the Route card (P5-T04: one GPS watch, shared). */
+export type JourneyFix = { lat: number; lng: number; heading: number | null; at: number };
+
+let fix: JourneyFix | null = null;
+const listeners = new Set<() => void>();
+
+export function publishFix(next: JourneyFix | null): void {
+  fix = next;
+  for (const listener of listeners) listener();
+}
+
+export function subscribeFix(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export const currentFix = (): JourneyFix | null => fix;

@@ -13,8 +13,11 @@ export type Suggestion = { id: string; title: string; subtitle: string; lat: num
 /** What reverse geocoding suggests for a pin; any part may be empty. */
 export type PlaceArea = { area: string; locality: string; district: string; pincode: string };
 
-/** A route: length, time and the path to draw (decoded points). */
-export type Route = { distanceM: number; durationS: number; path: LatLng[] };
+/** A turn along a route: the provider's maneuver word (`turn-left`, `arrive`, …) and where the step starts. */
+export type RouteStep = { maneuver: string; at: LatLng };
+
+/** A route: length, time, the path to draw (decoded points) and its turns (may be empty). */
+export type Route = { distanceM: number; durationS: number; path: LatLng[]; steps: RouteStep[] };
 
 export type StaticMapRequest = { center: LatLng; zoom: number; width: number; height: number; mode: MapMode };
 export type StaticMapImage = { bytes: Uint8Array<ArrayBuffer>; contentType: string };
@@ -27,7 +30,7 @@ export interface MapsProvider {
   autocomplete(query: string, near: LatLng): Promise<MapsResult<Suggestion[]>>;
   /** The area, locality, district and PIN at a point; null = nothing known there. */
   reverseGeocode(point: LatLng): Promise<MapsResult<PlaceArea | null>>;
-  /** A road route; null = no route between the points. Server-only (07 §4, ≤ 6 per booking). */
+  /** A two-wheeler road route; null = no route between the points. Server-only (07 §4, ≤ 6 per booking). */
   directions(from: LatLng, to: LatLng): Promise<MapsResult<Route | null>>;
   /** A small map image with a pin at the centre. */
   staticMap(request: StaticMapRequest): Promise<MapsResult<StaticMapImage>>;

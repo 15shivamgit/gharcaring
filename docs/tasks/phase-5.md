@@ -119,6 +119,31 @@
 
 **Depends on:** P5-T03, P4-T03 · **Refs:** 07 §5
 
+> **Built (2026-12-19) — the "Done when" waits for a real ride and the drawn map:**
+> - **Spec:**
+>   - 07, "In-app route view (P5-T04)".
+>   - 03, `booking_routes`.
+>   - 05, directions: two-wheeler, with steps.
+>   - 08, partner job detail: the **Route** card.
+> - **Server decides the Directions calls.**
+>   - `lib/services/routes.ts` `getJourneyRoute` runs from the live point to the home pin: the first call, then off route or every 5 min, never two within a minute, at most 6. A failed call still counts.
+>   - Each call is claimed with a conditional UPDATE, so two readers never both call.
+>   - The route is stored in `booking_routes` (migration 0049). It is deleted with the live point: start code, cancel, daily purge.
+>   - The phone reads it at `GET /api/bookings/[id]/route`: 12/min, `no-store`.
+> - **Card** `components/partner/route-card.tsx`:
+>   - The distance left and the next turn are worked out on the phone (`lib/tracking/route.ts`), from the same GPS watch as the Live location card (`journey-state` shares the fix).
+>   - The map (MapView, now with route, markers and fit) has a Show me button.
+>   - The text works without the map: off route, no route, or the straight-line distance.
+>   - "Open in Google Maps" sits behind the note. The address Navigate link is hidden while the card shows.
+> - **Resume:** JourneyTracker restarts the GPS watch when the app comes back to the foreground and the last fix is older than 10 s. Wake Lock and sending already resumed (P5-T03).
+> - **Tests:**
+>   - unit: route, route-card, map-view, tracker, ola steps;
+>   - DB: `tests/db/600-journey-route.test.ts`;
+>   - e2e: `tests/e2e/route-view.spec.ts`. The route row is seeded, so CI makes no Directions call.
+> - **Owner checks left:**
+>   - Add localhost:3200/3201 to the Ola browser key's domains so the drawn map can be checked locally.
+>   - Ride to a test address on a real phone using only the in-app view; switch to Google Maps and back, and see sharing resume within 10 s.
+
 ---
 
 ### [x] P5-T05 · ETA calculation (pure) · `S`

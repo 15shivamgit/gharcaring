@@ -276,6 +276,30 @@ export const bookingLiveLocation = mysqlTable("booking_live_location", {
 
 export type BookingLiveLocation = typeof bookingLiveLocation.$inferSelect;
 
+/** A step of a route: the provider's maneuver word and where the step starts (P5-T04). */
+export type RouteStepRow = { m: string; lat: number; lng: number };
+
+/**
+ * The Directions cache for a trip (P5-T04, 03 `booking_routes`, 07 §4): the route from the
+ * technician's live point to the home pin and the call count (≤ 6 per booking). Deleted with
+ * `booking_live_location`.
+ */
+export const bookingRoutes = mysqlTable("booking_routes", {
+  bookingId: uuidColumn("booking_id")
+    .primaryKey()
+    .references(() => bookings.id, { onDelete: "restrict" }),
+  // [[lat, lng], …], 5 decimals.
+  path: json("path").$type<[number, number][]>(),
+  steps: json("steps").$type<RouteStepRow[]>(),
+  distanceM: int("distance_m", { unsigned: true }),
+  durationS: int("duration_s", { unsigned: true }),
+  fetchedAt: dt("fetched_at"),
+  calls: tinyint("calls", { unsigned: true }).notNull().default(0),
+  lastCallAt: dt("last_call_at"),
+});
+
+export type BookingRoute = typeof bookingRoutes.$inferSelect;
+
 /** Money movements for a booking. v1: cash / UPI collected by the mechanic (`captured`). */
 export const payments = mysqlTable(
   "payments",

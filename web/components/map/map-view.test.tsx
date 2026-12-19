@@ -16,15 +16,16 @@ const fake = vi.hoisted(() => {
     jumpTo = vi.fn();
     setStyle = vi.fn();
     remove = vi.fn();
+    fitBounds = vi.fn();
     sources: Record<string, { data: unknown; setData: ReturnType<typeof vi.fn> }> = {};
-    layers: { id: string; paint: Record<string, unknown> }[] = [];
+    layers: { id: string; paint: Record<string, unknown>; layout?: Record<string, unknown> }[] = [];
     getSource(id: string) {
       return this.sources[id];
     }
     addSource(id: string, spec: { data: unknown }) {
       this.sources[id] = { data: spec.data, setData: vi.fn() };
     }
-    addLayer(layer: { id: string; paint: Record<string, unknown> }) {
+    addLayer(layer: { id: string; paint: Record<string, unknown>; layout?: Record<string, unknown> }) {
       this.layers.push(layer);
     }
     constructor(public options: Record<string, unknown>) {
@@ -97,6 +98,47 @@ describe("MapView circle (P4-T05)", () => {
     const { map } = setup();
     map.fire("style.load");
     expect(map.layers).toHaveLength(0);
+  });
+});
+
+describe("MapView route, markers and fit (P5-T04)", () => {
+  const HOME = { lat: 25.4182, lng: 86.1272 };
+  const ME = { lat: 25.43, lng: 86.11 };
+  const data = (map: InstanceType<typeof fake.FakeMap>, id: string) => map.sources[id]!.data as { features: { properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }[] };
+
+  it("draws the route line and both points in the page's colours; updates them in place", () => {
+    document.documentElement.style.setProperty("--color-orange-500", "#f28c20");
+    const { map, rerender } = setup({ route: [ME, HOME], markers: { home: HOME, me: ME } });
+    map.fire("style.load");
+    expect(map.layers.map((l) => l.id)).toEqual(["journey-route-line", "journey-points-dot"]);
+    expect(map.layers[0]!.layout).toEqual({ "line-cap": "round", "line-join": "round" });
+    expect(map.layers[1]!.paint["circle-color"]).toEqual(["match", ["get", "kind"], "me", "#123b69", "#f28c20"]);
+    expect(map.layers[1]!.paint["circle-stroke-color"]).toBe("#ffffff");
+    expect(data(map, "journey-route").features[0]!.geometry).toEqual({ type: "LineString", coordinates: [[86.11, 25.43], [86.1272, 25.4182]] });
+    expect(data(map, "journey-points").features.map((f) => f.properties.kind)).toEqual(["home", "me"]);
+    document.documentElement.style.removeProperty("--color-orange-500");
+
+    rerender({ route: null, markers: { home: HOME, me: null } });
+    const route = map.sources["journey-route"]!.setData.mock.calls[0]![0] as { features: unknown[] };
+    const points = map.sources["journey-points"]!.setData.mock.calls[0]![0] as { features: { properties: { kind: string } }[] };
+    expect(route.features).toEqual([]);
+    expect(points.features.map((f) => f.properties.kind)).toEqual(["home"]);
+    rerender({ route: [ME], markers: {} });
+    expect((map.sources["journey-route"]!.setData.mock.calls[1]![0] as { features: unknown[] }).features).toEqual([]);
+    expect(map.layers).toHaveLength(2);
+  });
+
+  it("fits two corners once per object, any order", () => {
+    const { map, rerender } = setup({ fit: { corners: [HOME, ME] } });
+    expect(map.fitBounds).toHaveBeenCalledWith(
+      [
+        [86.11, 25.4182],
+        [86.1272, 25.43],
+      ],
+      { padding: 48, maxZoom: 17, duration: 0 },
+    );
+    rerender({ fit: null });
+    expect(map.fitBounds).toHaveBeenCalledTimes(1);
   });
 });
 

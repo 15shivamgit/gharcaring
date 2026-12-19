@@ -31,6 +31,7 @@ import { ReviseEstimate } from "@/components/partner/revise-estimate";
 import { CollectPayment } from "@/components/partner/collect-payment";
 import { getPaymentsProvider } from "@/lib/payments/provider";
 import { JourneyTracker } from "@/components/partner/journey-tracker";
+import { RouteCard } from "@/components/partner/route-card";
 import { isLiveStatus } from "@/lib/tracking/live";
 import { mapsEnabled } from "@/lib/maps";
 import { directionsUrl } from "@/lib/maps/links";
@@ -97,6 +98,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
   const collect = job.status === "in_repair" ? "complete" : job.status === "completed" && job.paymentStatus === "unpaid" ? "record" : null;
   // Online payments on (P7-T02): "Customer pays online" when completing; the unpaid line says they may pay in the app.
   const online = collect !== null && getPaymentsProvider() !== null;
+  // P5-T04: on the way to a pinned address, the in-app route (Google Maps behind a note) replaces Navigate.
+  const routeTo = job.status === "on_the_way" && job.lat != null && job.lng != null && !job.streetHidden ? { lat: job.lat, lng: job.lng } : null;
   const [companyUpi, ownUpi] = collect
     ? await Promise.all([getSetting("company_upi_id"), getOwnMechanic(session.actor).then((m) => m.upiId)])
     : ["", null];
@@ -127,6 +130,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       </header>
 
       {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
+      {routeTo ? <RouteCard bookingId={job.id} home={routeTo} navigateHref={navigateHref(job)} locale={locale} t={t.partner.route} /> : null}
 
       <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
@@ -173,7 +177,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </div>
         {/* P4-T09: the pin on a small map (lat / lng are null once the street is hidden, Q19). */}
         {job.lat != null && job.lng != null && mapsEnabled() ? <StaticMap pin={{ lat: job.lat, lng: job.lng }} alt={t.map.previewAlt} failed={t.map.previewFailed} /> : null}
-        {job.streetHidden ? null : (
+        {job.streetHidden || routeTo ? null : (
           <a
             href={navigateHref(job)}
             target="_blank"

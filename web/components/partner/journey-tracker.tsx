@@ -6,11 +6,15 @@ import { Loader2, MapPinOff, RefreshCw, Smartphone, WifiOff } from "lucide-react
 import type { Messages } from "@/lib/i18n/messages";
 import { createJourneySender } from "@/lib/tracking/sender";
 import { postJourneyFix } from "@/lib/tracking/post";
-import { beginJourney } from "@/lib/partner/journey-state";
+import { beginJourney, publishFix } from "@/lib/partner/journey-state";
 import { useWakeLock } from "@/lib/hooks/use-wake-lock";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 
 type Phase = "locating" | "sharing" | "retrying" | "denied";
+
+/** Back on the page with no fix for this long: start the GPS watch again (07 §5, P5-T04). */
+const RESTART_AFTER_MS = 10_000;
+const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 };
 
 function subscribeOnline(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -26,7 +30,9 @@ function subscribeOnline(onChange: () => void) {
  * on the job detail while `on_the_way` / `arrived`. GPS fixes from `watchPosition` go through the
  * sender rules (lib/tracking/sender.ts) to `POST /api/bookings/[id]/location`; the screen is kept
  * awake; the card says what is happening. Stops when the booking moves on (the page then
- * refreshes), when the server refuses, and when this screen goes away.
+ * refreshes), when the server refuses, and when this screen goes away. Its fixes are shared with the
+ * Route card (P5-T04); coming back from another app (Google Maps) restarts a GPS watch the browser
+ * may have dropped, so sharing resumes within seconds.
  */
 export function JourneyTracker({ bookingId, t }: { bookingId: string; t: Messages["partner"]["journey"] }) {
   const router = useRouter();
@@ -53,19 +59,33 @@ export function JourneyTracker({ bookingId, t }: { bookingId: string; t: Message
       // refreshed page shows what comes next, without this card.
       onStop: () => router.refresh(),
     });
-    const watch = navigator.geolocation.watchPosition(
-      (position) => {
-        sender.push(position);
-        setPhase((p) => (p === "denied" ? "locating" : p));
-      },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) setPhase("denied");
-      },
-      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 },
-    );
+    let lastFixAt = Date.now();
+    const start = () =>
+      navigator.geolocation.watchPosition(
+        (position) => {
+          lastFixAt = Date.now();
+          sender.push(position);
+          const { latitude, longitude, heading } = position.coords;
+          publishFix({ lat: latitude, lng: longitude, heading: Number.isFinite(heading) ? heading : null, at: lastFixAt });
+          setPhase((p) => (p === "denied" ? "locating" : p));
+        },
+        (error) => {
+          if (error.code === error.PERMISSION_DENIED) setPhase("denied");
+        },
+        WATCH_OPTIONS,
+      );
+    let watch = start();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastFixAt < RESTART_AFTER_MS) return;
+      navigator.geolocation.clearWatch(watch);
+      watch = start();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       navigator.geolocation.clearWatch(watch);
       sender.stop();
+      publishFix(null);
       endJourney();
     };
   }, [bookingId, router]);

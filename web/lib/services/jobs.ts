@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookingLiveLocation, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
+import { bookingEvents, bookingLiveLocation, bookingRoutes, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
 import type { BookingStatus, PaymentMethod, PaymentPayee } from "@/lib/db/schema/enums";
 import { getSetting } from "@/lib/data/settings";
 import { AppError, type ErrorCode } from "@/lib/errors";
@@ -192,6 +192,7 @@ export async function verifyStartOtp(actor: Actor, bookingId: string, otp: unkno
       await move(tx, booking, "inspecting", actor, "otp_verified", { startedAt: now });
       // Location sharing stops here (07 §7): the live point goes in the same transaction.
       await tx.delete(bookingLiveLocation).where(eq(bookingLiveLocation.bookingId, bookingId));
+      await tx.delete(bookingRoutes).where(eq(bookingRoutes.bookingId, bookingId));
       return "verified" as const;
     }),
   );

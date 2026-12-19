@@ -1,6 +1,6 @@
 import { decodePolyline } from "./geo";
 import { olaStyleUrl } from "./style";
-import type { LatLng, MapMode, MapsError, MapsProvider, MapsResult, PlaceArea, Route, StaticMapRequest, Suggestion } from "./provider";
+import type { LatLng, MapMode, MapsError, MapsProvider, MapsResult, PlaceArea, Route, RouteStep, StaticMapRequest, Suggestion } from "./provider";
 
 /*
  * Ola Maps (ADR-006) behind the MapsProvider interface (P4-T02, 05 §4 "Maps provider layer"):
@@ -88,23 +88,32 @@ export function createOlaProvider(key: string, { fetchImpl = fetch }: { fetchImp
     },
 
     async directions(from, to) {
-      const answer = await json("/routing/v1/directions", { origin: latlng(from), destination: latlng(to) }, "POST");
+      // Technicians ride two-wheelers (05 §4).
+      const answer = await json("/routing/v1/directions", { origin: latlng(from), destination: latlng(to), mode: "bike" }, "POST");
       if (!answer.ok) return answer;
       const route = (Array.isArray(answer.value.routes) ? answer.value.routes[0] : undefined) as { legs?: unknown; overview_polyline?: unknown } | undefined;
       if (!route) return { ok: true, value: null };
-      const legs = (Array.isArray(route.legs) ? route.legs : []) as { distance?: unknown; duration?: unknown }[];
+      const legs = (Array.isArray(route.legs) ? route.legs : []) as { distance?: unknown; duration?: unknown; steps?: unknown }[];
       const path = decodePolyline(text(route.overview_polyline));
       if (!legs.length || path.length < 2) return { ok: false, error: "bad_answer" };
       let distanceM = 0;
       let durationS = 0;
+      const steps: RouteStep[] = [];
       for (const leg of legs) {
+        // Turns are a bonus: a step without a maneuver or a point is left out, not a bad answer.
+        for (const step of (Array.isArray(leg?.steps) ? leg.steps : []) as { maneuver?: unknown; start_location?: { lat?: unknown; lng?: unknown } }[]) {
+          const lat = num(step?.start_location?.lat);
+          const lng = num(step?.start_location?.lng);
+          const maneuver = text(step?.maneuver);
+          if (lat !== null && lng !== null && maneuver) steps.push({ maneuver, at: { lat, lng } });
+        }
         const distance = num(leg?.distance);
         const duration = num(leg?.duration);
         if (distance === null || duration === null) return { ok: false, error: "bad_answer" };
         distanceM += distance;
         durationS += duration;
       }
-      const value: Route = { distanceM: Math.round(distanceM), durationS: Math.round(durationS), path };
+      const value: Route = { distanceM: Math.round(distanceM), durationS: Math.round(durationS), path, steps };
       return { ok: true, value };
     },
 
