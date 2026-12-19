@@ -725,16 +725,16 @@
 
 ---
 
-### [ ] AC-T21 · Redirect manager · `S` · Schedule with: **Phase 8** (with AC-T14)
+### [x] AC-T21 · Redirect manager · `S` · Schedule with: **Phase 8** (with AC-T14)
 **Steps:**
 - `redirects` table; auto-create a 301 on any slug change (services, pages, city pages); manual CRUD + CSV import; loop/chain detection; middleware lookup from a cached map; batched hit counter.
 
 **Done when:**
-- [ ] Renaming `/services/ac-repair` → `/services/ac-service` keeps the old URL working with a 301; the hit count increases
+- [x] Renaming `/services/ac-repair` → `/services/ac-service` keeps the old URL working with a 301; the hit count increases
 
 **Depends on:** AC-T09 · **Refs:** spec §7.11
 
-> **Built (2026-12-19)** — tick once the CI run after this push is green. Spec: 09 §7.11 "As built (AC-T21)".
+> **Done (2026-12-20)** — CI run 50523124351 green. Spec: 09 §7.11 "As built (AC-T21)".
 > - **Table `redirects`** (migration 0051) with locale-less paths (`/services/ac-repair` covers /en, /hi and a bare path). The proxy answers from an in-memory map (reloaded every 60 s, at once in the same process after a save; a slow or failed load skips redirects) and writes hits in batches every ≤ 10 s.
 > - **Automatic:** the Services editor's web address is editable now (with a note). A new slug adds 301s from `/services/<old>`, `/app/book/<old>` and each `/<city>/<old>`, and moves the service's SEO block and menu items, in the service's own transaction (audited in `category.update` as `moved`). Renaming back makes the old addresses live again. CMS pages and city pages have fixed slugs, so nothing else renames.
 > - **Manual:** Website → **Redirects** (`cms.edit`): add / edit / delete, 301 or 302, search, CSV import (≤ 500 lines, each bad line listed with why). Chains stay one hop; loops → `REDIRECT_LOOP`; duplicate old address → `REDIRECT_EXISTS`; bad paths (not ours, `/admin`, `/api`, `//`, a query) → `REDIRECT_PATH`.
