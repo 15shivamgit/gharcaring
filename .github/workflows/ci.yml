@@ -109,6 +109,10 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
       # Short catalog cache so tests/e2e/customer-home.spec.ts can see a fee change (default: 1 h).
       CATALOG_REVALIDATE_SECONDS: "5"
+      # P5-T08: a dummy browser map key, so the build ships the map. The tracking spec stands in for
+      # Ola's style (stubMapStyle) and checks the bike marker; elsewhere Ola refuses the key and the
+      # screens carry on without the map, as they do on localhost with the real key.
+      NEXT_PUBLIC_OLA_MAPS_API_KEY: ci-e2e-dummy-map-key
     steps:
       - uses: actions/checkout@v7
 

@@ -278,6 +278,8 @@
 
 **Depends on:** P5-T06 · **Refs:** 07 §9
 
+**Built (2026-12-19):** the marker check joined `customer-tracking.spec.ts`: the technician's phone (`setGeolocation`) moves 1 km north and the customer's bike marker moves up on the map. The map runs on a blank stand-in for Ola's style (`stubMapStyle` in `tests/e2e/helpers.ts`), and the CI e2e job builds with a dummy browser key so the map ships (07 §9). Passes locally on the mobile project, also with `--disable-gpu` (SwiftShader, as on the CI runner). Tick once the CI run after this push is green.
+
 > **Simulator built (2026-12-06) — the e2e waits for the customer's marker (P5-T06):**
 > - **Spec:** 07 §9 now spells out the simulator: dev builds only, who signs in, the route format, what it sends, and that it keeps reporting at the end.
 > - **Route** `web/tests/fixtures/routes/begusarai-1.json`:

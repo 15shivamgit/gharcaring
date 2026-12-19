@@ -172,6 +172,9 @@ As built (P5-T07):
   - Every second, the position along the route goes into the same sender (`createJourneySender`, §3) and the same `POST …/location`. The position is interpolated by time, with heading and speed from the current stretch (`lib/tracking/replay.ts`). At the end it stays on the last point, standing, so the heartbeat goes on.
   - Chrome DevTools → Sensors → Location also works, one point at a time.
 - **E2E (Playwright):** `context.setGeolocation()` + `grantPermissions(['geolocation'])` for both browser contexts. Assert that the customer's marker moves.
+  - As built (P5-T08): `tests/e2e/customer-tracking.spec.ts` (phones). The technician's context shares its position through the real JourneyTracker; the customer's context sees the distance / ETA follow, the bike marker (`map-vehicle`) on the map, and the marker moving north on screen when the phone moves 1 km north (the map stays put, both points being in view).
+  - The map is real MapLibre (WebGL; Playwright's Chromium falls back to SwiftShader on a runner without a GPU), but Ola's style is swapped for a blank one by `stubMapStyle` (`tests/e2e/helpers.ts`, `context.route`), so no test calls Ola. CI builds with a dummy browser key (`NEXT_PUBLIC_OLA_MAPS_API_KEY` in the e2e job) so the map ships; other specs see Ola refuse it and carry on without the map, exactly as on localhost with the real key.
+  - Not covered here: how Ola's own map looks (owner check with the real key).
 - **Permissions (`pnpm test:db`):** an unrelated user gets `403` on GET and POST; nobody can read or write after `inspecting`; the row is gone after `verifyStartOtp`.
 
 ## 10. Upgrade paths (native partner app, realtime)

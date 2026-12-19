@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import mysql from "mysql2/promise";
 
 /** OTP accepted by the e2e server for +9199999XXXXX numbers (playwright.config.ts). */
@@ -241,6 +241,19 @@ export async function approvedPartner(page: Page, name = "Raju Sharma"): Promise
  */
 export async function mapsConfigured(page: Page): Promise<boolean> {
   return (await page.request.get("/api/maps/static?lat=25.4182&lng=86.1272")).status() !== 503;
+}
+
+/**
+ * A blank map style in place of Ola's (P5-T08): MapLibre then draws only its own layers and markers,
+ * with no Ola call, so a spec can check them in CI (built with a dummy browser key) and locally (where
+ * Ola refuses the real key from :3200). Every other Ola request answers 404.
+ */
+export async function stubMapStyle(context: BrowserContext) {
+  await context.route("https://api.olamaps.io/**", (route) =>
+    new URL(route.request().url()).pathname.endsWith("/style.json")
+      ? route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "blank", type: "background", paint: { "background-color": "#e8eef5" } }] } })
+      : route.fulfill({ status: 404, body: "" }),
+  );
 }
 
 /** The static map preview of a pin (P4-T09): shown and loaded with maps on, absent without. */

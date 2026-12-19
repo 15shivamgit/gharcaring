@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers";
+import { approvedPartner, bookAc, customerWithAddress, queryDb, stubMapStyle } from "./helpers";
 
 /*
  * P5-T06 (07 §4): the customer's live tracking card. The technician's phone (this test's page,
@@ -7,8 +7,9 @@ import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers
  * follow it, then the arrival banner with the start code, and the card goes once the job starts.
  * While live, the card's poll is the page's only one. The route (P5-T06) comes from a seeded
  * `booking_routes` row with its 6 Directions calls used up, so no test calls Ola (CI has no key; a
- * real key's free tier isn't spent) and the straight-line ETAs stay exact. The drawn map needs the
- * browser key (owner check), so it isn't asserted here.
+ * real key's free tier isn't spent) and the straight-line ETAs stay exact. The map (P5-T08) runs on
+ * a blank stand-in for Ola's style (`stubMapStyle`), so the bike marker is real MapLibre in CI too;
+ * how Ola's own map looks stays an owner check.
  */
 
 const START = { latitude: 25.4002, longitude: 86.1272 }; // ~2 km south of the pin
@@ -35,6 +36,7 @@ async function seedRoute(id: string, path: { latitude: number; longitude: number
 test("the customer follows the technician: distance and ETA, the arrival banner, then the card goes", async ({ page, context, browser }) => {
   test.setTimeout(180_000); // two logins, a booking, and three ~10 s waits
   const customerContext = await browser.newContext();
+  await stubMapStyle(customerContext);
   try {
     const customer = await customerContext.newPage();
     await customerWithAddress(customer);
@@ -64,10 +66,17 @@ test("the customer follows the technician: distance and ETA, the arrival banner,
     });
     await expect(eta(customer)).toHaveText("~10 min · 2.8 km");
     await expect(customer.getByTestId("journey-call")).toHaveCount(0); // fresh: the technician card has Call
+    // The map shows the bike where the phone is.
+    const bike = customer.getByTestId("tracking-map").filter({ visible: true }).getByTestId("map-vehicle");
+    await expect(bike).toBeVisible({ timeout: 20_000 });
+    const before = (await bike.boundingBox())!;
 
     // 1 km on: the customer's card follows.
     await context.setGeolocation(MID);
     await expect(eta(customer)).toHaveText(/^~\d+ min · 1\.4 km$/, POLLED);
+    // The bike moves north (up) on the map; the map stays put, as both points are in view.
+    await expect.poll(async () => (await bike.boundingBox())?.y ?? before.y, POLLED).toBeLessThan(before.y - 20);
+    expect(Math.abs((await bike.boundingBox())!.x - before.x)).toBeLessThan(5);
 
     // At the door: the banner with the start code.
     await context.setGeolocation(PIN);
