@@ -21,3 +21,4 @@ export * from "./cms";
 export * from "./invoices";
 export * from "./complaints";
 export * from "./system";
+export * from "./redirects";

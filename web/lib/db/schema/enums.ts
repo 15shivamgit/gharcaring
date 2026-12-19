@@ -174,3 +174,7 @@ export type PrivacyRequestStatus = (typeof privacyRequestStatuses)[number];
 /** `cron_runs.last_status` (AC-T16). */
 export const cronRunStatuses = ["running", "ok", "error"] as const;
 export type CronRunStatus = (typeof cronRunStatuses)[number];
+
+/** Where a redirect came from (AC-T21, 09 §7.11): a service's slug change, the admin form, a CSV. */
+export const redirectSources = ["auto", "manual", "import"] as const;
+export type RedirectSource = (typeof redirectSources)[number];

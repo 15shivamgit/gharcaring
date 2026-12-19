@@ -968,8 +968,8 @@
       "descriptionEn": "Description (English)",
       "descriptionHi": "Description (Hindi)",
       "slug": "Web address",
-      "slugHint": "Lowercase letters, numbers and dashes, e.g. chimney-repair. It can't be changed later.",
-      "slugFixed": "Web address (fixed)",
+      "slugHint": "Lowercase letters, numbers and dashes, e.g. chimney-repair.",
+      "slugMoveHint": "Changing it keeps old links working: the old address, its booking link and its city pages redirect to the new one (Website → Redirects).",
       "icon": "Icon",
       "icons": {
         "ac": "AC",
@@ -2280,7 +2280,8 @@
       "banners": "Banners",
       "menus": "Menus",
       "theme": "Theme",
-      "seo": "SEO & city pages"
+      "seo": "SEO & city pages",
+      "redirects": "Redirects"
     },
     "homeEditor": {
       "title": "Home page",
@@ -3551,6 +3552,62 @@
       "needReason": "Write the reason.",
       "cancel": "Cancel",
       "self": "This is you. Another super admin can change your access."
+    },
+    "redirects": {
+      "title": "Redirects",
+      "intro": "Old web addresses and where they go now, so shared links and search results keep working. Changing a service's web address adds its redirects by itself.",
+      "addTitle": "Add a redirect",
+      "editTitle": "Edit redirect",
+      "from": "Old address",
+      "to": "New address",
+      "status": "Type",
+      "s301": "301 · moved for good",
+      "s302": "302 · for now",
+      "pathHint": "Paths on this site without the language, e.g. /services/ac-repair (works for English and Hindi). If the new address itself redirects, the final one is saved.",
+      "add": "Add redirect",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "added": "Redirect added. It works within a minute.",
+      "updated": "Redirect saved.",
+      "deleted": "Redirect deleted.",
+      "importTitle": "Import from CSV",
+      "importIntro": "One redirect per line: from,to,status (status 301 or 302, optional; a header line is fine). Up to 500 lines. An old address already listed is updated.",
+      "importFile": "Choose a CSV file",
+      "importText": "Or paste lines",
+      "importButton": "Import",
+      "importing": "Importing…",
+      "imported": "Added {added}, updated {updated}.",
+      "rejected": "{n} lines skipped:",
+      "problemLine": "Line {line}: {reason}",
+      "reasons": {
+        "columns": "needs from,to and an optional status",
+        "from": "the old address isn't a path on this site",
+        "to": "the new address isn't a path on this site",
+        "status": "status must be 301 or 302",
+        "same": "both addresses are the same",
+        "loop": "it would redirect back to itself"
+      },
+      "listTitle": "All redirects ({n})",
+      "search": "Search addresses",
+      "empty": "No redirects yet.",
+      "noMatch": "No redirect matches this search.",
+      "goesTo": "goes to",
+      "sources": {
+        "auto": "Automatic (web address changed)",
+        "manual": "Added by staff",
+        "import": "Imported"
+      },
+      "hits": "{n} visits",
+      "lastHit": "last {at}",
+      "never": "not used yet",
+      "edit": "Edit",
+      "editOne": "Edit redirect from {from}",
+      "delete": "Delete",
+      "deleteOne": "Delete redirect from {from}",
+      "confirmDelete": "Delete this redirect? The old address will stop working.",
+      "deleteYes": "Yes, delete",
+      "keep": "Keep"
     }
   },
   "offline": {
@@ -4006,7 +4063,11 @@
     "ALREADY_STAFF": "This number is already on staff. Open their page to change or reactivate them.",
     "STAFF_NUMBER_IN_USE": "This number belongs to a technician or a deleted account. Use another number.",
     "LAST_SUPER_ADMIN": "There must always be at least one active super admin.",
-    "CANT_CHANGE_SELF": "You can't change your own access. Ask another super admin."
+    "CANT_CHANGE_SELF": "You can't change your own access. Ask another super admin.",
+    "REDIRECT_PATH": "Use a path on this site that starts with / — for example /services/ac-repair. Not /admin or /api.",
+    "REDIRECT_LOOP": "This would make the page redirect back to itself. Check the target.",
+    "REDIRECT_EXISTS": "This old address already has a redirect. Edit that one instead.",
+    "REDIRECT_TOO_MANY": "A file can have at most 500 redirects. Split it and import the parts."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

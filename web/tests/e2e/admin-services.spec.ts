@@ -31,7 +31,7 @@ test("admin edits a service and customers see it right away", async ({ page, bro
     await expect(page.getByTestId("admin-services").locator("tbody tr")).not.toHaveCount(0);
     await page.getByRole("link", { name: "Edit RO Service" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Edit RO Service" })).toBeVisible();
-    await expect(page.getByRole("form").getByText("/ro-service", { exact: true })).toBeVisible(); // slug is fixed
+    await expect(page.getByLabel("Web address")).toHaveValue(SLUG); // editable since AC-T21 (admin-redirects.spec.ts)
 
     await page.getByLabel("Inspection fee (₹)").fill(String(newFeeRupees));
     const featured = page.getByLabel("Feature on the home screen");

@@ -56,6 +56,11 @@ export default defineConfig({
         // Staff & roles (AC-T17; lib/admin/staff.ts is under lib/admin/*.ts).
         "lib/validation/staff.ts",
         "components/admin/staff-form.tsx",
+        // Redirect manager (AC-T21): path rules, chains, CSV, the proxy's map, the actions and the screen.
+        "lib/redirects/paths.ts",
+        "lib/redirects/runtime.ts",
+        "lib/actions/admin-redirects.ts",
+        "components/admin/redirect-manager.tsx",
         "components/admin/staff-access-actions.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",

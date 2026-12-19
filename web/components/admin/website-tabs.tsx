@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Messages } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils/cn";
 
-export type WebsiteTab = "home" | "slides" | "pages" | "faqs" | "testimonials" | "seo" | "banners" | "menus" | "theme" | "settings" | "media";
+export type WebsiteTab = "home" | "slides" | "pages" | "faqs" | "testimonials" | "seo" | "banners" | "menus" | "redirects" | "theme" | "settings" | "media";
 
 const TABS: { key: WebsiteTab; path: string }[] = [
   { key: "home", path: "/home" },
@@ -13,12 +13,13 @@ const TABS: { key: WebsiteTab; path: string }[] = [
   { key: "seo", path: "/seo" },
   { key: "banners", path: "/banners" },
   { key: "menus", path: "/menus" },
+  { key: "redirects", path: "/redirects" },
   { key: "theme", path: "/theme" },
   { key: "settings", path: "/settings" },
   { key: "media", path: "/media" },
 ];
 
-/** The Website tabs (AC-T10 – AC-T20, AC-T14, 09 §7): Home page · Hero slides · Pages · FAQs · Testimonials · SEO & city pages · Banners · Menus · Theme · Site settings · Media library (all `cms.edit`). */
+/** The Website tabs (AC-T10 – AC-T21, AC-T14, 09 §7): Home page · Hero slides · Pages · FAQs · Testimonials · SEO & city pages · Banners · Menus · Redirects · Theme · Site settings · Media library (all `cms.edit`). */
 export function WebsiteTabs({ base, current, t }: { base: string; current: WebsiteTab; t: Messages["admin"]["websiteTabs"] }) {
   return (
     <nav aria-label={t.label} className="flex gap-1 overflow-x-auto border-b border-border">

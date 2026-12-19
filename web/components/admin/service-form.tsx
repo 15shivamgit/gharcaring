@@ -100,7 +100,7 @@ export function ServiceForm({
     setProblem(null);
     setSaved(false);
     const payload: ServiceFormValues = {
-      ...(id ? {} : { slug: form.slug?.trim() }),
+      slug: form.slug?.trim(),
       nameEn: form.nameEn,
       nameHi: form.nameHi,
       descriptionEn: form.descriptionEn,
@@ -174,27 +174,20 @@ export function ServiceForm({
             <textarea rows={3} value={form.descriptionHi} onChange={(e) => set("descriptionHi", e.target.value)} maxLength={2000} lang="hi" className={areaClass} {...invalid("descriptionHi")} />
             {errorFor("descriptionHi")}
           </label>
-          {id ? (
-            <div className={label}>
-              <span>{t.slugFixed}</span>
-              <p className="flex h-11 items-center text-ink-muted">/{form.slug}</p>
-            </div>
-          ) : (
-            <label className={label}>
-              <span>{t.slug}</span>
-              <input
-                value={form.slug ?? ""}
-                onChange={(e) => set("slug", e.target.value.toLowerCase())}
-                maxLength={64}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                autoCapitalize="none"
-                className={inputClass}
-                {...invalid("slug")}
-              />
-              <span className="block text-xs font-normal text-ink-muted">{t.slugHint}</span>
-              {errorFor("slug", slugTaken ? te.SLUG_TAKEN : t.fieldError)}
-            </label>
-          )}
+          <label className={label}>
+            <span>{t.slug}</span>
+            <input
+              value={form.slug ?? ""}
+              onChange={(e) => set("slug", e.target.value.toLowerCase())}
+              maxLength={64}
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              autoCapitalize="none"
+              className={inputClass}
+              {...invalid("slug")}
+            />
+            <span className="block text-xs font-normal text-ink-muted">{id ? t.slugMoveHint : t.slugHint}</span>
+            {errorFor("slug", slugTaken ? te.SLUG_TAKEN : t.fieldError)}
+          </label>
           <label className={label}>
             <span>{t.fee}</span>
             <input

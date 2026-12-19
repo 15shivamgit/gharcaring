@@ -4,6 +4,8 @@ import { refresh, updateTag } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
 import { createCategory, updateCategory } from "@/lib/data/catalog";
 import { CATALOG_TAG } from "@/lib/catalog/cached";
+import { blockTag, CMS_MENUS_TAG } from "@/lib/cms/tags";
+import { servicePage } from "@/lib/cms/service-seo";
 import { serviceForm, serviceFormToCategory } from "@/lib/validation/catalog";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 
@@ -26,7 +28,11 @@ export const saveServiceAction = adminAction("catalog.edit", async (actor, id: u
   try {
     let savedId: string;
     if (typeof id === "string" && id) {
-      savedId = (await updateCategory(actor, id, data)).id;
+      // The web address can change (AC-T21): the old addresses get 301s, the SEO block and menus follow.
+      const saved = await updateCategory(actor, id, parsed.data.slug ? { ...data, slug: parsed.data.slug } : data);
+      savedId = saved.id;
+      updateTag(CMS_MENUS_TAG);
+      updateTag(blockTag(servicePage(saved.slug)));
     } else {
       if (!parsed.data.slug) return { ok: false, code: "VALIDATION", fields: ["slug"] };
       savedId = (await createCategory(actor, { ...data, slug: parsed.data.slug })).id;

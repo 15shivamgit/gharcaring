@@ -96,6 +96,11 @@ export const errorCodes = [
   "STAFF_NUMBER_IN_USE",
   "LAST_SUPER_ADMIN",
   "CANT_CHANGE_SELF",
+  // Redirect manager (AC-T21, 09 §7.11)
+  "REDIRECT_PATH",
+  "REDIRECT_LOOP",
+  "REDIRECT_EXISTS",
+  "REDIRECT_TOO_MANY",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
