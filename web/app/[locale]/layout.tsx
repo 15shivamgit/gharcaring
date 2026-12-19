@@ -7,6 +7,7 @@ import { OfflineBanner } from "@/components/shared/offline-banner";
 import { ServiceWorkerProvider } from "@/components/shared/service-worker-provider";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 import { TopLoader } from "@/components/shared/top-loader";
+import { ErrorReporter } from "@/components/shared/error-reporter";
 import { COLOR_MODE_SCRIPT } from "@/lib/brand/color-mode";
 import { DARK_FIXED } from "@/lib/brand/theme";
 import "../globals.css";
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
         <OfflineBanner message={t.offline.banner} />
         <ServiceWorkerProvider>{children}</ServiceWorkerProvider>
         <PageViewTracker />
+        <ErrorReporter />
       </body>
     </html>
   );

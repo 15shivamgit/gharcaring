@@ -2123,7 +2123,8 @@
         "refund_processed": "रिफ़ंड हो गया",
         "complaint_received": "शिकायत मिली",
         "complaint_in_progress": "शिकायत पर काम",
-        "complaint_resolved": "शिकायत हल"
+        "complaint_resolved": "शिकायत हल",
+        "ops_alert": "सिस्टम अलर्ट"
       },
       "colNotification": "नोटिफ़िकेशन",
       "colTitle": "अभी का शीर्षक",
@@ -4491,6 +4492,10 @@
     "complaint_resolved": {
       "title": "आपकी शिकायत हल हो गई",
       "body": "बुकिंग {code}: देखें हमने क्या किया।"
+    },
+    "ops_alert": {
+      "title": "किसी चीज़ पर ध्यान चाहिए",
+      "body": "इंटीग्रेशन हेल्थ पर {count} जाँचें लाल हैं: {items}। क्या करना है, देखने के लिए खोलें।"
     }
   },
   "reviews": {

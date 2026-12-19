@@ -2123,7 +2123,8 @@
         "refund_processed": "Refund processed",
         "complaint_received": "Complaint received",
         "complaint_in_progress": "Complaint in progress",
-        "complaint_resolved": "Complaint resolved"
+        "complaint_resolved": "Complaint resolved",
+        "ops_alert": "System alert"
       },
       "colNotification": "Notification",
       "colTitle": "Title now",
@@ -4491,6 +4492,10 @@
     "complaint_resolved": {
       "title": "Your complaint is resolved",
       "body": "Booking {code}: tap to see what we did."
+    },
+    "ops_alert": {
+      "title": "Something needs attention",
+      "body": "{count} checks are red on Integrations health: {items}. Open it to see what to do."
     }
   },
   "reviews": {

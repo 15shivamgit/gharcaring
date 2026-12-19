@@ -88,3 +88,13 @@ export function mapsHealth(m: { configured: boolean; errorsToday: number }): { s
 export function redCount(states: HealthState[]): number {
   return states.filter((s) => s === "red").length;
 }
+
+/** The red lines by name (`SMS`, `cron dispatch`…), for the ops alert (P8-T08); empty = all fine. */
+export function redItems(h: { cron: CronHealth[]; sms: { state: HealthState }; razorpay: { state: HealthState }; database: { state: HealthState }; maps: { state: HealthState } }): string[] {
+  const items = h.cron.filter((c) => c.state === "red").map((c) => `cron ${c.job}`);
+  if (h.sms.state === "red") items.push("SMS");
+  if (h.razorpay.state === "red") items.push("Razorpay");
+  if (h.database.state === "red") items.push("database");
+  if (h.maps.state === "red") items.push("maps");
+  return items;
+}

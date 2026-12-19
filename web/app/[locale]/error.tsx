@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { reportClientError } from "@/lib/monitoring/client";
 
 // Error boundaries are client components, so the two strings live here.
 const TEXT = {
@@ -30,8 +31,9 @@ export default function LocaleError({
   const t = params?.locale === "hi" ? TEXT.hi : TEXT.en;
 
   useEffect(() => {
-    // Sentry hooks in here in P0-T10.
     console.error(error);
+    // A server error (with a digest) was reported by the server already (P8-T08).
+    if (!error.digest) reportClientError(error, "boundary");
   }, [error]);
 
   return (

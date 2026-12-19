@@ -28,6 +28,11 @@ export type IntegrationsHealth = {
 
 export async function getIntegrationsHealth(actor: Actor, { now = new Date() }: { now?: Date } = {}): Promise<IntegrationsHealth> {
   if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");
+  return readIntegrationsHealth(now);
+}
+
+/** The same, for the system itself (the `ops-watch` cron and the monitor's check, P8-T08). Never shown to visitors. */
+export async function readIntegrationsHealth(now = new Date()): Promise<IntegrationsHealth> {
   const db = requireDb();
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000);
   const [runs, [smsLast], [smsFailed], [smsPending], [hook], [size], [maps], smsEnabled] = await Promise.all([

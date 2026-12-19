@@ -46,7 +46,9 @@ Local MySQL: database `gharcare`, user/password `gharcare`/`gharcare` (local onl
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Payments (Phase 7): with both keys set, "Pay online" appears on completed, unpaid bookings (P7-T02). In the dashboard set **Payment capture → Automatic**. Try it with Razorpay's test UPI ID / test card (their "Test card details" page) | Razorpay dashboard, **test mode keys only** (`rzp_test_…`) locally and on staging |
 | `RAZORPAY_LIVE` | `on` lets a live key work; set **only** on the production app (with `NODE_ENV=production`). Without it a `rzp_live_` key turns payments off | hPanel (production only) |
 | `CMS_ALLOW_PLACEHOLDERS` | **Server only** — `on` lets a super_admin "Publish anyway" a page that still has `[OWNER: …]` placeholders (AC-T24, 09 §7.8). The cron never does | **Staging only**, never production. Empty locally |
-| `SENTRY_DSN` / `SENTRY_AUTH_TOKEN` | Monitoring | Sentry project |
+| `SENTRY_DSN` | Monitoring (P8-T08): where errors go; empty = not sent | Sentry project → Client Keys (DSN) |
+| `SENTRY_ENVIRONMENT` | `staging` on staging (default `production`) | — |
+| `HEALTH_CHECK_KEY` | The uptime monitor's `?key=` for `/api/health/checks` (≥ 24 random characters; not the cron secret) | Make one: `openssl rand -hex 24` |
 
 `.env.example` is committed with empty values (except the local `DATABASE_URL`). `.env.local` is git-ignored.
 

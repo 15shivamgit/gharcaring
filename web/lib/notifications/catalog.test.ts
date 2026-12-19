@@ -23,6 +23,8 @@ import {
 
 const BOOKING = "0193a5e2-7c4b-7d3e-9f00-123456789abc";
 const FULL = {
+  count: 2,
+  items: "SMS, cron dispatch",
   code: "GC2612-00042",
   service_en: "AC Repair",
   service_hi: "एसी रिपेयर",
@@ -111,7 +113,7 @@ describe("push settings per type", () => {
   });
 
   it("urgency", () => {
-    expect(["offer_sent", "journey_started", "technician_arrived", "booking_needs_staff", "otp_locked", "job_not_started"].map((t) => noticeUrgency(t as never))).toEqual(Array(6).fill("high"));
+    expect(["offer_sent", "journey_started", "technician_arrived", "booking_needs_staff", "otp_locked", "job_not_started", "ops_alert"].map((t) => noticeUrgency(t as never))).toEqual(Array(7).fill("high"));
     expect(["job_completed", "visit_reminder", "job_reminder"].map((t) => noticeUrgency(t as never))).toEqual(Array(3).fill("normal"));
   });
 
@@ -130,6 +132,8 @@ describe("push settings per type", () => {
     expect(noticePath("job_completed", null, "en")).toBe("/en/app");
     expect(noticePath("job_reminder", BOOKING, "hi")).toBe(`/hi/partner/jobs/${BOOKING}`);
     expect(noticePath("job_not_started", BOOKING, "en")).toBe(`/en/admin/bookings/${BOOKING}`);
+    expect(noticePath("ops_alert", null, "hi")).toBe("/hi/admin/health"); // P8-T08
+    expect(noticeText("ops_alert", { count: 2, items: "SMS, cron dispatch" }, "en", en).body).toBe("2 checks are red on Integrations health: SMS, cron dispatch. Open it to see what to do.");
     // P7-T02: pay on the booking itself; the technician's "paid online" opens the job.
     expect(noticePath("payment_due", BOOKING, "hi")).toBe(`/hi/app/bookings/${BOOKING}`);
     expect(noticePath("payment_received", BOOKING, "en")).toBe(`/en/partner/jobs/${BOOKING}`);

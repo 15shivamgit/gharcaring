@@ -47,6 +47,8 @@ export const NOTIFICATION_TYPES = [
   "booking_needs_staff",
   "otp_locked",
   "job_not_started",
+  // monitoring (P8-T08): a check on Integrations health turned red
+  "ops_alert",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -57,7 +59,7 @@ type Spec = {
   /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
   ttl: "offer" | "short" | "long";
   /** A page other than the booking / job itself: the technician's home or job list, the customer's rate page. */
-  page?: "home" | "jobs" | "review" | "link";
+  page?: "home" | "jobs" | "review" | "link" | "health";
 };
 
 const SPECS: Record<NotificationType, Spec> = {
@@ -93,6 +95,7 @@ const SPECS: Record<NotificationType, Spec> = {
   booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
   otp_locked: { audience: "admin", urgent: true, ttl: "short" },
   job_not_started: { audience: "admin", urgent: true, ttl: "short" },
+  ops_alert: { audience: "admin", urgent: true, ttl: "short", page: "health" },
 };
 
 export const SHORT_TTL_S = 60 * 60;
@@ -139,6 +142,7 @@ export function noticePath(type: NotificationType, bookingId: string | null, loc
     if (!bookingId) return `/${locale}/app`;
     return page === "review" ? `/${locale}/app/bookings/${bookingId}/review` : `/${locale}/app/bookings/${bookingId}`;
   }
+  if (page === "health") return `/${locale}/admin/health`;
   if (audience === "admin") return bookingId ? `/${locale}/admin/bookings/${bookingId}` : `/${locale}/admin`;
   if (page === "jobs") return `/${locale}/partner/jobs`;
   if (page === "home" || !bookingId) return `/${locale}/partner`;

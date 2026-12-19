@@ -61,6 +61,13 @@ export default defineConfig({
         "lib/redirects/runtime.ts",
         "lib/actions/admin-redirects.ts",
         "components/admin/redirect-manager.tsx",
+        // Monitoring (P8-T08): masking, Sentry events without the SDK, server / browser reports.
+        "lib/monitoring/scrub.ts",
+        "lib/monitoring/sentry.ts",
+        "lib/monitoring/server.ts",
+        "lib/monitoring/intake.ts",
+        "lib/monitoring/client.ts",
+        "components/shared/error-reporter.tsx",
         "components/admin/staff-access-actions.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",

@@ -12,6 +12,7 @@ export const CRON_JOBS = {
   "unassigned-alert": { everyMinutes: 5 },
   "send-pending-push": { everyMinutes: 5 },
   "cms-publish": { everyMinutes: 5 },
+  "ops-watch": { everyMinutes: 15 },
   "dispatch-future": { everyMinutes: 24 * 60 },
   "purge-location-data": { everyMinutes: 24 * 60 },
   "anonymise-deleted-users": { everyMinutes: 24 * 60 },

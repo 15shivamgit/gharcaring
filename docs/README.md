@@ -41,7 +41,8 @@ docs/
 │   ├── 05-security-privacy.md    server-side permission checks, secrets, DPDP Act, data retention
 │   ├── 06-testing.md             unit, e2e, database integration (permission) tests
 │   ├── 07-deployment.md          environments, Hostinger (Node.js app + MySQL, cron), release checklist
-│   └── 08-play-store.md          Play Store apps (TWA): build, sign, asset links, listing, tracks
+│   ├── 08-play-store.md          Play Store apps (TWA): build, sign, asset links, listing, tracks
+│   └── 09-ops-runbook.md         monitoring & alerts setup, drills, what to do when an alert fires
 ├── store/
 │   └── play-listing.md           Play listing texts (en/hi), Data safety and content rating answers
 └── tasks/                        ← DO (small pieces)

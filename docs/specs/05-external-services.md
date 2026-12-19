@@ -377,7 +377,7 @@ Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error
 
 ## 7. Sentry & real-user Web Vitals
 
-- **Sentry:** Next.js SDK, source maps uploaded in CI, alerts on new errors. Mask phone numbers and addresses in breadcrumbs (`beforeSend`).
+- **Sentry (as built, P8-T08 — no SDK, owner's choice: no new package, no client JS):** server errors from `instrumentation.ts` `onRequestError`, browser errors (uncaught, unhandled rejections, the error boundary) beaconed to our own `POST /api/client-errors` (same-origin, ≤ 8 KB, 20/min per IP). Both become Sentry events in `lib/monitoring/sentry.ts` and go to Sentry's envelope endpoint with `fetch` (DSN from `SENTRY_DSN`; nothing is sent without it). Before sending, `lib/monitoring/scrub.ts` masks phone numbers, e-mails, coordinates, 6-digit numbers (OTPs, PIN codes) and long tokens, drops values under personal keys, and cuts query strings. At most 20 events a minute per process, the same error once per 5 min. Next's redirect / notFound are not errors. No source maps (browser stacks show built file names) and no tracing; `SENTRY_ENVIRONMENT` (default `production`) and `APP_VERSION` (release) tag events. CSP unchanged (the browser only talks to our origin). Alert rules are set in Sentry (guides/09).
 - **Web Vitals:** Next.js `useReportWebVitals` sends LCP/INP/CLS per route as sampled first-party events (`analytics_events`).
 
 ## 8. Native wrapper for the partner app (Phase 9)

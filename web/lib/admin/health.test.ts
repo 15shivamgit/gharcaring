@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CRON_JOB_NAMES } from "@/lib/cron/jobs";
-import { cronBoard, cronHealth, databaseHealth, DB_LIMIT_BYTES, mapsHealth, razorpayHealth, redCount, smsHealth, type CronRunRow } from "./health";
+import { cronBoard, cronHealth, databaseHealth, DB_LIMIT_BYTES, mapsHealth, razorpayHealth, redCount, redItems, smsHealth, type CronRunRow } from "./health";
 
 // AC-T16 (09 §6.8): the states of the Integrations health page.
 
@@ -77,5 +77,13 @@ describe("database and maps", () => {
 
   it("counts the red lines", () => {
     expect(redCount(["red", "green", "amber", "red", "off"])).toBe(2);
+  });
+
+  it("names the red lines for the ops alert (P8-T08)", () => {
+    const green = { state: "green" as const };
+    const red = { state: "red" as const };
+    const board = cronBoard([run({ job: "dispatch", lastStatus: "error" })], NOW);
+    expect(redItems({ cron: board, sms: red, razorpay: red, database: red, maps: red })).toEqual([...board.filter((c) => c.state === "red").map((c) => `cron ${c.job}`), "SMS", "Razorpay", "database", "maps"]);
+    expect(redItems({ cron: board.map((c) => ({ ...c, state: "green" as const })), sms: green, razorpay: green, database: green, maps: green })).toEqual([]);
   });
 });

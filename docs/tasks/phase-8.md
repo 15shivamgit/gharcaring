@@ -188,12 +188,20 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 ### [ ] P8-T08 · Monitoring & alerts · `S`
 **Steps:**
 - Sentry alert rules (new issue, spike) → ops; uptime monitor on `/api/health`; hPanel resource-usage checks (processes, RAM, DB size); usage alerts (Maps, MSG91, Razorpay).
-- Ops runbook page `docs/guides/08-ops-runbook.md` (common incidents and what to do).
+- Ops runbook page `docs/guides/09-ops-runbook.md` (common incidents and what to do; `08` is the Play Store guide).
 
 **Done when:**
 - [ ] A simulated outage triggers an alert to the ops phone
 
-**Depends on:** P0-T10 · **Refs:** guides/07 §6
+**Depends on:** P0-T10 · **Refs:** guides/07 §6, guides/09
+
+> **Built (2026-12-20)** — the code and the runbook are done; the "Done when" needs the live staging site and the owner's accounts (drills in guides/09 §3). Owner chose **no Sentry SDK** (no new package, no client JS).
+> - **`/api/health`** now checks the database (`SELECT 1`, 2 s): 200 `{ ok, db: "up" }`, 503 `db: "down"`; `no-store`. (P0-T10's "DB reachable" item.)
+> - **`/api/health/checks?key=`** (`HEALTH_CHECK_KEY`, ≥ 24 chars, its own secret): 503 with only the count while anything on Integrations health is red — the uptime monitor's second URL, so a stopped cron still alerts. 404 without the key set up.
+> - **Cron `ops-watch`** (every 15 min): red lines → `ops_alert` push ("Something needs attention", count + names, opens `/admin/health`) to active staff with `settings.edit`; the same list again after 6 h at most, a new one at once.
+> - **Errors → Sentry without the SDK:** `instrumentation.ts` `onRequestError` (server; Next's redirect / notFound skipped) and a tiny `ErrorReporter` + the error boundary beaconing to `POST /api/client-errors` (same-origin only, ≤ 8 KB, 20/min per IP). `lib/monitoring/sentry.ts` builds the event and posts Sentry's envelope; `scrub.ts` masks phone numbers, e-mails, coordinates, 6-digit numbers, long tokens and personal keys, and drops query strings. ≤ 20 events/min per process, the same error once per 5 min. Nothing is sent without `SENTRY_DSN`. CSP unchanged.
+> - **Docs:** new `guides/09-ops-runbook.md` (what watches what, one-time setup, drills with a log, what to do per alert, weekly / monthly checks); guides/07 §2 + §6, guides/01 env, guides/05 (masking ticked), 05 §7, 03 §7 cron, 06 §13.
+> - **Owner:** Sentry project + `SENTRY_DSN` (+ `SENTRY_ENVIRONMENT=staging` on staging) and its two alert rules; UptimeRobot (free) with both monitors + its phone app; `HEALTH_CHECK_KEY`; hPanel cron `ops-watch` every 15 min; vendor usage alerts; then the three drills in guides/09 §3 — tick when the site-down drill alerts the ops phone.
 
 ---
 

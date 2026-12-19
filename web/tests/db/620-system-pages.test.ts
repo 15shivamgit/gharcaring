@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { todayIST } from "@/lib/utils/dates";
 import { closeDb, requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { adminAuditLog, bookings, integrationCounters, privacyRequests, profiles } from "@/lib/db/schema";
@@ -113,7 +114,8 @@ describe("audit log viewer", () => {
   });
 
   it("days are IST; the page is clamped; the CSV is the owner's only; finance can't read it", async () => {
-    const tomorrow = new Date(NOW.getTime() + DAY).toISOString().slice(0, 10);
+    // Tomorrow in India (a UTC date would be today in India from 18:30 to midnight UTC).
+    const tomorrow = todayIST(new Date(NOW.getTime() + DAY));
     const none = await listAuditLog(owner, parseAuditFilters({ action: `test.${TAG}_owner`, from: tomorrow }));
     expect(none.rows).toEqual([]);
     const until = await listAuditLog(owner, parseAuditFilters({ action: `test.${TAG}_owner`, to: tomorrow, page: "9" }));

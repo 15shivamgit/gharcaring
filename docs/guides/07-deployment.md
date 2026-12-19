@@ -27,11 +27,11 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
    - Razorpay dashboard (per mode: test for staging, live for production): **Payment capture → Automatic**; **Webhooks → Add** URL `https://<domain>/api/webhooks/razorpay`, a long random secret (= `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` (05 §6.3).
 4. Domains: `<domain>` + `www` (prod), `staging.<domain>` (staging). Each domain runs its own process and counts against the 120-process limit **(P0-T13 measures this)**. HTTPS via the free SSL in hPanel.
 5. Private upload folder outside `public/` (e.g. `~/gharcare-files/<env>/`), path set in `UPLOADS_DIR`. Not inside the deploy directory, so redeploys don't wipe it.
-6. Add the Sentry integration (DSN + auth token for source maps).
+6. Sentry: set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT=staging` on staging). No SDK, no source-map upload (P8-T08). Alerts, uptime monitor and the rest: `09-ops-runbook.md §2`.
 
 ### Cron jobs (hPanel → Advanced → Cron Jobs)
 - Each job calls `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`.
-- Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `dispatch` (every minute or the minimum allowed, P4-T07), `unassigned-alert` (every 5 min, P4-T10), `dispatch-future` (daily at 02:30 UTC = 8:00 IST, P4-T10), `purge-location-data` (daily, P5-T01; more retention purges join it later), `send-pending-push` (every 5 min, P6-T03), `booking-reminders` (every 5 min, P6-T05), `broadcasts` (every minute or the minimum allowed, AC-T08), `cms-publish` (every 5 min, AC-T11), `anonymise-deleted-users` (daily, P8-T02), `db-backup` (weekly), others as tasks add them. The full list with intervals is in 03-data-model §7.
+- Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `dispatch` (every minute or the minimum allowed, P4-T07), `unassigned-alert` (every 5 min, P4-T10), `dispatch-future` (daily at 02:30 UTC = 8:00 IST, P4-T10), `purge-location-data` (daily, P5-T01; more retention purges join it later), `send-pending-push` (every 5 min, P6-T03), `booking-reminders` (every 5 min, P6-T05), `broadcasts` (every minute or the minimum allowed, AC-T08), `cms-publish` (every 5 min, AC-T11), `ops-watch` (every 15 min, P8-T08), `anonymise-deleted-users` (daily, P8-T02), `db-backup` (weekly), others as tasks add them. The full list with intervals is in 03-data-model §7.
 - Each run must finish well within **120 s**; jobs work in small batches. Minimum interval is **(P0-T13)**.
 
 ### DNS & domain
@@ -84,15 +84,19 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 
 ## 6. Monitoring & alerts
 
+Setup steps, drills and what to do per alert: `09-ops-runbook.md`.
+
 | What | Tool | Alert to |
 |---|---|---|
-| App errors | Sentry (new issue, error spike) | Email + phone (Sentry app) |
+| App errors (server + browser, masked; no SDK — P8-T08) | Sentry (alert rules: new issue, error spike) | Email + phone (Sentry app) |
 | Web Vitals regressions | `web-vitals` beacon → admin report | Weekly review |
 | Plan limits (CPU, RAM, processes, entry processes, 503s) | hPanel resource usage | Weekly review; act at 80% (ADR-030 Supabase triggers) |
 | DB size (3 GB limit), slow queries | hPanel / `information_schema` query in an admin report | Monthly review; alert at 2.4 GB |
 | Unassigned bookings > 10 min | In-app admin alert + push to ops (from the `unassigned-alert` cron) | Ops phone |
 | Technician not on the way 30 min into the slot | Push to admins + dashboard activity (from the `booking-reminders` cron) | Ops phone |
-| Uptime | Free uptime monitor (e.g. Better Stack / UptimeRobot) on `/api/health` | Ops phone |
+| Uptime | Free uptime monitor (e.g. UptimeRobot) on `/api/health` (503 when the database is down or slow) | Ops phone |
+| Anything red on Integrations health (a cron stopped or failed, SMS stuck, Razorpay webhook secret, DB size, maps errors) | Cron `ops-watch` → `ops_alert` push to staff with `settings.edit`; and the uptime monitor's second check `/api/health/checks?key=…` (503 while anything is red — works even when crons stop) | Ops phone |
+| Vendor usage (Ola Maps, MSG91 balance, Razorpay) | Each vendor's own alerts / budget e-mails (guides/09 §2) | Owner e-mail |
 
 ## 7. Backups & data safety
 
