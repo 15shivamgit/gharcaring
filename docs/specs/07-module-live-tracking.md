@@ -67,7 +67,8 @@ Code location: `web/lib/tracking/sender.ts` (the rules above as pure functions, 
 - **Polling:** GET at once and then every ~10 s while the page is visible and the status is `on_the_way`/`arrived`; pause when hidden (check at once on return); back off to 30 s after 3 failed requests in a row. The response is tiny and `Cache-Control: no-store`.
   - While live, this is the page's only poll: the status poll (P2-T08) is off, and the answer's `status` does its job. A different status refreshes the page (on the way → arrived → inspecting, or cancelled). A non-live status stops the polling; 401 / 404 stop it and refresh (signed out → login).
   - The answer carries `serverTime`. Ages are measured on the server's clock (`serverTime` − `updatedAt`, plus the time since the answer arrived), so a wrong phone clock doesn't matter.
-- **Marker animation:** points arrive ~10 s apart, so interpolate between the previous and new point over ~2 s (`requestAnimationFrame`). Rotate the bike icon by `heading`.
+- **Map (P5-T06):** on the booking detail while `on_the_way` and the booking has a pin, a lazy map sits in the live card: the home pin (orange), the technician's bike marker, and the route line when there is one. No map without a pin, once arrived, or when the map can't load (no WebGL, Ola refused): the card's text carries on alone.
+- **Marker animation:** points arrive ~10 s apart, so the marker glides from where it is to the new point over ~2 s (`requestAnimationFrame`, eased; at once with `prefers-reduced-motion`). A small arrow by the bike turns to `heading` (the shorter way round); no heading, no arrow. The marker shows only while the point is fresh or stale (≤ 5 min), not once it is lost.
 - **Staleness indicator:**
   - No new position for > 60 s (`updatedAt` from the server) → "Last updated 2 min ago" + **Call technician** button.
   - No update for > 5 min → "Location not available right now" (+ **Call technician**). No ETA then: the point is too old.
@@ -78,12 +79,12 @@ Code location: `web/lib/tracking/sender.ts` (the rules above as pure functions, 
   2. Then ETA = remaining distance ÷ speed. Remaining distance = the gap to the nearest point of the polyline + the route from there to its end.
      - Speed = the observed average over the last 5 min of points (path length ÷ time), clamped to 10–30 km/h. Below 1 min of points it is 18 km/h (town two-wheeler traffic).
      - Standing still therefore counts as 10 km/h, so the ETA never runs away.
-  3. Re-request Directions only if the mechanic is > 500 m off the route, or every 5 min, **max 6 calls per booking**, never two within 1 min. The count is per booking and kept by the server (P5-T06).
+  3. Re-request Directions only if the mechanic is > 500 m off the route, or every 5 min, **max 6 calls per booking**, never two within 1 min. The count is per booking and kept by the server (`booking_routes`, P5-T04): the customer's card reads `GET /api/bookings/[id]/route` at once and then every 60 s while visible and on the way, the same route the technician's Route card reads, so neither browser can make the server call Directions more often.
   4. No route (Directions failed or not fetched yet), or more than 500 m off it while waiting for a new one: straight-line distance × 1.4 ÷ the same speed. Until the maps layer exists (P4-T02, needs the Ola key) every ETA is this one.
   - The speed samples are the points this device has seen (one per new `updatedAt`, server time), the last 5 min.
   - No home pin (addresses saved before the map picker, P4-T04): no distance and no ETA — "Your technician is on the way" with the staleness lines.
   5. Display: "~12 min · 3.4 km". Minutes are rounded up and at least 1; never seconds or false precision.
-- **Fit bounds** to show both the home and the mechanic, with padding. Re-fit only if the mechanic leaves the view (don't fight the user's zoom).
+- **Fit bounds** to show both the home and the mechanic, with padding, at the first point. Later points re-fit only if the mechanic has left the view (don't fight the user's zoom).
 - **Arrival hint:** when the mechanic is within 100 m of the home pin, show "Technician is nearby". The status change itself comes from the mechanic tapping **Arrived**.
 - **Arrived:** the card turns into the banner "Your technician has arrived — share code 4821" (the code from the page; without one, just "Your technician has arrived"). Polling goes on for the next status.
 
@@ -91,7 +92,7 @@ Code:
 - `web/lib/tracking/eta.ts` (pure: nearest point on the route, remaining distance, speed, ETA, the nearby hint, the Directions re-request rule; 100% covered, `pnpm test:coverage`).
 - `web/lib/tracking/receiver.ts` (pure: the poller with back-off and visibility, the speed samples, what the card shows; 100% covered).
 - `web/components/booking/journey-live.tsx` (the card on the booking detail, P5-T06).
-- `web/components/map/TrackingMap.tsx` (dynamic import, `ssr: false`; with the maps layer). The route is a list of `{ lat, lng }` points; decoding the provider's polyline is the maps layer's job (P4-T02).
+- `web/components/booking/tracking-map.tsx` (the map box in the card; MapView by dynamic import, `ssr: false`, so the map chunk loads only on this screen). MapView draws the bike marker (`vehicle`) and the glide comes from `web/lib/tracking/glide.ts` (pure). The route is a list of `{ lat, lng }` points; decoding the provider's polyline is the maps layer's job (P4-T02).
 
 ## 5. PWA limitations & how we handle them (important)
 

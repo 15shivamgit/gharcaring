@@ -3755,7 +3755,10 @@
       "lost": "Location not available right now",
       "call": "Call technician",
       "arrived": "Your technician has arrived — share code {code}",
-      "arrivedNoCode": "Your technician has arrived"
+      "arrivedNoCode": "Your technician has arrived",
+      "mapLabel": "Map with your home and your technician on the way",
+      "mapLoading": "Loading map…",
+      "bike": "Your technician"
     },
     "cancelledFee": "Cancellation fee due: {fee}",
     "helpTitle": "Need help?",

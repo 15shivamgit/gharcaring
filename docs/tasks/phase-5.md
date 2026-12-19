@@ -230,6 +230,29 @@
 >   - The "Done when": smooth marker on a low-end phone, no memory leak after 30 min, the map chunk only on this screen.
 >   - All of these need the maps layer (P4-T02/T03) and the Ola key.
 
+> **Map built (2026-12-19) — the "Done when" waits for a low-end phone and DevTools:**
+> - **Spec:** 07 §4: the map, the glide, the fit rule, and the route read; the code paths. 08: the live map inside the card.
+> - **Map** `components/booking/tracking-map.tsx`, inside the live card while on the way with a home pin:
+>   - MapView loads by dynamic import, so the map chunk loads only on this screen.
+>   - It shows the home pin, the route line and the bike.
+>   - It fits home + bike at the first point; after that, only when the bike has left the view (`MapFit.ifHidden`).
+>   - No browser key, or the map fails: the box goes and the text stays.
+> - **Bike** (MapView `vehicle`, `lib/tracking/glide.ts`):
+>   - An HTML marker that glides ~2 s, eased, with `requestAnimationFrame`. A newer point or unmount cancels the frame. Reduced motion jumps instead.
+>   - A heading arrow turns the shorter way; no heading, no arrow.
+>   - Shown while the point is fresh or stale, not once lost.
+> - **Route ETA:**
+>   - The card reads `GET /api/bookings/[id]/route` at once, then every 60 s while visible. It is the same server-capped route the technician's Route card uses (P5-T04).
+>   - `liveView` passes the route to `estimateEta`: road distance while within 500 m of the route, the straight line otherwise.
+> - **Tests:**
+>   - Unit: glide, map-view (bike, fit rule), receiver (route ETA), journey-live (route reads, map props), tracking-map. All at 100 %.
+>   - E2E `customer-tracking.spec.ts`: seeds the route row (6 calls used, so no Ola call) and adds a road-ETA test (~11 min · 3 km).
+> - **Owner checks left:**
+>   - Ola browser key domains (localhost:3200/3201), to see the drawn map.
+>   - On a cheap Android phone: the bike glides smoothly.
+>   - DevTools memory after 30 min on the page.
+>   - The Network tab shows the map chunk only on this screen.
+
 ---
 
 ### [ ] P5-T07 · Admin live map · `M`

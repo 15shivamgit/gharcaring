@@ -79,6 +79,22 @@ describe("liveView", () => {
     });
   });
 
+  it("with the route: the road distance while near it, the straight line once > 500 m off (P5-T06)", () => {
+    // A dog-leg: ~500 m east, 2 km north, ~500 m back west to the home.
+    const east = HOME.lng + 0.005;
+    const route = [
+      { lat: SOUTH_2KM, lng: HOME.lng },
+      { lat: SOUTH_2KM, lng: east },
+      { lat: HOME.lat, lng: east },
+      HOME,
+    ];
+    const on = view(loc(SOUTH_2KM, { updated: T - 10_000 }), { route });
+    expect(on).toMatchObject({ kind: "live", eta: { basis: "route", offRoute: false } });
+    expect((on as { eta: { distanceM: number } }).eta.distanceM).toBeGreaterThan(2900); // ~2 km + 2 × 0.5 km
+    const off = view(loc(SOUTH_2KM, { updated: T - 10_000 }), { route: [{ lat: HOME.lat, lng: HOME.lng + 0.02 }, HOME] });
+    expect(off).toMatchObject({ kind: "live", eta: { basis: "straight", offRoute: true } });
+  });
+
   it("the observed speed counts (1 km in 2 min → 30 km/h)", () => {
     const samples = [
       { lat: 25.3912, lng: HOME.lng, at: T - 120_000 },

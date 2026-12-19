@@ -1,16 +1,20 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useEffectEvent, useRef } from "react";
-import { Map as MapLibre, getVersion, setWorkerUrl, type GeoJSONSource, type LayerSpecification } from "maplibre-gl";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Bike } from "lucide-react";
+import { Map as MapLibre, Marker, getVersion, setWorkerUrl, type GeoJSONSource, type LayerSpecification } from "maplibre-gl";
 import { INDIA_BOX, circleRing } from "@/lib/maps/geo";
+import { GLIDE_MS, glideAt, turnTo } from "@/lib/tracking/glide";
 import { olaStyleUrl, olaTransformRequest } from "@/lib/maps/style";
 import type { LatLng, MapMode } from "@/lib/maps/provider";
 
 /*
  * The interactive map (P4-T03, 05 §4): MapLibre with Ola's vector style. Heavy (~300 KB gzip plus a
  * worker), so it is only ever loaded with `next/dynamic` (`ssr: false`) — from the location picker
- * and the admin area form (P4-T05, which draws the area's circle) — never imported by a page. The parent gives it a fixed-height box, so nothing moves when it loads.
+ * the admin area form (P4-T05, which draws the area's circle), the technician's Route card (P5-T04)
+ * and the customer's live map (P5-T06, the gliding bike) — never imported by a page. The parent gives it a fixed-height box, so nothing moves when it loads.
  * The worker is our own copy of MapLibre's (`public/maplibre/`, scripts/maplibre-worker.mjs), so it
  * comes from our origin (CSP `worker-src 'self'`).
  */
@@ -25,8 +29,14 @@ export const ROUTE_SOURCE = "journey-route";
 export const POINTS_SOURCE = "journey-points";
 
 export type MapMarkers = { home?: LatLng | null; me?: LatLng | null };
-/** Fit these two corners into view; each new object fits once. */
-export type MapFit = { corners: [LatLng, LatLng] };
+/**
+ * Fit these two corners into view; each new object fits once. With `ifHidden`, only the map's first
+ * fit is sure: later ones happen only when that point has left the view (07 §4: don't fight the
+ * customer's zoom).
+ */
+export type MapFit = { corners: [LatLng, LatLng]; ifHidden?: LatLng };
+/** The technician's bike (customer map, P5-T06): glides to each new point; the arrow shows `heading`. */
+export type MapVehicle = { at: LatLng; heading: number | null };
 
 export type MapViewProps = {
   /** The public, domain-restricted Ola key (NEXT_PUBLIC_OLA_MAPS_API_KEY). */
@@ -49,6 +59,9 @@ export type MapViewProps = {
   /** The home pin (orange) and the viewer's own position (navy dot). */
   markers?: MapMarkers;
   fit?: MapFit | null;
+  vehicle?: MapVehicle | null;
+  /** Read by screen readers on the bike marker. */
+  vehicleLabel?: string;
 };
 
 type GeoJson = Parameters<GeoJSONSource["setData"]>[0];
@@ -90,11 +103,19 @@ export function workerUrl(version: string = getVersion()): string {
   return `/maplibre/worker-${version}.js`;
 }
 
-export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, onReady, onFail, circle, route, markers, fit }: MapViewProps) {
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, onReady, onFail, circle, route, markers, fit, vehicle, vehicleLabel }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const shownMode = useRef<MapMode>(mode);
   const styleReady = useRef(false);
+  const fitted = useRef(false);
+  // The bike marker: MapLibre moves this element; React fills it through a portal.
+  const [vehicleBox] = useState(() => document.createElement("div"));
+  const arrow = useRef<HTMLSpanElement>(null);
+  const marker = useRef<Marker | null>(null);
+  const turned = useRef(0);
 
   /** What this map draws on top of the style: only the overlays its props ask for. */
   const overlays = (): Overlay[] => {
@@ -212,10 +233,48 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
     });
     map.current = m;
     return () => {
+      marker.current?.remove();
+      marker.current = null;
       m.remove();
       map.current = null;
     };
   }, []); // built once; later changes go through the effects below
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (!vehicle) {
+      marker.current?.remove();
+      marker.current = null;
+      return;
+    }
+    if (vehicle.heading !== null && arrow.current) {
+      turned.current = turnTo(turned.current, vehicle.heading);
+      arrow.current.style.transform = `rotate(${turned.current}deg)`;
+    }
+    const to = vehicle.at;
+    if (!marker.current) {
+      marker.current = new Marker({ element: vehicleBox, anchor: "center" }).setLngLat([to.lng, to.lat]).addTo(m);
+      return;
+    }
+    const placed = marker.current;
+    if (reducedMotion()) {
+      placed.setLngLat([to.lng, to.lat]);
+      return;
+    }
+    // Glide from where the marker is now (mid-glide too) to the new point; a newer point or unmount cancels it.
+    const now = placed.getLngLat();
+    const from = { lat: now.lat, lng: now.lng };
+    const began = performance.now();
+    let frame = 0;
+    const step = (t: number) => {
+      const p = glideAt(from, to, t - began);
+      placed.setLngLat([p.lng, p.lat]);
+      if (t - began < GLIDE_MS) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [vehicle, vehicleBox]);
 
   useEffect(() => {
     if (goTo) map.current?.jumpTo({ center: [goTo.centre.lng, goTo.centre.lat], zoom: goTo.zoom });
@@ -226,9 +285,12 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
   }, [circle, route, markers]);
 
   useEffect(() => {
-    if (!fit) return;
+    const m = map.current;
+    if (!fit || !m) return;
+    if (fit.ifHidden && fitted.current && m.getBounds().contains([fit.ifHidden.lng, fit.ifHidden.lat])) return;
+    fitted.current = true;
     const [a, b] = fit.corners;
-    map.current?.fitBounds(
+    m.fitBounds(
       [
         [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)],
         [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)],
@@ -243,5 +305,23 @@ export default function MapView({ apiKey, mode, start, goTo, label, onMoveEnd, o
     map.current?.setStyle(olaStyleUrl(mode));
   }, [mode]);
 
-  return <div ref={box} className="size-full" data-testid="map-view" />;
+  return (
+    <>
+      <div ref={box} className="size-full" data-testid="map-view" />
+      {vehicle !== undefined
+        ? createPortal(
+            <div role="img" aria-label={vehicleLabel} className="relative grid size-11 place-items-center" data-testid="map-vehicle">
+              {/* The heading arrow turns around the bike; MapLibre's own rotation stays off (the map never turns). */}
+              <span ref={arrow} hidden={vehicle?.heading == null} className="absolute inset-0 transition-transform duration-700 motion-reduce:transition-none" data-testid="map-vehicle-arrow">
+                <span className="absolute -top-1 left-1/2 -translate-x-1/2 border-x-[6px] border-b-[9px] border-x-transparent border-b-navy-700" />
+              </span>
+              <span className="grid size-9 place-items-center rounded-full border-[3px] border-surface bg-navy-700 text-on-strong shadow-md">
+                <Bike aria-hidden="true" className="size-5" />
+              </span>
+            </div>,
+            vehicleBox,
+          )
+        : null}
+    </>
+  );
 }

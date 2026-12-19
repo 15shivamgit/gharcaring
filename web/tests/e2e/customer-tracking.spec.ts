@@ -5,7 +5,10 @@ import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers
  * P5-T06 (07 §4): the customer's live tracking card. The technician's phone (this test's page,
  * emulated GPS) shares its position; the customer, in a second browser, sees the distance and ETA
  * follow it, then the arrival banner with the start code, and the card goes once the job starts.
- * While live, the card's poll is the page's only one. The map joins with the maps layer (P4-T02/T03).
+ * While live, the card's poll is the page's only one. The route (P5-T06) comes from a seeded
+ * `booking_routes` row with its 6 Directions calls used up, so no test calls Ola (CI has no key; a
+ * real key's free tier isn't spent) and the straight-line ETAs stay exact. The drawn map needs the
+ * browser key (owner check), so it isn't asserted here.
  */
 
 const START = { latitude: 25.4002, longitude: 86.1272 }; // ~2 km south of the pin
@@ -20,6 +23,15 @@ test.skip(({ isMobile }) => !isMobile, "the customer and partner apps on phones"
 
 const eta = (page: Page) => page.getByTestId("journey-eta").filter({ visible: true });
 
+/** The trip's route row with all 6 Directions calls used: `path` (or none) is what everyone reads. */
+async function seedRoute(id: string, path: { latitude: number; longitude: number }[] | null = null) {
+  await queryDb(
+    `INSERT INTO booking_routes (booking_id, path, steps, distance_m, duration_s, fetched_at, calls, last_call_at)
+     VALUES (?, ?, '[]', 0, 0, IF(? IS NULL, NULL, UTC_TIMESTAMP(3)), 6, UTC_TIMESTAMP(3))`,
+    [id, path ? JSON.stringify(path.map((p) => [p.latitude, p.longitude])) : null, path ? 1 : null],
+  );
+}
+
 test("the customer follows the technician: distance and ETA, the arrival banner, then the card goes", async ({ page, context, browser }) => {
   test.setTimeout(180_000); // two logins, a booking, and three ~10 s waits
   const customerContext = await browser.newContext();
@@ -32,6 +44,7 @@ test("the customer follows the technician: distance and ETA, the arrival banner,
       `UPDATE bookings SET mechanic_id = ?, status = 'assigned', assigned_at = UTC_TIMESTAMP(3), scheduled_date = ${OPEN_DAY}, time_slot = '09_12', lat = ?, lng = ? WHERE id = ?`,
       [mechanicId, PIN.latitude, PIN.longitude, id],
     );
+    await seedRoute(id);
     const otp = (await queryDb<{ otp: string }>("SELECT otp FROM booking_otps WHERE booking_id = ?", [id]))[0]!.otp;
 
     // The technician sets off ~2 km away.
@@ -42,7 +55,7 @@ test("the customer follows the technician: distance and ETA, the arrival banner,
     await expect(page.getByTestId("job-status")).toHaveText("On the way");
     await expect.poll(async () => (await queryDb("SELECT 1 FROM booking_live_location WHERE booking_id = ?", [id])).length).toBe(1);
 
-    // The customer: straight line × 1.4 at town speed (no route before the maps layer).
+    // The customer: straight line × 1.4 at town speed (no route).
     await customer.goto(`/en/app/bookings/${id}`);
     await expect(customer.getByTestId("booking-status")).toHaveText("On the way");
     const statusPolls: string[] = [];
@@ -93,6 +106,7 @@ test("an old point says so with Call; no point, waiting; very old, not available
          scheduled_date = ${OPEN_DAY}, time_slot = '09_12', lat = ?, lng = ? WHERE id = ?`,
       [mechanicId, PIN.latitude, PIN.longitude, id],
     );
+    await seedRoute(id);
     const live = customer.getByTestId("journey-live").filter({ visible: true });
     const call = customer.getByTestId("journey-call").filter({ visible: true });
 
@@ -123,6 +137,48 @@ test("an old point says so with Call; no point, waiting; very old, not available
     await queryDb("UPDATE bookings SET lat = NULL, lng = NULL WHERE id = ?", [id]);
     await customer.goto(`/en/app/bookings/${id}`);
     await expect(eta(customer)).toHaveText("Your technician is on the way");
+  } finally {
+    await customerContext.close();
+  }
+});
+
+test("with the trip's route: the ETA follows the road, read once a minute", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const customerContext = await browser.newContext();
+  try {
+    const customer = await customerContext.newPage();
+    await customerWithAddress(customer);
+    const id = await bookAc(customer);
+    const mechanicId = await approvedPartner(page);
+    await queryDb(
+      `UPDATE bookings SET mechanic_id = ?, status = 'on_the_way', assigned_at = UTC_TIMESTAMP(3), journey_started_at = UTC_TIMESTAMP(3),
+         scheduled_date = ${OPEN_DAY}, time_slot = '09_12', lat = ?, lng = ? WHERE id = ?`,
+      [mechanicId, PIN.latitude, PIN.longitude, id],
+    );
+    await queryDb(
+      "INSERT INTO booking_live_location (booking_id, lat, lng, heading, speed_kmh, accuracy_m, updated_at) VALUES (?, ?, ?, 0, 18, 10, UTC_TIMESTAMP(3))",
+      [id, START.latitude, START.longitude],
+    );
+    // A dog-leg: ~500 m east, 2 km north, ~500 m back west — ~3 km by road against 2 km straight.
+    const east = PIN.longitude + 0.005;
+    await seedRoute(id, [START, { latitude: START.latitude, longitude: east }, { latitude: PIN.latitude, longitude: east }, PIN]);
+    const routeReads: string[] = [];
+    customer.on("request", (r) => {
+      if (r.url().endsWith(`/api/bookings/${id}/route`)) routeReads.push(r.method());
+    });
+
+    await customer.goto(`/en/app/bookings/${id}`);
+    await expect(eta(customer)).toHaveText("~11 min · 3 km", POLLED);
+    expect(routeReads).toEqual(["GET"]);
+
+    // Its answer is the customer's to read, and nobody else's.
+    const answer = await customer.request.get(`/api/bookings/${id}/route`);
+    expect(answer.status()).toBe(200);
+    expect((await answer.json()).route.path).toHaveLength(4);
+    expect((await page.request.get(`/api/bookings/${id}/route`)).status()).toBe(200); // the assigned technician
+    const stranger = await browser.newContext();
+    expect((await stranger.request.get(`${new URL(customer.url()).origin}/api/bookings/${id}/route`)).status()).toBe(401);
+    await stranger.close();
   } finally {
     await customerContext.close();
   }

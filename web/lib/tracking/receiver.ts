@@ -66,7 +66,8 @@ export type LiveView =
 
 /**
  * What the card shows (07 §4). `receivedAt` and `now` are this device's clock; ages are on the
- * server's. Until the maps layer brings a route (P4-T02), the ETA is the straight line × 1.4.
+ * server's. With the trip's route (P5-T06, from `…/route`) the ETA follows the road while the
+ * technician is within 500 m of it; otherwise it is the straight line × 1.4.
  */
 export function liveView({
   location,
@@ -75,6 +76,7 @@ export function liveView({
   home,
   journeyStartedAt,
   samples,
+  route = null,
 }: {
   location: JourneyLocation;
   receivedAt: number;
@@ -82,6 +84,7 @@ export function liveView({
   home: LatLng | null;
   journeyStartedAt: string | null;
   samples: readonly Sample[];
+  route?: readonly LatLng[] | null;
 }): LiveView {
   if (!isLiveStatus(location.status)) return { kind: "ended" };
   if (location.status === "arrived") return { kind: "arrived" };
@@ -92,7 +95,7 @@ export function liveView({
   }
   const ageMs = Math.max(0, at - Date.parse(location.updatedAt));
   if (ageMs > LOST_AFTER_MS) return { kind: "lost" };
-  const eta = home ? estimateEta({ position: location.position, home, route: null, speedKmh: etaSpeedKmh(observedSpeedKmh(samples, at)) }) : null;
+  const eta = home ? estimateEta({ position: location.position, home, route, speedKmh: etaSpeedKmh(observedSpeedKmh(samples, at)) }) : null;
   return { kind: ageMs > STALE_AFTER_MS ? "stale" : "live", ageMs, eta };
 }
 

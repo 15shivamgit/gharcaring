@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bike, CheckCircle2, MapPinOff, Phone } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
@@ -12,6 +12,11 @@ import { useNow } from "@/lib/hooks/use-now";
 import type { LatLng, Sample } from "@/lib/tracking/eta";
 import type { JourneyLocation } from "@/lib/tracking/live";
 import { addSample, createLocationPoller, fetchJourneyLocation, liveView, minutesAgo } from "@/lib/tracking/receiver";
+import { fetchJourneyRoute, routeFromWire, type RouteWire } from "@/lib/tracking/route";
+import { TrackingMap } from "@/components/booking/tracking-map";
+
+/** Read the trip's route this often while visible (the server decides when to call Directions, 07 §4). */
+const ROUTE_POLL_MS = 60_000;
 
 type Props = {
   bookingId: string;
@@ -31,15 +36,18 @@ type State = { location: JourneyLocation; receivedAt: number | null; samples: re
 
 /**
  * The customer's live tracking card on the booking detail (P5-T06, 07 §4) while the technician is
- * on the way or has arrived: "~12 min · 3.4 km", nearby, staleness with Call, or the arrival banner
- * with the start code. Polls the live location (~10 s, visible only) — the page's only poll in these
- * statuses — and refreshes the page when the status changes. The map joins with the maps layer.
+ * on the way or has arrived: the live map (with a home pin), "~12 min · 3.4 km", nearby, staleness
+ * with Call, or the arrival banner with the start code. Polls the live location (~10 s, visible
+ * only) — the page's only poll in these statuses — and refreshes the page when the status changes.
+ * On the way it also reads the trip's route (every 60 s) for the line and the road ETA.
  */
 export function JourneyLive({ bookingId, initial, home, journeyStartedAt, phone, startCode, locale, t }: Props) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => ({ location: initial, receivedAt: null, samples: addSample([], initial) }));
+  const [routeWire, setRouteWire] = useState<RouteWire | null>(null);
   const clientNow = useNow();
   const pageStatus = initial.status;
+  const tracking = pageStatus === "on_the_way" && home !== null;
 
   useEffect(() => {
     const poller = createLocationPoller({
@@ -54,9 +62,28 @@ export function JourneyLive({ bookingId, initial, home, journeyStartedAt, phone,
     return poller.stop;
   }, [bookingId, pageStatus, router]);
 
+  useEffect(() => {
+    if (!tracking) return;
+    // A status change or "gone" is the location poll's job; here a failed read just waits for the next round.
+    const read = async () => {
+      const answer = await fetchJourneyRoute(bookingId);
+      if (answer && answer !== "gone" && answer.status === "on_the_way") setRouteWire(answer.route);
+    };
+    const first = setTimeout(() => void read(), 0);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void read();
+    }, ROUTE_POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [bookingId, tracking]);
+
+  const route = useMemo(() => routeFromWire(routeWire)?.path ?? null, [routeWire]);
+
   // Before the first answer in this browser (and in the server HTML), ages are as the page read them.
   const now = clientNow ?? 0;
-  const view = liveView({ ...state, receivedAt: state.receivedAt ?? now, now, home, journeyStartedAt });
+  const view = liveView({ ...state, receivedAt: state.receivedAt ?? now, now, home, journeyStartedAt, route });
 
   if (view.kind === "ended") return null;
   if (view.kind === "arrived") {
@@ -78,6 +105,15 @@ export function JourneyLive({ bookingId, initial, home, journeyStartedAt, phone,
 
   return (
     <section aria-label={t.title} className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="journey-live" data-kind={view.kind}>
+      {tracking && home ? (
+        <TrackingMap
+          home={home}
+          // The bike only while the point means something (fresh or stale, not lost).
+          vehicle={(view.kind === "live" || view.kind === "stale") && state.location.position ? { at: state.location.position, heading: state.location.position.heading } : null}
+          route={route}
+          t={t}
+        />
+      ) : null}
       {view.kind === "live" || view.kind === "stale" ? (
         <>
           <p className="flex items-center gap-2 text-lg font-bold" data-testid="journey-eta">

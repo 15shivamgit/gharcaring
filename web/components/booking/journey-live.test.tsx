@@ -13,6 +13,14 @@ const { router, refresh } = vi.hoisted(() => {
   return { refresh, router: { refresh } };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const map = vi.hoisted(() => ({ props: null as Record<string, unknown> | null, renders: 0 }));
+vi.mock("@/components/booking/tracking-map", () => ({
+  TrackingMap: (p: Record<string, unknown>) => {
+    map.props = p;
+    map.renders += 1;
+    return <div data-testid="fake-tracking-map" />;
+  },
+}));
 
 const t = en.bookings.live;
 const HOME = { lat: 25.4182, lng: 86.1272 };
@@ -31,7 +39,11 @@ function loc(lat: number | null, { updated = Date.now(), status = "on_the_way" }
 
 /** What the server answers on each poll (computed when asked, so its clock moves with the fake one). */
 let answer: () => Response;
-const fetchMock = vi.fn(async (..._args: unknown[]) => answer());
+/** What `…/route` answers (P5-T06). */
+let routeAnswer: () => Response = () => Response.json({ status: "on_the_way", route: null });
+const fetchMock = vi.fn(async (url: string, ..._rest: unknown[]) => (url.endsWith("/route") ? routeAnswer() : answer()));
+const locationCalls = () => fetchMock.mock.calls.filter(([url]) => url.endsWith("/location")).length;
+const routeCalls = () => fetchMock.mock.calls.filter(([url]) => url.endsWith("/route")).length;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -40,6 +52,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  map.props = null;
+  routeAnswer = () => Response.json({ status: "on_the_way", route: null });
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -83,7 +97,7 @@ describe("JourneyLive", () => {
 
     answer = () => Response.json(loc(25.4176));
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(locationCalls()).toBe(2);
     expect(eta()).toHaveTextContent("Your technician is nearby");
   });
 
@@ -136,7 +150,7 @@ describe("JourneyLive", () => {
     expect(screen.getByTestId("journey-arrived")).toHaveTextContent(/^Your technician has arrived$/);
     expect(refresh).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(locationCalls()).toBe(2);
   });
 
   it("the job started (or the booking is gone): refresh; the card goes", async () => {
@@ -145,7 +159,7 @@ describe("JourneyLive", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("journey-live")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(locationCalls()).toBe(1);
 
     answer = () => new Response(null, { status: 404 });
     await show();
@@ -157,7 +171,78 @@ describe("JourneyLive", () => {
     const { unmount } = await show();
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(locationCalls()).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("JourneyLive map and route (P5-T06)", () => {
+  const WIRE = {
+    path: [
+      [SOUTH_2KM, HOME.lng],
+      [SOUTH_2KM, HOME.lng + 0.005],
+      [HOME.lat, HOME.lng + 0.005],
+      [HOME.lat, HOME.lng],
+    ],
+    steps: [],
+    distanceM: 3000,
+    durationS: 600,
+    fetchedAt: iso(T),
+  };
+
+  it("on the way with a pin: the map with home and the bike; the route comes every 60 s and drives the ETA", async () => {
+    answer = () => Response.json(loc(SOUTH_2KM));
+    routeAnswer = () => Response.json({ status: "on_the_way", route: WIRE });
+    await show();
+    expect(routeCalls()).toBe(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/bookings/b1/route", expect.objectContaining({ cache: "no-store" }));
+    expect(screen.getByTestId("fake-tracking-map")).toBeInTheDocument();
+    expect(map.props).toMatchObject({
+      home: HOME,
+      vehicle: { at: { lat: SOUTH_2KM, lng: HOME.lng }, heading: 0 },
+      route: [{ lat: SOUTH_2KM, lng: HOME.lng }, { lat: SOUTH_2KM, lng: HOME.lng + 0.005 }, { lat: HOME.lat, lng: HOME.lng + 0.005 }, HOME],
+      t,
+    });
+    expect(eta()).toHaveTextContent("~11 min · 3 km"); // the road (~3 km), not the straight line × 1.4
+
+    // A failed or "gone" read keeps the route (the location poll handles the rest); another status too.
+    routeAnswer = () => new Response(null, { status: 500 });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    routeAnswer = () => new Response(null, { status: 404 });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    routeAnswer = () => Response.json({ status: "arrived", route: null });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(routeCalls()).toBe(4);
+    expect(map.props!.route).toHaveLength(4);
+
+    // Hidden: no route reads (the location poll pauses too).
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(routeCalls()).toBe(4);
+  });
+
+  it("the bike only while the point is fresh or stale, not once lost or before the first point", async () => {
+    answer = () => Response.json(loc(null));
+    await show({ initial: loc(null) });
+    expect(map.props!.vehicle).toBeNull();
+    expect(map.props!.route).toBeNull();
+
+    answer = () => Response.json(loc(SOUTH_2KM, { updated: T - 90_000 }));
+    await show({ initial: loc(SOUTH_2KM, { updated: T - 90_000 }) });
+    expect(map.props!.vehicle).toMatchObject({ at: { lat: SOUTH_2KM } }); // stale: still shown
+    answer = () => Response.json(loc(SOUTH_2KM, { updated: T - 400_000 }));
+    await show({ initial: loc(SOUTH_2KM, { updated: T - 400_000 }) });
+    expect(map.props!.vehicle).toBeNull(); // lost
+  });
+
+  it("no map without a pin or once arrived; no route reads then", async () => {
+    answer = () => Response.json(loc(SOUTH_2KM));
+    await show({ home: null });
+    expect(screen.queryByTestId("fake-tracking-map")).toBeNull();
+    answer = () => Response.json(loc(HOME.lat, { status: "arrived" }));
+    await show({ initial: loc(HOME.lat, { status: "arrived" }) });
+    expect(screen.queryByTestId("fake-tracking-map")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(routeCalls()).toBe(0);
   });
 });

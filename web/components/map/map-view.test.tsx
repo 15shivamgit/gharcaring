@@ -45,11 +45,35 @@ const fake = vi.hoisted(() => {
     getCenter() {
       return { lat: 25.42, lng: 86.13 };
     }
+    inView = true;
+    getBounds() {
+      return { contains: () => this.inView };
+    }
   }
-  return { FakeMap, setWorkerUrl: vi.fn() };
+  class FakeMarker {
+    static instances: FakeMarker[] = [];
+    at: [number, number] = [0, 0];
+    map: FakeMap | null = null;
+    remove = vi.fn();
+    constructor(public options: { element: HTMLElement; anchor: string }) {
+      FakeMarker.instances.push(this);
+    }
+    setLngLat(at: [number, number]) {
+      this.at = at;
+      return this;
+    }
+    getLngLat() {
+      return { lng: this.at[0], lat: this.at[1] };
+    }
+    addTo(map: FakeMap) {
+      this.map = map;
+      return this;
+    }
+  }
+  return { FakeMap, FakeMarker, setWorkerUrl: vi.fn() };
 });
 
-vi.mock("maplibre-gl", () => ({ Map: fake.FakeMap, getVersion: () => "6.21.0", setWorkerUrl: fake.setWorkerUrl }));
+vi.mock("maplibre-gl", () => ({ Map: fake.FakeMap, Marker: fake.FakeMarker, getVersion: () => "6.21.0", setWorkerUrl: fake.setWorkerUrl }));
 
 const { default: MapView, workerUrl } = await import("./map-view");
 
@@ -63,6 +87,7 @@ function setup(overrides: Partial<MapViewProps> = {}) {
 
 beforeEach(() => {
   fake.FakeMap.instances = [];
+  fake.FakeMarker.instances = [];
   fake.FakeMap.fail = false;
   fake.setWorkerUrl.mockClear();
 });
@@ -139,6 +164,108 @@ describe("MapView route, markers and fit (P5-T04)", () => {
     );
     rerender({ fit: null });
     expect(map.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("with ifHidden: the first fit always, later ones only once that point has left the view (P5-T06)", () => {
+    const { map, rerender } = setup({ fit: { corners: [HOME, ME], ifHidden: ME } });
+    expect(map.fitBounds).toHaveBeenCalledTimes(1); // in view, but nothing was fitted yet
+    rerender({ fit: { corners: [HOME, ME], ifHidden: ME } });
+    expect(map.fitBounds).toHaveBeenCalledTimes(1);
+    map.inView = false;
+    rerender({ fit: { corners: [HOME, ME], ifHidden: ME } });
+    expect(map.fitBounds).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("MapView bike marker (P5-T06)", () => {
+  const A = { lat: 25.4, lng: 86.1 };
+  const B = { lat: 25.5, lng: 86.3 };
+  let frames: Map<number, FrameRequestCallback>;
+  let clock = 0;
+
+  beforeEach(() => {
+    frames = new Map();
+    let next = 0;
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+      frames.set(++next, fn);
+      return next;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    return () => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    };
+  });
+
+  /** Runs the waiting frame at `t`. */
+  function frameAt(t: number) {
+    const [id, fn] = [...frames.entries()][0]!;
+    frames.delete(id);
+    fn(t);
+  }
+
+  it("placed at the first point, then glides to each new one over ~2 s; the arrow turns the short way", () => {
+    clock = 1000;
+    const { rerender, map } = setup({ vehicle: { at: A, heading: null }, vehicleLabel: "Your technician" });
+    const marker = fake.FakeMarker.instances[0]!;
+    expect(marker.options.anchor).toBe("center");
+    expect(marker.map).toBe(map);
+    expect(marker.at).toEqual([86.1, 25.4]);
+    const box = marker.options.element;
+    expect(box.querySelector('[role="img"]')).toHaveAttribute("aria-label", "Your technician");
+    expect(box.querySelector('[data-testid="map-vehicle-arrow"]')).toHaveAttribute("hidden");
+    expect(frames.size).toBe(0);
+
+    rerender({ vehicle: { at: B, heading: 350 }, vehicleLabel: "Your technician" });
+    const arrow = box.querySelector<HTMLElement>('[data-testid="map-vehicle-arrow"]')!;
+    expect(arrow).not.toHaveAttribute("hidden");
+    expect(arrow.style.transform).toBe("rotate(-10deg)");
+    frameAt(2000); // halfway: most of the way there
+    expect(marker.at[1]).toBeCloseTo(25.4 + 0.1 * 0.875, 10);
+    frameAt(3000);
+    expect(marker.at).toEqual([86.3, 25.5]);
+    expect(frames.size).toBe(0);
+
+    rerender({ vehicle: { at: A, heading: 10 }, vehicleLabel: "Your technician" });
+    expect(arrow.style.transform).toBe("rotate(10deg)");
+    expect(fake.FakeMarker.instances).toHaveLength(1);
+    frameAt(2000); // halfway back towards A
+    expect(marker.at[1]).toBeCloseTo(25.5 - 0.1 * 0.875, 10);
+    // A newer point mid-glide: the old glide stops, and the new one starts from where the marker is.
+    clock = 5000;
+    rerender({ vehicle: { at: B, heading: 10 }, vehicleLabel: "Your technician" });
+    expect(frames.size).toBe(1);
+    frameAt(5000);
+    expect(marker.at[1]).toBeCloseTo(25.5 - 0.1 * 0.875, 10);
+    frameAt(7000);
+    expect(marker.at).toEqual([86.3, 25.5]);
+  });
+
+  it("jumps with reduced motion; goes when the point does; unmount stops the glide and removes it", () => {
+    const { rerender, view } = setup({ vehicle: { at: A, heading: 90 } });
+    const marker = fake.FakeMarker.instances[0]!;
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)" }));
+    rerender({ vehicle: { at: B, heading: 90 } });
+    expect(marker.at).toEqual([86.3, 25.5]);
+    expect(frames.size).toBe(0);
+
+    rerender({ vehicle: null });
+    expect(marker.remove).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("matchMedia", undefined);
+    rerender({ vehicle: { at: A, heading: null } });
+    const second = fake.FakeMarker.instances[1]!;
+    rerender({ vehicle: { at: B, heading: null } });
+    expect(frames.size).toBe(1);
+    view.unmount();
+    expect(frames.size).toBe(0);
+    expect(second.remove).toHaveBeenCalled();
+  });
+
+  it("no map (no WebGL): no marker", () => {
+    fake.FakeMap.fail = true;
+    setup({ vehicle: { at: A, heading: 0 } });
+    expect(fake.FakeMarker.instances).toHaveLength(0);
   });
 });
 

@@ -39,6 +39,9 @@ export default defineConfig({
         // In-app route (P5-T04): distance left and the next turn; the Route card.
         "lib/tracking/route.ts",
         "components/partner/route-card.tsx",
+        // Customer live map (P5-T06): the bike's glide and the map box.
+        "lib/tracking/glide.ts",
+        "components/booking/tracking-map.tsx",
         "lib/hooks/use-now.ts",
         "components/booking/journey-live.tsx",
         "components/dev/gps-simulator.tsx",
