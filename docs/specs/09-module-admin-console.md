@@ -409,6 +409,10 @@ Existing phase tasks are referenced; new work is in the AC track.
 - Services: names/descriptions en/hi, icon (media library), inspection fee, **rate card editor**, common issues, featured + label, active, sort order. Optional per-service commission override (later).
   - **v1 (P2-T11, built):** icon from the built-in set (+ generic wrench) until the media library exists; the slug is set on create and fixed after; new services start hidden; rate card keys stay stable for existing rows. A save expires the `catalog` cache tag: the customer app shows it on the next load, and prerendered website pages within a visit or two.
 - Cities & service areas: map circle editor, active toggle, **per-city launch switch**, city-specific support number (optional).
+  - **Built (P4-T05), `/admin/areas`, `areas.edit` in the area's / PIN's city:**
+    - **Areas:** add / edit (city = one of our cities, centre on the map or typed, radius 0.5–50 km, active). The Active switch is the launch switch: a city is live while it has an active area. No delete. Audit `area.create` / `area.update` (changed fields, before → after). Bookings read the areas directly, so a change counts from the next booking.
+    - **PIN codes (`service_pincodes`):** search, switch a PIN on / off (audit `pincode.update`), and **import** lines `pincode,city[,active]` (`active` = `1`/`0`, `yes`/`no`, `true`/`false`; default on; a header line `pincode,…` is skipped): new PINs are added, known ones updated, bad lines skipped with their line number and reason (bad PIN, unknown city, a city outside the staff member's cities, a repeat). At most 2000 lines. One audit row `pincode.import` with the counts. Every change expires the `service-pincodes` cache tag.
+    - The city-specific support number is not built (one support number for now).
 - **Stores (P3-T15, ADR-028):** `/admin/stores` list and form — name, city, address, phone, opening hours, closed days, location (typed in until the Phase 4 map pin), active. No delete; deactivating hides the store on the Contact page. A save expires the `stores` cache tag.
 - Slots, fees & dispatch rules: slots enabled, booking window (days), late-cancel fee, warranty days, offer timeout, radius, max attempts, score weights.
 
@@ -538,6 +542,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
     | `/services/[slug]` "Prefer to talk? Request a call back" | `callback` (with the service) | name, mobile, city, message (optional, ≤ 500) |
     | Booking step 1, "Need help? Request a call back" | `callback` (with the service), source `booking_help` | same |
     | `/become-a-partner` "Not ready to register? Leave your number" | `partner_enquiry` | name, mobile, city, "Which appliances do you repair?" (optional) |
+    | The PIN check (home, service pages), "Notify me when you launch here" (P4-T05) | `area_interest`, source `area_check` | name, mobile, city, the PIN checked (stored as `PIN 848201` in the message) |
 
     - Name 2–80 characters; an Indian mobile; city = one of our cities or "Other" (stored as no city).
     - The page's `utm_source` / `utm_medium` / `utm_campaign` go in `utm`.
@@ -549,6 +554,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
   - **Who:** `lead.view` reads leads, `lead.manage` assigns, changes status, sets follow-ups and writes notes. A lead's city scopes it like a booking (no city → every scope). Ops agents see the phone masked with a logged **Show** (`pii.reveal`, `via: lead`).
     - **Assign:** "Assign to me", or any active staff member whose role has `lead.view` and whose cities include the lead's.
   - **Convert:** "Create phone booking" opens `/admin/bookings/new?lead=<id>` with the phone, name, service and message (as the booking note) filled in; also needs `booking.create_assisted`. "Start partner onboarding" opens `/admin/partners/new?lead=<id>` with the phone and name; also needs `partner.onboard_assisted`. Creating the booking / starting the onboarding marks the lead `converted` with `converted_booking_id` / `converted_mechanic_id` in the same transaction (a lead that is already converted or closed is left as it is).
+  - **Booking step 2's "Notify me"** (signed-in customer, P4-T05) stores an `area_interest` lead without a form: name and phone from the profile, the address's city and PIN and the pin to ~1 km (03 "Notify me"); once per phone per 30 days while one is open.
   - **Audit:** `lead.assign`, `lead.status`, `lead.follow_up`, `lead.note`, `lead.convert`, `subscriber.unsubscribe`, `subscriber.export`.
   - **Subscribers screen** (`/admin/subscribers`, `subscriber.manage`): phone / email, channels, source, opted in, status (subscribed / unsubscribed); search, channel and status filters; **Unsubscribe** (the person asked us); **Export CSV** of the filtered rows (`subscriber.export`).
 

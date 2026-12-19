@@ -96,6 +96,17 @@ describe("LeadForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(t.errNetwork);
   });
 
+  it("Notify me (P4-T05): no message box, sends the PIN, thanks for the area", async () => {
+    render(<LeadForm form="area" source="area_check" pincode="848201" locale="en" t={t} />);
+    expect(screen.queryByLabelText(t.messageCallback)).toBeNull();
+    expect(screen.queryByLabelText(t.messagePartner)).toBeNull();
+    type(t.name, "Asha");
+    type(t.phone, "9876543210");
+    await send(t.submitArea);
+    expect(actions.submitLeadAction).toHaveBeenCalledWith(expect.objectContaining({ form: "area", source: "area_check", pincode: "848201", message: "" }));
+    expect(screen.getByTestId("lead-sent")).toHaveTextContent(t.thanksArea);
+  });
+
   it("sends the honeypot as it is (the server ignores the lead), and only once while sending", async () => {
     let resolve: (r: Result) => void = () => {};
     actions.submitLeadAction.mockImplementationOnce(() => new Promise((r) => (resolve = r)));

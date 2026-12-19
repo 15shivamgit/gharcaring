@@ -1,8 +1,10 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { leadNotes, leads, marketingSubscribers, serviceCategories } from "@/lib/db/schema";
+import { addresses, leadNotes, leads, marketingSubscribers, profiles, serviceCategories } from "@/lib/db/schema";
+import { cityKeyOf, CITIES } from "@/lib/catalog/cities";
+import { interestNote } from "@/lib/areas/rules";
 import type { LeadStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -16,6 +18,7 @@ import { countTry } from "./rate-limit";
 /*
  * Leads & subscribers (AC-T23, 09 §6.7b).
  *   submitLead          public forms: validate, honeypot, rate limit, store (+ marketing opt-in)
+ *   notifyAreaInterest  booking step 2's "Notify me" (P4-T05): the customer's own address, once a month
  *   assignLead          lead.manage   someone with lead.view in the lead's city, or nobody
  *   setLeadStatus       lead.manage   contacted (also reopens a closed lead) / closed with a reason
  *   setLeadFollowUp     lead.manage   a time ahead → status follow_up
@@ -84,6 +87,47 @@ export async function submitLead(input: unknown, { ip, userId = null, now = new 
           },
         });
     }
+  });
+  return { stored: true };
+}
+
+/** An open `area_interest` lead for the same phone this recently → no new one (03 "Notify me"). */
+export const AREA_INTEREST_REPEAT_DAYS = 30;
+
+/**
+ * "Notify me when you launch here" from booking step 2 (P4-T05, 03 "Notify me"): an `area_interest`
+ * lead with the customer's name and phone, the address's city (when it is ours) and PIN, and the
+ * pin to ~1 km. NOT_FOUND for someone else's (or a deleted) address. `stored: false` when an open
+ * one from the last 30 days already exists.
+ */
+export async function notifyAreaInterest(actor: Actor, addressId: string, { now = new Date() }: Clock = {}): Promise<{ stored: boolean }> {
+  const db = requireDb();
+  const [row] = await db
+    .select({ city: addresses.city, pincode: addresses.pincode, lat: addresses.lat, lng: addresses.lng, name: profiles.fullName, phone: profiles.phone })
+    .from(addresses)
+    .innerJoin(profiles, eq(profiles.id, addresses.userId))
+    .where(and(eq(addresses.id, addressId), eq(addresses.userId, actor.userId), isNull(addresses.deletedAt)))
+    .limit(1);
+  if (!row) throw new AppError("NOT_FOUND");
+
+  const since = new Date(now.getTime() - AREA_INTEREST_REPEAT_DAYS * 24 * 60 * 60_000);
+  const [open] = await db
+    .select({ id: leads.id })
+    .from(leads)
+    .where(and(eq(leads.phone, row.phone), eq(leads.type, "area_interest"), inArray(leads.status, [...OPEN]), gte(leads.createdAt, since)))
+    .limit(1);
+  if (open) return { stored: false };
+
+  const key = cityKeyOf(row.city);
+  await db.insert(leads).values({
+    id: uuidv7(),
+    type: "area_interest",
+    name: (row.name?.trim() || "—").slice(0, 80),
+    phone: row.phone,
+    city: key ? CITIES.find((c) => c.key === key)!.en : null,
+    message: interestNote(row),
+    source: "area_check",
+    createdAt: now,
   });
   return { stored: true };
 }

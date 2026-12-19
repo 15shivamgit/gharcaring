@@ -1,5 +1,5 @@
 import { boolean, decimal, int, json, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
-import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { asciiChar, asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
 
 /*
  * Service catalog, service areas and settings (03-data-model §3, P2-T01).
@@ -53,6 +53,17 @@ export const serviceAreas = mysqlTable("service_areas", {
 });
 
 export type ServiceArea = typeof serviceAreas.$inferSelect;
+
+/** PIN codes we serve, for the "Do we serve my area?" check before login (P4-T05, FR-A-12). */
+export const servicePincodes = mysqlTable("service_pincodes", {
+  pincode: asciiChar("pincode", { length: 6 }).primaryKey(),
+  city: varchar("city", { length: 64 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type ServicePincode = typeof servicePincodes.$inferSelect;
 
 /** Key/value settings; keys, schemas and defaults live in code (lib/settings/registry.ts). */
 export const appSettings = mysqlTable("app_settings", {

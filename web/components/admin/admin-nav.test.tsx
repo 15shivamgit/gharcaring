@@ -47,6 +47,7 @@ describe("AdminNav", () => {
       en.admin.payouts,
       en.admin.services,
       en.admin.stores,
+      en.admin.areas,
       en.admin.website,
       en.admin.communication,
       en.admin.staff,
@@ -54,6 +55,7 @@ describe("AdminNav", () => {
     ]);
     expect(screen.getByRole("link", { name: en.admin.settings })).toHaveAttribute("href", "/en/admin/settings");
     expect(screen.queryByRole("link", { name: en.admin.staff })).toBeNull();
+    expect(screen.getByRole("link", { name: en.admin.areas })).toHaveAttribute("href", "/en/admin/areas");
   });
 
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {

@@ -16,6 +16,17 @@ const fake = vi.hoisted(() => {
     jumpTo = vi.fn();
     setStyle = vi.fn();
     remove = vi.fn();
+    sources: Record<string, { data: unknown; setData: ReturnType<typeof vi.fn> }> = {};
+    layers: { id: string; paint: Record<string, unknown> }[] = [];
+    getSource(id: string) {
+      return this.sources[id];
+    }
+    addSource(id: string, spec: { data: unknown }) {
+      this.sources[id] = { data: spec.data, setData: vi.fn() };
+    }
+    addLayer(layer: { id: string; paint: Record<string, unknown> }) {
+      this.layers.push(layer);
+    }
     constructor(public options: Record<string, unknown>) {
       if (FakeMap.fail) throw new Error("Failed to initialize WebGL");
       FakeMap.instances.push(this);
@@ -53,6 +64,40 @@ beforeEach(() => {
   fake.FakeMap.instances = [];
   fake.FakeMap.fail = false;
   fake.setWorkerUrl.mockClear();
+});
+
+describe("MapView circle (P4-T05)", () => {
+  const CIRCLE = { centre: START.centre, radiusKm: 15 };
+  const features = (data: unknown) => (data as { features: { geometry: { coordinates: number[][][] } }[] }).features;
+
+  it("draws the area once the style loads, in the page's navy; a new style draws it again", () => {
+    document.documentElement.style.setProperty("--color-navy-700", "#0f3a6b");
+    const { map, rerender } = setup({ circle: CIRCLE });
+    rerender({ circle: { ...CIRCLE, radiusKm: 10 } }); // before the style: nothing to draw on yet
+    expect(map.layers).toHaveLength(0);
+    map.fire("style.load");
+    expect(map.layers.map((l) => l.id)).toEqual(["service-area-fill", "service-area-line"]);
+    expect(map.layers[0]!.paint).toEqual({ "fill-color": "#0f3a6b", "fill-opacity": 0.12 });
+    const ring = features(map.sources["service-area"]!.data)[0]!.geometry.coordinates[0]!;
+    expect(ring).toHaveLength(65);
+    document.documentElement.style.removeProperty("--color-navy-700");
+
+    rerender({ circle: { ...CIRCLE, radiusKm: 5 } });
+    expect(map.sources["service-area"]!.setData).toHaveBeenCalledTimes(1);
+    rerender({ circle: null });
+    expect(features(map.sources["service-area"]!.setData.mock.calls[1]![0])).toEqual([]);
+
+    map.sources = {};
+    map.fire("style.load"); // dark mode: a new style has no sources
+    expect(map.layers).toHaveLength(4);
+    expect(map.layers[2]!.paint["fill-color"]).toBe("#123b69"); // no token → the fallback
+  });
+
+  it("draws nothing when no circle is asked for", () => {
+    const { map } = setup();
+    map.fire("style.load");
+    expect(map.layers).toHaveLength(0);
+  });
 });
 
 describe("MapView", () => {

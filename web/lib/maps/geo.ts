@@ -71,3 +71,22 @@ export function nearCity(suggestions: readonly Suggestion[], centre: LatLng): Ne
 export function normaliseQuery(query: string): string {
   return query.trim().replace(/\s+/g, " ").toLowerCase();
 }
+
+/**
+ * A circle on the map as a closed ring of `[lng, lat]` points (P4-T05: a service area). Each point
+ * is `radiusKm` from the centre along a great circle, so it matches `distanceKm`.
+ */
+export function circleRing(centre: LatLng, radiusKm: number, steps = 64): [number, number][] {
+  const R = 6371;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const deg = (r: number) => (r * 180) / Math.PI;
+  const [lat1, lng1, d] = [rad(centre.lat), rad(centre.lng), radiusKm / R];
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const bearing = (2 * Math.PI * (i % steps)) / steps;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(bearing));
+    const lng2 = lng1 + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+    ring.push([deg(lng2), deg(lat2)]);
+  }
+  return ring;
+}

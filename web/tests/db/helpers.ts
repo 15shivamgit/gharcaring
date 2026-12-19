@@ -3,6 +3,7 @@ import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import {
   addresses,
+  serviceAreas,
   adminAuditLog,
   bookingEvents,
   bookingLiveLocation,
@@ -84,6 +85,20 @@ export async function createTestStaff(staffRole: StaffRole, cities: string[] = [
   await db.update(profiles).set({ role: "admin" }).where(eq(profiles.id, u.userId));
   await db.insert(staffMembers).values({ userId: u.userId, staffRole, cities, isActive: active });
   return { ...u, role: "admin", staff: await loadStaffAccess(u.userId) };
+}
+
+/**
+ * An active service area around `at` (P4-T05: a pinned address books only inside one). Tests that
+ * book at their own far-off spot open one there and close it in afterAll.
+ */
+export async function openServiceArea(at: { lat: number; lng: number }, radiusKm = 5): Promise<string> {
+  const id = uuidv7();
+  await requireDb().insert(serviceAreas).values({ id, city: "Begusarai", centerLat: at.lat, centerLng: at.lng, radiusKm, isActive: true });
+  return id;
+}
+
+export async function closeServiceArea(id: string | undefined): Promise<void> {
+  if (id) await requireDb().delete(serviceAreas).where(eq(serviceAreas.id, id));
 }
 
 /** A user with role mechanic + their `mechanics` row (and optional skills by category id). */

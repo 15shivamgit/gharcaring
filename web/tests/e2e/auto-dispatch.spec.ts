@@ -1,5 +1,5 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
-import { approvedPartner, bookAc, customerWithAddress, queryDb } from "./helpers";
+import { approvedPartner, bookAc, customerWithAddress, queryDb, removeServiceArea, serviceAreaAt } from "./helpers";
 
 /*
  * P4-T11 (06 §4 auto-dispatch, end to end): a customer books through the wizard; the booking is
@@ -34,8 +34,15 @@ async function onlinePartner(page: Page, name: string, spot: { latitude: number;
   return id;
 }
 
-/** A customer on their own phone whose saved address is pinned at `spot`. */
+/** Service areas added at the random spots (P4-T05: booking needs the pin inside one). */
+const areas: string[] = [];
+test.afterAll(async () => {
+  for (const id of areas.splice(0)) await removeServiceArea(id);
+});
+
+/** A customer on their own phone whose saved address is pinned at `spot`, inside a service area. */
 async function customerAt(browser: Browser, spot: { latitude: number; longitude: number }) {
+  areas.push(await serviceAreaAt(spot));
   const context = await browser.newContext({ ...devices["Pixel 7"] });
   const page = await context.newPage();
   const phone = await customerWithAddress(page);

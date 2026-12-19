@@ -35,7 +35,7 @@ const tomorrow = () => addDays(todayIST(), 1);
 
 type Customer = Actor & { addressId: string };
 
-async function newCustomer(city = "Begusarai"): Promise<Customer> {
+async function newCustomer(city = "Begusarai", { pin = true } = {}): Promise<Customer> {
   const user = await createTestUser("customer");
   created.push(user.userId);
   const address = await createAddress(user, {
@@ -45,8 +45,7 @@ async function newCustomer(city = "Begusarai"): Promise<Customer> {
     landmark: "Near Shiv Mandir",
     city,
     pincode: "851134",
-    lat: 25.4182,
-    lng: 86.1272,
+    ...(pin ? { lat: 25.4182, lng: 86.1272 } : {}),
   });
   return { ...user, addressId: address.id };
 }
@@ -195,10 +194,10 @@ describe("createBooking", () => {
     }
   });
 
-  it("the address city must be an active service area", async () => {
-    const patna = await newCustomer("Patna"); // seeded, inactive
+  it("an address without a pin: its city must have an active service area (P4-T05; pins: 590)", async () => {
+    const patna = await newCustomer("Patna", { pin: false }); // seeded, inactive
     await rejects(book(patna), "AREA_NOT_SERVICEABLE");
-    const nowhere = await newCustomer("Gaya"); // not an area at all
+    const nowhere = await newCustomer("Gaya", { pin: false }); // not an area at all
     await rejects(book(nowhere), "AREA_NOT_SERVICEABLE");
   });
 

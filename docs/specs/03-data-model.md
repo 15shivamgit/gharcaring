@@ -154,9 +154,19 @@ Rules (`lib/data/addresses.ts`, input schema `lib/validation/address.ts`, shared
 | city | varchar(64) | |
 | center_lat / center_lng | decimal(9,6) | |
 | radius_km | decimal(5,2) | |
-| is_active | boolean | |
+| is_active | boolean | The city's launch switch (09 §6.4) |
 
-Service: `isServiceable(lat, lng) → boolean` (§4).
+Service: `isServiceable(lat, lng) → boolean` (§4). Staff add and edit areas at `/admin/areas` (P4-T05); there is no delete, an area is switched off. `city` is one of our cities (`lib/catalog/cities.ts`, English name); a city may have more than one circle.
+
+### `service_pincodes` (P4-T05)
+| Column | Type | Notes |
+|---|---|---|
+| pincode | char(6) ascii PK | Indian PIN (`[1-9][0-9]{5}`) |
+| city | varchar(64) | One of our cities (English name) |
+| is_active | boolean default true | |
+| created_at / updated_at | datetime(3) | |
+
+The fast "Do we serve my area?" answer before login (FR-A-12): a PIN is served when it has an active row. Only a hint — a booking is decided by the map pin (`isServiceable`). Staff add, import (CSV) and switch rows off at `/admin/areas`; public reads go through a cached list (cache tag `service-pincodes`).
 
 ### `stores` (ADR-028, P3-T15)
 | Column | Type | Notes |
@@ -173,8 +183,10 @@ Service: `isServiceable(lat, lng) → boolean` (§4).
 
 The service hub: home base of in-house technicians, a walk-in point, and parts stock later. Everyone reads active stores (the Contact page, cached under the `stores` tag); staff read all and write (`lib/data/stores.ts`). No delete: a store is deactivated, and its technicians keep their `store_id`.
 
-### "Notify me" from outside areas (Phase 4)
-Stored as `leads` rows with `type = 'area_interest'` (city + coarse location in `utm`/notes) — see `09-module-admin-console.md §8`. Fast pincode checks use `service_pincodes`.
+### "Notify me" from outside areas (P4-T05)
+Stored as `leads` rows with `type = 'area_interest'`, `source = 'area_check'` (09 §6.7b), never a table of its own:
+- **From booking step 2** (signed in, the address is outside): name and phone from the profile; `city` = the address's city when it is one of ours, else none; `message` = `PIN 851101 · near 25.42, 86.13` — the pin rounded to 2 decimals (about 1 km), never the house line. An open `area_interest` lead for the same phone in the last 30 days → nothing new is stored (same "We'll let you know").
+- **From the PIN check** (anyone): the lead form with name, mobile, city, the PIN checked and the marketing opt-in; `message` = `PIN 848201`. Same honeypot and rate limits as the other lead forms.
 
 ### `mechanics`
 | Column | Type | Notes |
@@ -550,7 +562,7 @@ The browser never talks to MySQL. Every Server Component, Server Action and rout
 | `profiles` | Own row. Staff (`customer.view`). Mechanics see a customer's name only through booking-scoped reads (`getBookingForMechanic`); the customer's phone, and for the customer their technician's phone (`getBookingForCustomer`), only inside the NFR-S-05 window | Own row, except `role` (only `setRole`, once) and `phone` (copied from auth) |
 | `addresses` | Owner. Staff (`customer.view`) | Owner |
 | `service_categories` | Everyone (anon too): active rows. Staff: all | Staff (`catalog.edit`) |
-| `service_areas` / `stores` | Everyone (active rows; areas via `isServiceable`) | Staff (`areas.edit`) |
+| `service_areas` / `stores` / `service_pincodes` | Everyone (active rows; areas via `isServiceable`, PINs via the PIN check) | Staff (`areas.edit`, in their cities) |
 | `mechanics` | Own row. Customers: `mechanicPublic` subset, only for their assigned bookings. Staff (`partner.view`) | Own profile fields only (not `status`, `rating_*`, `employment_type`, `store_id`). Everything else via services |
 | `mechanic_documents` | Own documents. Staff (`partner.view`). Files only via `/api/files/{id}` | Mechanic inserts own; staff (`partner.approve`) update status/note |
 | `mechanic_locations` | Staff (live map); dispatch service | `updateMechanicLocation` only |
@@ -580,8 +592,8 @@ Common rules for every function:
 | Function (inputs) | Caller | Checks | Locks (`FOR UPDATE`) | Writes (same transaction) |
 |---|---|---|---|---|
 | `setRole(role)` | new user | `profiles.role` is null; role ∈ customer/mechanic (admin is never self-assignable); `mechanic` only while `partner_signups_enabled` (`PARTNER_SIGNUPS_PAUSED`, AC-T07) | profile | `profiles.role`; `mechanics` row (`draft`) for mechanics |
-| `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle (haversine ≤ `radius_km`) | — (read) | — |
-| `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable, category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch`. P7-T08, with `late_cancel_fee_next_booking` on (also `adminCreateBooking`): the customer's unpaid, uncarried late-cancel fees are added (`cancellation_fee_paise`, `total_due_paise`), those bookings locked and marked `fee_carried_to` with an event `fee_carried` |
+| `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle: haversine ≤ `radius_km` (+ 1 m, so a point on the edge is inside). The active rows are a handful, so they are read and checked in code (no SQL bounding box needed); `lib/areas/rules.ts` `inAnyArea` is the pure part, shared with booking step 2 | — (read) | — |
+| `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable (P4-T05: a pinned address by `isServiceable` on its pin; one without a pin by its city having an active area — also for `adminCreateBooking`; else `AREA_NOT_SERVICEABLE`), category active, slot enabled and in the future, rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch`. P7-T08, with `late_cancel_fee_next_booking` on (also `adminCreateBooking`): the customer's unpaid, uncarried late-cancel fees are added (`cancellation_fee_paise`, `total_due_paise`), those bookings locked and marked `fee_carried_to` with an event `fee_carried` |
 | `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking | `bookings` (cancelled, fee — plus any fee it had carried over, P7-T08 — `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location`, event (+ audit) |
 | `rescheduleBooking(bookingId, date, slot)` | customer | Owner; status before `on_the_way`; slot valid | booking | `bookings` date/slot, event |
 | `findNearbyMechanics(lat, lng, categoryId, radiusM)` | system (internal) | Approved, online, has skill, fresh location, within own `service_radius_km`. Bounding box on `mechanic_locations (lat, lng)`, then haversine ≤ radius, ordered by distance then rating | — (read) | — |

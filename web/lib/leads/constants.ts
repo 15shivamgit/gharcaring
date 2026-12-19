@@ -4,7 +4,7 @@
  */
 
 /** The public forms. Each one has fixed sources and makes one or two lead types. */
-export const LEAD_FORMS = ["contact", "callback", "partner"] as const;
+export const LEAD_FORMS = ["contact", "callback", "partner", "area"] as const;
 export type LeadForm = (typeof LEAD_FORMS)[number];
 
 export const NAME_MAX_LENGTH = 80;

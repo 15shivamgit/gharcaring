@@ -12,6 +12,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { ButtonLink } from "@/components/shared/button-link";
 import { HeroIllustration } from "@/components/marketing/hero-illustration";
 import { HeroSlides } from "@/components/marketing/hero-slides";
+import { PincodeCheck } from "@/components/marketing/pincode-check";
 import type { SlideView } from "@/lib/cms/hero-slides";
 import { ServiceGrid } from "@/components/marketing/service-grid";
 import { HomeIcon } from "@/components/marketing/home-icon";
@@ -200,6 +201,10 @@ function section({ type, data }: HomeSection, { content, services, faqs, testimo
               </li>
             ))}
           </ul>
+          <div className="mt-6 max-w-xl space-y-2">
+            <h3 className="font-semibold">{t.pincode.title}</h3>
+            <PincodeCheck bookHref={`/${locale}#services`} locale={locale} t={t.pincode} tl={t.leads} />
+          </div>
         </section>
       );
     case "testimonials":

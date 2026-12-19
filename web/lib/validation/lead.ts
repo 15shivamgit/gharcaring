@@ -24,6 +24,7 @@ const FORM_SOURCES: Record<LeadForm, readonly LeadSource[]> = {
   contact: ["contact_page"],
   callback: ["service_page", "booking_help"],
   partner: ["partner_page"],
+  area: ["area_check"],
 };
 
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign"] as const;
@@ -34,7 +35,7 @@ const cityKeys = CITIES.map((c) => c.key) as [string, ...string[]];
 export const publicLeadInput = z
   .object({
     form: z.enum(LEAD_FORMS),
-    source: z.enum(["contact_page", "service_page", "booking_help", "partner_page"]),
+    source: z.enum(["contact_page", "service_page", "booking_help", "partner_page", "area_check"]),
     /** Contact form only: "bulk" makes a `bulk_amc` lead. */
     topic: z.enum(["general", "bulk"]).default("general"),
     name: z.string().transform(clean).pipe(z.string().min(2, "name").max(NAME_MAX_LENGTH, "name")),
@@ -57,6 +58,12 @@ export const publicLeadInput = z
       .string()
       .regex(/^[a-z0-9-]{1,64}$/)
       .optional(),
+    /** "Notify me" from the PIN check (P4-T05): the PIN that isn't served yet. */
+    pincode: z
+      .string()
+      .transform((s) => s.replace(/\s+/g, ""))
+      .pipe(z.string().regex(/^[1-9][0-9]{5}$/, "pincode"))
+      .optional(),
     /** Ticked "Send me offers and tips on WhatsApp and SMS". */
     marketing: z.boolean().default(false),
     /** The hidden honeypot field; people never fill it. */
@@ -65,6 +72,7 @@ export const publicLeadInput = z
   })
   .superRefine((v, ctx) => {
     if (!FORM_SOURCES[v.form].includes(v.source)) ctx.addIssue({ code: "custom", path: ["source"], message: "source" });
+    if (v.form === "area" && !v.pincode) ctx.addIssue({ code: "custom", path: ["pincode"], message: "pincode" });
     const max = v.form === "contact" ? CONTACT_MESSAGE_MAX : SHORT_MESSAGE_MAX;
     if (v.form === "contact" && (v.message?.length ?? 0) < CONTACT_MESSAGE_MIN) ctx.addIssue({ code: "custom", path: ["message"], message: "message" });
     if ((v.message?.length ?? 0) > max) ctx.addIssue({ code: "custom", path: ["message"], message: "message" });
@@ -76,7 +84,8 @@ export const publicLeadInput = z
     phone: v.phone,
     email: v.form === "contact" ? v.email : null,
     city: v.city,
-    message: v.message,
+    // The PIN check's "Notify me" stores just the PIN (03 "Notify me").
+    message: v.form === "area" ? `PIN ${v.pincode}` : v.message,
     service: v.form === "callback" ? (v.service ?? null) : null,
     marketing: v.marketing,
     honeypot: Boolean(v.website?.trim()),
@@ -88,6 +97,7 @@ export type PublicLead = z.output<typeof publicLeadInput>;
 function leadTypeOf(form: LeadForm, topic: "general" | "bulk"): LeadType {
   if (form === "callback") return "callback";
   if (form === "partner") return "partner_enquiry";
+  if (form === "area") return "area_interest";
   return topic === "bulk" ? "bulk_amc" : "contact";
 }
 

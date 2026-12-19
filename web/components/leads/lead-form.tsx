@@ -14,16 +14,19 @@ import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
 
 /*
- * The public lead forms (AC-T23, 09 §6.7b): contact (or bulk / AMC), call back, partner enquiry.
+ * The public lead forms (AC-T23, 09 §6.7b): contact (or bulk / AMC), call back, partner enquiry,
+ * and "Notify me" from the PIN check (P4-T05: no message box; the PIN goes with it).
  * The fields are fixed in code; the server checks everything again. A hidden "website" field
  * catches bots. The phone number goes only in the Server Action's body, never in a URL.
  */
 
 type Props = {
   form: LeadFormKind;
-  source: Extract<LeadSource, "contact_page" | "service_page" | "booking_help" | "partner_page">;
+  source: Extract<LeadSource, "contact_page" | "service_page" | "booking_help" | "partner_page" | "area_check">;
   /** The service's slug, for a call-back. */
   service?: string;
+  /** The PIN checked, for "Notify me" (`form="area"`). */
+  pincode?: string;
   locale: Locale;
   t: Messages["leads"];
 };
@@ -34,7 +37,7 @@ const FIELD_PROBLEMS: readonly Problem[] = ["name", "phone", "email", "city", "m
 const input =
   "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
 
-export function LeadForm({ form, source, service, locale, t }: Props) {
+export function LeadForm({ form, source, service, pincode, locale, t }: Props) {
   const id = useId();
   const [topic, setTopic] = useState<"general" | "bulk">("general");
   const [name, setName] = useState("");
@@ -49,9 +52,10 @@ export function LeadForm({ form, source, service, locale, t }: Props) {
   const sending = useRef(false);
 
   const isContact = form === "contact";
+  const isArea = form === "area";
   const maxMessage = isContact ? CONTACT_MESSAGE_MAX : SHORT_MESSAGE_MAX;
   const messageLabel = isContact ? t.messageContact : form === "callback" ? t.messageCallback : t.messagePartner;
-  const submitLabel = isContact ? t.submitContact : form === "callback" ? t.submitCallback : t.submitPartner;
+  const submitLabel = isContact ? t.submitContact : form === "callback" ? t.submitCallback : isArea ? t.submitArea : t.submitPartner;
   const errorText: Record<Problem, string> = {
     name: t.errName,
     phone: t.errPhone,
@@ -84,6 +88,7 @@ export function LeadForm({ form, source, service, locale, t }: Props) {
           city,
           message,
           service,
+          pincode,
           marketing,
           website,
           utm: { utm_source: params.get("utm_source"), utm_medium: params.get("utm_medium"), utm_campaign: params.get("utm_campaign") },
@@ -106,7 +111,7 @@ export function LeadForm({ form, source, service, locale, t }: Props) {
     return (
       <div role="status" className="space-y-3 rounded-(--radius-lg) border border-green-700 bg-green-50 p-4" data-testid="lead-sent">
         <p className="font-semibold text-green-700">{t.thanksTitle}</p>
-        <p className="text-sm text-ink">{fmt(t.thanksBody, { phone: sentTo })}</p>
+        <p className="text-sm text-ink">{fmt(isArea ? t.thanksArea : t.thanksBody, { phone: sentTo })}</p>
         <Button
           variant="outline"
           size="sm"
@@ -175,17 +180,19 @@ export function LeadForm({ form, source, service, locale, t }: Props) {
           <option value="other">{t.cityOther}</option>
         </select>
       </label>
-      <label className="block space-y-1 text-sm font-semibold text-ink">
-        <span>{messageLabel}</span>
-        <textarea
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          maxLength={maxMessage}
-          rows={isContact ? 5 : 3}
-          className={cn(input, "h-auto py-2")}
-          aria-invalid={bad("message")}
-        />
-      </label>
+      {isArea ? null : (
+        <label className="block space-y-1 text-sm font-semibold text-ink">
+          <span>{messageLabel}</span>
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            maxLength={maxMessage}
+            rows={isContact ? 5 : 3}
+            className={cn(input, "h-auto py-2")}
+            aria-invalid={bad("message")}
+          />
+        </label>
+      )}
       {/* Honeypot: hidden from people and screen readers; bots fill every field. */}
       <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
         <label>

@@ -337,6 +337,13 @@
       "when": 1797661909208,
       "tag": "0047_address_location_unconfirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "5",
+      "when": 1797667014365,
+      "tag": "0048_service_pincodes",
+      "breakpoints": true
     }
   ]
 }

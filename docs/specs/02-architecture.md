@@ -91,7 +91,7 @@ gharCare/
 │   │   │   ├── (customer)/        app/…  bookings, book, addresses, profile, notifications
 │   │   │   ├── partner/           partner app: onboarding, home, jobs/[id], earnings
 │   │   │   └── admin/             dashboard, bookings, partners, services, areas, settings, live-map
-│   │   ├── api/                   route handlers: webhooks/razorpay, track/[bookingId], files/[id], cron/*, maps/{autocomplete,reverse,static}
+│   │   ├── api/                   route handlers: webhooks/razorpay, track/[bookingId], files/[id], cron/*, maps/{autocomplete,reverse,static}, serviceability (PIN check)
 │   │   ├── manifest.ts            customer PWA manifest
 │   │   ├── sw.ts                  Serwist service worker source
 │   │   └── offline/               offline fallback page

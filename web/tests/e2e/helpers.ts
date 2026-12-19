@@ -111,6 +111,25 @@ export async function queryDb<T>(sql: string, params: unknown[] = []): Promise<T
 }
 
 /**
+ * An active service area around `spot` (P4-T05: a pinned address books only inside one). Tests that
+ * move an address to a far random spot add one there and remove it at the end.
+ */
+export async function serviceAreaAt(spot: { latitude: number; longitude: number }, radiusKm = 20): Promise<string> {
+  const [row] = await queryDb<{ id: string }>("SELECT UUID() AS id");
+  await queryDb("INSERT INTO service_areas (id, city, center_lat, center_lng, radius_km, is_active) VALUES (?, 'Begusarai', ?, ?, ?, 1)", [
+    row!.id,
+    spot.latitude.toFixed(6),
+    spot.longitude.toFixed(6),
+    radiusKm,
+  ]);
+  return row!.id;
+}
+
+export async function removeServiceArea(id: string | undefined): Promise<void> {
+  if (id) await queryDb("DELETE FROM service_areas WHERE id = ?", [id]);
+}
+
+/**
  * A test number no profile has yet. A long-lived local database fills up with earlier runs' users
  * (over a thousand), and signing in as one of them skips the role choice; CI starts empty.
  */

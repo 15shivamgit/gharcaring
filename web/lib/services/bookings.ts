@@ -12,7 +12,6 @@ import {
   bookingOtps,
   bookings,
   profiles,
-  serviceAreas,
   serviceCategories,
   type AddressSnapshot,
 } from "@/lib/db/schema";
@@ -21,6 +20,7 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission, isStaff } from "@/lib/auth/permissions";
 import { getAllSettings, getSetting } from "@/lib/data/settings";
+import { isAddressServed } from "@/lib/data/areas";
 import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
@@ -193,13 +193,8 @@ export async function insertBookingTx(
     .limit(1);
   if (!category) throw new AppError("NOT_FOUND", "category");
 
-  // Phase 4 replaces this with the map-pin check (isServiceable); for now the city must be live.
-  const [area] = await tx
-    .select({ id: serviceAreas.id })
-    .from(serviceAreas)
-    .where(and(eq(serviceAreas.city, address.city), eq(serviceAreas.isActive, true)))
-    .limit(1);
-  if (!area) throw new AppError("AREA_NOT_SERVICEABLE");
+  // P4-T05 (06 §2): a pinned address by its pin (inside an active circle), one without a pin by its city.
+  if (!(await isAddressServed(address, tx))) throw new AppError("AREA_NOT_SERVICEABLE");
 
   await args.beforeInsert?.();
 

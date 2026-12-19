@@ -14,7 +14,7 @@ import { saveSettings, SettingsError } from "@/lib/services/settings";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
+import { closeServiceArea, createTestMechanic, createTestUser, deleteTestUsers, openServiceArea } from "./helpers";
 
 // P4-T10: the admin Settings save (rules, concurrency, audit; a new offer timeout reaches new
 // offers), the unassigned-booking alert job, and the daily restart of future dispatch.
@@ -56,7 +56,10 @@ async function book({ pin = true, now = new Date(), date = addDays(todayIST(), 1
 const eventsOf = async (id: string) => (await db.select().from(bookingEvents).where(eq(bookingEvents.bookingId, id)).orderBy(bookingEvents.id)).map((e) => ({ event: e.event, payload: e.payload }));
 const bookingRow = async (id: string) => (await db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
 
+let area: string | undefined;
+
 beforeAll(async () => {
+  area = await openServiceArea(BASE); // P4-T05: booking at BASE needs an area there
   await seedCatalog(db);
   acId = (await getActiveCategoryBySlug("ac-repair"))!.id;
   const a = await createTestUser("admin");
@@ -76,6 +79,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await closeServiceArea(area);
   await deleteTestUsers(users);
   await closeDb();
 });

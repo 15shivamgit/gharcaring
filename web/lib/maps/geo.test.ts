@@ -67,3 +67,15 @@ describe("nearCity", () => {
     expect(nearCity([at("edge", 25.553, 86.1272)], BEGUSARAI)).toEqual([expect.objectContaining({ id: "edge", distanceM: 14989 })]);
   });
 });
+
+describe("circleRing", () => {
+  it("draws a closed ring whose points sit on the radius", async () => {
+    const { circleRing } = await import("./geo");
+    const { distanceKm } = await import("@/lib/utils/geo");
+    const ring = circleRing(BEGUSARAI, 15, 16);
+    expect(ring).toHaveLength(17);
+    expect(ring[0]).toEqual(ring[16]);
+    for (const [lng, lat] of ring) expect(distanceKm(BEGUSARAI, { lat, lng })).toBeCloseTo(15, 3);
+    expect(circleRing(BEGUSARAI, 1)).toHaveLength(65);
+  });
+});

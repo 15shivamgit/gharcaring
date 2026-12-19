@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { approvedPartner, bookAc, customerWithAddress, loginWithTestOtp, queryDb, unusedTestNumber } from "./helpers";
+import { approvedPartner, bookAc, customerWithAddress, loginWithTestOtp, queryDb, removeServiceArea, serviceAreaAt, unusedTestNumber } from "./helpers";
 
 /*
  * AC-T06 (09 §6.3) "done when": a paused mechanic receives no offers until the pause ends; the
@@ -44,6 +44,7 @@ async function openSheetAndConfirm(page: Page, open: string, confirm: string, fi
 
 test("a paused technician gets no offers until the pause ends; the warning shows in the partner app until acknowledged", async ({ page, browser }) => {
   test.setTimeout(240_000);
+  let area: string | undefined;
   const partnerContext = await browser.newContext();
   await partnerContext.grantPermissions(["geolocation"]);
   await partnerContext.setGeolocation({ latitude: spot.latitude + 0.5 * KM, longitude: spot.longitude, accuracy: 30 });
@@ -83,6 +84,7 @@ test("a paused technician gets no offers until the pause ends; the warning shows
     const customer = await customerContext.newPage();
     const phone = await customerWithAddress(customer);
     await queryDb("UPDATE addresses SET lat = ?, lng = ? WHERE user_id = (SELECT id FROM profiles WHERE phone = ?)", [spot.latitude.toFixed(6), spot.longitude.toFixed(6), `+91${phone}`]);
+    area = await serviceAreaAt(spot);
     const bookingId = await bookAc(customer);
     expect(await offersOf(bookingId)).toEqual([]);
 
@@ -128,6 +130,7 @@ test("a paused technician gets no offers until the pause ends; the warning shows
     await desk.getByRole("link", { name: "Acceptance" }).filter({ visible: true }).click();
     await expect(desk).toHaveURL(/sort=acceptance&dir=desc&flagged=1/);
   } finally {
+    await removeServiceArea(area);
     await partnerContext.close();
     await customerContext.close();
     await deskContext.close();

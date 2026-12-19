@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { approvedPartner, bookAc, customerWithAddress, loginWithTestOtp, queryDb, unusedTestNumber } from "./helpers";
+import { approvedPartner, bookAc, customerWithAddress, loginWithTestOtp, queryDb, removeServiceArea, serviceAreaAt, unusedTestNumber } from "./helpers";
 
 /*
  * AC-T07 (09 §6.8) "done when": turning off auto-dispatch sends new bookings to the manual queue;
@@ -41,6 +41,7 @@ async function setFlag(page: Page, label: string, on: boolean) {
 test("auto-dispatch off: a new booking isn't offered to the technician next door; it waits in the dispatch queue", async ({ page, browser }) => {
   test.setTimeout(240_000);
   const spot = randomSpot();
+  let area: string | undefined;
   const partnerContext = await browser.newContext();
   const customerContext = await browser.newContext();
   const deskContext = await browser.newContext();
@@ -58,6 +59,7 @@ test("auto-dispatch off: a new booking isn't offered to the technician next door
     const customer = await customerContext.newPage();
     const phone = await customerWithAddress(customer);
     await queryDb("UPDATE addresses SET lat = ?, lng = ? WHERE user_id = (SELECT id FROM profiles WHERE phone = ?)", [spot.lat.toFixed(6), spot.lng.toFixed(6), `+91${phone}`]);
+    area = await serviceAreaAt({ latitude: spot.lat, longitude: spot.lng });
     const bookingId = await bookAc(customer);
     expect(await queryDb("SELECT id FROM booking_offers WHERE booking_id = ?", [bookingId])).toEqual([]);
     expect(await queryDb("SELECT status, dispatch_attempts FROM bookings WHERE id = ?", [bookingId])).toEqual([{ status: "pending", dispatch_attempts: 0 }]);
@@ -71,6 +73,7 @@ test("auto-dispatch off: a new booking isn't offered to the technician next door
     const card = desk.getByTestId("dispatch-unassigned").locator(`[data-booking="${bookingId}"]`);
     await expect(card.getByTestId("dispatch-reason")).toHaveText("Auto-dispatch is off — assign by hand");
   } finally {
+    await removeServiceArea(area);
     await setFlag(page, "Auto-dispatch", true);
     await partnerContext.close();
     await customerContext.close();

@@ -91,6 +91,11 @@ export default defineConfig({
         "lib/maps/picker.ts",
         "lib/maps/client.ts",
         "lib/maps/style.ts",
+        // Service areas (P4-T05): inside / outside, the PIN import, the area input, the PIN check.
+        "lib/areas/rules.ts",
+        "lib/areas/pincode-import.ts",
+        "lib/validation/areas.ts",
+        "components/marketing/pincode-check.tsx",
         "components/admin/booking-sms.tsx",
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",

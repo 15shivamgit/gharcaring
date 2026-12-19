@@ -40,6 +40,15 @@ describe("publicLeadInput", () => {
     expect(publicLeadInput.parse({ ...contact, email: "" }).email).toBeNull();
   });
 
+  it("Notify me from the PIN check: an area_interest lead whose message is the PIN (P4-T05)", () => {
+    const area = { ...base, form: "area", source: "area_check", pincode: " 848 201 ", message: "ignored", service: "ac-repair" };
+    expect(publicLeadInput.parse(area)).toMatchObject({ type: "area_interest", source: "area_check", message: "PIN 848201", service: null, email: null });
+    expect(fieldOf({ ...area, pincode: undefined })).toBe("pincode");
+    expect(fieldOf({ ...area, pincode: "012345" })).toBe("pincode");
+    expect(fieldOf({ ...area, source: "service_page" })).toBe("source");
+    expect(fieldOf({ ...base, source: "area_check" })).toBe("source");
+  });
+
   it("a call-back without a service (the booking help on a page with none)", () => {
     expect(publicLeadInput.parse(base).service).toBeNull();
   });

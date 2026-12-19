@@ -11,7 +11,7 @@ import { cancelBooking, createBooking } from "@/lib/services/bookings";
 import { advanceOwnOverdueOffers } from "@/lib/services/dispatch";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
+import { closeServiceArea, createTestMechanic, createTestUser, deleteTestUsers, openServiceArea } from "./helpers";
 
 // P4-T08 (03 §3a, §5): the partner app's offer poll — a mechanic sees only their own live offer,
 // with no customer details, and an overdue one moves on to the next mechanic.
@@ -48,7 +48,10 @@ async function book(now = new Date()) {
   return { id, customer: c };
 }
 
+let area: string | undefined;
+
 beforeAll(async () => {
+  area = await openServiceArea(BASE); // P4-T05: booking at BASE needs an area there
   await seedCatalog(db);
   acId = (await getActiveCategoryBySlug("ac-repair"))!.id;
 });
@@ -65,6 +68,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await closeServiceArea(area);
   await deleteTestUsers(users);
   await closeDb();
 });

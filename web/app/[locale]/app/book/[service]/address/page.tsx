@@ -5,6 +5,8 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { listOwnAddresses } from "@/lib/data/addresses";
+import { listActiveAreas } from "@/lib/data/areas";
+import { addressServed } from "@/lib/areas/rules";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { WizardHeader } from "@/components/booking/wizard-header";
@@ -24,7 +26,7 @@ export default async function BookAddressPage({ params }: PageProps<"/[locale]/a
   const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
   if (!service) notFound();
   const session = await requireRole("customer", locale);
-  const addresses = await listOwnAddresses(session.actor);
+  const [addresses, areas] = await Promise.all([listOwnAddresses(session.actor), listActiveAreas()]);
   const base = `/${locale}/app/book/${service.slug}`;
 
   return (
@@ -53,10 +55,12 @@ export default async function BookAddressPage({ params }: PageProps<"/[locale]/a
           isDefault,
           pinned: lat !== null && lng !== null,
           unconfirmed: locationUnconfirmed,
+          served: addressServed({ lat, lng, city }, areas),
         }))}
         addNewHref={`/${locale}/app/addresses/new?next=${encodeURIComponent(`${base}/address`)}`}
         editHref={`/${locale}/app/addresses/{id}/edit?next=${encodeURIComponent(`${base}/address`)}`}
         needPin={t.errors.LOCATION_REQUIRED}
+        outsideArea={t.errors.AREA_NOT_SERVICEABLE}
         stepOneHref={base}
         nextHref={`${base}/slot`}
         locale={locale}

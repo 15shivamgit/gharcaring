@@ -13,7 +13,7 @@ import { adminOffer, respondOffer } from "@/lib/services/dispatch";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
+import { closeServiceArea, createTestMechanic, createTestStaff, createTestUser, deleteTestUsers, openServiceArea } from "./helpers";
 
 // AC-T04 (09 §6.1, 06 §4 "Staff offers"): the dispatch queue's three columns, its counts (the same
 // as the dashboard's), the "Offer to…" picks, and adminOffer's rules.
@@ -73,7 +73,10 @@ let noSkill: Actor;
 let busy: Actor;
 let outside: Actor;
 
+let area: string | undefined;
+
 beforeAll(async () => {
+  area = await openServiceArea(BASE); // P4-T05: booking at BASE needs an area there
   await seedCatalog(db);
   acId = (await getActiveCategoryBySlug("ac-repair"))!.id;
   fridgeId = (await getActiveCategoryBySlug("fridge-repair"))!.id;
@@ -108,6 +111,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await closeServiceArea(area);
   await deleteTestUsers(users);
   await closeDb();
 });

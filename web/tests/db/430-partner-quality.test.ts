@@ -23,7 +23,7 @@ import { setMechanicStatus } from "@/lib/services/mechanics";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
+import { closeServiceArea, createTestMechanic, createTestStaff, createTestUser, deleteTestUsers, openServiceArea } from "./helpers";
 
 // AC-T06 (09 §6.3): partner performance over 30 days (metrics match sample data, city averages,
 // thresholds), and the quality actions — a pause keeps offers away until it ends, a warning shows
@@ -92,7 +92,10 @@ const offer = (bookingId: string, mechanicId: string, status: "offered" | "accep
 const event = (bookingId: string, name: string, payload: Record<string, unknown>, createdAt = ago(DAY)) =>
   db.insert(bookingEvents).values({ bookingId, actorType: "admin", event: name, payload, createdAt });
 
+let area: string | undefined;
+
 beforeAll(async () => {
+  area = await openServiceArea(PIN); // P4-T05: booking at PIN needs an area there
   await seedCatalog(db);
   acId = (await getActiveCategoryBySlug("ac-repair"))!.id;
   admin = await createTestUser("admin");
@@ -100,6 +103,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await closeServiceArea(area);
   await setSetting(admin, "quality_min_sample", 5);
   await deleteTestUsers(users);
   await closeDb();

@@ -97,15 +97,15 @@
 
 ---
 
-### [ ] P4-T05 · Service areas & serviceability · `M`
+### [x] P4-T05 · Service areas & serviceability · `M`
 **Steps:**
-- `isServiceable(lat, lng)` in `lib/data/areas.ts` (bounding-box prefilter + haversine distance in SQL against active `service_areas` centre/radius), used in `createBooking` (`AREA_NOT_SERVICEABLE`) and in the UI before step 3.
+- `isServiceable(lat, lng)` in `lib/data/areas.ts` (haversine against the active `service_areas` centre/radius, + 1 m on the edge; the few active rows are checked in code, `lib/areas/rules.ts`), used in `createBooking` and staff bookings (`AREA_NOT_SERVICEABLE`; an address without a pin goes by its city) and in booking step 2 before step 3.
 - "Notify me when you launch here" button → `leads` row with `type = 'area_interest'` (city + coarse location; table from AC-T23, which replaces the separate `area_interest` table).
 - `service_pincodes` table + "Do we serve my area?" pincode check widget on home/service pages (FR-A-12); admin pincode list with CSV import under Cities & areas.
 - `/admin/areas`: list + map editor (centre pin + radius circle), active toggle.
 
 **Done when:**
-- [ ] A booking just outside the radius is refused with a friendly message; interest is recorded; `test:db` for `isServiceable` (inside, on the edge, outside)
+- [x] A booking just outside the radius is refused with a friendly message; interest is recorded; `test:db` for `isServiceable` (inside, on the edge, outside) — 2026-12-19: `tests/db/590-service-areas.test.ts`, e2e `service-areas.spec.ts` (step 2 outside → Notify me lead; admin add area + PIN import → website PIN check + Notify me). The area editor's drawn map is checked once Ola's browser key allows localhost (manual lat/lng works meanwhile).
 
 **Depends on:** P4-T04 · **Refs:** FR-C-09, FR-D-08
 

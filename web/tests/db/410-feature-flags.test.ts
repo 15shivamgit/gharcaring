@@ -16,7 +16,7 @@ import { setRole } from "@/lib/services/profiles";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
+import { closeServiceArea, createTestMechanic, createTestStaff, createTestUser, deleteTestUsers, openServiceArea } from "./helpers";
 
 // AC-T07 (09 §6.8, 06 §4/§10): the feature flags — auto-dispatch off, maintenance mode, partner
 // sign-ups paused, new customers paused per city — and the settings save's permission check.
@@ -47,7 +47,10 @@ async function customer(pin: { lat: number; lng: number } | null = BASE) {
 const book = (c: Awaited<ReturnType<typeof customer>>, slot: "09_12" | "12_15" = "09_12") =>
   createBooking(c, { categoryId: acId, addressId: c.addressId, scheduledDate: tomorrow(), timeSlot: slot, issueTags: ["Not cooling"] });
 
+let area: string | undefined;
+
 beforeAll(async () => {
+  area = await openServiceArea(BASE); // P4-T05: booking at BASE needs an area there
   await seedCatalog(db);
   acId = (await getActiveCategoryBySlug("ac-repair"))!.id;
   admin = await createTestUser("admin");
@@ -60,6 +63,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await closeServiceArea(area);
   await db.delete(appSettings).where(inArray(appSettings.key, FLAG_KEYS));
   await deleteTestUsers(users);
   await closeDb();
