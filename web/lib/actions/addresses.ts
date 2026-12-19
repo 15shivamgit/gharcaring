@@ -29,7 +29,7 @@ type FormField = (typeof FIELDS)[number];
 
 export type AddressFormState = {
   errors: Partial<Record<keyof AddressValues, AddressErrorKey>>;
-  formError: "limit" | "notFound" | "generic" | null;
+  formError: "limit" | "notFound" | "location" | "generic" | null;
   /** What was submitted (React resets the form after an action; the form re-fills from this). */
   values?: Partial<Record<FormField, string>> & { makeDefault?: boolean };
 };
@@ -72,16 +72,18 @@ export async function saveAddressAction(_prev: AddressFormState, formData: FormD
   if (!parsed.success) return { errors: addressErrors(parsed.error), formError: null, values };
 
   const id = formData.get("id");
+  // P4-T04: a pin is required unless the picker had no map (05 §4 mitigation 8).
+  const requirePin = formData.get("pinUnavailable") !== "1";
   try {
     if (typeof id === "string" && id) {
-      await updateAddress(session.actor, id, parsed.data);
+      await updateAddress(session.actor, id, parsed.data, { requirePin });
       if (values.makeDefault) await setDefaultAddress(session.actor, id);
     } else {
-      await createAddress(session.actor, parsed.data, { makeDefault: values.makeDefault });
+      await createAddress(session.actor, parsed.data, { makeDefault: values.makeDefault, requirePin });
     }
   } catch (error) {
     const code = isAppError(error) ? error.code : null;
-    const formError = code === "LIMIT_REACHED" ? "limit" : code === "NOT_FOUND" ? "notFound" : "generic";
+    const formError = code === "LIMIT_REACHED" ? "limit" : code === "NOT_FOUND" ? "notFound" : code === "LOCATION_REQUIRED" ? "location" : "generic";
     if (formError === "generic") console.error("saveAddress failed", error);
     return { errors: {}, formError, values };
   }

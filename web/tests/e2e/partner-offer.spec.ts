@@ -6,7 +6,7 @@ import { approvedPartner, queryDb, seedBooking } from "./helpers";
  * service, area (not the address), distance, slot, fee and a countdown — and Accept opens the
  * job. Reject closes it; an offer taken away says so; the countdown running out closes it.
  *
- * Bookings get no map pin until P4-T04, so the test pins one in MySQL and runs the dispatch cron.
+ * The test moves the booking's pin to its own spot in MySQL and runs the dispatch cron.
  * Each test uses its own random spot far from Begusarai, so no other partner is in range.
  */
 

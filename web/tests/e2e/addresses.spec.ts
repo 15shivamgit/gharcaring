@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, field, loginWithTestOtp, randomTestNumber } from "./helpers";
+import { completeProfile, field, loginWithTestOtp, pinWithGps, randomTestNumber } from "./helpers";
 
 // Needs MySQL (`pnpm db:up`). P1-T08: address list + form, default, delete; hi/en errors.
 
@@ -26,6 +26,7 @@ test.describe("addresses (P1-T08)", () => {
     await expect(page).toHaveURL(/\/en\/app\/addresses\/new$/);
 
     // Nothing filled in: one message per field, nothing saved.
+    await pinWithGps(page);
     await page.getByRole("button", { name: "Save address" }).click();
     await expect(page.getByText("Please check the highlighted fields.")).toBeVisible();
     await expect(field(page, "House / flat no., building, street")).toHaveAttribute("aria-invalid", "true");
@@ -49,6 +50,7 @@ test.describe("addresses (P1-T08)", () => {
     // Second address: custom label + a city outside the list.
     await page.getByRole("link", { name: "Add address" }).click();
     await page.getByText("Other", { exact: true }).click();
+    await pinWithGps(page);
     await field(page, "Name for this address").fill("Parents");
     await field(page, "House / flat no., building, street").fill("Near Bazar, Lane 2");
     await field(page, "Area / locality").fill("Bakhri Bazar");
@@ -91,6 +93,7 @@ test.describe("addresses (P1-T08)", () => {
   test("validation messages in Hindi; other users' addresses are not found", async ({ page, browser }) => {
     await newCustomer(page);
     await page.goto("/hi/app/addresses/new");
+    await pinWithGps(page);
     await page.getByRole("button", { name: "पता सेव करें" }).click();
     await expect(page.getByText("कृपया लाल रंग वाले खाने जाँचें।")).toBeVisible();
     await expect(page.getByText("कृपया यह भरें।")).toHaveCount(3);

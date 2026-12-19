@@ -124,6 +124,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
         actor: { type: "customer", id: actor.userId },
         now,
         enabled,
+        requirePin: true,
         beforeInsert: async () => {
           const [today] = await tx
             .select({ n: count() })
@@ -171,6 +172,8 @@ export async function insertBookingTx(
     actor: { type: ActorType; id: string };
     now: Date;
     enabled: readonly TimeSlot[];
+    /** The customer's own booking needs a pin or a `location_unconfirmed` address (P4-T04); staff's doesn't. */
+    requirePin: boolean;
     beforeInsert?: () => Promise<void>;
   },
 ): Promise<CreatedBooking> {
@@ -178,6 +181,10 @@ export async function insertBookingTx(
   const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled: args.enabled });
   if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
   if (!address || address.userId !== args.customerId || address.deletedAt) throw new AppError("NOT_FOUND", "address");
+  // P4-T04 (06 §2): an old address without a pin gets one first; one saved without a pin on
+  // purpose (no map, 05 §4 mitigation 8) is booked with the flag, and staff confirm by phone.
+  const pinned = address.lat !== null && address.lng !== null;
+  if (!pinned && args.requirePin && !address.locationUnconfirmed) throw new AppError("LOCATION_REQUIRED");
 
   const [category] = await tx
     .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise })
@@ -231,7 +238,7 @@ export async function insertBookingTx(
     clientRequestId: data.clientRequestId,
     source: args.source,
     createdBy: args.createdBy,
-    flags: [],
+    flags: pinned ? [] : ["location_unconfirmed"],
     createdAt: now, // same clock as the daily-limit and idempotency checks
   });
   await tx.insert(bookingOtps).values({ bookingId: id, otp: newOtp() });

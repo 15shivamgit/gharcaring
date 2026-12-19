@@ -52,6 +52,7 @@ export function LocationPicker({
   t,
   onChange,
   onPlace,
+  invalid = false,
 }: {
   /** The form's city choice: a key from lib/catalog/cities.ts, or "other". */
   cityKey: string;
@@ -59,6 +60,8 @@ export function LocationPicker({
   t: Messages["map"];
   onChange?: (state: PinState | null) => void;
   onPlace?: (place: PlaceArea) => void;
+  /** The form was refused for want of a pin (P4-T04): marks the section. */
+  invalid?: boolean;
 }) {
   const id = useId();
   const mode = useColorMode();
@@ -213,7 +216,13 @@ export function LocationPicker({
     : null;
 
   return (
-    <section aria-labelledby={`${id}-title`} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="location-picker">
+    <section
+      aria-labelledby={`${id}-title`}
+      // The form's error message says why (LOCATION_REQUIRED); the red border goes once a pin is set.
+      className={cn("space-y-3 rounded-(--radius-lg) border bg-surface p-4", invalid && !pin ? "border-2 border-red-600" : "border-border")}
+      data-invalid={invalid && !pin ? "" : undefined}
+      data-testid="location-picker"
+    >
       <div>
         <h2 id={`${id}-title`} className="font-semibold text-ink">
           {t.pickerTitle}
@@ -328,6 +337,9 @@ export function LocationPicker({
           <input type="hidden" name="lat" value={pinValue(pin.lat)} />
           <input type="hidden" name="lng" value={pinValue(pin.lng)} />
         </>
+      ) : mapState === "failed" ? (
+        // No map and no pin: the address may be saved without one (P4-T04, 05 §4 mitigation 8).
+        <input type="hidden" name="pinUnavailable" value="1" />
       ) : null}
     </section>
   );

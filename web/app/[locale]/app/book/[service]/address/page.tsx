@@ -43,8 +43,20 @@ export default async function BookAddressPage({ params }: PageProps<"/[locale]/a
       </section>
       <AddressStep
         service={service.slug}
-        addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault }) => ({ id, label, line1, area, city, pincode, isDefault }))}
+        addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault, lat, lng, locationUnconfirmed }) => ({
+          id,
+          label,
+          line1,
+          area,
+          city,
+          pincode,
+          isDefault,
+          pinned: lat !== null && lng !== null,
+          unconfirmed: locationUnconfirmed,
+        }))}
         addNewHref={`/${locale}/app/addresses/new?next=${encodeURIComponent(`${base}/address`)}`}
+        editHref={`/${locale}/app/addresses/{id}/edit?next=${encodeURIComponent(`${base}/address`)}`}
+        needPin={t.errors.LOCATION_REQUIRED}
         stepOneHref={base}
         nextHref={`${base}/slot`}
         locale={locale}

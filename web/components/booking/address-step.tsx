@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, MapPin, Plus } from "lucide-react";
 import { addressSummary, displayLabel } from "@/lib/address/display";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -15,10 +15,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
 
+/** P4-T04: whether the address has a pin, or was saved without one on purpose (no map). */
+export type StepAddress = PickerAddress & { pinned: boolean; unconfirmed: boolean };
+
 type Props = {
   service: string;
-  addresses: PickerAddress[];
+  addresses: StepAddress[];
   addNewHref: string;
+  /** The edit screen of an address, `{id}` replaced, with `?next=` back to this step. */
+  editHref: string;
+  /** "Set the exact location of this address on the map first." (errors.LOCATION_REQUIRED) */
+  needPin: string;
   stepOneHref: string;
   nextHref: string;
   locale: Locale;
@@ -26,21 +33,27 @@ type Props = {
   ta: Messages["addresses"];
 };
 
-/** Wizard step 2: saved addresses as radio cards + "Add new address" (P2-T06). */
+/**
+ * Wizard step 2: saved addresses as radio cards + "Add new address" (P2-T06). P4-T04: an address
+ * saved before maps (no pin) must get one first — "Set exact location on map" opens its edit
+ * screen and comes back; one saved without a pin because there was no map can be booked.
+ */
 export function AddressStep(props: Props) {
   const hydrated = useHydrated();
   if (!hydrated) return <Skeleton className="h-40 w-full" />;
   return <AddressForm {...props} />;
 }
 
-function AddressForm({ service, addresses, addNewHref, stepOneHref, nextHref, locale, t, ta }: Props) {
+function AddressForm({ service, addresses, addNewHref, editHref, needPin, stepOneHref, nextHref, locale, t, ta }: Props) {
   const router = useRouter();
   const [draft] = useState(() => loadDraft(service));
   const stepOneDone = draft.issues.length > 0 || draft.note.trim().length >= 3;
   const initial =
     addresses.find((a) => a.id === draft.addressId)?.id ?? addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? "";
   const [selected, setSelected] = useState(initial);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"address" | "pin" | null>(null);
+  const chosen = addresses.find((a) => a.id === selected);
+  const needsPin = Boolean(chosen && !chosen.pinned && !chosen.unconfirmed);
 
   if (!stepOneDone) {
     return (
@@ -55,13 +68,14 @@ function AddressForm({ service, addresses, addNewHref, stepOneHref, nextHref, lo
 
   function choose(id: string) {
     setSelected(id);
-    setError(false);
+    setError(null);
     updateDraft(service, { addressId: id });
   }
 
   function next(event: React.FormEvent) {
     event.preventDefault();
-    if (!addresses.some((a) => a.id === selected)) return setError(true);
+    if (!chosen) return setError("address");
+    if (needsPin) return setError("pin");
     updateDraft(service, { addressId: selected });
     router.push(nextHref);
   }
@@ -110,13 +124,30 @@ function AddressForm({ service, addresses, addNewHref, stepOneHref, nextHref, lo
                 {a.isDefault ? <span className="ml-2 text-xs font-semibold text-green-700">{ta.default}</span> : null}
               </span>
               <span className="block text-sm text-ink-muted">{addressSummary(a, locale)}</span>
+              {!a.pinned ? (
+                <span className={cn("mt-1 flex items-center gap-1 text-sm font-medium", a.unconfirmed ? "text-ink-muted" : "text-orange-700")} data-testid="pin-missing">
+                  <MapPin aria-hidden="true" className="size-4 shrink-0" />
+                  {a.unconfirmed ? t.pinUnconfirmed : t.pinMissing}
+                </span>
+              ) : null}
             </span>
           </label>
         ))}
       </fieldset>
+      {chosen && !chosen.pinned ? (
+        <Link
+          href={editHref.replace("{id}", chosen.id)}
+          prefetch={false}
+          className={buttonVariants({ variant: needsPin ? "primary" : "outline", block: true })}
+          data-testid="set-pin"
+        >
+          <MapPin aria-hidden="true" />
+          {t.setPin}
+        </Link>
+      ) : null}
       {addNew}
       <div className="sticky bottom-20 z-10 space-y-2 bg-bg/95 pt-2 pb-1 md:bottom-4">
-        {error ? <FormMessage tone="error">{t.needAddress}</FormMessage> : null}
+        {error ? <FormMessage tone="error">{error === "pin" ? needPin : t.needAddress}</FormMessage> : null}
         <Button type="submit" variant="cta" block size="lg">
           {t.continue}
           <ArrowRight aria-hidden="true" />

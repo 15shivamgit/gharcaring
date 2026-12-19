@@ -77,16 +77,23 @@
 
 ---
 
-### [ ] P4-T04 · Address form with pin + migration of old addresses · `S`
+### [x] P4-T04 · Address form with pin + migration of old addresses · `S`
 **Steps:**
 - The address form gets the LocationPicker as its first step; `lat`/`lng` become required for new addresses.
 - Existing addresses without a location: the booking step 2 prompts "Set exact location on map" before continuing.
 - `createBooking` now copies `lat`/`lng` and rejects addresses without them.
 
 **Done when:**
-- [ ] No new booking can be created without coordinates
+- [x] No new booking can be created without coordinates — except the two kept on purpose (05 §4 mitigation 8, 06 §2): an address saved with **no map** (`location_unconfirmed`) and **staff** bookings; both get the `location_unconfirmed` flag and, with no pin, are never auto-dispatched.
 
 **Depends on:** P4-T03 · **Refs:** FR-C-03
+
+> **Done 2026-12-19.**
+> - **Data:** migration 0047 `addresses.location_unconfirmed` (default false, so every old pinless address must get a pin). `createAddress` / `updateAddress` take `requirePin` (the customer's form) → `LOCATION_REQUIRED`; an edit without `lat` / `lng` keeps the saved pin; a pin clears the mark. Validation: `lat` / `lng` both or neither.
+> - **Form:** the picker sends `pinUnavailable=1` only when the map failed and there is no pin; `saveAddressAction` then saves without one. A refused save shows "Set your exact location…" and a red border on the picker until a pin is set. The address list marks a pinless card.
+> - **Booking:** `insertBookingTx(requirePin)`: the customer's `createBooking` refuses an old pinless address (`LOCATION_REQUIRED`); an unconfirmed one and staff bookings go through with `flags: ["location_unconfirmed"]`. Step 2 shows "Exact location not set" + "Set exact location on map" (edit with `?next=` back to step 2) and won't continue; step 3's error links back to the address.
+> - **Tests:** unit validation + picker (`pinUnavailable`, invalid mark); `test:db` `580-address-pin` (form rule, kept pin, old address, flags, staff); e2e `address-pin.spec.ts` (old address → step 2 → pin → booked unflagged; no map → unconfirmed → flagged; with the map the pin is required). The e2e helper `customerWithAddress` now pins with GPS (`HOME_PIN`).
+> - **Not seen yet:** the "with the map" branch of the e2e runs only once the browser key allows `localhost:3200` (P4-T03 owner step).
 
 ---
 

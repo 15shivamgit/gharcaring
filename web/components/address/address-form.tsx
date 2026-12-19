@@ -28,7 +28,8 @@ const inputClass = (error: boolean) =>
  * Add / edit an address (P1-T08). Validated on the server with the shared zod schema
  * (lib/validation/address.ts); works without JavaScript except the "Other" fields, which are
  * always present but only shown when chosen. P4-T03: the location picker comes first and sends
- * `lat` / `lng` with the form (optional until P4-T04); what's at the pin fills only empty fields.
+ * `lat` / `lng` with the form (required from P4-T04 unless the map wasn't available); what's at
+ * the pin fills only empty fields.
  */
 export function AddressForm({
   initial,
@@ -101,6 +102,7 @@ export function AddressForm({
         t={tm}
         onChange={(s) => (pinState.current = s)}
         onPlace={fillFromPin}
+        invalid={state.formError === "location"}
       />
 
       <fieldset className="space-y-2">

@@ -18,6 +18,8 @@ export const errorCodes = [
   "RATE_LIMITED",
   // Booking services (06-module-booking §10)
   "AREA_NOT_SERVICEABLE",
+  // P4-T04: the customer's address has no map pin
+  "LOCATION_REQUIRED",
   "SLOT_UNAVAILABLE",
   "DAILY_LIMIT_REACHED",
   "INVALID_TRANSITION",

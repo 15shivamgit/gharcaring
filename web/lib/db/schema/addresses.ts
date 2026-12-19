@@ -20,9 +20,12 @@ export const addresses = mysqlTable(
     landmark: varchar("landmark", { length: 120 }),
     city: varchar("city", { length: 64 }).notNull(),
     pincode: asciiChar("pincode", { length: 6 }).notNull(),
-    // Map pin (Phase 4); nullable until then.
+    // Map pin (P4-T03); required on the customer's form from P4-T04, older addresses may lack it.
     lat: decimal("lat", { precision: 9, scale: 6, mode: "number" }),
     lng: decimal("lng", { precision: 9, scale: 6, mode: "number" }),
+    // P4-T04: saved without a pin on purpose (no map on the customer's phone, or typed in by
+    // staff) — bookable, with the booking flag `location_unconfirmed`. A pin clears it.
+    locationUnconfirmed: boolean("location_unconfirmed").notNull().default(false),
     isDefault: boolean("is_default").notNull().default(false),
     deletedAt: datetime("deleted_at", { mode: "date", fsp: 3 }),
     createdAt: createdAt(),

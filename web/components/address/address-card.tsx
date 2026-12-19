@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, Pencil } from "lucide-react";
+import { MapPin, MapPinOff, Pencil } from "lucide-react";
 import type { Address } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -33,6 +33,15 @@ export function AddressCard({ address, locale, t }: { address: Address; locale: 
           <p className="text-sm text-ink-muted">
             {displayCity(address.city, locale)} {address.pincode}
           </p>
+          {address.lat === null || address.lng === null ? (
+            <p
+              className="flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-sm font-semibold text-amber-800"
+              data-testid="pin-missing"
+            >
+              <MapPinOff aria-hidden="true" className="size-4 shrink-0" />
+              {t.pinMissing}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">

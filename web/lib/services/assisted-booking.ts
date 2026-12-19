@@ -87,7 +87,9 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
           .where(and(eq(addresses.userId, customerId), isNull(addresses.deletedAt)));
         if (live.length >= MAX_ADDRESSES) throw new AppError("LIMIT_REACHED");
         const addressId = uuidv7();
-        await tx.insert(addresses).values({ ...newAddress, id: addressId, userId: customerId, isDefault: live.length === 0 });
+        // Typed in by staff: no pin unless one was given (P4-T04, 03 `location_unconfirmed`).
+        const unpinned = newAddress.lat === null || newAddress.lat === undefined;
+        await tx.insert(addresses).values({ ...newAddress, id: addressId, userId: customerId, isDefault: live.length === 0, locationUnconfirmed: unpinned });
         [address = null] = await tx.select().from(addresses).where(eq(addresses.id, addressId));
       }
       // Only for the staff member's cities (AC-T01); the whole booking, customer included, rolls back.
@@ -102,6 +104,8 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
         actor: { type: "admin", id: actor.userId },
         now,
         enabled,
+        // Staff are on the phone with the customer: a booking without a pin is flagged, not refused.
+        requirePin: false,
       });
       await writeAudit(tx, actor, {
         action: "booking.create",

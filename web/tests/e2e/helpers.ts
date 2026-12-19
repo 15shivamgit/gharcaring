@@ -128,6 +128,18 @@ export async function bookingsOf(phone: string) {
   );
 }
 
+/** Where `customerWithAddress` pins the address (Begusarai; no test partner waits near it). */
+export const HOME_PIN = { latitude: 25.4182, longitude: 86.1272 };
+
+/** Sets the address form's pin with "Use my current location" (P4-T04: a pin is required). */
+export async function pinWithGps(page: Page, at = HOME_PIN) {
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ ...at, accuracy: 20 });
+  const picker = page.getByTestId("location-picker").filter({ visible: true });
+  await picker.getByTestId("use-location").click();
+  await expect(picker.locator('input[name="lat"]')).toHaveValue(String(at.latitude));
+}
+
 /** New customer with one saved (default) address — i.e. a "returning customer". */
 export async function customerWithAddress(page: Page): Promise<string> {
   const phone = await unusedTestNumber();
@@ -136,6 +148,7 @@ export async function customerWithAddress(page: Page): Promise<string> {
   await completeProfile(page, "Ravi Kumar");
   await expect(page).toHaveURL(/\/en\/app$/);
   await page.goto("/en/app/addresses/new");
+  await pinWithGps(page);
   await field(page, "House / flat no., building, street").fill("Ward 12, Near Durga Mandir");
   await field(page, "Area / locality").fill("Vishnupur");
   await field(page, "PIN code").fill("851101");

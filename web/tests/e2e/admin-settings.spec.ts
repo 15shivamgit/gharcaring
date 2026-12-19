@@ -77,9 +77,10 @@ test("admin edits settings: a bad value is pointed out, a good one saved, a chan
 
 test("the dashboard says why a booking waits and links to it; the alert jobs need the cron secret", async ({ page, browser, request }) => {
   test.slow();
-  const booking = await seedBooking(browser); // no map pin: staff assign it by hand
+  const booking = await seedBooking(browser);
+  // No map pin (as a staff booking or one with "location not confirmed", P4-T04): assigned by hand.
   // Older than anything else waiting, so it is among the 20 the dashboard lists.
-  await queryDb("UPDATE bookings SET created_at = created_at - INTERVAL 30 DAY WHERE id = ?", [booking.id]);
+  await queryDb("UPDATE bookings SET lat = NULL, lng = NULL, created_at = created_at - INTERVAL 30 DAY WHERE id = ?", [booking.id]);
   const [row] = await queryDb<{ code: string }>("SELECT code FROM bookings WHERE id = ?", [booking.id]);
   const code = row!.code;
   try {

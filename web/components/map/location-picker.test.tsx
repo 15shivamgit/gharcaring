@@ -34,11 +34,13 @@ async function load(key: string | null = "pubkey") {
   return (await import("./location-picker")).LocationPicker;
 }
 
-async function setup(props: { cityKey?: string; initial?: { lat: number; lng: number } | null; key?: string | null } = {}) {
+async function setup(props: { cityKey?: string; initial?: { lat: number; lng: number } | null; key?: string | null; invalid?: boolean } = {}) {
   const LocationPicker = await load(props.key === undefined ? "pubkey" : props.key);
   const onChange = vi.fn();
   const onPlace = vi.fn();
-  const view = render(<LocationPicker cityKey={props.cityKey ?? "begusarai"} initial={props.initial ?? null} t={t} onChange={onChange} onPlace={onPlace} />);
+  const view = render(
+    <LocationPicker cityKey={props.cityKey ?? "begusarai"} initial={props.initial ?? null} t={t} onChange={onChange} onPlace={onPlace} invalid={props.invalid} />,
+  );
   const rerender = (cityKey: string) => view.rerender(<LocationPicker cityKey={cityKey} initial={props.initial ?? null} t={t} onChange={onChange} onPlace={onPlace} />);
   return { onChange, onPlace, rerender, view };
 }
@@ -264,6 +266,27 @@ describe("LocationPicker", () => {
     expect(h.mapProps).toBeNull();
     expect(screen.getAllByTestId("map-unavailable")).toHaveLength(3);
     expect(screen.getAllByTestId("use-location")).toHaveLength(3);
+  });
+
+  it("P4-T04: no map and no pin → the form may save without one; a pin always goes instead", async () => {
+    await setup();
+    expect(hidden("pinUnavailable")).toBeNull(); // the map is still loading
+    act(() => h.mapProps!.onFail());
+    expect(hidden("pinUnavailable")).toHaveValue("1");
+    const geo = geolocation((ok) => ok({ coords: { latitude: 25.42, longitude: 86.13, accuracy: 20 } } as GeolocationPosition));
+    fireEvent.click(screen.getByTestId("use-location"));
+    expect(geo!.getCurrentPosition).toHaveBeenCalled();
+    expect(hidden("lat")).toHaveValue("25.42");
+    expect(hidden("pinUnavailable")).toBeNull();
+  });
+
+  it("P4-T04: refused for a missing pin → marked until a pin is set", async () => {
+    await setup({ invalid: true });
+    const box = screen.getByTestId("location-picker");
+    expect(box).toHaveAttribute("data-invalid");
+    act(() => h.mapProps!.onReady());
+    act(() => h.mapProps!.onMoveEnd({ lat: 25.43, lng: 86.14 }, true));
+    expect(box).not.toHaveAttribute("data-invalid");
   });
 
   it("server HTML: the fixed box, no map yet (the colour mode is known only in the browser)", async () => {

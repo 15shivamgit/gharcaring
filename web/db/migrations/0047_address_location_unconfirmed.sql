@@ -1,0 +1,1 @@
+ALTER TABLE `addresses` ADD `location_unconfirmed` boolean DEFAULT false NOT NULL;

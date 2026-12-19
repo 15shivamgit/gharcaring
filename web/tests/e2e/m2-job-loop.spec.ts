@@ -84,7 +84,7 @@ test("M2: customer books → admin assigns → technician does the job with the 
     await expect(jobStatus(partner)).toHaveText("On the way");
     await expect(customer.getByTestId("booking-status")).toHaveText("On the way", POLLED);
 
-    // 4. Arrives (the address has no map pin yet, so no distance check). The arrival reading
+    // 4. Arrives at the address's pin (HOME_PIN, so no location_mismatch). The arrival reading
     // must be ≤ 10 s old; a real phone keeps reporting, the emulated GPS only when it is set.
     await partnerContext.setGeolocation({ latitude: 25.4182, longitude: 86.1272 });
     await jobAction(partner).click();
@@ -154,7 +154,9 @@ test("M2: customer books → admin assigns → technician does the job with the 
     );
     expect(pays).toEqual([{ amount_paise: 269900, method: "cash", collected_by: mechanicId }]);
     const events = await queryDb<{ event: string }>("SELECT event FROM booking_events WHERE booking_id = ? ORDER BY id", [id]);
-    expect(events.map((e) => e.event)).toEqual([
+    // The pinned booking (P4-T04) was first offered round automatically; nobody was near, so the
+    // admin assigned it. When that round logged `dispatch_*` depends on the after-commit timing.
+    expect(events.map((e) => e.event).filter((e) => !e.startsWith("dispatch_"))).toEqual([
       "created",
       "assigned",
       "journey_started",

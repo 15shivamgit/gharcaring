@@ -49,4 +49,12 @@ describe("addressInput", () => {
     expect(addressInput.safeParse({ ...valid, lat: 25.4182, lng: 86.1272 }).success).toBe(true);
     expect(addressInput.safeParse({ ...valid, lat: 95, lng: 86 }).success).toBe(false);
   });
+
+  it("takes the pin as both or neither (P4-T04)", () => {
+    expect(addressInput.safeParse({ ...valid, lat: null, lng: null }).success).toBe(true);
+    for (const half of [{ lat: 25.4 }, { lng: 86.1 }, { lat: 25.4, lng: null }, { lat: null, lng: 86.1 }]) {
+      const result = addressInput.safeParse({ ...valid, ...half });
+      expect(addressErrors(result.error!)).toEqual({ lat: "invalid" });
+    }
+  });
 });

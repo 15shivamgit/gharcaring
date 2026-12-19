@@ -38,11 +38,12 @@ export const addressInput = z
       .string()
       .transform((s) => s.replace(/\s+/g, ""))
       .pipe(z.string().min(1, "required").regex(PINCODE, "invalidPincode")),
-    // Map pin arrives in Phase 4.
+    // The map pin (P4-T03): both or neither.
     lat: z.number().min(-90).max(90).nullish(),
     lng: z.number().min(-180).max(180).nullish(),
   })
-  .strict();
+  .strict()
+  .refine((a) => (a.lat === undefined) === (a.lng === undefined) && (a.lat === null) === (a.lng === null), { path: ["lat"], message: "invalid" });
 
 export type AddressInput = z.input<typeof addressInput>;
 export type AddressValues = z.output<typeof addressInput>;

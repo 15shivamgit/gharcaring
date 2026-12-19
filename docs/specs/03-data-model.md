@@ -123,7 +123,8 @@ Staff MFA (ADR-021, P8-T04, guides/05 §4.1) uses Better Auth's two-factor plugi
 | landmark | varchar(120) | |
 | city | varchar(64) | |
 | pincode | char(6) | 6 digits |
-| lat / lng | decimal(9,6) null | Set from the map pin (Phase 4; nullable until then) |
+| lat / lng | decimal(9,6) null | Set from the map pin (P4-T03). Required on the customer's address form from P4-T04, except when the map can't be shown (05 §4 mitigation 8). Addresses saved before P4-T04 may have none |
+| location_unconfirmed | boolean, default false | P4-T04: saved **without** a pin on purpose — the customer's map wasn't available, or staff typed it in (assisted booking). Such an address can be booked; the booking gets the `location_unconfirmed` flag. A pin clears it. Old pinless addresses stay `false` and must get a pin before the customer can book |
 | is_default | boolean | Exactly one live address per user is the default (when they have any) |
 | deleted_at | datetime(3) null | Soft delete — bookings reference addresses (and keep `address_snapshot`) |
 | created_at / updated_at | datetime(3) | |
@@ -275,7 +276,7 @@ Upserted (`INSERT … ON DUPLICATE KEY UPDATE`) by `shareJourneyLocation` (P5-T0
 | created_by | char(36) | The customer, or the admin for assisted bookings |
 | parent_booking_id | char(36) null → bookings | Set on warranty re-visits (FR-C-25) |
 | is_warranty_revisit | boolean default false | Inspection fee = 0; no commission |
-| flags | json | Array, e.g. `["location_mismatch","estimate_out_of_range"]` — for admin review |
+| flags | json | Array, e.g. `["location_mismatch","estimate_out_of_range"]` — for admin review. `location_unconfirmed` (P4-T04): booked without a pin — staff confirm the place by phone; dispatch stays manual |
 
 Indexes: `(customer_id, created_at)`, `(mechanic_id, status)`, `(status, scheduled_date)`, `(city, status, created_at)`, `(lat, lng)`, unique `(customer_id, client_request_id)`.
 

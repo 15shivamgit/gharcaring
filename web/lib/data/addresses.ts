@@ -101,16 +101,29 @@ async function clearDefault(tx: Tx, userId: string, exceptId: string) {
 }
 
 /**
+ * P4-T04 (03 `addresses.location_unconfirmed`): the customer's form must send a pin
+ * (`requirePin`, else `LOCATION_REQUIRED`) unless their map wasn't available. An address left
+ * without a pin is `location_unconfirmed`; a pin — new or kept — clears it.
+ */
+function pinState(lat: number | null | undefined, keptPin: boolean, requirePin: boolean) {
+  // Not given → the saved pin stays (an edit); null → removed.
+  const pinned = lat === undefined ? keptPin : lat !== null;
+  if (!pinned && requirePin) throw new AppError("LOCATION_REQUIRED");
+  return { locationUnconfirmed: !pinned };
+}
+
+/**
  * Adds an address for the caller. The first address is always the default; later ones become
- * the default when `makeDefault` is set.
+ * the default when `makeDefault` is set. `requirePin`: the customer's form (P4-T04).
  */
 export async function createAddress(
   actor: Actor,
   input: unknown,
-  { makeDefault = false }: { makeDefault?: boolean } = {},
+  { makeDefault = false, requirePin = false }: { makeDefault?: boolean; requirePin?: boolean } = {},
 ): Promise<Address> {
-  const values = parse(input);
+  const values = { ...parse(input) };
   const id = uuidv7();
+  const pin = pinState(values.lat, false, requirePin);
 
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
@@ -120,20 +133,24 @@ export async function createAddress(
 
       const isDefault = makeDefault || existing.length === 0;
       if (isDefault) await clearDefault(tx, actor.userId, id);
-      await tx.insert(addresses).values({ ...values, id, userId: actor.userId, isDefault });
+      await tx.insert(addresses).values({ ...values, ...pin, id, userId: actor.userId, isDefault });
     }),
   );
   return getAddress(actor, id);
 }
 
-/** Edits the caller's own address (all fields; the default flag changes only via setDefaultAddress). */
-export async function updateAddress(actor: Actor, id: string, input: unknown): Promise<Address> {
+/**
+ * Edits the caller's own address (all fields; the default flag changes only via setDefaultAddress).
+ * No pin in `input` keeps the saved one; `requirePin` as for createAddress.
+ */
+export async function updateAddress(actor: Actor, id: string, input: unknown, { requirePin = false }: { requirePin?: boolean } = {}): Promise<Address> {
   const values = parse(input);
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       await lockOwner(tx, actor.userId);
-      await ownForUpdate(tx, actor, id);
-      await tx.update(addresses).set(values).where(eq(addresses.id, id));
+      const row = await ownForUpdate(tx, actor, id);
+      const pin = pinState(values.lat, row.lat !== null && row.lng !== null, requirePin);
+      await tx.update(addresses).set({ ...values, ...pin }).where(eq(addresses.id, id));
     }),
   );
   return getAddress(actor, id);

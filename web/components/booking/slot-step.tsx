@@ -171,6 +171,10 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
               <Link href={hrefs.bookings} className="font-semibold underline">
                 {t.myBookings}
               </Link>
+            ) : problem === "LOCATION_REQUIRED" ? (
+              <Link href={hrefs.stepTwo} className="font-semibold underline">
+                {t.fixAddress}
+              </Link>
             ) : null}
           </FormMessage>
         ) : null}

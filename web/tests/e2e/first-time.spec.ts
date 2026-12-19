@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PRIVACY_CONSENT, TEST_OTP, field as visibleField, randomTestNumber } from "./helpers";
+import { PRIVACY_CONSENT, TEST_OTP, field as visibleField, pinWithGps, randomTestNumber } from "./helpers";
 
 /*
  * P1-T09 (guides/06 §2, critical flow 1): a brand-new customer, start to finish, the way a real
@@ -45,6 +45,7 @@ test("first-time customer: login → role → profile → address, then a return
   await expect(page.getByRole("heading", { name: "Add your first address" })).toBeVisible();
   await page.getByRole("link", { name: "Add address" }).click();
 
+  await pinWithGps(page);
   await field("House / flat no., building, street").fill("Ward 7, Near Primary School");
   await field("Area / locality").fill("Ulao");
   await field("Landmark (optional)").fill("Near Shiv Mandir");

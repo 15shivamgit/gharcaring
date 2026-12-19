@@ -186,7 +186,7 @@ Per place (autocomplete): ✅ Begusarai Junction, Sadar Hospital, Vishnupur, "be
 5. Reverse geocode only **suggests** locality and pincode. It never overwrites what the customer typed (house, ward, landmark).
 6. The booking summary and the technician's job card show the pin on a small static map, so a wrong pin is noticed before the visit.
 7. Technicians navigate to the **coordinates** (Google Maps deep link), never to the geocoded text, so a bad geocode can't send them wrong.
-8. If Ola is down (errors or timeouts), the picker still saves a GPS or typed address. The booking is flagged "location not confirmed", and support confirms it by phone (P4-T04 decides the admin side).
+8. If Ola is down (errors or timeouts), the picker still saves a GPS or typed address. The booking is flagged "location not confirmed", and support confirms it by phone. **Built in P4-T04:** a GPS fix is a pin as usual; with no map and no pin the address saves as `addresses.location_unconfirmed`, its bookings get the `location_unconfirmed` flag (shown on the admin booking) and are never auto-dispatched (no pin). Staff (assisted booking) may book without a pin the same way.
 9. A Hindi-script search that finds nothing in the city adds "Try the name in English letters (e.g. Kali Asthan)" to the "Can't find it?" hint (baseline: Hindi worked in Patna, not in Begusarai).
 
 **Measuring the ADR-006 switch triggers (analytics plan, built in P4-T03)** — first-party events, allow-listed, no address text (ADR-018):
@@ -252,7 +252,7 @@ Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error
 - Opens on the saved pin (zoom 17) or on the chosen city's centre (zoom 13); changing the city before a pin moves the map there. Before the customer moves the map, searches or uses GPS there is **no pin** (the city centre is never saved as a pin).
 - Search: combobox (arrows + Enter, tap), 3+ characters, 300 ms after the last key, up to 5 suggestions from `/api/maps/autocomplete`; picking one moves the map there at zoom 17 (the customer then fine-tunes). No results → "Can't find it? Move the map so the pin is on your house." (+ "Try the name in English letters…" for a Hindi-script query); 503 / offline → "Search isn't working right now…".
 - 700 ms after the pin rests, `/api/maps/reverse` names the place under the status line and fills the form's **Area** and **PIN** only when they are empty (mitigation 5).
-- The pin goes into the form as hidden `lat` / `lng` (6 decimals). No pin sent → a new address has none, an edited one keeps its saved pin.
+- The pin goes into the form as hidden `lat` / `lng` (6 decimals). No pin sent → an edited address keeps its saved pin; otherwise the form refuses to save (P4-T04), unless the map wasn't available — then the picker sends `pinUnavailable=1` and the address is saved as `location_unconfirmed`.
 - Events: `maps_lookup_failed` once per failed search string; `address_pin_set` once per form, on submit with a pin set there (`method` = the last way it was moved: `gps`, `search` or `drag`).
 
 ## 5. Web Push
