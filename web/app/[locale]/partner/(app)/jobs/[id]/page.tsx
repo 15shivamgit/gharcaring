@@ -32,6 +32,9 @@ import { CollectPayment } from "@/components/partner/collect-payment";
 import { getPaymentsProvider } from "@/lib/payments/provider";
 import { JourneyTracker } from "@/components/partner/journey-tracker";
 import { isLiveStatus } from "@/lib/tracking/live";
+import { mapsEnabled } from "@/lib/maps";
+import { directionsUrl } from "@/lib/maps/links";
+import { StaticMap } from "@/components/map/static-map";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -49,11 +52,10 @@ async function load(actor: Actor, id: string) {
 
 const ACTION_STATUSES: readonly string[] = ["assigned", "on_the_way", "arrived"] satisfies JobActionStatus[];
 
-/** Directions in Google Maps: to the pin, or to the written address when there is no pin. */
+/** Directions in Google Maps (05 §4): to the pin, or to the written address when there is no pin. */
 function navigateHref(job: MechanicBookingDetail): string {
   const a = job.addressSnapshot;
-  const to = job.lat != null && job.lng != null ? `${job.lat},${job.lng}` : [a.line1, a.area, a.city, a.pincode].join(", ");
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
+  return directionsUrl(job.lat != null && job.lng != null ? { lat: job.lat, lng: job.lng } : [a.line1, a.area, a.city, a.pincode].join(", "));
 }
 
 /** What the bar says for the current status. */
@@ -169,6 +171,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
             ) : null}
           </div>
         </div>
+        {/* P4-T09: the pin on a small map (lat / lng are null once the street is hidden, Q19). */}
+        {job.lat != null && job.lng != null && mapsEnabled() ? <StaticMap pin={{ lat: job.lat, lng: job.lng }} alt={t.map.previewAlt} failed={t.map.previewFailed} /> : null}
         {job.streetHidden ? null : (
           <a
             href={navigateHref(job)}

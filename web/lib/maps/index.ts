@@ -10,7 +10,11 @@ import type { MapsProvider } from "./provider";
 
 type Env = Record<string, string | undefined>;
 
+/** Whether maps are configured: screens skip map pictures when not (the image route would answer 503). */
+export function mapsEnabled(env: Env = process.env): boolean {
+  return Boolean(env.OLA_MAPS_API_KEY?.trim());
+}
+
 export function getMapsProvider(env: Env = process.env, fetchImpl: typeof fetch = fetch): MapsProvider | null {
-  const key = env.OLA_MAPS_API_KEY?.trim();
-  return key ? createOlaProvider(key, { fetchImpl }) : null;
+  return mapsEnabled(env) ? createOlaProvider(env.OLA_MAPS_API_KEY!.trim(), { fetchImpl }) : null;
 }

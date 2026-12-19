@@ -1,16 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { currentColorMode, setColorMode } from "@/lib/brand/color-mode";
+import { useColorMode } from "@/lib/hooks/use-color-mode";
 import { cn } from "@/lib/utils/cn";
 
-function subscribe(onChange: () => void): () => void {
-  // The head script also switches with the phone's setting: watch the class itself.
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  return () => observer.disconnect();
-}
 const isDarkNow = () => currentColorMode(document.documentElement) === "dark";
 
 /**
@@ -18,7 +12,7 @@ const isDarkNow = () => currentColorMode(document.documentElement) === "dark";
  * gives (moon in light, sun in dark). Before hydration the icon follows the `dark` class via CSS.
  */
 export function ColorModeToggle({ label, className }: { label: string; className?: string }) {
-  const dark = useSyncExternalStore(subscribe, isDarkNow, () => false);
+  const dark = useColorMode() === "dark";
   return (
     <button
       type="button"

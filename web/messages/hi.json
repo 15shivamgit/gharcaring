@@ -3392,6 +3392,10 @@
     "address": "पता",
     "officeHours": "ऑफ़िस का समय"
   },
+  "map": {
+    "previewAlt": "इस पते की पिन वाला नक्शा",
+    "previewFailed": "नक्शा लोड नहीं हो सका। ऊपर लिखा पता सही है।"
+  },
   "addresses": {
     "title": "मेरे पते",
     "profileLink": "सेव किए गए पते",

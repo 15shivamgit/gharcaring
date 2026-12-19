@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getMapsProvider } from "./index";
+import { getMapsProvider, mapsEnabled } from "./index";
 
 // P4-T02 (05 §4): the one place that picks the vendor.
 
@@ -22,8 +22,10 @@ describe("getMapsProvider", () => {
   it("reads process.env by default", () => {
     vi.stubEnv("OLA_MAPS_API_KEY", "");
     expect(getMapsProvider()).toBeNull();
+    expect(mapsEnabled()).toBe(false);
     vi.stubEnv("OLA_MAPS_API_KEY", "abc");
     expect(getMapsProvider()).not.toBeNull();
+    expect(mapsEnabled()).toBe(true);
     vi.unstubAllEnvs();
   });
 });

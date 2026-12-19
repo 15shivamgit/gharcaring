@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { approvedPartner, queryDb, seedBooking } from "./helpers";
+import { approvedPartner, expectStaticMap, mapsConfigured, queryDb, seedBooking } from "./helpers";
 
 /*
  * P3-T08: the partner job detail shows one action for the current step and walks a job from
@@ -43,8 +43,11 @@ test("a partner goes from Start journey to the start code, one step at a time", 
   await expect(page.getByTestId("job-customer")).toHaveText("Ravi Kumar");
   await expect(page.getByTestId("call-customer")).toHaveAttribute("href", `tel:+91${phone}`);
   await expect(page.getByTestId("job-address-text")).toContainText("Ward 12, Near Durga Mandir, Vishnupur");
-  await expect(page.getByTestId("navigate")).toHaveAttribute("href", /destination=25\.4182%2C86\.1272/);
+  // P4-T09: two-wheeler directions to the pin's coordinates, and the pin on a small map.
+  await expect(page.getByTestId("navigate")).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=25.4182%2C86.1272&travelmode=two-wheeler");
   await expect(page.getByTestId("job-problem")).toHaveText("Not cooling");
+  await expectStaticMap(page, await mapsConfigured(page), PIN);
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   // assigned → on the way
   await expect(action(page)).toHaveText("Start journey");

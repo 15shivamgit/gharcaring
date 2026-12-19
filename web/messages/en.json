@@ -3392,6 +3392,10 @@
     "address": "Address",
     "officeHours": "Office hours"
   },
+  "map": {
+    "previewAlt": "Map with the pin for this address",
+    "previewFailed": "The map couldn't load. The address above is still correct."
+  },
   "addresses": {
     "title": "My addresses",
     "profileLink": "Saved addresses",

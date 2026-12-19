@@ -81,6 +81,10 @@ export default defineConfig({
         "lib/maps/cached.ts",
         "lib/maps/requests.ts",
         "lib/maps/http.ts",
+        // Static map preview & Navigate (P4-T09): the links, the colour-mode hook and the picture.
+        "lib/maps/links.ts",
+        "lib/hooks/use-color-mode.ts",
+        "components/map/static-map.tsx",
         "components/admin/booking-sms.tsx",
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",

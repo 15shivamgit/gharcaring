@@ -209,15 +209,23 @@
 
 ---
 
-### [ ] P4-T09 · Navigate & static map preview · `S`
+### [~] P4-T09 · Navigate & static map preview · `S`
 **Steps:**
 - Job detail: static map image (provider static URL) showing the customer pin, and a **Navigate** button → Google Maps deep link (`05-external-services §4`).
 - The customer booking detail shows a static map of their own address.
 
 **Done when:**
-- [ ] Navigate opens Google Maps with the right destination on Android
+- [~] Navigate opens Google Maps with the right destination on Android — the link is checked (unit + e2e); one tap on a real Android phone is left to the owner
 
 **Depends on:** P4-T02, P3-T08 · **Refs:** FR-M-10
+
+> **Code done (2026-12-19), `[~]` until the phone check:**
+> - **Specs:** 05 §4 "Navigation" (what was built, when no map is shown), 08 (customer booking detail "Address map"; partner job detail: static map + two-wheeler directions to the coordinates).
+> - **Links** `lib/maps/links.ts`: `directionsUrl(pin | address)` → `https://www.google.com/maps/dir/?api=1&destination=…&travelmode=two-wheeler` (the pin's coordinates; the written address only for an address saved without a pin); `staticMapSrc(pin, mode)` → our `/api/maps/static` at 400 × 200, zoom 16, rounded to 5 decimals (one browser cache entry per pin). `mapsEnabled()` in `lib/maps/index.ts`.
+> - **Component** `components/map/static-map.tsx` (client, no map library): a fixed 2:1 box (no layout shift); the PNG comes after hydration in the current colour mode (new `useColorMode()` hook, `lib/hooks/use-color-mode.ts`, also used by the header toggle now) and switches with it; `loading="lazy"`; a failed picture leaves "The map couldn't load. The address above is still correct." in the same box. Messages `map.previewAlt` / `map.previewFailed` (en + hi).
+> - **Screens:** partner job detail — the map above **Navigate** when the job has a pin (none once the street is hidden, Q19); customer booking detail — under the address in the summary while the booking isn't completed / cancelled. Nothing drawn when maps are off (no server key) or there is no pin. Until P4-T04 only pins set by staff / tests exist.
+> - **Tests:** unit `links.test.ts`, `use-color-mode.test.tsx`, `static-map.test.tsx` (server HTML without an image, the mode switch, failure note and retry), `mapsEnabled` in `index.test.ts`; all in the coverage list. E2E `static-map.spec.ts` (customer: no pin → no map; pin → the picture loads, dark mode asks for the dark one; cancelled → gone) and `partner-job.spec.ts` (the exact Navigate URL + the map). With the local key the picture must load; in CI (no key) the map must be absent.
+> - **Owner:** on an Android phone, open a pinned job in the partner app and tap **Navigate** once: Google Maps should open at the pin with two-wheeler directions.
 
 ---
 

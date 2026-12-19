@@ -202,3 +202,21 @@ export async function approvedPartner(page: Page, name = "Raju Sharma"): Promise
   );
   return row!.id;
 }
+
+/**
+ * Whether this server has maps configured (P4-T09): the static map route answers 503 without the
+ * server key (CI) and a picture with it (a local .env.local). Needs a signed-in page.
+ */
+export async function mapsConfigured(page: Page): Promise<boolean> {
+  return (await page.request.get("/api/maps/static?lat=25.4182&lng=86.1272")).status() !== 503;
+}
+
+/** The static map preview of a pin (P4-T09): shown and loaded with maps on, absent without. */
+export async function expectStaticMap(page: Page, on: boolean, pin: { latitude: number; longitude: number }) {
+  const map = page.getByTestId("static-map");
+  if (!on) return expect(map).toHaveCount(0);
+  await map.scrollIntoViewIfNeeded();
+  const img = map.getByRole("img", { name: "Map with the pin for this address" });
+  await expect(img).toHaveAttribute("src", new RegExp(`lat=${pin.latitude}&lng=${pin.longitude}&`.replaceAll(".", "\\.")));
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBeGreaterThan(0);
+}

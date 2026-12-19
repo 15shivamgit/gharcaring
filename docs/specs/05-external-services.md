@@ -230,6 +230,7 @@ Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error
 ### Navigation (mechanic)
 - Use a deep link: `https://www.google.com/maps/dir/?api=1&destination={lat},{lng}&travelmode=two-wheeler`. If two-wheeler mode isn't supported, use `driving`.
 - This opens the Google Maps app. It's free and needs no API key.
+- Built in P4-T09: `directionsUrl()` in `lib/maps/links.ts` (the pin's coordinates; the written address only for an address saved without a pin). The job detail and the customer's booking show the pin on a static map (`components/map/static-map.tsx` → `/api/maps/static`, 400 × 200 at zoom 16, light / dark with the colour mode, lazy-loaded, fixed 2:1 box so nothing moves). Not shown when maps are off (`mapsEnabled()`), the address has no pin, or the technician's street is hidden (Q19).
 
 ### Map library choice
 | Library | Size (gzip, approx.) | Notes |

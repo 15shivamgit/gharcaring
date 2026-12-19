@@ -43,6 +43,8 @@ import { HelpSheet } from "@/components/support/help-sheet";
 import { ReviewSummary } from "@/components/reviews/review-summary";
 import { buttonVariants } from "@/components/ui/button";
 import { helpSheetProps } from "@/lib/support/help-props";
+import { mapsEnabled } from "@/lib/maps";
+import { StaticMap } from "@/components/map/static-map";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -295,6 +297,12 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             {t.book.summaryAddress}
           </dt>
           <dd className="font-medium">{address}</dd>
+          {/* P4-T09: the pin on a small map before the visit, so a wrong pin is noticed (05 §4). */}
+          {booking.home && !isFinal(booking.status) && mapsEnabled() ? (
+            <dd className="mt-2">
+              <StaticMap pin={booking.home} alt={t.map.previewAlt} failed={t.map.previewFailed} />
+            </dd>
+          ) : null}
         </div>
         <div>
           <dt className="text-ink-muted">{t.book.summaryProblem}</dt>
