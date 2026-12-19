@@ -40,6 +40,13 @@ function readContext(formData: FormData) {
   return { locale, next: safeNextPath(formData.get("next")) };
 }
 
+/** A pin coordinate from a hidden field, or null when missing / not a number. */
+function coordinate(value: FormDataEntryValue | null): number | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** New address (no `id`) or edit (`id`). On success goes to `next` or the address list. */
 export async function saveAddressAction(_prev: AddressFormState, formData: FormData): Promise<AddressFormState> {
   const { locale, next } = readContext(formData);
@@ -50,6 +57,9 @@ export async function saveAddressAction(_prev: AddressFormState, formData: FormD
   for (const field of FIELDS) values[field] = String(formData.get(field) ?? "");
   values.makeDefault = formData.get("makeDefault") === "on";
 
+  // P4-T03: the picker's pin (absent → an edit keeps the saved one).
+  const lat = coordinate(formData.get("lat"));
+  const lng = coordinate(formData.get("lng"));
   const parsed = addressInput.safeParse({
     label: labelFromChoice(values.labelChoice!, values.labelCustom!),
     line1: values.line1,
@@ -57,6 +67,7 @@ export async function saveAddressAction(_prev: AddressFormState, formData: FormD
     landmark: values.landmark,
     city: cityFromChoice(values.cityChoice!, values.cityCustom!),
     pincode: values.pincode,
+    ...(lat !== null && lng !== null ? { lat, lng } : {}),
   });
   if (!parsed.success) return { errors: addressErrors(parsed.error), formError: null, values };
 

@@ -19,7 +19,7 @@ export default async function NewAddressPage({ searchParams }: PageProps<"/[loca
     <div className="space-y-4">
       <BackLink href={next ?? `/${locale}/app/addresses`} label={t.addresses.back} />
       <h1 className="text-2xl font-bold">{t.addresses.newTitle}</h1>
-      <AddressForm locale={locale} next={next} t={t.addresses} />
+      <AddressForm locale={locale} next={next} t={t.addresses} tm={t.map} />
     </div>
   );
 }

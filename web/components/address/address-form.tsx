@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { saveAddressAction, type AddressFormState } from "@/lib/actions/addresses";
 import { cityChoice, labelChoice, type LabelChoice } from "@/lib/address/display";
 import { CITIES } from "@/lib/catalog/cities";
@@ -11,9 +11,12 @@ import type { AddressErrorKey, AddressValues } from "@/lib/validation/address";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { cn } from "@/lib/utils/cn";
+import { track } from "@/lib/analytics/track";
+import type { PlaceArea } from "@/lib/maps/provider";
+import { LocationPicker, type PinState } from "@/components/map/location-picker";
 
 type Strings = Messages["addresses"];
-type Initial = Pick<Address, "id" | "label" | "line1" | "area" | "landmark" | "city" | "pincode" | "isDefault">;
+type Initial = Pick<Address, "id" | "label" | "line1" | "area" | "landmark" | "city" | "pincode" | "isDefault" | "lat" | "lng">;
 
 const inputClass = (error: boolean) =>
   cn(
@@ -24,18 +27,21 @@ const inputClass = (error: boolean) =>
 /**
  * Add / edit an address (P1-T08). Validated on the server with the shared zod schema
  * (lib/validation/address.ts); works without JavaScript except the "Other" fields, which are
- * always present but only shown when chosen.
+ * always present but only shown when chosen. P4-T03: the location picker comes first and sends
+ * `lat` / `lng` with the form (optional until P4-T04); what's at the pin fills only empty fields.
  */
 export function AddressForm({
   initial,
   locale,
   next,
   t,
+  tm,
 }: {
   initial?: Initial;
   locale: Locale;
   next?: string | null;
   t: Strings;
+  tm: Messages["map"];
 }) {
   const [state, action, pending] = useActionState<AddressFormState, FormData>(saveAddressAction, {
     errors: {},
@@ -46,6 +52,27 @@ export function AddressForm({
   const [label, setLabel] = useState<LabelChoice>(labelChoice(initial?.label));
   const [city, setCity] = useState<string>(cityChoice(initial?.city));
   const hasFieldErrors = Object.keys(state.errors).length > 0;
+  const form = useRef<HTMLFormElement>(null);
+  const pinState = useRef<PinState | null>(null);
+  const pinTracked = useRef(false);
+
+  /** Reverse geocode only suggests (05 §4 mitigation 5): an empty area / PIN gets it, typed text stays. */
+  const fillFromPin = (place: PlaceArea) => {
+    const fill = (name: string, value: string) => {
+      const input = form.current?.elements.namedItem(name);
+      if (input instanceof HTMLInputElement && !input.value.trim() && value) input.value = value;
+    };
+    fill("area", place.area || place.locality);
+    fill("pincode", place.pincode);
+  };
+
+  /** address_pin_set (05 §4): once per form, when it is sent with a pin the customer set here. */
+  const onSubmit = () => {
+    const p = pinState.current;
+    if (!p || pinTracked.current) return;
+    pinTracked.current = true;
+    track("address_pin_set", { method: p.method, outcome: p.outcome, city });
+  };
 
   const err = (field: keyof AddressValues): AddressErrorKey | undefined => state.errors[field];
   const describe = (field: keyof AddressValues, help?: string) =>
@@ -60,13 +87,21 @@ export function AddressForm({
   };
 
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <form ref={form} action={action} onSubmit={onSubmit} className="space-y-5" noValidate>
       <input type="hidden" name="locale" value={locale} />
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       {next ? <input type="hidden" name="next" value={next} /> : null}
 
       {hasFieldErrors ? <FormMessage tone="error">{t.errors.fixBelow}</FormMessage> : null}
       {state.formError ? <FormMessage tone="error">{t.errors[state.formError]}</FormMessage> : null}
+
+      <LocationPicker
+        cityKey={city}
+        initial={initial?.lat != null && initial.lng != null ? { lat: initial.lat, lng: initial.lng } : null}
+        t={tm}
+        onChange={(s) => (pinState.current = s)}
+        onPlace={fillFromPin}
+      />
 
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold text-ink">{t.labelLegend}</legend>

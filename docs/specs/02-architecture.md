@@ -99,14 +99,14 @@ gharCare/
 │   │   ├── ui/                    shadcn/ui primitives (Button, Sheet, Dialog…)
 │   │   ├── shared/                StatusChip, BookingTimeline, EmptyState, PriceTag…
 │   │   ├── customer/  partner/  admin/
-│   │   └── map/                   MapView (lazy), LocationPicker, TrackingMap
+│   │   └── map/                   map-view (MapLibre, lazy), location-picker, static-map; TrackingMap (P5)
 │   ├── lib/
 │   │   ├── db/                    client.ts (mysql2 pool + Drizzle), env.ts, schema/ (Drizzle tables)
 │   │   ├── data/                  data-access layer: permission-checked reads/writes per resource
 │   │   ├── services/              transactional business rules (createBooking, respondOffer, …)
 │   │   ├── auth/                  Better Auth config (phone OTP plugin, sendOTP → lib/sms)
 │   │   ├── sms/                   MSG91 provider
-│   │   ├── maps/                  provider.ts interface, ola.ts, index.ts (picks the vendor), cached.ts, geo.ts (05 §4)
+│   │   ├── maps/                  provider.ts interface, ola.ts, index.ts (picks the vendor), cached.ts, geo.ts, style.ts + client.ts + picker.ts (browser map), links.ts (05 §4)
 │   │   ├── payments/              razorpay.ts
 │   │   ├── push/                  subscribe.ts, send.ts
 │   │   ├── validation/            zod schemas shared by client & server

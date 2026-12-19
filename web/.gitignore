@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# MapLibre's worker, copied by scripts/maplibre-worker.mjs (P4-T03)
+/public/maplibre/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

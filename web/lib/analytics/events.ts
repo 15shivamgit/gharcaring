@@ -13,6 +13,7 @@ export const ANALYTICS_EVENTS = [
   "booking_confirmed",
   "booking_abandoned",
   "maps_lookup_failed",
+  "address_pin_set",
   "push_enabled",
   "install_prompt_shown",
   "app_installed",
@@ -38,6 +39,8 @@ export const ANALYTICS_PROP_KEYS = [
   "standalone",
   "banner",
   "popup",
+  // maps_lookup_failed (P4-T03): the length of a failed search, never its text.
+  "query_length",
 ] as const;
 
 /** A record id (e.g. the banner of `banner_clicked`): hex digits, but not a phone number. */

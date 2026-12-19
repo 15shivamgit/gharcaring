@@ -18,6 +18,14 @@ describe("analytics payload (ADR-018)", () => {
     expect(eventPayload.safeParse({ event: "banner_clicked", anonId, props: { banner: "9876543210" } }).success).toBe(false);
   });
 
+  it("maps events (P4-T03): a failed search's length and how a pin was set, never the text", () => {
+    const failed = { surface: "address_picker", outcome: "no_results", city: "begusarai", query_length: 12 };
+    expect(eventPayload.parse({ event: "maps_lookup_failed", anonId, props: failed }).props).toEqual(failed);
+    const pin = { method: "drag", outcome: "not_found", city: "begusarai" };
+    expect(eventPayload.parse({ event: "address_pin_set", anonId, props: pin }).props).toEqual(pin);
+    expect(eventPayload.safeParse({ event: "maps_lookup_failed", anonId, props: { query: "Ward 12 Vishnupur" } }).success).toBe(false);
+  });
+
   it("rejects unknown event names", () => {
     expect(eventPayload.safeParse({ event: "user_signed_up", anonId }).success).toBe(false);
   });

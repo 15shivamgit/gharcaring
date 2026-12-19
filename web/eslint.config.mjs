@@ -20,6 +20,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "public/sw.js",
+    // MapLibre's worker, copied from node_modules (scripts/maplibre-worker.mjs).
+    "public/maplibre/**",
     "coverage/**",
     "playwright-report/**",
   ]),

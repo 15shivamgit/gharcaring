@@ -50,7 +50,7 @@
 
 ---
 
-### [ ] P4-T03 · MapView & LocationPicker components · `M`
+### [~] P4-T03 · MapView & LocationPicker components · `M`
 **Steps:**
 - `components/map/MapView.tsx`: MapLibre + provider style, loaded with `next/dynamic` (`ssr:false`), fixed-height container (no CLS), attribution.
 - `LocationPicker`: centre pin (the map moves under a fixed pin), "Use my current location" (Geolocation API, permission UX), reverse geocode → suggested area/city/pincode, search box with debounced autocomplete (300 ms).
@@ -58,9 +58,22 @@
 - Track `maps_lookup_failed` `{surface, outcome, city, query_length}` for each failed search and the new `address_pin_set` `{method, outcome, city}` when the pin is saved — **never the query text** (it may contain an address). Add `address_pin_set` to the event allow-list and `query_length` to the allowed prop keys (`lib/analytics/events.ts`, 03 §`analytics_events`). Definitions and the trigger formula: 05-external-services §4 "Ola quality baseline". Build the UX mitigations listed there.
 
 **Done when:**
-- [ ] Picker works on a low-end phone; the map chunk loads only on this screen (checked in build output/analyzer)
+- [~] Picker works on a low-end phone; the map chunk loads only on this screen (checked in build output/analyzer) — the chunk part is checked (build manifests + e2e); the drawn map and a low-end phone are left to the owner (below)
 
 **Depends on:** P4-T02 · **Refs:** guides/04 rule 5, FR-C-03, FR-C-04
+
+> **Code done (2026-12-19), `[~]` until the map is seen drawn and tried on a phone:**
+> - **Package:** `maplibre-gl` ~6.21.0 (owner said yes 2026-12-19; 6.21 is the newest release older than two weeks). v6 is ~300 KB gzip + a ~150 KB worker (05 §4 table updated).
+> - **Specs:** 05 §4 ("How it is wired", "Location picker"), 03 `analytics_events` (allowed prop keys incl. `query_length`), 08 (address form: picker first), 02 tree, guides/05 (CSP).
+> - **Map:** `components/map/map-view.tsx` — the only importer of MapLibre; Ola's light / dark vector style (`lib/maps/style.ts`: `olaStyleUrl`, `olaTransformRequest` puts the browser key on `api.olamaps.io` URLs only), bounded to India, no rotate / tilt, compact attribution, canvas `aria-label`; ready on `style.load`, an error before that = no map; `goTo` moves the camera; the colour mode swaps the style.
+> - **Worker / CSP / precache:** `scripts/maplibre-worker.mjs` (`predev` / `prebuild`) copies MapLibre's worker to `public/maplibre/worker-<version>.js` (git-ignored, lint-ignored) and the map uses it (`setWorkerUrl`), so `worker-src` stays `'self'`. CSP `connect-src` + `https://api.olamaps.io`. The service worker no longer precaches files over 400 KB (`maximumFileSizeToCacheInBytes`), so installing the app skips MapLibre (1.06 MB) and its worker (524 KB) — the build prints that as a warning on purpose.
+> - **Picker** `components/map/location-picker.tsx` (MapView via `next/dynamic`, `ssr: false`): "Use my current location" first (high accuracy; blocked / failed / > 100 m messages), search (combobox, our cities only, 3+ characters, 300 ms, ≤ 5 suggestions via `/api/maps/autocomplete`, arrows + Enter or tap; no results → "Can't find it? Move the map…" + "Try English letters" for Hindi script; 503 → "Search isn't working…"), a fixed 256 px map with a centre pin the map moves under, and a status line. The city centre is never a pin: only GPS, a picked suggestion or moving the map sets one. 700 ms after the pin rests `/api/maps/reverse` names the place and fills an **empty** Area / PIN. No browser key / WebGL / Ola refuses → "The map isn't available right now…", GPS still works, no search (mitigation 8). Rules in `lib/maps/picker.ts`, calls in `lib/maps/client.ts`.
+> - **Address form:** the picker is the first section of add / edit (opens on the saved pin); hidden `lat` / `lng` (6 decimals) go to `saveAddressAction` (absent → an edit keeps its pin). Optional until P4-T04.
+> - **Analytics:** `address_pin_set` `{ method, outcome, city }` once per form on submit with a pin set there; `maps_lookup_failed` `{ surface: "address_picker", outcome, city, query_length }` once per failed search string — never the text. `address_pin_set` + `query_length` added to the allow-lists (`lib/analytics/events.ts`).
+> - **Checked:** the MapLibre chunk is referenced only by the address form's chunk, used by `/app/addresses/new` and `/app/addresses/[id]/edit`, and loaded on demand; e2e: home, booking step 1 and the address list fetch no MapLibre code.
+> - **Tests:** unit `style`, `picker`, `client`, `map-view` (fake MapLibre), `location-picker` (12: GPS, search keyboard / tap / none / Hindi / down / superseded, drag, reverse fill, city change, saved pin, no map, server HTML), events, CSP — all in the coverage list. E2E `location-picker.spec.ts` (GPS → pin saved + event + edit keeps it; map + search or the no-map path; MapLibre only on this screen); `addresses.spec.ts` still passes.
+> - **Not seen yet:** Ola answers 403 to the browser key from `localhost:3200` (the Playwright server): the key's allowed domains have only the owner's dev port. So the e2e ran the "map isn't available" path, and the drawn map wasn't checked in a browser.
+> - **Owner:** (1) in the Ola Maps console add `localhost:3200` and `localhost:3201` to the browser key's allowed domains (and the real domain before launch), then say so — the e2e and the browser check will then draw the real map; (2) on a low-end Android phone open Add address: the map moves smoothly, "Use my current location" puts the pin on the house.
 
 ---
 

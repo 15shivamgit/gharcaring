@@ -14,6 +14,9 @@ describe("contentSecurityPolicy", () => {
     expect(d["frame-src"]).toEqual(["https://*.razorpay.com"]);
     expect(d["script-src"]).toEqual(["'self'", "'unsafe-inline'", "https://checkout.razorpay.com", "https://www.googletagmanager.com", "https://connect.facebook.net"]);
     expect(d["connect-src"]).toContain("https://*.razorpay.com");
+    // P4-T03: the map's style, fonts and tiles; its worker comes from our origin.
+    expect(d["connect-src"]).toContain("https://api.olamaps.io");
+    expect(d["worker-src"]).toEqual(["'self'"]);
     expect(d["connect-src"]).not.toContain("*");
     expect(d["upgrade-insecure-requests"]).toBeUndefined();
   });

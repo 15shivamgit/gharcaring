@@ -85,6 +85,12 @@ export default defineConfig({
         "lib/maps/links.ts",
         "lib/hooks/use-color-mode.ts",
         "components/map/static-map.tsx",
+        // MapView & LocationPicker (P4-T03): the map wrapper, the picker, its rules and calls, Ola's style.
+        "components/map/map-view.tsx",
+        "components/map/location-picker.tsx",
+        "lib/maps/picker.ts",
+        "lib/maps/client.ts",
+        "lib/maps/style.ts",
         "components/admin/booking-sms.tsx",
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",

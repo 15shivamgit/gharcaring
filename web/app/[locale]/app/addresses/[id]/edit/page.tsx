@@ -30,7 +30,7 @@ export default async function EditAddressPage({ params }: PageProps<"/[locale]/a
     <div className="space-y-4">
       <BackLink href={`/${locale}/app/addresses`} label={t.addresses.back} />
       <h1 className="text-2xl font-bold">{t.addresses.editTitle}</h1>
-      <AddressForm initial={address} locale={locale} t={t.addresses} />
+      <AddressForm initial={address} locale={locale} t={t.addresses} tm={t.map} />
     </div>
   );
 }

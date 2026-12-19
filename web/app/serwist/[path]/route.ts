@@ -13,6 +13,9 @@ const serwist = createSerwistRoute({
     { url: "/en/offline", revision },
     { url: "/hi/offline", revision },
   ],
+  // P4-T03: MapLibre (~1.1 MB) and its worker (~0.5 MB) load only on the map screen; installing
+  // the app must not download them. Everything else is far below this (largest chunk ~230 KB).
+  maximumFileSizeToCacheInBytes: 400 * 1024,
 });
 
 export const generateStaticParams = serwist.generateStaticParams;

@@ -509,7 +509,7 @@ Public pages read the support contact, late-cancel fee and warranty days through
 | user_id | char(36) null | Set if logged in |
 | anon_id | varchar(40) | Random id in localStorage (not a fingerprint) |
 | event | varchar(40) | Allow-listed names: `service_viewed`, `booking_step_viewed`, `booking_confirmed`, `booking_abandoned`, `maps_lookup_failed`, `address_pin_set` (P4-T03), `push_enabled`, `install_prompt_shown`, `app_installed`, `payment_started`, `payment_succeeded`, `banner_clicked` (AC-T13: props `banner` = the banner's id, the one UUID a prop may hold, and `surface` = its placement), … |
-| props | json | Non-personal only: `{ "step": 2, "service": "ac-repair", "city": "Begusarai", "locale": "en" }` — never phone, name, address or exact coordinates |
+| props | json | Non-personal only: `{ "step": 2, "service": "ac-repair", "city": "Begusarai", "locale": "en" }` — never phone, name, address or exact coordinates. Allowed keys: `path`, `locale`, `step`, `service`, `city`, `surface`, `source`, `outcome`, `method`, `photos`, `standalone`, `banner`, `popup`, `query_length` (P4-T03: the length of a failed map search, never its text) |
 | created_at | datetime(3) | |
 
 Insert only via the `/api/events` route (server, validated against the allow-list, rate-limited). Admin read. Retention 180 days.

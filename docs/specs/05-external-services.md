@@ -236,9 +236,24 @@ Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error
 | Library | Size (gzip, approx.) | Notes |
 |---|---|---|
 | Leaflet | ~40–42 KB | Raster tiles only, lightest, works without WebGL |
-| **MapLibre GL JS** | ~200–210 KB | Vector tiles, smooth rotation/zoom, required by Ola vector tiles |
+| **MapLibre GL JS** | ~200–210 KB (v4); **v6.21: ~300 KB + a ~150 KB worker** (measured 2026-12-19) | Vector tiles, smooth rotation/zoom, required by Ola vector tiles |
 
 → We use **MapLibre**, but **only load it on map screens** (`next/dynamic`, `ssr:false`). Non-map pages pay nothing. Screens that just show "where" use a **static map image** (Ola Static Maps) instead of the full library.
+
+**How it is wired (P4-T03):**
+- `maplibre-gl` ~6.21 (owner approved 2026-12-19). `components/map/map-view.tsx` is the only file that imports it; `components/map/location-picker.tsx` loads it with `next/dynamic` (`ssr: false`) when the picker is on screen.
+- **Worker:** MapLibre 6 starts its worker from a URL. `scripts/maplibre-worker.mjs` (run by `predev` / `prebuild`) copies it to `public/maplibre/worker-<version>.js` (git-ignored) and the map points there (`setWorkerUrl`), so it comes from our origin: CSP `worker-src 'self'`, no `blob:` workers.
+- **CSP:** `connect-src` gains `https://api.olamaps.io` — style, sprite, fonts, tile JSON and tiles all come from there; `transformRequest` adds the browser key (`NEXT_PUBLIC_OLA_MAPS_API_KEY`, domain-restricted) to those URLs only (`lib/maps/style.ts`).
+- **Offline precache:** the service worker skips files over 400 KB (`maximumFileSizeToCacheInBytes`), so installing the app never downloads the map library or its worker.
+- No browser key, no WebGL, or the style fails to load → the picker shows "The map isn't available right now…" and still takes GPS or a typed address (mitigation 8).
+
+**Location picker (P4-T03)** — on the address form (first section; optional until P4-T04 makes it required):
+- Order on screen: title + help, **Use my current location** (high accuracy, 15 s; denied → "Location is blocked…", failed → "Couldn't get your location…", accuracy > 100 m → "approximate (about N m) — check the pin"), the search box (our six cities only; "Other" city → no search), the map (fixed 256 px box, centre pin that the map moves under; no rotate / tilt; bounded to India), and a status line ("No pin yet…", "Pin set near Vishnupur, Begusarai, 851101.").
+- Opens on the saved pin (zoom 17) or on the chosen city's centre (zoom 13); changing the city before a pin moves the map there. Before the customer moves the map, searches or uses GPS there is **no pin** (the city centre is never saved as a pin).
+- Search: combobox (arrows + Enter, tap), 3+ characters, 300 ms after the last key, up to 5 suggestions from `/api/maps/autocomplete`; picking one moves the map there at zoom 17 (the customer then fine-tunes). No results → "Can't find it? Move the map so the pin is on your house." (+ "Try the name in English letters…" for a Hindi-script query); 503 / offline → "Search isn't working right now…".
+- 700 ms after the pin rests, `/api/maps/reverse` names the place under the status line and fills the form's **Area** and **PIN** only when they are empty (mitigation 5).
+- The pin goes into the form as hidden `lat` / `lng` (6 decimals). No pin sent → a new address has none, an edited one keeps its saved pin.
+- Events: `maps_lookup_failed` once per failed search string; `address_pin_set` once per form, on submit with a pin set there (`method` = the last way it was moved: `gps`, `search` or `drag`).
 
 ## 5. Web Push
 

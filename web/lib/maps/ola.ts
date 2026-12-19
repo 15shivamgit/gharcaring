@@ -1,4 +1,5 @@
 import { decodePolyline } from "./geo";
+import { olaStyleUrl } from "./style";
 import type { LatLng, MapMode, MapsError, MapsProvider, MapsResult, PlaceArea, Route, StaticMapRequest, Suggestion } from "./provider";
 
 /*
@@ -117,9 +118,7 @@ export function createOlaProvider(key: string, { fetchImpl = fetch }: { fetchImp
       return { ok: true, value: { bytes, contentType } };
     },
 
-    styleUrl(mode) {
-      return `${OLA_BASE}/tiles/vector/v1/styles/${style(mode)}/style.json`;
-    },
+    styleUrl: olaStyleUrl,
   };
 }
 
