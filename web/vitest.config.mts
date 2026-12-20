@@ -96,6 +96,9 @@ export default defineConfig({
         "lib/bookings/reminders.ts",
         // Warranty re-visits (P8-T13): eligibility, inputs, dispatch preference.
         "lib/bookings/warranty.ts",
+        // Production cutover (P8-T10): the deploy settings check and the automated smoke test.
+        "lib/ops/env-check.ts",
+        "lib/ops/smoke.ts",
         // Reports (P8-T14): filters, funnel maths, the maps trigger and the pages' parts.
         "lib/reports/filters.ts",
         "lib/reports/funnel.ts",

@@ -228,6 +228,8 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 **Done when:**
 - [ ] All smoke tests pass on production
 
+> **Built (2026-12-20), the developer's part:** guides/07 §2a is the cutover in order (owner / dev steps). `pnpm env:check --target production|staging [--file values.env]` (`lib/ops/env-check.ts`) checks a deployed app's env vars — test OTP or placeholders on production, Razorpay test key on production or live key on staging, short secrets, same cron / health key, one maps key for both, root DB user, staging URL or database, missing folders, MSG91, VAPID, Sentry, TWA — printing names and reasons only, never values. `pnpm smoke https://<domain>` (`lib/ops/smoke.ts`) is the read-only automatic half of §5: both languages, no `[OWNER: …]`, security headers, http → https, health + Integrations health (with `HEALTH_CHECK_KEY`), cron / webhook routes locked, robots + sitemap on the domain, asset links, manifest, service worker. Tried on a local production build: it caught the unset `CRON_SECRET` and the sitemap still on `localhost:3000`. **Left (owner):** the cutover itself (§2a steps 1–13) — needs MSG91 DLT, Razorpay live KYC, the domain and hPanel; tick when `pnpm smoke` and the manual §5 pass on production.
+
 **Depends on:** all phase-8 tasks · **Refs:** guides/07
 
 ---

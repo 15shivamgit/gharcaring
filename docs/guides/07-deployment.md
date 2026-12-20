@@ -38,6 +38,28 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 - Point the apex and `www` to Hostinger (or use Hostinger nameservers). HTTPS is automatic once SSL is issued.
 - Add SPF/DKIM if sending email later.
 
+## 2a. Production cutover — the order (P8-T10)
+
+Do it once, on a quiet morning, with staging already passing §5. **Owner** = needs your accounts; **Dev** = can be done with you on a call.
+
+1. **Accounts ready (Owner):** MSG91 with DLT approved (the OTP template and the status SMS templates in 05 §3.1, `REVISIT_APPROVED` too), Razorpay **live** mode activated (KYC done), Ola Maps keys, the domain, a Sentry project, an UptimeRobot account.
+2. **Database (Owner in hPanel, §2):** create `gharcare_prod` + its user; note `SELECT VERSION()`.
+3. **Env values (Owner + Dev):** write them into a file kept **outside the repo** (e.g. `~/prod.env`, or straight from the password manager). New secrets:
+   - `BETTER_AUTH_SECRET`, `CRON_SECRET`, `HEALTH_CHECK_KEY`, `RAZORPAY_WEBHOOK_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`, one run each, all different.
+   - VAPID: `pnpm push:keys` (a new pair for production, never the staging pair).
+   - Razorpay **live** key id + secret, and `RAZORPAY_LIVE=on`.
+   - No `AUTH_TEST_OTP`, no `AUTH_TEST_PHONES`, no `CMS_ALLOW_PLACEHOLDERS`, no `RAZORPAY_API_URL`.
+4. **Check the values (Dev):** `pnpm env:check --target production --file ~/prod.env`. It prints key names and reasons only, never a value. **Fix every ERROR**; read the warnings (`scripts/env-check.ts`, `lib/ops/env-check.ts`).
+5. **Node.js app (Owner in hPanel, §2):** branch `production`, root `web`, paste the env values, domain + `www`, free SSL.
+6. **Migrate + seed (Dev, §3):** `pnpm db:migrate` against the prod database, then `pnpm db:seed` (reference data only: services, areas, settings — no `--demo`), `pnpm db:seed --admin <owner's mobile> --name "<Owner>"`, `--set support_phone=…`. Confirm the rate-card prices with the owner before the seed.
+7. **Deploy:** fast-forward `production` to the tested `main` commit and push; wait for hPanel's build.
+8. **Cron jobs (Owner in hPanel, §2):** every job in 03 §7 with the production `CRON_SECRET`.
+9. **Keys locked to the domain (Owner):** Ola browser key → the domain + `www` only; Razorpay live webhook → `https://<domain>/api/webhooks/razorpay` with the same secret and the four events (§2 step 3); Play Console fingerprints into `TWA_*_SHA256` (guides/08).
+10. **Automatic smoke test (Dev):** `HEALTH_CHECK_KEY=… pnpm smoke https://<domain>`. It only reads: pages in both languages, no `[OWNER: …]` placeholder, security headers, http → https, `/api/health` and Integrations health, cron and webhook routes locked (401 / 400, not 503), robots + sitemap on this domain, asset links, manifest and service worker (`scripts/smoke.ts`, `lib/ops/smoke.ts`). Every ✗ must be fixed; a – (skipped) needs a reason.
+11. **Manual smoke test (Owner + Dev):** the rest of §5 with real phones — sign in with a real OTP, a real booking end to end with a real technician, a ₹1 live payment refunded from Payments, a push, the map. Then the first-deploy checks (securityheaders.com, `x-forwarded-for`).
+12. **Monitoring on (Owner, guides/09 §2):** Sentry DSN, UptimeRobot on `/api/health` and `/api/health/checks?key=…`, the backup folder + first `db-backup` run.
+13. Mark P8-T10 done when steps 10 and 11 pass on production. Then the launch gate, P8-T12.
+
 ## 3. Release process
 
 1. Merge PRs into `main` → CI passes → Hostinger auto-deploys `main` to staging.
@@ -71,6 +93,9 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 - **Service worker:** each build is versioned. If a bad SW ships, deploy a fix — Serwist's `skipWaiting` + `clientsClaim` update clients on the next load.
 
 ## 5. Smoke test checklist (staging and after each prod deploy)
+
+First run the automatic part: `HEALTH_CHECK_KEY=… pnpm smoke https://<domain>` (§2a step 10). Then by hand:
+
 
 - [ ] Home page loads; Lighthouse mobile ≥ 90
 - [ ] Login with OTP (test number on staging, real number on prod)

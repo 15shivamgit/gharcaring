@@ -22,6 +22,8 @@
     "maps:baseline": "node scripts/maps-baseline.mjs",
     "twa:manifest": "tsx scripts/twa-manifest.ts",
     "store:assets": "tsx scripts/store-assets.ts",
+    "env:check": "tsx scripts/env-check.ts",
+    "smoke": "tsx scripts/smoke.ts",
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait db",
     "db:down": "docker compose -f ../docker-compose.yml down",
