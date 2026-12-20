@@ -231,7 +231,8 @@ function KpiTiles({ t, locale, board, revenue }: { t: Messages; locale: Locale; 
   const last = (n: number) => fmt(d.lastWeekValue, { day, value: n });
   return (
     <section aria-label={d.kpisLabel} className="space-y-2">
-      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-6" data-testid="kpi-tiles">
+      {/* On a phone the tiles scroll sideways: focusable, so the arrow keys can scroll it too (P8-T11). */}
+      <div tabIndex={0} className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-6" data-testid="kpi-tiles">
         <Tile testId="kpi-total" label={d.kpiTotal} value={String(kpis.total)} Icon={ListChecks} tone="bg-navy-50 text-navy-700" note={compare(kpis.total, lastWeek.total)} />
         <Tile testId="kpi-pending" label={d.kpiPending} value={String(kpis.pending)} Icon={Clock} tone="bg-amber-100 text-amber-800" note={last(lastWeek.pending)} />
         <Tile testId="kpi-in-progress" label={d.kpiInProgress} value={String(kpis.inProgress)} Icon={Wrench} tone="bg-blue-50 text-blue-600" note={last(lastWeek.inProgress)} />

@@ -50,7 +50,7 @@ type TextKey = "titleEn" | "titleHi" | "subtitleEn" | "subtitleHi" | "ctaLabelEn
 type Draft = Record<TextKey, string> & { link: string; desktopAssetId: string; mobileAssetId: string; starts: string; ends: string; isPublished: boolean };
 type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const empty: Draft = { titleEn: "", titleHi: "", subtitleEn: "", subtitleHi: "", ctaLabelEn: "", ctaLabelHi: "", link: "", desktopAssetId: "", mobileAssetId: "", starts: "", ends: "", isPublished: false };
 const STATE_CHIP: Record<SlideState, string> = {
   live: "bg-green-50 text-green-700",

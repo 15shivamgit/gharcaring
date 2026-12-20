@@ -24,7 +24,7 @@ import { useRunner } from "@/components/admin/kit/use-runner";
 type Labels = Messages["admin"]["bk"]["pay"];
 type Refund = { paymentId: string; amountPaise: number; reason: string };
 
-const field = "h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const field = "h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 /** 180020 → "1800.20", 59900 → "599". */
 function rupeesText(paise: number): string {

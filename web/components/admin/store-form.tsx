@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils/cn";
  */
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 export function StoreForm({
   id,

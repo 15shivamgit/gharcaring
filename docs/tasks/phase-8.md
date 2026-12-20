@@ -236,6 +236,8 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 **Steps:**
 - axe DevTools on key screens; keyboard-only run; screen reader spot check (TalkBack); 200% zoom.
 
+> **Built (2026-12-20)** — `tests/e2e/a11y.spec.ts` runs axe (the copy Lighthouse installs; owner chose no extra package) on ~50 key screens of the website, customer, partner and admin apps, phone + desktop, plus Hindi + dark, and checks the skip link, `lang`, a focus ring on everything Tab reaches, keyboard-only login and 200 % zoom — all pass, in every CI run. The first audit (73 screens) found 3 serious rules, now fixed: `red-600` text 4.4:1 on its tint → `#c81e1e` (the theme's contrast pairs now include the light status colours), footer legal links 15 px tall, the Alerts tab's name not starting with its visible text; plus heading order, a duplicate landmark and the admin KPI strip not reachable by keyboard. Text inputs lost their focus ring to `focus:outline-none` (74 places) — removed. Touch targets: NFR-U-02 refined (48 px primary / 44 px compact / 24 px footer links); compact controls raised to 44 px. **Left:** the TalkBack spot check on a real phone (guides/06 §5, ~10 min). Tick then.
+
 **Done when:**
 - [ ] No critical/serious axe issues; checklist `guides/03 §10` passed
 

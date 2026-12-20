@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils/cn";
 type Language = (typeof MECHANIC_LANGUAGES)[number];
 type Missing = keyof Messages["partner"]["onb"]["missing"];
 
-const input = "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none";
+const input = "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700";
 
 /**
  * Registration step 1 (P3-T02, FR-M-01): selfie (front camera), name, years of experience,

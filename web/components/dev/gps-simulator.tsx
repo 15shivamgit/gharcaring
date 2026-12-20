@@ -18,7 +18,7 @@ import {
 
 export type SimJob = { id: string; label: string; status: BookingStatus };
 
-const input = "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none disabled:opacity-60";
+const input = "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 disabled:opacity-60";
 
 /** 125 000 ms → "2:05". */
 function clock(ms: number): string {

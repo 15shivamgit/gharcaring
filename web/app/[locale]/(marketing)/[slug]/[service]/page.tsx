@@ -102,7 +102,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
     <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10" data-testid="city-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <ServiceViewed service={service.slug} />
-      <Link href={`/${locale}/services/${service.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/services/${service.slug}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {vars.service}
       </Link>

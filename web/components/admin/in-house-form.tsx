@@ -12,7 +12,7 @@ import { ServiceIcon } from "@/components/shared/service-icon";
 import { cn } from "@/lib/utils/cn";
 
 const input =
-  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 /** 10 digits after dropping spaces, dashes and a +91 / 0 prefix (the server checks it properly). */
 const tenDigits = (s: string) => s.replace(/[\s-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, "");

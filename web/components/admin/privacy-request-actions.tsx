@@ -20,7 +20,7 @@ import { useRunner, type RunnerResult } from "@/components/admin/kit/use-runner"
 type Pr = Messages["admin"]["pr"];
 type Act = (id: string, text: string) => Promise<RunnerResult>;
 
-const area = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const area = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 export function PrivacyRequestActions({
   id,

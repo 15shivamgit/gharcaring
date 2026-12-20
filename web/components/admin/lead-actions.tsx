@@ -21,7 +21,7 @@ import { useRunner, type RunnerResult } from "@/components/admin/kit/use-runner"
 type Labels = Messages["admin"]["ld"];
 type Errors = Messages["errors"];
 
-const field = "h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const field = "h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 function Saved({ text }: { text: string }) {
   return (
@@ -275,7 +275,7 @@ export function LeadNoteForm({
           setBody(event.target.value);
           setSaved(false);
         }}
-        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
       />
       <div className="flex items-center justify-between gap-2">
         <Button type="submit" variant="outline" size="sm" disabled={pending || !body.trim()}>

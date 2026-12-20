@@ -68,7 +68,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <Link href={`/${locale}/admin/customers`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/admin/customers`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {c.back}
       </Link>
@@ -178,7 +178,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
           {tab === "notes" ? await notesPanel() : null}
         </div>
 
-        <aside className="space-y-5">
+        <div className="space-y-5">
           <section aria-labelledby="customer-tags-title" className={card}>
             <h2 id="customer-tags-title" className="font-semibold">
               {c.tagsTitle}
@@ -203,7 +203,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
               <PrivacyRequestsPanel actor={actor} userId={customer.id} locale={locale} t={t.admin.pr} te={t.errors} />
             </section>
           ) : null}
-        </aside>
+        </div>
       </div>
     </div>
   );

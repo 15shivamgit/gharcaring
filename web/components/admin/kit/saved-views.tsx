@@ -91,7 +91,7 @@ export function SavedViews({
             value={name}
             maxLength={40}
             onChange={(event) => setName(event.target.value)}
-            className="h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none"
+            className="h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700"
           />
           {full ? <p className="text-xs text-red-600">{fmt(labels.viewsFull, { max: MAX_VIEWS })}</p> : null}
           <Button type="submit" size="sm" block disabled={!trimmed || full}>

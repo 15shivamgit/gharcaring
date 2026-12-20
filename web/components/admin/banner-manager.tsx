@@ -70,7 +70,7 @@ type Draft = {
 };
 type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const empty: Draft = { placement: "app_home", messageEn: "", messageHi: "", link: "", style: "info", cities: [], starts: "", ends: "", priority: 5, isPublished: false };
 const STATES: BannerState[] = ["live", "scheduled", "draft", "ended"];
 const STATE_CHIP: Record<BannerState, string> = {

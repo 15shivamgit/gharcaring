@@ -139,7 +139,7 @@ export function StartCodeSheet({
                   maxLength={4}
                   aria-label={fmt(t.digit, { n: i + 1 })}
                   aria-invalid={problem === "OTP_INVALID" || undefined}
-                  className="size-14 rounded-md border-2 border-border bg-surface text-center text-2xl font-bold tabular-nums focus:border-navy-700 focus:outline-none"
+                  className="size-14 rounded-md border-2 border-border bg-surface text-center text-2xl font-bold tabular-nums focus:border-navy-700"
                   data-testid="start-code-digit"
                 />
               ))}

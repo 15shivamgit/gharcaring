@@ -38,7 +38,8 @@ test("customer: empty, then the booking's notification with the badge; a tap ope
   );
   await page.reload();
   await expect(badge(page)).toHaveText("2");
-  await expect(appNav(page).getByRole("link", { name: "Alerts, 2 unread" })).toBeVisible();
+  // The count is a screen-reader-only part after the label (P8-T11); the browser may put a space before its comma.
+  await expect(appNav(page).getByRole("link", { name: /^Alerts ?, 2 unread$/ })).toBeVisible();
 
   await appNav(page).getByRole("link", { name: /^Alerts/ }).click();
   await expect(page).toHaveURL(/\/en\/app\/notifications$/);

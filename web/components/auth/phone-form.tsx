@@ -80,7 +80,7 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
         </label>
         <div
           className={cn(
-            "flex h-14 items-stretch overflow-hidden rounded-[10px] border-2 bg-surface focus-within:border-navy-700",
+            "flex h-14 items-stretch overflow-hidden rounded-[10px] border-2 bg-surface focus-within:border-navy-700 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-700",
             error ? "border-red-600" : "border-border",
           )}
         >

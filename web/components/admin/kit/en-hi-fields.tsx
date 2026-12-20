@@ -86,7 +86,7 @@ export function EnHiFields({
           lang,
           "aria-label": `${label} (${name[lang]})`,
           onChange: (event: { target: { value: string } }) => setValues((v) => ({ ...v, [lang]: event.target.value })),
-          className: "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none",
+          className: "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700",
         };
         return (
           <div key={lang} role="tabpanel" id={`${id}-panel-${lang}`} aria-labelledby={`${id}-tab-${lang}`} hidden={tab !== lang} className="space-y-1">

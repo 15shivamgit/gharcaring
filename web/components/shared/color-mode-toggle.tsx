@@ -21,7 +21,7 @@ export function ColorModeToggle({ label, className }: { label: string; className
       title={label}
       onClick={() => setColorMode(isDarkNow() ? "light" : "dark")}
       className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-[10px] border border-border bg-surface text-navy-700 transition-colors hover:bg-navy-50",
+        "grid size-11 shrink-0 place-items-center rounded-[10px] border border-border bg-surface text-navy-700 transition-colors hover:bg-navy-50",
         className,
       )}
     >

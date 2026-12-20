@@ -21,7 +21,7 @@ const FIELDS: { key: Field; lang: Locale; part: "title" | "body"; max: number }[
   { key: "titleHi", lang: "hi", part: "title", max: 80 },
   { key: "bodyHi", lang: "hi", part: "body", max: 240 },
 ];
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 const sameDraft = (a: Draft, b: Draft) => FIELDS.every((f) => a[f.key] === b[f.key]);
 

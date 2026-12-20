@@ -115,7 +115,7 @@ export function TwoFactorForm({ t, locale }: { t: MfaStrings; locale: Locale }) 
                 if (error && !ended) setError(null);
               }}
               className={cn(
-                "h-14 w-full rounded-[10px] border-2 bg-surface px-3 font-mono text-lg tracking-wide text-ink outline-none focus:border-navy-700",
+                "h-14 w-full rounded-[10px] border-2 bg-surface px-3 font-mono text-lg tracking-wide text-ink focus:border-navy-700",
                 error ? "border-red-600" : "border-border",
               )}
             />

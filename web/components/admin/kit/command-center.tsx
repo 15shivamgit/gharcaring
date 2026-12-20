@@ -219,7 +219,7 @@ export function CommandCenter({
             setActive(0);
           }}
           onKeyDown={onInputKey}
-          className="h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none"
+          className="h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700"
         />
         {status ? (
           <p role="status" className="text-sm text-ink-muted">

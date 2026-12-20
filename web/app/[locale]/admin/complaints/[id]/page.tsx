@@ -70,7 +70,7 @@ export default async function AdminComplaintPage({ params }: PageProps<"/[locale
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <Link href={`${admin}/complaints`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`${admin}/complaints`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {c.back}
       </Link>

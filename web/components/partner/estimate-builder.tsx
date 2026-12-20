@@ -201,7 +201,7 @@ export function EstimateBuilder({
                             aria-label={t.customName}
                             aria-invalid={(checked && nameBad(r)) || undefined}
                             className={cn(
-                              "h-11 w-full rounded-md border bg-surface px-3 text-base focus:border-navy-700 focus:outline-none",
+                              "h-11 w-full rounded-md border bg-surface px-3 text-base focus:border-navy-700",
                               checked && nameBad(r) ? "border-red-600" : "border-border",
                             )}
                           />
@@ -250,7 +250,7 @@ export function EstimateBuilder({
                       aria-invalid={(checked && priceBad(r)) || undefined}
                       aria-describedby={above ? `${r.uid}-above` : undefined}
                       className={cn(
-                        "h-12 w-full rounded-md border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700 focus:outline-none",
+                        "h-12 w-full rounded-md border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700",
                         checked && priceBad(r) ? "border-red-600" : "border-border",
                       )}
                       data-testid="estimate-price"
@@ -291,7 +291,7 @@ export function EstimateBuilder({
           maxLength={ESTIMATE_NOTE_MAX}
           rows={3}
           placeholder={t.noteHint}
-          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
         />
       </div>
 

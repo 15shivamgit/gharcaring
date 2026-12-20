@@ -101,7 +101,7 @@ export function EstimateResponse({
             maxLength={REJECT_REASON_MAX}
             rows={3}
             placeholder={t.reasonHint}
-            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
           />
         </div>
         {problem && open ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}

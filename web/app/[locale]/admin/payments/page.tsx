@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t.admin.pm.title} · ${t.admin.title}` };
 }
 
-const field = "h-10 rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const field = "h-10 rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 const th = "px-4 py-3";
 const td = "px-4 py-3 align-top";
 const head = "border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase";

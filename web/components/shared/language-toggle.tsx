@@ -71,7 +71,7 @@ function Toggle({ current, label, remember = false, persist, pathname }: ToggleP
               if (persist && !active) void persist(loc).catch(() => {});
             }}
             className={cn(
-              "grid h-9 min-w-11 place-items-center rounded-sm px-2.5 transition-colors",
+              "grid h-11 min-w-11 place-items-center rounded-sm px-2.5 transition-colors",
               active ? "bg-navy-700 text-on-strong" : "text-navy-700 hover:bg-navy-50",
               // Hindi on a page in another language: the phone's font, not the ~120 KB web font.
               loc === "hi" && current !== "hi" && "font-system",

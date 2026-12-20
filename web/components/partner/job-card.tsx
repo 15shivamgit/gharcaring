@@ -13,7 +13,9 @@ import { StatusChip } from "@/components/shared/status-chip";
  * One job in the partner app (P3-T06): service, day + slot, area, status, and the amount once
  * completed. The whole card opens the job detail (P3-T08).
  */
-export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: string; locale: Locale; t: Messages }) {
+export function JobCard({ job, today, locale, t, headingLevel = 3 }: { job: PartnerJob; today: string; locale: Locale; t: Messages; headingLevel?: 2 | 3 }) {
+  // h3 under a section heading (partner home); h2 straight under the page title (Jobs list, P8-T11).
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const name = locale === "hi" ? job.category.nameHi : job.category.nameEn;
   const j = t.partner.jobs;
   return (
@@ -25,7 +27,7 @@ export function JobCard({ job, today, locale, t }: { job: PartnerJob; today: str
       <ServiceIcon icon={job.category.icon} className="size-11 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-          <h3 className="min-w-0 truncate font-semibold">{name}</h3>
+          <Heading className="min-w-0 truncate font-semibold">{name}</Heading>
           <StatusChip status={job.status} label={t.status[job.status]} />
         </div>
         <p className="text-sm font-medium">

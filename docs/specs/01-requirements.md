@@ -118,7 +118,7 @@ Each requirement has an ID that task files reference. Priority: **P0** = must ha
 | ID | Requirement |
 |---|---|
 | NFR-U-01 | WCAG 2.2 AA colour contrast (text ≥ 4.5:1, large text/icons ≥ 3:1) |
-| NFR-U-02 | Touch targets ≥ 48×48 px. Base font size 16 px. Hindi text line-height ≥ 1.6 |
+| NFR-U-02 | Touch targets: primary actions and form fields ≥ 48 px tall; compact controls (header and toolbar buttons, small buttons, chips, back links) ≥ 44 × 44 px; links in footers and text lists ≥ 24 px tall or spaced 24 px apart (WCAG 2.2 §2.5.8) — refined in P8-T11. Base font size 16 px. Hindi text line-height ≥ 1.6 |
 | NFR-U-03 | Every icon has a text label. Every form error tells the user how to fix it |
 | NFR-U-04 | All UI text comes from translation files (no hard-coded strings) |
 | NFR-U-05 | Every screen has loading (skeleton), empty and error states |

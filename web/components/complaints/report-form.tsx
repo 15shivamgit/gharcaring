@@ -179,7 +179,7 @@ export function ReportForm({
           rows={5}
           aria-invalid={problem === "description" ? true : undefined}
           aria-describedby={`${id}-description-help`}
-          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none aria-invalid:border-red-600"
+          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 aria-invalid:border-red-600"
         />
         <div className="flex justify-between gap-3 text-xs text-ink-muted">
           <p id={`${id}-description-help`}>{t.descriptionHelp}</p>

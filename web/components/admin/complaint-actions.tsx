@@ -21,7 +21,7 @@ type Labels = Messages["admin"]["cp"];
 type Errors = Messages["errors"];
 type Move = "start" | "resolve" | "reopen";
 
-const area = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const area = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 function Saved({ text }: { text: string }) {
   return (

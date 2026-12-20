@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils/cn";
  * a character counter that turns red past the limit (the server refuses longer text anyway).
  */
 
-export const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+export const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 export type PairLabels = { english: string; hindi: string; counter: string };
 

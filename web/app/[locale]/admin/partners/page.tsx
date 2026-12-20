@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 /** URL name of each tab (`?tab=`); applications is the default. */
 const TAB_PARAM: Record<AdminPartnerTab, string> = {

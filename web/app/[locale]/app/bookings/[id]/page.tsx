@@ -120,7 +120,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
       {live ? null : <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />}
       <Link
         href={`/${locale}/app/bookings`}
-        className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         {t.book.myBookings}

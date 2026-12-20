@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t.admin.po.title} · ${t.admin.title}` };
 }
 
-const field = "h-10 rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const field = "h-10 rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 /**
  * Payouts (P7-T06, 09 §6.5): what each partner is due for jobs up to a cut-off (default last

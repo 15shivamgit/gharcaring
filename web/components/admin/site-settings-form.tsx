@@ -56,7 +56,7 @@ const GROUPS: { key: SiteSettingKey; fields: Field[] }[] = [
   },
 ];
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 type Values = Record<SiteSettingKey, Record<string, string>>;
 
 export function SiteSettingsForm({

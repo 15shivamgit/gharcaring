@@ -16,7 +16,7 @@ import { FormMessage } from "@/components/auth/form-message";
 type To = "customers" | "partners";
 type Texts = { titleEn: string; titleHi: string; bodyEn: string; bodyHi: string };
 const LIMITS: Record<keyof Texts, number> = { titleEn: 60, titleHi: 60, bodyEn: 200, bodyHi: 200 };
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 const tick = "flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm has-checked:border-navy-700 has-checked:bg-navy-50";
 
 /**

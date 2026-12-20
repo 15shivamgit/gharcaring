@@ -91,8 +91,6 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                // With a badge the name says the count too ("Alerts, 3 unread"): one label, read the same everywhere.
-                aria-label={item.badge && badge ? `${item.label}, ${fmt(item.badge, { count: unread ?? 0 })}` : undefined}
                 className={cn(
                   "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:flex-row md:gap-2 md:rounded-[10px] md:px-4 md:py-2 md:text-sm",
                   active ? "text-navy-700" : "text-ink-muted hover:text-navy-700",
@@ -112,6 +110,9 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
                   ) : null}
                 </span>
                 {item.label}
+                {/* With a badge the name says the count too ("Alerts, 3 unread"), after the visible label so
+                    the name starts with what is on screen (WCAG 2.5.3, P8-T11). */}
+                {item.badge && badge ? <span className="sr-only">, {fmt(item.badge, { count: unread ?? 0 })}</span> : null}
               </Link>
             </li>
           );

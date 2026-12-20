@@ -35,7 +35,7 @@ type Problem = "name" | "phone" | "email" | "city" | "message" | "RATE_LIMITED" 
 const FIELD_PROBLEMS: readonly Problem[] = ["name", "phone", "email", "city", "message"];
 
 const input =
-  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 export function LeadForm({ form, source, service, pincode, locale, t }: Props) {
   const id = useId();

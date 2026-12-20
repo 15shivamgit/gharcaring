@@ -67,7 +67,7 @@ export default async function PartnerHomePage() {
           <h2 id="next-job-title" className="text-lg font-bold">
             {nextJob && nextJob.status !== "assigned" ? h.currentJobTitle : h.nextJobTitle}
           </h2>
-          <Link href={`/${locale}/partner/jobs`} className="inline-flex items-center gap-0.5 text-sm font-semibold text-navy-700 hover:underline">
+          <Link href={`/${locale}/partner/jobs`} className="inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-navy-700 hover:underline">
             {h.allJobs}
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>

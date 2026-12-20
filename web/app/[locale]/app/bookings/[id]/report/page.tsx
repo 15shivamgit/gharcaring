@@ -38,7 +38,7 @@ export default async function ReportPage({ params }: PageProps<"/[locale]/app/bo
 
   return (
     <div className="space-y-5">
-      <Link href={back} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={back} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {tc.backToBooking}
       </Link>

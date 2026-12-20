@@ -18,7 +18,7 @@ import { useRunner, type RunnerResult } from "@/components/admin/kit/use-runner"
  */
 
 type Pr = Messages["admin"]["pr"];
-const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 export function PrivacyRequestForm({
   userId,
@@ -95,7 +95,7 @@ export function PrivacyRequestForm({
             maxLength={PRIVACY_TEXT_MAX}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
-            className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+            className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
           />
         </label>
       </fieldset>

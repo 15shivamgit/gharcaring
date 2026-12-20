@@ -177,7 +177,7 @@ export function MarkdownField({
             rows={14}
             aria-invalid={invalid || undefined}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600"
+            className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600"
           />
         </>
       ) : (

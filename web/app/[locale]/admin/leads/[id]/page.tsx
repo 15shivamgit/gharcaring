@@ -71,7 +71,7 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <Link href={`/${locale}/admin/leads`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/admin/leads`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {l.back}
       </Link>
@@ -167,7 +167,7 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
         </div>
 
         {canManage ? (
-          <aside className="space-y-5">
+          <div className="space-y-5">
             <section aria-labelledby="lead-assign-title" className={card}>
               <h2 id="lead-assign-title" className="font-semibold">
                 {l.assignee}
@@ -192,7 +192,7 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
                 ) : null}
               </section>
             ) : null}
-          </aside>
+          </div>
         ) : null}
       </div>
     </div>

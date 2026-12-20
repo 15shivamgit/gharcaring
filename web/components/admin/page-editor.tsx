@@ -47,7 +47,7 @@ export type PageSchedule = { when: string; by: string | null; note: string | nul
 type Notice = { tone: "error" | "success"; text: string; fields?: string[]; override?: boolean };
 const isPlaceholderProblem = (p: string) => (PLACEHOLDER_PROBLEMS as readonly string[]).includes(p);
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const LANGS = [
   { key: "En", lang: "en" },
   { key: "Hi", lang: "hi" },

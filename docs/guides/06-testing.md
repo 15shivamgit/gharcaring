@@ -9,6 +9,7 @@
 | **Component** | Vitest + Testing Library | Complex components: OtpInput, BookingTimeline, EstimateBuilder | `*.test.tsx` |
 | **End-to-end** | Playwright (Chromium, mobile viewport 360×800 + Pixel 7 + iPhone 13 profiles) | Critical user flows across roles | `web/tests/e2e/**` |
 | **Performance & a11y** | Lighthouse from Playwright (`pnpm perf:audit`, project `perf`) | Budgets (guide 04), accessibility score ≥ 95 | Last project of the CI e2e job |
+| **Accessibility** | axe-core from Playwright (`tests/e2e/a11y.spec.ts`, P8-T11; axe is the copy Lighthouse installs, `tests/e2e/axe.ts`) | No critical / serious axe issue (WCAG 2.0–2.2 A/AA + best practices) on the key screens of the website, customer, partner and admin apps, phone and desktop, Hindi + dark; skip link, `lang`, focus ring, keyboard-only login, 200 % zoom without sideways scrolling | Every CI e2e run; TalkBack by hand (§5) |
 | **Manual device testing** | Real phones | Install, push, GPS, offline, low-end performance | Checklist §5 |
 
 ## 2. What must be tested (minimum)
@@ -101,6 +102,13 @@ Devices: one low-end Android (2–3 GB RAM, Android 10–12), one mid-range Andr
 - [ ] Live tracking: walk/ride test; screen stays on; switching to Google Maps and back resumes tracking
 - [ ] Hindi and English screens: no truncation, correct fonts
 - [ ] Text zoom 200%: still usable
+- [ ] Screen reader (P8-T11), Android TalkBack (Settings → Accessibility → TalkBack; swipe right = next, double-tap = open), customer app in Hindi and English:
+  - Home: every service card is read with its name; the language switch and the bottom tabs say what they are ("Alerts, 2 unread" with a badge).
+  - Book a service: each step's heading, the problem choices as buttons with their names, the address radios with the address, the slot buttons with day + time; an error is read out when Continue is pressed with nothing chosen.
+  - Booking page: the status change ("Technician assigned") is read out without touching the screen (it is a live region); **Call** says who it calls.
+  - Login: "Mobile number" and "6-digit OTP" fields are named; a wrong OTP is read out.
+  - Partner app: My jobs → a job → **Start journey** / **I've arrived** are named buttons; the start-code field is named.
+  Note anything read wrongly or not at all in the task / PR.
 - [ ] Battery/data: 30-min journey uses an acceptable amount (note the numbers in the PR)
 
 ### M2 run: the full job loop on two real phones (end of Phase 3)

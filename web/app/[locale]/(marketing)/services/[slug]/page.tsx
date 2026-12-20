@@ -74,7 +74,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
       <ServiceViewed service={service.slug} />
       <Link
         href={`/${locale}#services`}
-        className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         {t.nav.services}
@@ -119,7 +119,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
                 <li key={c.key}>
                   <Link
                     href={`/${locale}${cityPagePath(c.key, service.slug)}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:border-navy-700"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:border-navy-700"
                   >
                     <MapPin aria-hidden="true" className="size-4 text-navy-700" />
                     {c[locale]}
@@ -141,7 +141,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
               <li key={s.slug}>
                 <Link
                   href={`/${locale}/services/${s.slug}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-sm font-medium hover:border-navy-700"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-sm font-medium hover:border-navy-700"
                 >
                   <ServiceIcon icon={s.icon} className="size-6" />
                   {localized(s.name, locale)}

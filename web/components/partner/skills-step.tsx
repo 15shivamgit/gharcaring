@@ -101,7 +101,7 @@ export function SkillsStep({
           value={city}
           onChange={(e) => setCity(e.target.value)}
           aria-invalid={bad("baseCity") || undefined}
-          className={cn("h-14 w-full rounded-md border-2 bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none", bad("baseCity") ? "border-red-600" : "border-border")}
+          className={cn("h-14 w-full rounded-md border-2 bg-surface px-4 text-lg text-ink focus:border-navy-700", bad("baseCity") ? "border-red-600" : "border-border")}
         >
           <option value="">{t.pickCity}</option>
           {cities.map((c) => (

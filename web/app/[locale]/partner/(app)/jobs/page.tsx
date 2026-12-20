@@ -59,7 +59,7 @@ export default async function PartnerJobsPage({ searchParams }: PageProps<"/[loc
         <ul className="space-y-3" data-testid="jobs-list">
           {items.map((job) => (
             <li key={job.id}>
-              <JobCard job={job} today={today} locale={locale} t={t} />
+              <JobCard job={job} today={today} locale={locale} t={t} headingLevel={2} />
             </li>
           ))}
         </ul>

@@ -18,7 +18,7 @@ type Method = "upi" | "bank";
 type FieldError = keyof Messages["partner"]["onb"]["payoutErrors"];
 
 const input =
-  "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-14 w-full rounded-md border-2 border-border bg-surface px-4 text-lg text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 /**
  * Registration step 4 (P3-T03, FR-M-03): a UPI ID or a bank account, checked for format in the

@@ -17,7 +17,7 @@ import { FormMessage } from "@/components/auth/form-message";
 type SheetName = "warn" | "pause" | "end";
 type Done = "doneWarned" | "donePaused" | "doneUnpaused";
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 /**
  * Quality actions on an approved partner (AC-T06, 09 §6.3): a warning they see in the app, a pause

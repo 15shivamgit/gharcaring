@@ -27,7 +27,7 @@ export function HomeHeader({
         <Link
           href={`/${locale}/app/addresses`}
           aria-label={`${t.app.addressLabel}: ${displayLabel(address.label, t.addresses)}, ${address.area}, ${displayCity(address.city, locale)}`}
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface py-1.5 pr-3 pl-2.5 text-sm hover:border-navy-700"
+          className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-border bg-surface py-1.5 pr-3 pl-2.5 text-sm hover:border-navy-700"
           data-testid="address-chip"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0 text-navy-700" />
@@ -41,7 +41,7 @@ export function HomeHeader({
         <Link
           href={`/${locale}/app/addresses/new`}
           prefetch={false}
-          className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-navy-700 py-1.5 pr-3 pl-2.5 text-sm font-semibold text-navy-700 hover:bg-navy-50"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-navy-700 py-1.5 pr-3 pl-2.5 text-sm font-semibold text-navy-700 hover:bg-navy-50"
           data-testid="address-chip"
         >
           <Plus aria-hidden="true" className="size-4" />

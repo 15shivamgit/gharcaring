@@ -82,7 +82,7 @@ function ResendForm({ bookingId, usable, t, te }: { bookingId: string; usable: S
           setDone(false);
           setProblem(null);
         }}
-        className="h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none"
+        className="h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700"
       >
         {usable.map((x) => (
           <option key={x} value={x}>

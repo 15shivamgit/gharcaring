@@ -45,7 +45,7 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/[loca
           defaultValue={q}
           placeholder={m.search}
           maxLength={80}
-          className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
         />
         <Button type="submit" variant="outline" size="sm">
           <Search aria-hidden="true" />

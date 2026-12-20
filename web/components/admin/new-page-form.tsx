@@ -19,7 +19,7 @@ export function NewPageForm({ base, t, te }: { base: string; t: Messages["admin"
   const [title, setTitle] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+  const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
   function create() {
     const clean = slug.trim().toLowerCase();

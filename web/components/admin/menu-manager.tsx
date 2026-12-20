@@ -43,7 +43,7 @@ type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 type Form = Omit<MenuItem, "children"> & { parent: string };
 type Result = { ok: true; value: { updatedAt: string | null } } | { ok: false; code: string; detail?: string };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const STATE_CHIP: Record<MenuState, string> = {
   default: "bg-bg text-ink-muted",
   changed: "bg-amber-100 text-amber-800",

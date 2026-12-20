@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 
 type Problem = Exclude<TrackResult, { ok: true }>["code"] | "network";
 
-const inputClass = "h-14 w-full rounded-[10px] border-2 bg-surface px-3 text-lg tracking-wide text-ink outline-none focus:border-navy-700";
+const inputClass = "h-14 w-full rounded-[10px] border-2 bg-surface px-3 text-lg tracking-wide text-ink focus:border-navy-700";
 
 /**
  * The public "Track booking" form and its answer (P6-T11, FR-C-27). The booking ID can come from

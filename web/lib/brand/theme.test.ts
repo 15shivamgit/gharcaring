@@ -11,6 +11,7 @@ import {
   DEFAULT_THEME,
   FESTIVE_ACCENTS,
   LIGHT_NEUTRALS,
+  LIGHT_STATUS,
   NAVY_TOKENS,
   ORANGE_TOKENS,
   PRESET_KEYS,
@@ -55,6 +56,14 @@ describe("contrast (WCAG AA for every preset × accent)", () => {
     expect(names).toEqual(expect.arrayContaining(["ink on surface", "navy-700 on navy-50", "on-strong on navy-700", "white on navy-100", "on-accent on orange-500", "on-strong on red-600"]));
     const dim = { ...DARK_PRESETS.navy, "navy-700": "#3d5a80" };
     expect(contrastFailures(dim, DARK_BASE_ACCENT, "dark").some((f) => f.startsWith("navy-700 on surface"))).toBe(true);
+  });
+
+  it("the light status colours are app/globals.css's @theme, and readable on bg and their tint", () => {
+    const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+    const light = css.slice(0, css.indexOf(":root.dark {"));
+    for (const [t, hex] of Object.entries(LIGHT_STATUS)) expect(light.match(new RegExp(`--color-${t}: (#[0-9a-f]{6});`))?.[1]).toBe(hex);
+    const names = contrastPairs(THEME_PRESETS.navy, BASE_ACCENT).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["red-600 on red-50", "red-600 on bg", "white on red-600", "amber-800 on amber-100"]));
   });
 
   it("the dark default preset, base accent and neutrals are app/globals.css's :root.dark", () => {

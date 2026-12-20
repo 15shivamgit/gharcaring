@@ -88,7 +88,7 @@ export function PincodeImport({ t, te }: { t: T; te: Messages["errors"] }) {
           rows={6}
           spellCheck={false}
           placeholder={"851101,Begusarai\n851129,Begusarai,1\n848201,Begusarai,0"}
-          className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700"
         />
         <span className="block text-xs font-normal text-ink-muted">{fmt(t.importHint, { max: PINCODE_IMPORT_MAX_LINES })}</span>
       </label>

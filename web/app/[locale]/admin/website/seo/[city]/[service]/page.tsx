@@ -35,7 +35,7 @@ export default async function AdminCityPageEditor({ params }: PageProps<"/[local
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <WebsiteTabs base={base} current="seo" t={t.admin.websiteTabs} />
-      <Link href={`${base}/seo`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`${base}/seo`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {s.back}
       </Link>

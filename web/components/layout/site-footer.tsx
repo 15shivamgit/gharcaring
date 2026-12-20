@@ -80,16 +80,17 @@ export async function SiteFooter() {
         <div className="mx-auto flex max-w-280 flex-col gap-2 px-4 py-5 text-xs text-[#c1d0df] md:flex-row md:justify-between md:px-6">
           {/* Website → Menus → Footer bottom (AC-T19): the legal pages (AC-T11) by default. */}
           <nav aria-label={menus.footer_bottom.title || t.footer.legal} className="md:order-last" data-testid="footer-footer_bottom">
+            {/* Each link at least 24 px tall (WCAG 2.5.8 target size, P8-T11). */}
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {menus.footer_bottom.items.map((item) => (
                 <li key={item.id}>
-                  <MenuAnchor link={item} t={labels} className={item.href ? "hover:text-white hover:underline" : undefined} />
+                  <MenuAnchor link={item} t={labels} className={item.href ? "inline-flex min-h-6 items-center hover:text-white hover:underline" : undefined} />
                 </li>
               ))}
               {/* AC-T22: change the cookie answer, only while a tracking tag is set. */}
               {tagKinds(site.tracking).length ? (
                 <li>
-                  <CookieChoices label={t.cookies.choices} className="cursor-pointer hover:text-white hover:underline" />
+                  <CookieChoices label={t.cookies.choices} className="inline-flex min-h-6 cursor-pointer items-center hover:text-white hover:underline" />
                 </li>
               ) : null}
             </ul>

@@ -35,7 +35,7 @@ export default async function AdminStoreEditPage({ params, searchParams }: PageP
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href={`/${locale}/admin/stores`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/admin/stores`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {s.back}
       </Link>

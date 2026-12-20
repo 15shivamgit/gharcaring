@@ -22,7 +22,7 @@ type Done = "doneAssigned" | "doneUnassigned" | "doneCancelled" | "doneNote";
 type Problem = keyof Messages["errors"] | "pickMechanic" | "reasonNeeded";
 
 const textareaClass =
-  "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+  "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
 /**
  * Staff actions on a booking (P2-T10). Which buttons show is decided on the server from the

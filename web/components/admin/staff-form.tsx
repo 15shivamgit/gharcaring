@@ -21,7 +21,7 @@ type Access = { staffRole: StaffRole; cities: string[] };
 type InviteAction = (input: Access & { phone: string; fullName: string }) => Promise<RunnerResult & { id?: string }>;
 type EditAction = (id: string, input: Access) => Promise<RunnerResult>;
 
-const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 export function StaffForm(
   props: {

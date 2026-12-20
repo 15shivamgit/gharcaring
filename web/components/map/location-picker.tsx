@@ -262,7 +262,7 @@ export function LocationPicker({
               placeholder={t.searchPlaceholder}
               onChange={(e) => onType(e.target.value)}
               onKeyDown={onKey}
-              className="h-12 w-full rounded-[10px] border-2 border-border bg-surface pr-3 pl-10 text-lg text-ink outline-none focus:border-navy-700"
+              className="h-12 w-full rounded-[10px] border-2 border-border bg-surface pr-3 pl-10 text-lg text-ink focus:border-navy-700"
               data-testid="place-search"
             />
           </div>

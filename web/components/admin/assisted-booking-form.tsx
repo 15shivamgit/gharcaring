@@ -35,7 +35,7 @@ type Problem = keyof Messages["errors"] | "invalidPhone" | "missing";
 export type AssistedPrefill = { phone?: string; fullName?: string; serviceId?: string | null; note?: string | null; city?: string | null; leadId?: string };
 
 const input =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const card = "space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4";
 const emptyAddress = { label: "Home", line1: "", landmark: "", area: "", city: "", pincode: "" };
 
@@ -411,7 +411,7 @@ export function AssistedBookingForm({
                 maxLength={500}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+                className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
               />
             </label>
           </section>

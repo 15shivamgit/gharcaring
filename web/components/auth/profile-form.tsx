@@ -61,7 +61,7 @@ export function ProfileForm({
           aria-invalid={nameError ? true : undefined}
           aria-describedby={nameError ? `${id}-name-error ${id}-name-help` : `${id}-name-help`}
           className={cn(
-            "h-14 w-full rounded-[10px] border-2 bg-surface px-3 text-lg text-ink outline-none focus:border-navy-700",
+            "h-14 w-full rounded-[10px] border-2 bg-surface px-3 text-lg text-ink focus:border-navy-700",
             nameError ? "border-red-600" : "border-border",
           )}
         />

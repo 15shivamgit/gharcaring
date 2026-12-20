@@ -29,7 +29,7 @@
 | `green-600` | `#15966A` | Icons, check marks, decorative success | White on it 3.7:1 → large text / icons only |
 | `green-700` **success** | `#0F7A55` | Success text, "Approve" buttons (white text) | White 5.3:1 ✅ |
 | `green-50` | `#EAF7F1` | Success banners, trust strip | — |
-| `red-600` **danger** | `#DC2626` | Errors, destructive buttons | White 4.8:1 ✅ |
+| `red-600` **danger** | `#C81E1E` | Errors, destructive buttons | White 5.7:1 ✅; as text ≥ 5.2:1 on bg and red-50 (was `#DC2626`: 4.4:1 on red-50, found by the P8-T11 axe audit) |
 | `red-50` | `#FEF2F2` | Error banner background | — |
 | `blue-600` **info / active** | `#2563EB` | "In progress" status, info banners | White 5.2:1 ✅ |
 | `blue-50` | `#EFF6FF` | Info backgrounds | — |
@@ -185,13 +185,15 @@ shadcn/ui CSS variables (`--primary`, `--accent`, `--destructive`…) map to the
 
 - [ ] "Skip to content" link is the first focusable element on every page
 - [ ] Contrast meets the table above (text ≥ 4.5:1, large/icons ≥ 3:1) — also for every theme preset (AC-T20 contrast test)
-- [ ] Touch targets ≥ 48×48 px, ≥ 8 px apart
+- [ ] Touch targets (NFR-U-02): primary actions and inputs ≥ 48 px tall (`Button` default `h-12`); compact controls ≥ 44 × 44 px (`Button size="sm"` is `h-11`, icon buttons `size-11`, chips and back links `min-h-11`); footer / list text links ≥ 24 px tall (`min-h-6`) or 24 px apart; ≥ 8 px between neighbours
 - [ ] Every interactive element is reachable by keyboard with a visible focus ring (`outline: 2px solid navy-700; outline-offset: 2px`)
 - [ ] Images have `alt`. Icon-only buttons have `aria-label`
 - [ ] Status changes are announced (`role="status"` / `aria-live="polite"`)
 - [ ] `lang` attribute matches the locale (`hi` / `en`)
 - [ ] Works at 200% text zoom without horizontal scroll
 - [ ] Forms have associated labels and error messages linked with `aria-describedby`
+
+**Checked automatically (P8-T11, `web/tests/e2e/a11y.spec.ts`, every CI run):** axe (WCAG 2.0–2.2 A/AA + best practices, no critical/serious issue) on the key screens of all four apps, phone and desktop, Hindi and dark — this covers contrast, names of images, icon buttons and form fields, `lang`, landmarks, and touch targets ≥ 24 px; plus the skip link, a visible focus ring on everything Tab reaches, keyboard-only login and 200 % zoom without sideways scrolling. The theme's contrast pairs (`lib/brand/theme.ts`) include the status colours in both modes. Text inputs show the same focus ring as buttons (don't add `focus:outline-none`). **By hand:** TalkBack (guides/06 §5) and the 44 / 48 px target sizes on new screens (axe checks only the 24 px minimum).
 
 ## 11. Screen states (required)
 

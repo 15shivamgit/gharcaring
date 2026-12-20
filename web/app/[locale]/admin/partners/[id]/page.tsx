@@ -142,7 +142,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <Link href={`/${locale}/admin/partners`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/admin/partners`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {p.back}
       </Link>
@@ -193,7 +193,11 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
 
       <AccountDeletedNote deletedAt={partner.deletedAt} anonymisedAt={partner.anonymisedAt} locale={locale} t={t.admin.privacy} />
       {hasPermission(session.actor, "privacy.requests") ? (
-        <section aria-label={t.admin.privacy.title} className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-3">
+        <section aria-labelledby="partner-privacy" className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-3">
+          {/* The section's own heading, so the privacy log's h3 below it doesn't skip a level (P8-T11). */}
+          <h2 id="partner-privacy" className="sr-only">
+            {t.admin.privacy.title}
+          </h2>
           <MessageChoicesNote times={await messageChoiceTimes(partner.id)} partner locale={locale} t={t.admin.privacy} />
           <UserDataExport userId={partner.id} action={exportUserDataAction} t={t.admin.privacy} />
           <PrivacyRequestsPanel actor={session.actor} userId={partner.id} locale={locale} t={t.admin.pr} te={t.errors} />

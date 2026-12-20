@@ -188,7 +188,7 @@ function Field({ label, name, defaultValue, maxLength, hint, required = false }:
         defaultValue={defaultValue}
         maxLength={maxLength}
         required={required}
-        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
       />
       {hint ? <span className="block text-xs text-ink-muted">{hint}</span> : null}
     </label>

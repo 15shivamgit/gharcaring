@@ -27,7 +27,7 @@ export default async function PartnerReviewsPage() {
 
   return (
     <div className="space-y-5">
-      <Link href={`/${locale}/partner/profile`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/partner/profile`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {p.reviewsBack}
       </Link>

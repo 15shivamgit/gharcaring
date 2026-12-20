@@ -23,7 +23,7 @@ type Result = { pincode: string; city: string | null } | null;
 type Problem = "invalid" | "busy" | "failed";
 
 const input =
-  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base tabular-nums text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-12 w-full rounded-[10px] border border-border bg-surface px-3 text-base tabular-nums text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 export function PincodeCheck({ bookHref, locale, t, tl }: { bookHref: string; locale: Locale; t: Messages["pincode"]; tl: Messages["leads"] }) {
   const id = useId();

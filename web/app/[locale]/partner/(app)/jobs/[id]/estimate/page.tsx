@@ -37,7 +37,7 @@ export default async function EstimateBuilderPage({ params }: PageProps<"/[local
 
   return (
     <div className="space-y-5">
-      <Link href={`/${locale}/partner/jobs/${id}`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/partner/jobs/${id}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {e.back}
       </Link>

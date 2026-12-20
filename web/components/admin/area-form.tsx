@@ -29,7 +29,7 @@ const OLA_BROWSER_KEY = process.env.NEXT_PUBLIC_OLA_MAPS_API_KEY ?? "";
 export type AreaFormValues = { city: string; centerLat: string; centerLng: string; radiusKm: string; isActive: boolean };
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+  "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 
 /** A zoom that fits a circle of this radius in the map box. */
 export function zoomFor(radiusKm: number): number {

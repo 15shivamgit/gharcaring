@@ -41,7 +41,7 @@ export type ReviewOption = { id: string; rating: number; comment: string; servic
 type Draft = Omit<AdminTestimonialView, "id" | "updatedAt">;
 type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 const empty: Draft = { name: "", city: null, textEn: "", textHi: "", rating: 5, photoAssetId: null, reviewId: null, consent: false, isPublished: false };
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 

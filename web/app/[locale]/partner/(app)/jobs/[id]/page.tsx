@@ -107,7 +107,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
   return (
     <div className="space-y-5">
       <BookingStatusWatcher id={job.id} status={job.status} updatedAt={job.updatedAt.toISOString()} />
-      <Link href={`/${locale}/partner/jobs`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+      <Link href={`/${locale}/partner/jobs`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {j.back}
       </Link>

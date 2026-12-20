@@ -39,6 +39,18 @@ export const ACCENT_KEYS = Object.keys(FESTIVE_ACCENTS) as FestiveAccent[];
 /** Tokens that no preset changes (app/globals.css). */
 const FIXED = { white: "#ffffff", bg: "#f5f7fa", ink: "#17283d", inkMuted: "#475569" } as const;
 
+/** The light status colours (app/globals.css @theme): text on cards, on `bg` and on their tint; solid fills carry white. */
+export const LIGHT_STATUS = {
+  "green-50": "#eaf7f1",
+  "green-700": "#0f7a55",
+  "red-50": "#fef2f2",
+  "red-600": "#c81e1e",
+  "blue-50": "#eff6ff",
+  "blue-600": "#2563eb",
+  "amber-100": "#fef3c7",
+  "amber-800": "#92400e",
+} as const;
+
 /** The light neutrals (app/globals.css @theme): the theme preview always shows the light site. */
 export const LIGHT_NEUTRALS = { bg: FIXED.bg, surface: "#ffffff", border: "#e2e8f0", ink: FIXED.ink, "ink-muted": FIXED.inkMuted, "on-strong": FIXED.white } as const;
 
@@ -119,6 +131,14 @@ export function contrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette
   for (const [name, bg] of [["white", FIXED.white], ["bg", FIXED.bg], ["orange-50", orange["orange-50"]]] as const) {
     pairs.push(aa(`orange-700 on ${name}`, orange["orange-700"], bg));
   }
+  // Status colours (P8-T11): text on cards, on the page background and on their tint; solid buttons with white.
+  const S = LIGHT_STATUS;
+  for (const [fg, tint] of [["green-700", "green-50"], ["red-600", "red-50"], ["blue-600", "blue-50"], ["amber-800", "amber-100"]] as const) {
+    pairs.push(aa(`${fg} on white`, S[fg], FIXED.white));
+    pairs.push(aa(`${fg} on bg`, S[fg], FIXED.bg));
+    pairs.push(aa(`${fg} on ${tint}`, S[fg], S[tint]));
+  }
+  for (const fill of ["green-700", "red-600", "blue-600"] as const) pairs.push(aa(`white on ${fill}`, FIXED.white, S[fill]));
   return pairs;
 }
 

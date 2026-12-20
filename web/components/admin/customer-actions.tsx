@@ -106,7 +106,7 @@ export function CustomerTags({
                   setError(null);
                 }}
                 placeholder={t.tagPlaceholder}
-                className="h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none"
+                className="h-10 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700"
               />
             </label>
             <Button type="submit" variant="outline" size="sm" className="h-10" disabled={pending || !draft.trim()}>
@@ -186,7 +186,7 @@ export function CustomerNoteForm({
           setSaved(false);
         }}
         placeholder={t.notePlaceholder}
-        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none"
+        className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
       />
       <div className="flex items-center justify-between gap-2">
         <Button type="submit" variant="outline" size="sm" disabled={pending || !body.trim()}>

@@ -14,7 +14,7 @@ export function WizardHeader({ title, step, backHref, t }: { title: string; step
         <Link
           href={backHref}
           aria-label={t.book.back}
-          className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-navy-700 hover:bg-navy-50"
+          className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-navy-700 hover:bg-navy-50"
         >
           <ArrowLeft aria-hidden="true" className="size-5" />
         </Link>

@@ -20,7 +20,7 @@ type Initial = Pick<Address, "id" | "label" | "line1" | "area" | "landmark" | "c
 
 const inputClass = (error: boolean) =>
   cn(
-    "h-12 w-full rounded-[10px] border-2 bg-surface px-3 text-lg text-ink outline-none focus:border-navy-700",
+    "h-12 w-full rounded-[10px] border-2 bg-surface px-3 text-lg text-ink focus:border-navy-700",
     error ? "border-red-600" : "border-border",
   );
 

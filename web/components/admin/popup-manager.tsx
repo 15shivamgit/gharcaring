@@ -64,7 +64,7 @@ type Draft = {
 type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 type TextKey = "titleEn" | "titleHi" | "bodyEn" | "bodyHi" | "ctaLabelEn" | "ctaLabelHi";
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const empty: Draft = { audience: "visitors", cities: [], titleEn: "", titleHi: "", bodyEn: "", bodyHi: "", imageAssetId: "", ctaLabelEn: "", ctaLabelHi: "", link: "", trigger: "delay", starts: "", ends: "", isPublished: false };
 const STATES: PopupState[] = ["live", "scheduled", "draft", "ended"];
 const STATE_CHIP: Record<PopupState, string> = {

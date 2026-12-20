@@ -90,7 +90,7 @@ export function ReviewModeration({ bookingId, hidden, t, te }: { bookingId: stri
             onChange={(e) => setReason(e.target.value)}
             maxLength={HIDE_REASON_MAX}
             rows={3}
-            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
           />
         </div>
         {problem && open ? <FormMessage tone="error">{te[problem]}</FormMessage> : null}

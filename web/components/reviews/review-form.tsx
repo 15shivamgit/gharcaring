@@ -129,7 +129,7 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
           maxLength={REVIEW_COMMENT_MAX}
           rows={4}
           placeholder={t.commentHint}
-          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700 focus:outline-none"
+          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
         />
         <p className="text-right text-xs text-ink-muted tabular-nums">{fmt(t.commentCount, { n: comment.length, max: REVIEW_COMMENT_MAX })}</p>
       </div>

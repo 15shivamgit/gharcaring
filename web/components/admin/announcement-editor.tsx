@@ -25,7 +25,7 @@ type T = Messages["admin"]["announcement"];
 type Line = { id: string; en: string; hi: string; link: string };
 type Notice = { tone: "error" | "success"; text: string; fields?: string[] };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const newId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** "lines.1.hi" → "Line 2 · हिंदी", "lines.0.tokensEn" → "Line 1 · Tokens · English". */

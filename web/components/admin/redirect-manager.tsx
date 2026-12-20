@@ -24,7 +24,7 @@ type Actions = {
   importCsv: (text: string) => Promise<RunnerResult & Partial<ImportOutcome>>;
 };
 
-const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700 focus:outline-none";
+const input = "h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink focus:border-navy-700";
 
 export function RedirectManager({ rows, actions, t, te }: { rows: RedirectView[]; actions: Actions; t: T; te: Messages["errors"] }) {
   const hydrated = useHydrated();
@@ -164,7 +164,7 @@ export function RedirectManager({ rows, actions, t, te }: { rows: RedirectView[]
             </label>
             <label className="block space-y-1 text-sm font-medium">
               <span>{t.importText}</span>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} required spellCheck={false} placeholder={"from,to,status\n/old-page,/services/ac-repair,301"} className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700 focus:outline-none" />
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} required spellCheck={false} placeholder={"from,to,status\n/old-page,/services/ac-repair,301"} className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-navy-700" />
             </label>
             <Button type="submit" size="sm" variant="outline">
               {csv.pending ? t.importing : t.importButton}

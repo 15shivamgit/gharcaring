@@ -24,7 +24,7 @@ type T = Messages["admin"]["theme"];
 type Errors = Messages["errors"];
 type Notice = { tone: "success" | "error"; text: string };
 
-const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 focus:outline-none aria-invalid:border-red-600";
+const fieldClass = "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 aria-invalid:border-red-600";
 const media = (id: string) => `/api/files/${id}`;
 
 /** The site's look with these choices: its own CSS variables, so only this box changes. */

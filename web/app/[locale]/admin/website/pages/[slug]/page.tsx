@@ -74,7 +74,7 @@ export default async function AdminPageEditorPage({ params }: PageProps<"/[local
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="space-y-1">
-        <Link href={`${base}/pages`} className="inline-flex items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
+        <Link href={`${base}/pages`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
           <ArrowLeft aria-hidden="true" className="size-4" />
           {e.back}
         </Link>
