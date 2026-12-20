@@ -9,7 +9,7 @@ import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
 const navLink =
-  "rounded-[10px] px-3 py-2 text-sm font-medium text-ink-muted hover:bg-navy-50 hover:text-navy-700";
+  "rounded-[10px] px-3 py-2 text-sm font-medium whitespace-nowrap text-ink-muted hover:bg-navy-50 hover:text-navy-700";
 
 export async function SiteHeader() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -24,8 +24,8 @@ export async function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 md:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
-          {/* Phones: no tagline, so the header fits 360 px (the footer still shows it). */}
-          <Logo tagline={t.common.tagline} markSrc={theme.logo} className="max-sm:[&_small]:hidden" />
+          {/* Phones and tablets: no tagline, so the header fits 360 px and the menu fits 768 px (the footer still shows it). */}
+          <Logo tagline={t.common.tagline} markSrc={theme.logo} className="max-sm:[&_small]:hidden md:max-lg:[&_small]:hidden" />
         </Link>
 
         <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex" data-testid="header-menu">
@@ -58,12 +58,13 @@ export async function SiteHeader() {
           <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm" className="px-3 sm:px-4">
             {t.common.login}
           </ButtonLink>
+          {/* Tablets (768–1023 px) show the menu instead: both don't fit, and the page's own button is near. */}
           <ButtonLink
             href={`/${locale}#services`}
             prefetch={false}
             variant="cta"
             size="sm"
-            className="hidden sm:inline-flex"
+            className="hidden sm:inline-flex md:hidden lg:inline-flex"
           >
             {t.common.bookService}
           </ButtonLink>

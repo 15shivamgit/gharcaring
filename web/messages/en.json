@@ -104,7 +104,22 @@
       "pause": "Pause slides",
       "play": "Play slides",
       "goTo": "Show slide {n}"
-    }
+    },
+    "servicesNote": "The visit fee is shown before you book. After checking, the technician quotes the repair, and nothing starts until you approve.",
+    "bookThis": "Book {service}",
+    "stats": {
+      "fee": "Starting visit fee",
+      "warrantyValue": "{n} days",
+      "warranty": "Repair warranty",
+      "hidden": "Hidden charges"
+    },
+    "heroCard": {
+      "title": "Verified technicians only",
+      "body": "ID checked · start code on arrival · price before repair",
+      "badge": "Verified"
+    },
+    "partnerEyebrow": "For technicians",
+    "installEyebrow": "Customer app"
   },
   "services": {
     "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",

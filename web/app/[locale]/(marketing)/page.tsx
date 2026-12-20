@@ -5,6 +5,7 @@ import { getCatalog } from "@/lib/catalog/cached";
 import { getFaqs, getHeroSlides, getHomeContent, getTestimonials } from "@/lib/cms/cached";
 import { HOME_FAQ_LIMIT } from "@/lib/cms/faqs";
 import { HOME_TESTIMONIAL_LIMIT } from "@/lib/cms/testimonials";
+import { getPublicSettings } from "@/lib/settings/cached";
 import { HomeSections } from "@/components/marketing/home-sections";
 
 /**
@@ -20,10 +21,24 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const [t, locale, services] = await Promise.all([getDictionary(), getLocale(), getCatalog()]);
-  const [content, faqs, testimonials, slides] = await Promise.all([getHomeContent(locale), getFaqs("home", locale), getTestimonials(locale), getHeroSlides(locale)]);
+  const [content, faqs, testimonials, slides, settings] = await Promise.all([
+    getHomeContent(locale),
+    getFaqs("home", locale),
+    getTestimonials(locale),
+    getHeroSlides(locale),
+    getPublicSettings(),
+  ]);
+  // Each section sets its own width: the services band runs edge to edge.
   return (
-    <div className="mx-auto max-w-280 px-4 md:px-6">
-      <HomeSections content={content} services={services} faqs={faqs.slice(0, HOME_FAQ_LIMIT)} testimonials={testimonials.slice(0, HOME_TESTIMONIAL_LIMIT)} slides={slides} locale={locale} t={t} />
-    </div>
+    <HomeSections
+      content={content}
+      services={services}
+      faqs={faqs.slice(0, HOME_FAQ_LIMIT)}
+      testimonials={testimonials.slice(0, HOME_TESTIMONIAL_LIMIT)}
+      slides={slides}
+      warrantyDays={settings.warrantyDays}
+      locale={locale}
+      t={t}
+    />
   );
 }
