@@ -32,7 +32,7 @@ Anything that is **not in the current scope** goes here instead of into the code
 
 ### High value — likely Phase 9
 - **Native partner app (Capacitor)** with background location — scheduled in Phase 9.
-- **WhatsApp notifications & WhatsApp OTP** (MSG91 / Meta Cloud API) — cheaper and more familiar than SMS.
+- **WhatsApp notifications** (MSG91 / Meta Cloud API) — cheaper and more familiar than SMS. (WhatsApp OTP: done in P8-T16, ADR-038.)
 - **Masked calling** (e.g. Exotel / Knowlarity) — customer and mechanic don't see each other's real numbers.
 - **AMC / subscription plans** — "AC service 2× per year", "RO service every 3 months". Recurring revenue, auto-reminders.
 - **Referral program** — "Refer a friend, both get ₹50 off".

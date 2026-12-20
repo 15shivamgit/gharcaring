@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
-import { getSession } from "@/lib/auth/session";
+import { getPendingIdentity, getSession } from "@/lib/auth/session";
 import { isCustomerIntent, postLoginPath, safeNextPath } from "@/lib/auth/next-url";
 import { setRole } from "@/lib/services/profiles";
 
@@ -27,8 +27,12 @@ async function RouteAfterLogin({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<null> {
   const [current, params] = await Promise.all([getSession(), searchParams]);
-  if (!current) redirect(`/${locale}/login`);
   const next = safeNextPath(params.next);
+  if (!current) {
+    // E-mail / Google sign-in without a number yet (ADR-038): add one first.
+    if (await getPendingIdentity()) redirect(`/${locale}/login/phone${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+    redirect(`/${locale}/login`);
+  }
   // Staff whose session hasn't passed two-step sign-in set it up first (P8-T04).
   if (current.mfa !== "passed") {
     redirect(`/${locale}/login/two-factor/setup${next ? `?next=${encodeURIComponent(next)}` : ""}`);

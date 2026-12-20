@@ -16,7 +16,8 @@ Source: `specs/PARKING-LOT.md`
 
 **Exit:** a mechanic can navigate in Google Maps while the customer still sees live movement.
 
-### [ ] P9-E2 · WhatsApp notifications & WhatsApp OTP · `M`
+### [ ] P9-E2 · WhatsApp notifications · `M`
+- WhatsApp OTP came earlier, in P8-T16 (ADR-038).
 - Meta-approved templates (booking confirmed, technician assigned, on the way, invoice) through MSG91 or the Meta Cloud API; only to users who opted in (`profiles.whatsapp_opt_in_at`, P8-T01, guides/05 §5.2); fallback order WhatsApp → push → SMS.
 
 ### [ ] P9-E3 · Masked calling · `M`

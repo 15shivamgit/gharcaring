@@ -33,5 +33,6 @@ export async function signOutAction(formData: FormData): Promise<void> {
   // browser sees only published content.
   const preview = await draftMode();
   if (preview.isEnabled) preview.disable();
-  redirect(`/${locale}`);
+  // "Use another account" on the add-number step goes back to the sign-in screen (P8-T16).
+  redirect(formData.get("then") === "login" ? `/${locale}/login` : `/${locale}`);
 }

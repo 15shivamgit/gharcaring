@@ -2,6 +2,8 @@
 
 /* Dark mode (guides/03 §2.1): the `dark` class on <html>, set before paint by the colour-mode script. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Laptops with a short browser window (1366×768 screen ≈ 630 px tall): the sign-in step tightens up so it fits without scrolling (P8-T16). */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 45rem));
 
 /*
  * The rupee sign (₹) from the phone's own font (P8-T06, guides/04): Latin web fonts keep it in their

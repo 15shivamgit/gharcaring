@@ -19,3 +19,12 @@ export async function assertOtpSendAllowed(phone: string, now = Date.now()): Pro
     throw new APIError("TOO_MANY_REQUESTS", { message: "Too many codes for this number. Try again later.", code: "OTP_SEND_LIMIT" });
   }
 }
+
+/** The same limits per e-mail address (P8-T16): every e-mail counts against the Resend quota. */
+export async function assertEmailOtpSendAllowed(email: string, now = Date.now()): Promise<void> {
+  const hour = await countTry(`otp:email:h:${email}`, { now, windowMs: HOUR });
+  const day = await countTry(`otp:email:d:${email}`, { now, windowMs: 24 * HOUR });
+  if (hour > OTP_SEND_LIMITS.perHour || day > OTP_SEND_LIMITS.perDay) {
+    throw new APIError("TOO_MANY_REQUESTS", { message: "Too many codes for this address. Try again later.", code: "OTP_SEND_LIMIT" });
+  }
+}

@@ -19,6 +19,9 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
 | Error monitoring | Sentry | Phase 0 | Free developer tier | Free / Team plan as needed |
 | Real-user performance | Next.js `useReportWebVitals` → first-party events (sampled) | Phase 0 | Free | Free |
 | Page-view analytics | First-party events table (`analytics_events`, ADR-018) | Phase 0 | Free | Free |
+| Sign-in code on WhatsApp | MSG91 WhatsApp template (§3.2) | P8-T16 | Off locally (test OTP) | Per message (Meta authentication price) |
+| Sign-in code by e-mail | Resend HTTPS API (§11) | P8-T16 | Test OTP locally | Free up to 3 000 e-mails / month |
+| Sign in with Google | Google OAuth client (§12) | P8-T16 | — | Free |
 | Status SMS (customers push can't reach) | MSG91 transactional templates (DLT), §3.1 | Phase 6 | Off locally (no key) | Per SMS — the admin dashboard counts them per month |
 | Domain | Any registrar (`.in` / `.com`) | Phase 0 | — | ~₹800–1,500 / year |
 | *Later:* managed backend | Supabase (only when an ADR-030 trigger is hit) | — | — | **Pro ~$25 / month** (≈ ₹2,100) — ₹0 during the pilot |
@@ -64,10 +67,17 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   ⏱️ This can take days to weeks — **start in Phase 0**.
 - **Code (P1-T02, `lib/sms/index.ts` `sendOtpSms`):** Flow API (`POST https://control.msg91.com/api/v5/flow`, header `authkey`, `{ template_id, short_url: "0", recipients: [{ mobiles: "91XXXXXXXXXX", otp }] }`), 10 s timeout, after the per-number limit (5 / hour, 10 / day, P8-T05). Not set up, or MSG91 refuses → 503 and the sign-in screen says "We couldn't send the OTP"; the server log says why (`not set`, `http_401_error`, `timeout` …) without the number or the code.
 - **Development:** a fixed test OTP, so no SMS is sent.
-- **Fallback:** WhatsApp OTP via MSG91 or Meta Cloud API (Phase 9) is often cheaper and more reliable.
+- **WhatsApp OTP:** since P8-T16 the sign-in screen can send the same code on WhatsApp instead (§3.2).
 - **Docs:**
   - [Better Auth phone-number plugin](https://www.better-auth.com/docs/plugins/phone-number)
   - [MSG91 docs](https://docs.msg91.com/)
+
+### 3.2 WhatsApp OTP (P8-T16, ADR-038)
+
+- **What:** the **WhatsApp OTP** button sends the same sign-in code (same Better Auth record, same per-number and per-IP limits) as a WhatsApp authentication template instead of an SMS. Resend sends it on WhatsApp again.
+- **Code (`lib/sms/whatsapp.ts`):** MSG91 "Send WhatsApp Template" — `POST https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/`, header `authkey`, body `{ integrated_number, content_type: "template", payload: { messaging_product: "whatsapp", type: "template", template: { name, language: { code, policy: "deterministic" }, to_and_components: [{ to: ["91XXXXXXXXXX"], components: { body_1: { type: "text", value: <code> } } }] } } }`. Authentication templates usually have a **Copy code** button that also takes the code: with `MSG91_WHATSAPP_OTP_BUTTON=on` the request adds `button_1: { subtype: "url", type: "text", value: <code> }` (MSG91's documentation doesn't show this part — confirm with one test send). 10 s timeout; any failure → 503 "We couldn't send the OTP"; the log says why without the number or code. The browser asks for WhatsApp with the header `x-otp-channel: whatsapp`; anything else is SMS.
+- **Owner setup:** in MSG91 → WhatsApp: connect a WhatsApp Business number, create an **Authentication** template (e.g. `gharcare_login_otp`, English, "{{1}} is your verification code." + Copy code button), wait for Meta's approval. Then on the server: `MSG91_WHATSAPP_NUMBER` (the connected number, digits with 91), `MSG91_WHATSAPP_OTP_TEMPLATE` (template name), `MSG91_WHATSAPP_OTP_LANGUAGE` (default `en`), `MSG91_WHATSAPP_OTP_BUTTON=on` if the template has the button. Without them the button is hidden (shown in test-OTP mode, where nothing is sent).
+- **Cost:** MSG91 / Meta authentication-message price per message (dashboard).
 
 ### 3.1 Status SMS (P6-T10, FR-C-26, ADR-032)
 
@@ -407,3 +417,17 @@ Bad input → 400; over a limit → 429; maps off or Ola failed → 503 `{ error
 - [Next.js 16 release](https://nextjs.org/blog/next-16): Turbopack is the default for dev and build.
 - [shadcn/ui + Tailwind v4](https://ui.shadcn.com/docs/tailwind-v4).
 - Industry pattern (home-services apps): a **start-job OTP** is entered by the professional to start the job. If the professional is far from the booked address, the customer must approve.
+
+## 11. Resend — sign-in codes by e-mail (P8-T16, ADR-038)
+
+- **Why Resend:** chosen by the owner (2026-12-21): an HTTPS API (no SMTP library), free up to 3 000 e-mails / month and 100 / day, good deliverability once the domain is verified.
+- **Code (`lib/email/resend.ts`, `lib/email/otp.ts`):** `POST https://api.resend.com/emails`, headers `Authorization: Bearer <RESEND_API_KEY>` and `Idempotency-Key` (one per code), body `{ from, to: [email], subject, text, html }`; success answers `{ id }`. 10 s timeout; any failure → 503 "We couldn't send the code"; the log has the status only (no address, no code). Better Auth's `emailOTP` plugin makes the code (6 digits, 10 min, 5 tries, stored hashed) after the per-address limit (5 / hour, 10 / day).
+- **The e-mail:** subject "Your GharCare sign-in code", the code large, "valid for 10 minutes, don't share it", and "If you didn't ask for it, ignore this e-mail." English and Hindi, in the language of the screen.
+- **Owner setup:** create a Resend account → **Domains** → add `gharcare.in` (or a subdomain like `mail.gharcare.in`) → add the DNS records it shows (SPF, DKIM) in the domain's DNS → wait for "Verified" → **API keys** → a *sending-only* key for this domain. On the server: `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `GharCare <no-reply@gharcare.in>`). Without them the Email tab is hidden (shown in test-OTP mode).
+- **Docs:** [Send email](https://resend.com/docs/api-reference/emails/send-email), [Errors](https://resend.com/docs/api-reference/errors).
+
+## 12. Google — "Continue with Google" (P8-T16, ADR-038)
+
+- **Code:** Better Auth's built-in Google provider (`socialProviders.google`, scopes `openid email profile`, account chooser every time). The browser posts to `/api/auth/sign-in/social` and follows the returned Google URL; Google returns to `/api/auth/callback/google`, which then opens `/login/continue` (or `/login/phone` when no number is attached yet). Only a verified Google e-mail can link to an existing account automatically (Better Auth default: the local e-mail must be verified too).
+- **Owner setup:** Google Cloud console → a project → **OAuth consent screen** (External, app name GharCare, support e-mail, the privacy-policy URL, scopes email + profile) → **Credentials → Create OAuth client ID → Web application** → Authorised JavaScript origin `https://gharcare.in` (and `https://staging.gharcare.in` in its own client) → Authorised redirect URI `https://gharcare.in/api/auth/callback/google`. On the server: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Publish the consent screen ("In production") so any Google account can sign in. Without them the button is hidden.
+- **Docs:** [Better Auth Google](https://www.better-auth.com/docs/authentication/google).

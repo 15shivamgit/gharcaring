@@ -4,7 +4,18 @@ import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStor
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/card";
-import { LOGIN_PHONE_KEY, LOGIN_SENT_AT_KEY, sendOtp, verifyOtp } from "@/lib/auth/client-api";
+import {
+  LOGIN_EMAIL_KEY,
+  LOGIN_METHOD_KEY,
+  LOGIN_PHONE_KEY,
+  LOGIN_SENT_AT_KEY,
+  sendEmailOtp,
+  sendOtp,
+  verifyEmailOtp,
+  verifyOtp,
+  type AuthResult,
+  type LoginMethod,
+} from "@/lib/auth/client-api";
 import type { Locale } from "@/lib/i18n/config";
 import { fmt } from "@/lib/i18n/format";
 import { FormMessage } from "./form-message";
@@ -29,10 +40,23 @@ function useSessionValue(key: string): string | null | undefined {
 
 type WebOtpCredential = Credential & { code?: string };
 
-/** Step 2 (P1-T03): 6-digit OTP, resend after 30 s, change number. */
+/** A wrong / expired code reads "check the e-mail" for e-mail codes. */
+function errorFor(t: AuthStrings, result: Extract<AuthResult, { ok: false }>, method: LoginMethod): string {
+  if (method === "email" && result.error === "invalidOtp") return t.errors.invalidEmailOtp;
+  if (method === "email" && result.error === "expiredOtp") return t.errors.expiredEmailOtp;
+  if (method === "email" && result.error === "sendFailed") return t.errors.sendEmailFailed;
+  return authErrorMessage(t, result);
+}
+
+/**
+ * Step 2 (P1-T03): 6-digit code, resend after 30 s (same channel), change number / e-mail. The code
+ * went by SMS, on WhatsApp or by e-mail (P8-T16) — the sign-in screen stored which.
+ */
 export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
   const router = useRouter();
-  const phone = useSessionValue(LOGIN_PHONE_KEY);
+  const storedMethod = useSessionValue(LOGIN_METHOD_KEY);
+  const method: LoginMethod = storedMethod === "email" || storedMethod === "whatsapp" ? storedMethod : "sms";
+  const target = useSessionValue(method === "email" ? LOGIN_EMAIL_KEY : LOGIN_PHONE_KEY);
   const storedSentAt = Number(useSessionValue(LOGIN_SENT_AT_KEY) ?? 0);
   const [resentAt, setResentAt] = useState<number | null>(null);
   // 0 = clock not read yet. Date.now() is only read in effects/timers (prerender-safe).
@@ -46,15 +70,16 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
 
-  const [subtitleBefore = "", subtitleAfter = ""] = t.verifySubtitle.split("{phone}");
+  const template = method === "email" ? t.verifySubtitleEmail : method === "whatsapp" ? t.verifySubtitleWhatsapp : t.verifySubtitle;
+  const [subtitleBefore = "", subtitleAfter = ""] = template.split(method === "email" ? "{email}" : "{phone}");
   const sentAt = resentAt ?? storedSentAt;
   const remaining =
     now === 0 ? RESEND_AFTER_S : Math.min(RESEND_AFTER_S, Math.max(0, RESEND_AFTER_S - Math.floor((now - sentAt) / 1000)));
 
   // No number in this tab (reload in a new tab, private mode): start again.
   useEffect(() => {
-    if (phone === null) router.replace(`/${locale}/login${window.location.search}`);
-  }, [phone, locale, router]);
+    if (target === null) router.replace(`/${locale}/login${window.location.search}`);
+  }, [target, locale, router]);
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -67,37 +92,37 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
   }, []);
 
   async function submit(value: string) {
-    if (!phone || pending || signingIn || value.length !== 6) return;
+    if (!target || pending || signingIn || value.length !== 6) return;
     setPending(true);
     setError(null);
     setInfo(null);
-    const result = await verifyOtp(phone, value);
+    const result = method === "email" ? await verifyEmailOtp(target, value) : await verifyOtp(target, value);
     if (result.ok) {
       setSigningIn(true);
       try {
-        sessionStorage.removeItem(LOGIN_PHONE_KEY);
-        sessionStorage.removeItem(LOGIN_SENT_AT_KEY);
+        for (const key of [LOGIN_PHONE_KEY, LOGIN_EMAIL_KEY, LOGIN_METHOD_KEY, LOGIN_SENT_AT_KEY]) sessionStorage.removeItem(key);
       } catch {
         // ignore
       }
       // Full navigation so the server sees the new session cookie. Staff with two-step sign-in
-      // first give their authenticator code (P8-T04).
+      // first give their authenticator code (P8-T04); an e-mail sign-in without a number goes on to
+      // the add-number step from /login/continue (ADR-038).
       window.location.replace(`/${locale}/login/${result.twoFactor ? "two-factor" : "continue"}${window.location.search}`);
       return;
     }
     setPending(false);
-    setError(authErrorMessage(t, result));
+    setError(errorFor(t, result, method));
     if (result.error !== "network") setCode("");
     inputRef.current?.focus();
   }
 
-  // Android Chrome: read the OTP from the SMS automatically (WebOTP API).
+  // Android Chrome: read the OTP from the SMS automatically (WebOTP API). SMS only.
   const onWebOtp = useEffectEvent((otp: string) => {
     setCode(otp);
     void submit(otp);
   });
   useEffect(() => {
-    if (!phone || !("OTPCredential" in window)) return;
+    if (!target || method !== "sms" || !("OTPCredential" in window)) return;
     const controller = new AbortController();
     navigator.credentials
       .get({ otp: { transport: ["sms"] }, signal: controller.signal } as CredentialRequestOptions)
@@ -107,24 +132,24 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [phone]);
+  }, [target, method]);
 
   async function resend() {
-    if (!phone || remaining > 0 || resending) return;
+    if (!target || remaining > 0 || resending) return;
     setResending(true);
     setError(null);
     setInfo(null);
-    const result = await sendOtp(phone);
+    const result = method === "email" ? await sendEmailOtp(target, locale) : await sendOtp(target, method);
     setResending(false);
     if (!result.ok) {
-      setError(authErrorMessage(t, result));
+      setError(errorFor(t, result, method));
       return;
     }
     const at = Date.now();
     setResentAt(at);
     setNow(at);
     setCode("");
-    setInfo(t.resent);
+    setInfo(method === "email" ? t.resentEmail : t.resent);
     try {
       sessionStorage.setItem(LOGIN_SENT_AT_KEY, String(at));
     } catch {
@@ -133,7 +158,7 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
     inputRef.current?.focus();
   }
 
-  if (!phone) {
+  if (!target) {
     return (
       <div className="space-y-4" aria-busy="true">
         <Skeleton className="h-5 w-64" />
@@ -155,7 +180,7 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
       <p className="text-ink-muted">
         {/* The number sits mid-sentence in Hindi, so split the template around {phone}. */}
         {subtitleBefore}
-        <strong className="whitespace-nowrap text-ink">{formatPhoneForDisplay(phone)}</strong>
+        <strong className="break-all text-ink sm:break-normal">{method === "email" ? target : <span className="whitespace-nowrap">{formatPhoneForDisplay(target)}</span>}</strong>
         {subtitleAfter}
       </p>
 
@@ -198,11 +223,11 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
           onClick={() => router.push(`/${locale}/login${window.location.search}`)}
           className="rounded-sm px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50"
         >
-          {t.changeNumber}
+          {method === "email" ? t.changeEmail : t.changeNumber}
         </button>
         {remaining > 0 ? (
           <span className="px-2 py-2 text-ink-muted" aria-live="off">
-            {fmt(t.resendIn, { seconds: remaining })}
+            {fmt(method === "email" ? t.resendCodeIn : t.resendIn, { seconds: remaining })}
           </span>
         ) : (
           <button
@@ -211,7 +236,7 @@ export function VerifyForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
             disabled={resending}
             className="rounded-sm px-2 py-2 font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50"
           >
-            {t.resend}
+            {method === "email" ? t.resendCode : t.resend}
           </button>
         )}
       </div>

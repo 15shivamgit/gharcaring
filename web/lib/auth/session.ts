@@ -46,6 +46,17 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
 });
 
 /**
+ * An e-mail / Google sign-in that has no mobile number yet (ADR-038): signed in to Better Auth, but
+ * not to GharCare — `getSession()` is null for it. The sign-in steps send it to `/login/phone`.
+ */
+export const getPendingIdentity = cache(async (): Promise<{ userId: string; email: string } | null> => {
+  if (!getDatabaseUrl()) return null;
+  const result = await getAuth().api.getSession({ headers: await headers() });
+  if (!result || (result.user as { phoneNumber?: string | null }).phoneNumber) return null;
+  return { userId: result.user.id, email: result.user.email };
+});
+
+/**
  * Like getSession() but throws UNAUTHENTICATED. Redirects are added by requireRole (P1-T05).
  * A deleted account (signed in again, not restored yet) gets ACCOUNT_DELETED: nothing works
  * until it is restored (P8-T02).

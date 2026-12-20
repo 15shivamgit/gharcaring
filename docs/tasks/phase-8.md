@@ -289,6 +289,23 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 
 ---
 
+### [ ] P8-T16 · Sign-in screen redesign + WhatsApp / e-mail / Google sign-in · `M`
+**Steps:**
+- Owner asked for it (2026-12-21) with the Stitch mock "Auth 2: Split Navy Trust Panel": split sign-in layout for every `/login` step, a **Back to home** button, and sign-in by e-mail, Google and WhatsApp (ADR-038; 08 §1.2; 05 §3.2, §11, §12; guides/05 §4).
+- E-mail OTP (Resend), Google (Better Auth provider) and WhatsApp OTP (MSG91 template); each hidden until set up. `/login/phone` attaches an e-mail / Google identity to the account of a verified number; never to staff; staff sessions only from phone OTP + two-factor. Per-address e-mail limit; ASCII / length check; identity-only users purged after 7 days.
+
+**Done when:**
+- [x] Layout matches the mock on desktop, tablet and phone, light and dark, English and Hindi; no sideways scroll at 360 / 768 / 1024 px; the first step fits a 1366×633 browser window without scrolling (owner, 2026-12-21)
+- [x] Test-OTP e2e: sign in by e-mail → add a number → lands in the app; the same e-mail again opens the same account; WhatsApp OTP signs in; the Google button leads to Google's consent page
+- [x] Unit + `test:db`: identity attach (new number, existing number, staff number), staff session refusal, e-mail limits and validation, Resend / WhatsApp senders, the purge
+- [ ] Owner: Resend domain verified + real e-mail received; Google client set up + a real Google sign-in; WhatsApp template approved + a real WhatsApp code received (and `MSG91_WHATSAPP_OTP_BUTTON` set right)
+
+> 2026-12-21: built and checked (unit 100%, test:db 690, e2e `sign-in-methods.spec.ts`, screenshots at 1920 / 1536 / 1366×633 / 1280×600 / 1024 / 768 / 360 px, EN + HI, light + dark; no page scroll from 1024 px wide). Open: the owner's real-service checks (last item).
+
+**Depends on:** P1-T03, P8-T04, P8-T05 · **Refs:** ADR-038
+
+---
+
 ### [ ] P8-T12 · 🚀 Public launch gate · `S`
 - [ ] M4 criteria met (`04-roadmap.md`)
 - [ ] **Zero `[OWNER: …]` placeholders** on any published page; business, GSTIN (if registered) and grievance officer details filled (AC-T24)

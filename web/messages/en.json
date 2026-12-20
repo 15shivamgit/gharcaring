@@ -3824,10 +3824,10 @@
     "homeDescription": "Book verified technicians for AC, fridge, RO, geyser, induction and washing machine repair. Price before repair, live tracking, OTP-secured visits."
   },
   "auth": {
-    "loginTitle": "Log in to GharCare",
+    "loginTitle": "Log in or sign up",
     "loginSubtitle": "Enter your mobile number. We'll send you a 6-digit OTP by SMS.",
     "phoneLabel": "Mobile number",
-    "phoneHelp": "10-digit mobile number",
+    "phoneHelp": "New to GharCare? Your account is created automatically after OTP.",
     "countryCode": "+91",
     "sendOtp": "Send OTP",
     "sending": "Sending…",
@@ -3851,7 +3851,13 @@
       "rateLimitedShort": "Too many requests. Please wait a little and try again.",
       "sendFailed": "We couldn't send the OTP. Please try again.",
       "verifyFailed": "We couldn't check the OTP. Please try again.",
-      "network": "No internet connection. Check your network and try again."
+      "network": "No internet connection. Check your network and try again.",
+      "invalidEmail": "Enter a valid email address, like name@gmail.com.",
+      "invalidEmailOtp": "That code is wrong. Check the email and try again.",
+      "expiredEmailOtp": "This code has expired. Tap “Resend code” to get a new one.",
+      "sendEmailFailed": "We couldn't send the code. Please try again.",
+      "googleFailed": "We couldn't open Google sign-in. Please try again.",
+      "googleCancelled": "Google sign-in didn't finish. Please try again or use your mobile number."
     },
     "mfa": {
       "title": "Two-step sign-in",
@@ -3895,6 +3901,43 @@
         "notAllowed": "Two-step setup isn't available for this account right now. Reload the page.",
         "setupRestart": "The setup was reset. Tap “Set up now” again."
       }
+    },
+    "loginSubtitleEmail": "Enter your email address. We'll send you a 6-digit code.",
+    "methodLabel": "How do you want to log in?",
+    "tabPhone": "Mobile OTP",
+    "tabEmail": "Email",
+    "whatsappOtp": "WhatsApp OTP",
+    "google": "Continue with Google",
+    "or": "or",
+    "emailLabel": "Email address",
+    "emailHelp": "We'll send a 6-digit code to your email.",
+    "sendCode": "Send code",
+    "verifySubtitleWhatsapp": "We sent a 6-digit code on WhatsApp to {phone}",
+    "verifySubtitleEmail": "We sent a 6-digit code to {email}",
+    "changeEmail": "Change email",
+    "resendCode": "Resend code",
+    "resendCodeIn": "Resend code in {seconds}s",
+    "resentEmail": "A new code has been sent.",
+    "partnerQuestion": "Are you a technician?",
+    "partnerLink": "Open GharCare Partner login",
+    "backHome": "Back to home",
+    "addPhoneTitle": "Add your mobile number",
+    "addPhoneSubtitle": "Technicians call you on this number. We'll send a 6-digit OTP to check it.",
+    "signedInAs": "Signed in as {email}",
+    "useAnotherAccount": "Use another account",
+    "trust": {
+      "headline": "Trusted appliance care across Bihar, one OTP away.",
+      "verified": "ID-checked local technicians",
+      "price": "Approve the repair price before work starts",
+      "cities": "{first} first, then {rest} & more",
+      "photoAlt": "A smiling GharCare technician with his toolbox at a repair workshop"
+    },
+    "email": {
+      "subject": "Your GharCare sign-in code",
+      "heading": "Use this code to sign in to GharCare:",
+      "intro": "Your GharCare sign-in code is {code}.",
+      "valid": "It is valid for {minutes} minutes. Don't share it with anyone — GharCare never asks for it.",
+      "ignore": "If you didn't ask for this code, you can ignore this e-mail."
     }
   },
   "onboarding": {

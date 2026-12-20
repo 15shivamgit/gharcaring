@@ -71,8 +71,12 @@ test.describe("login (P1-T03)", () => {
 });
 
 test.describe("login before the page script has loaded", () => {
-  // Same as pressing Enter on a slow phone before hydration: no JavaScript yet.
-  test.use({ javaScriptEnabled: false });
+  // Same as pressing Enter on a slow phone before hydration: the app's script files never arrive, so
+  // React never starts. The page's small inline scripts still run, as on a phone (they show the
+  // sign-in methods streamed in after the first bytes, P8-T16).
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  });
 
   test("Enter never submits the number natively (it must not land in the URL)", async ({ page }) => {
     await page.goto("/en/login");

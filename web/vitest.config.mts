@@ -121,6 +121,18 @@ export default defineConfig({
         "lib/sms/config.ts",
         "lib/sms/msg91.ts",
         "lib/sms/index.ts",
+        // More ways to sign in (P8-T16): WhatsApp and e-mail senders, address rules, which methods
+        // show, the browser calls, and the sign-in screen's forms.
+        "lib/sms/whatsapp.ts",
+        "lib/email/*.ts",
+        "lib/auth/email.ts",
+        "lib/auth/methods.ts",
+        "lib/auth/test-otp.ts",
+        "lib/auth/client-api.ts",
+        "components/auth/login-methods.tsx",
+        "components/auth/phone-form.tsx",
+        "components/auth/email-form.tsx",
+        "components/auth/google-button.tsx",
         "lib/maps/geo.ts",
         "lib/maps/ola.ts",
         "lib/maps/index.ts",

@@ -1,4 +1,4 @@
-import { Mulish } from "next/font/google";
+import { mulish } from "@/lib/brand/fonts";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -11,9 +11,6 @@ import { Suspense } from "react";
 import { AnnouncementBar } from "@/components/layout/announcement-bar";
 import { PopupSlot } from "@/components/layout/popup-slot";
 import { TrackingSlot } from "@/components/layout/tracking-slot";
-
-// Headings of the public website (`font-heading`); the app and admin don't load it.
-const mulish = Mulish({ subsets: ["latin"], weight: ["700", "800"], display: "swap", variable: "--font-mulish" });
 
 export default async function MarketingLayout({ children }: LayoutProps<"/[locale]">) {
   const t = await getDictionary();

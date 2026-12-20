@@ -74,6 +74,11 @@ export default defineConfig({
       env: {
         AUTH_TEST_OTP: "123456",
         AUTH_TEST_PHONES: "+9199999*",
+        // E-mail and Google sign-in (tests/e2e/sign-in-methods.spec.ts, P8-T16): test addresses get the
+        // fixed code and no mail; the Google values are made up, and the test stops at Google's URL.
+        AUTH_TEST_EMAILS: "*@e2e.gharcare.test",
+        GOOGLE_CLIENT_ID: "e2e-google-client.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "e2e-google-secret-not-real",
         AUTH_RATE_LIMIT: "off",
         BETTER_AUTH_URL: `http://localhost:${PORT}`,
         // Production builds require an explicit upload folder (lib/files/storage.ts).

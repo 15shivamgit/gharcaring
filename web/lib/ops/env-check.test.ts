@@ -17,6 +17,12 @@ const PROD = {
   MSG91_TEMPLATE_JOB_COMPLETED: "1",
   MSG91_TEMPLATE_REVISIT_APPROVED: "1",
   MSG91_TEMPLATE_PARTNER_WELCOME: "1",
+  MSG91_WHATSAPP_NUMBER: "919800000000",
+  MSG91_WHATSAPP_OTP_TEMPLATE: "gharcare_login_otp",
+  RESEND_API_KEY: "re_x",
+  EMAIL_FROM: "GharCare <no-reply@gharcare.in>",
+  GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: "g",
   UPLOADS_DIR: "/home/u1/gharcare-files/prod",
   BACKUP_DIR: "/home/u1/gharcare-backups/prod",
   CRON_SECRET: S32,
@@ -64,6 +70,9 @@ describe("checkEnv", () => {
       "error BETTER_AUTH_SECRET",
       "error DATABASE_URL",
       "error MSG91_AUTH_KEY",
+      "warn MSG91_WHATSAPP_NUMBER",
+      "warn RESEND_API_KEY",
+      "warn GOOGLE_CLIENT_ID",
       "warn MSG91_TEMPLATE_*",
       "error UPLOADS_DIR",
       "error BACKUP_DIR",
@@ -111,6 +120,18 @@ describe("checkEnv", () => {
       "error AUTH_RATE_LIMIT",
     ]);
     expect(keys({ ...STAGING, AUTH_TEST_PHONES: "9999900001" }, "staging")).toEqual(["warn AUTH_TEST_PHONES"]);
+    expect(keys({ ...PROD, AUTH_TEST_EMAILS: "*@example.test" }, "production")).toEqual(["error AUTH_TEST_EMAILS"]);
+    expect(keys({ ...STAGING, AUTH_TEST_EMAILS: "*@example.test" }, "staging")).toEqual([]);
+  });
+
+  it("WhatsApp, e-mail and Google sign-in: both halves or neither; a real sender", () => {
+    expect(keys({ ...PROD, MSG91_WHATSAPP_OTP_TEMPLATE: "" }, "production")).toEqual(["error MSG91_WHATSAPP_OTP_TEMPLATE"]);
+    expect(keys({ ...PROD, MSG91_WHATSAPP_NUMBER: "" }, "production")).toEqual(["error MSG91_WHATSAPP_NUMBER"]);
+    expect(keys({ ...PROD, EMAIL_FROM: "" }, "production")).toEqual(["error EMAIL_FROM"]);
+    expect(keys({ ...PROD, RESEND_API_KEY: "" }, "production")).toEqual(["error RESEND_API_KEY"]);
+    expect(keys({ ...PROD, EMAIL_FROM: "onboarding@resend.dev" }, "production")).toEqual(["error EMAIL_FROM"]);
+    expect(keys({ ...PROD, GOOGLE_CLIENT_SECRET: "" }, "production")).toEqual(["error GOOGLE_CLIENT_SECRET"]);
+    expect(keys({ ...PROD, GOOGLE_CLIENT_ID: "" }, "production")).toEqual(["error GOOGLE_CLIENT_ID"]);
   });
 
   it("status SMS, folders, cron and health keys", () => {

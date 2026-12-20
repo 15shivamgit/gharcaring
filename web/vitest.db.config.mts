@@ -15,6 +15,9 @@ process.env.UPLOADS_DIR = mkdtempSync(path.join(tmpdir(), "gharcare-uploads-"));
 process.env.VAPID_PUBLIC_KEY = "";
 // SMS is off (no MSG91 key): no test calls MSG91. SMS tests set their own key, ids and a fake fetch.
 process.env.MSG91_AUTH_KEY = "";
+// E-mail is off (no Resend key): sign-in codes go to test addresses only (P8-T16).
+process.env.RESEND_API_KEY = "";
+process.env.AUTH_TEST_EMAILS = "";
 
 export default defineConfig({
   resolve: {

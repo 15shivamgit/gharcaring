@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LOGIN_PHONE_KEY, LOGIN_SENT_AT_KEY, sendOtp } from "@/lib/auth/client-api";
+import { LOGIN_EMAIL_KEY, LOGIN_METHOD_KEY, LOGIN_PHONE_KEY, LOGIN_SENT_AT_KEY, sendOtp, type PhoneChannel } from "@/lib/auth/client-api";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils/cn";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
@@ -13,19 +14,35 @@ import { authErrorMessage, type AuthStrings } from "./auth-errors";
 const TEN_DIGITS = /^[6-9]\d{9}$/;
 
 /** Keeps digits only; a pasted "+91 98765 43210" becomes "9876543210". */
-function cleanPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
+function cleanPhone(raw: string | undefined): string {
+  const digits = String(raw).replace(/\D/g, "");
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
-/** Step 1 (P1-T03): mobile number → Send OTP. */
-export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
+/**
+ * Mobile number → **Send OTP** by SMS (P1-T03), or **WhatsApp OTP** when it is set up (P8-T16).
+ * `secondary` sits next to the WhatsApp button (the Google button on the sign-in screen).
+ */
+export function PhoneForm({
+  t,
+  locale,
+  whatsapp = false,
+  help,
+  secondary,
+}: {
+  t: AuthStrings;
+  locale: Locale;
+  whatsapp?: boolean;
+  /** Line under the field; defaults to "New to GharCare? …". */
+  help?: string;
+  secondary?: React.ReactNode;
+}) {
   const router = useRouter();
   // Until hydrated the submit button is disabled, which also blocks Enter (HTML implicit
   // submission): otherwise the browser would submit natively and reload the page.
   const hydrated = useHydrated();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<PhoneChannel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const helpId = `${inputId}-help`;
@@ -43,29 +60,30 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
     }
   }, []);
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function send(channel: PhoneChannel) {
     if (pending) return;
-    const digits = cleanPhone(inputRef.current?.value ?? "");
+    const digits = cleanPhone(inputRef.current?.value);
     if (!TEN_DIGITS.test(digits)) {
       setError(t.errors.invalidPhone);
       inputRef.current?.focus();
       return;
     }
 
-    setPending(true);
+    setPending(channel);
     setError(null);
     const phone = `+91${digits}`;
-    const result = await sendOtp(phone);
+    const result = await sendOtp(phone, channel);
     if (!result.ok) {
-      setPending(false);
+      setPending(null);
       setError(authErrorMessage(t, result));
       inputRef.current?.focus();
       return;
     }
     try {
       sessionStorage.setItem(LOGIN_PHONE_KEY, phone);
+      sessionStorage.setItem(LOGIN_METHOD_KEY, channel);
       sessionStorage.setItem(LOGIN_SENT_AT_KEY, String(Date.now()));
+      sessionStorage.removeItem(LOGIN_EMAIL_KEY);
     } catch {
       // Without sessionStorage the verify page sends the user back here.
     }
@@ -73,18 +91,25 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send("sms");
+      }}
+      noValidate
+      className="space-y-4 short:space-y-3"
+    >
       <div className="space-y-1.5">
         <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
           {t.phoneLabel}
         </label>
         <div
           className={cn(
-            "flex h-14 items-stretch overflow-hidden rounded-[10px] border-2 bg-surface focus-within:border-navy-700 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-700",
-            error ? "border-red-600" : "border-border",
+            "flex h-14 items-stretch overflow-hidden short:h-12 rounded-md border-2 bg-surface focus-within:border-navy-700 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-700",
+            error ? "border-red-600" : "border-navy-700",
           )}
         >
-          <span className="grid place-items-center border-r border-border bg-navy-50 px-3 text-base font-semibold text-navy-700">
+          <span className="grid place-items-center border-r border-border bg-canvas px-4 font-mono text-base font-semibold text-ink tabular-nums">
             {t.countryCode}
           </span>
           <input
@@ -107,11 +132,11 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
               if (cleaned !== el.value) el.value = cleaned;
               if (error) setError(null);
             }}
-            className="min-w-0 flex-1 bg-transparent px-3 text-lg tracking-wide text-ink outline-none"
+            className="min-w-0 flex-1 bg-transparent px-4 font-mono text-lg tracking-wide text-ink tabular-nums outline-none"
           />
         </div>
         <p id={helpId} className="text-sm text-ink-muted">
-          {t.phoneHelp}
+          {help ?? t.phoneHelp}
         </p>
         {error ? (
           <FormMessage id={errorId} tone="error">
@@ -120,10 +145,28 @@ export function PhoneForm({ t, locale }: { t: AuthStrings; locale: Locale }) {
         ) : null}
       </div>
 
-      <Button type="submit" variant="cta" size="lg" block disabled={pending || !hydrated} aria-busy={pending}>
-        {pending ? t.sending : t.sendOtp}
+      <Button type="submit" variant="cta" size="lg" block className="rounded-md short:h-12" disabled={pending !== null || !hydrated} aria-busy={pending === "sms"}>
+        {pending === "sms" ? t.sending : t.sendOtp}
       </Button>
-      <p className="text-center text-xs text-ink-muted">{t.privacyNote}</p>
+      {secondary || whatsapp ? (
+        <div className="grid gap-3 sm:grid-cols-2 sm:[&>*:only-child]:col-span-2">
+          {secondary}
+          {whatsapp ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-md text-ink"
+              disabled={pending !== null || !hydrated}
+              aria-busy={pending === "whatsapp"}
+              onClick={() => void send("whatsapp")}
+            >
+              <MessageCircle aria-hidden="true" className="text-green-700" />
+              {pending === "whatsapp" ? t.sending : t.whatsappOtp}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </form>
   );
 }

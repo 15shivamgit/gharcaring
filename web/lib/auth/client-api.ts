@@ -1,6 +1,7 @@
 /**
- * Tiny browser client for Better Auth's phone OTP endpoints (plain fetch — no auth SDK
- * in the bundle). Requests from the browser are rate-limited by Better Auth (per IP).
+ * Tiny browser client for Better Auth's sign-in endpoints — phone OTP (SMS / WhatsApp), e-mail OTP
+ * and Google (plain fetch — no auth SDK in the bundle). Requests from the browser are rate-limited by
+ * Better Auth (per IP).
  */
 
 export type AuthErrorKey =
@@ -11,6 +12,9 @@ export type AuthErrorKey =
   | "rateLimited"
   | "sendFailed"
   | "verifyFailed"
+  | "invalidEmail"
+  | "sendEmailFailed"
+  | "googleFailed"
   | "network";
 
 /** `twoFactor`: the OTP was right, and the account (staff) still needs its authenticator code (P8-T04). */
@@ -22,20 +26,25 @@ const CODE_TO_KEY: Record<string, AuthErrorKey> = {
   OTP_EXPIRED: "expiredOtp",
   OTP_NOT_FOUND: "expiredOtp",
   TOO_MANY_ATTEMPTS: "tooManyAttempts",
+  INVALID_EMAIL: "invalidEmail",
 };
 
-async function post(path: string, body: object, fallback: AuthErrorKey): Promise<AuthResult> {
-  let res: Response;
+async function request(path: string, body: object, headers: Record<string, string> = {}): Promise<Response | null> {
   try {
-    res = await fetch(`/api/auth${path}`, {
+    return await fetch(`/api/auth${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
       credentials: "same-origin",
     });
   } catch {
-    return { ok: false, error: "network" };
+    return null;
   }
+}
+
+async function post(path: string, body: object, fallback: AuthErrorKey, headers: Record<string, string> = {}): Promise<AuthResult> {
+  const res = await request(path, body, headers);
+  if (!res) return { ok: false, error: "network" };
   if (res.ok) {
     const data = (await res.json().catch(() => ({}))) as { twoFactorRedirect?: boolean };
     return data.twoFactorRedirect ? { ok: true, twoFactor: true } : { ok: true };
@@ -48,8 +57,33 @@ async function post(path: string, body: object, fallback: AuthErrorKey): Promise
   return { ok: false, error: (data.code && CODE_TO_KEY[data.code]) || fallback };
 }
 
-export function sendOtp(phoneNumber: string): Promise<AuthResult> {
-  return post("/phone-number/send-otp", { phoneNumber }, "sendFailed");
+/** The phone code by SMS, or on WhatsApp (header read by `sendOTP` in lib/auth/config.ts). */
+export function sendOtp(phoneNumber: string, channel: PhoneChannel = "sms"): Promise<AuthResult> {
+  return post("/phone-number/send-otp", { phoneNumber }, "sendFailed", channel === "whatsapp" ? { "x-otp-channel": "whatsapp" } : {});
+}
+
+export type PhoneChannel = "sms" | "whatsapp";
+export type LoginMethod = PhoneChannel | "email";
+
+/** The e-mail code (P8-T16); `locale` picks the e-mail's language. */
+export function sendEmailOtp(email: string, locale: string): Promise<AuthResult> {
+  return post("/email-otp/send-verification-otp", { email, type: "sign-in" }, "sendEmailFailed", { "x-gharcare-locale": locale });
+}
+
+export function verifyEmailOtp(email: string, otp: string): Promise<AuthResult> {
+  return post("/sign-in/email-otp", { email, otp }, "verifyFailed");
+}
+
+/**
+ * "Continue with Google": Better Auth answers Google's consent URL; the browser goes there and comes
+ * back to `callbackURL` (same-site paths only — Better Auth checks them against the trusted origins).
+ */
+export async function startGoogleSignIn(callbackURL: string, errorCallbackURL: string): Promise<{ ok: true; url: string } | { ok: false; error: AuthErrorKey }> {
+  const res = await request("/sign-in/social", { provider: "google", callbackURL, errorCallbackURL, disableRedirect: true });
+  if (!res) return { ok: false, error: "network" };
+  if (res.status === 429) return { ok: false, error: "rateLimited" };
+  const data = (await res.json().catch(() => ({}))) as { url?: unknown };
+  return res.ok && typeof data.url === "string" && data.url.startsWith("https://accounts.google.com/") ? { ok: true, url: data.url } : { ok: false, error: "googleFailed" };
 }
 
 export function verifyOtp(phoneNumber: string, code: string): Promise<AuthResult> {
@@ -93,3 +127,6 @@ export async function verifyTwoFactor(kind: "totp" | "backup", code: string): Pr
 /** Where the login steps keep the number between pages (never in the URL or server logs). */
 export const LOGIN_PHONE_KEY = "gharcare.login.phone";
 export const LOGIN_SENT_AT_KEY = "gharcare.login.sentAt";
+/** The e-mail address and the method of the last code sent (P8-T16). */
+export const LOGIN_EMAIL_KEY = "gharcare.login.email";
+export const LOGIN_METHOD_KEY = "gharcare.login.method";

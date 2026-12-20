@@ -96,10 +96,10 @@ afterAll(async () => {
 });
 
 describe("home page sections", () => {
-  it("an empty CMS shows today's texts; install app is hidden", async () => {
+  it("an empty CMS shows today's texts; the install-app card is shown too (home redesign)", async () => {
     preview.on = false;
     const home = await getHomeContent("en");
-    expect(home.sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta"]);
+    expect(home.sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta", "install_cta"]);
     expect(home.sections[0]!.data).toMatchObject({ title: en.home.heroTitle, accent: en.home.heroTitleAccent, imageId: "" });
     expect(home.media).toEqual({});
     expect((await getHomeContent("hi")).sections[0]!.data.title).toBe(hi.home.heroTitle);
@@ -150,10 +150,10 @@ describe("home page sections", () => {
     await save("partner_cta", { ...defaults.partner_cta, titleEn: "Join us", titleHi: "जुड़ें" }, { sort: 1 });
     preview.on = true;
     const draft = await getHomeContent("en");
-    expect(draft.sections.map((s) => s.type)).toEqual(["hero", "partner_cta", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview"]);
+    expect(draft.sections.map((s) => s.type)).toEqual(["hero", "partner_cta", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "install_cta"]);
     expect(draft.sections[1]!.data.title).toBe("Join us");
     preview.on = false;
-    expect((await getHomeContent("en")).sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta"]);
+    expect((await getHomeContent("en")).sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta", "install_cta"]);
 
     expect((await readBlocks(HOME_PAGE, { draft: true })).map((b) => b.type).sort()).toEqual(["hero", "how_it_works", "partner_cta"]);
     expect((await readBlocks(HOME_PAGE, { draft: true, withHidden: true })).map((b) => b.type).sort()).toEqual(["hero", "how_it_works", "partner_cta", "trust_badges"]);
@@ -162,7 +162,7 @@ describe("home page sections", () => {
     expect(drafts.find((b) => b.type === "hero")).toMatchObject({ status: "published" });
 
     await publishBlocks(editor, HOME_PAGE);
-    expect((await getHomeContent("en")).sections.map((s) => s.type)).toEqual(["hero", "partner_cta", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview"]);
+    expect((await getHomeContent("en")).sections.map((s) => s.type)).toEqual(["hero", "partner_cta", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "install_cta"]);
   });
 
   it("editor lists need cms.edit; image info is public", async () => {

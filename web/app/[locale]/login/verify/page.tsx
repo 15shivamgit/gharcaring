@@ -9,15 +9,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.auth.verifyTitle };
 }
 
-/** Step 2: OTP (P1-T03). The number comes from sessionStorage, never the URL. */
+/** Step 2: the code (P1-T03, P8-T16). The number or e-mail comes from sessionStorage, never the URL. */
 export default async function VerifyPage({ searchParams }: PageProps<"/[locale]/login/verify">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
     <div className="space-y-4">
       <Suspense fallback={null}>
-        <RedirectIfSignedIn locale={locale} searchParams={searchParams} />
+        <RedirectIfSignedIn locale={locale} searchParams={searchParams} allowPending />
       </Suspense>
-      <h1 className="text-2xl font-bold text-ink">{t.auth.verifyTitle}</h1>
+      <h1 className="font-heading text-[2rem] leading-tight font-bold tracking-tight text-ink">{t.auth.verifyTitle}</h1>
       <VerifyForm t={t.auth} locale={locale} />
     </div>
   );
