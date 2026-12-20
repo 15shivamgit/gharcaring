@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Banknote,
+  ChartColumn,
   ClipboardList,
   Activity,
   FileLock,
@@ -58,6 +59,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/areas`, label: t.admin.areas, Icon: MapPinned, permission: "areas.edit" },
     { href: `${base}/website`, label: t.admin.website, Icon: Globe, permission: "cms.edit" },
     { href: `${base}/communication`, label: t.admin.communication, Icon: Megaphone, permission: "comms.templates" },
+    { href: `${base}/reports/funnel`, label: t.admin.reports, Icon: ChartColumn, permission: "reports.view" },
     { href: `${base}/staff`, label: t.admin.staff, Icon: ShieldCheck, permission: "staff.manage" },
     { href: `${base}/settings`, label: t.admin.settings, Icon: Settings, permission: "settings.edit" },
     { href: `${base}/audit`, label: t.admin.auditLog, Icon: ScrollText, permission: "audit.view" },

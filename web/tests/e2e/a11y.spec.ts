@@ -65,6 +65,8 @@ test("admin console screens have no serious axe issues", async ({ page }, testIn
           "/en/admin/bookings/new",
           "/en/admin/dispatch",
           "/en/admin/revisits",
+          "/en/admin/reports/funnel",
+          "/en/admin/reports/ops",
           "/en/admin/partners",
           `/en/admin/partners/${partner}`,
           "/en/admin/customers",

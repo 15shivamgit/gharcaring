@@ -515,6 +515,23 @@ Existing phase tasks are referenced; new work is in the AC track.
 ### 6.7 Insights — *P8-T14*
 - **Funnel:** service viewed → step 1 → 2 → 3 → confirmed, drop-off % per step, by city/service/source/locale.
 - **Ops:** bookings by source/city/service/status, average assignment time, on-time %, cancellation reasons, SMS count, map lookup failure rate (ADR-006 trigger).
+
+**As built (P8-T14):** one sidebar item **Reports** (`reports.view`) opens `/admin/reports/funnel`; a tab bar switches to `/admin/reports/ops`. Both are plain server pages with a GET filter form (no client JS, no chart library: CSS bars like the dashboard's `BarList`). Dates are IST days, inclusive: default the 7 days ending today, at most 180 days (the events' retention), never after today.
+- **Funnel** (`reports.view`, every role that has it). Filters: from / to, city, service, entry source (`analytics_events.source`: `google`, `whatsapp`, `direct`, `pwa`…), language.
+  - **The unit is a visitor-day per service:** one `anon_id` on one IST day for one service. Going back and forth in the wizard counts once. A person who comes back the next day counts again.
+  - **Stages, cumulative:** a visitor-day is at the furthest stage it reached — `service_viewed` = 0, `booking_step_viewed` step 1 / 2 / 3 = 1 / 2 / 3 (a step outside 1–3 is clamped), `booking_confirmed` = 4. "Viewed the service" counts every visitor-day (also those that opened the wizard from a direct link), "Step N" those at stage ≥ N, "Confirmed" those at 4. So each stage is ≤ the one before it and drop-off is never negative.
+  - **Shown:** each stage's count, its share of the first stage, the conversion from the stage before and the drop-off (100 − conversion). Below: tables by service, by source and by language (visitors, confirmed, conversion), largest first.
+  - **City** of a visitor-day is the city its events carry (the wizard knows it from step 3); before that it is unknown (""). Staff with a city scope see only their cities, so unknown-city rows are not theirs; the city filter works the same way.
+  - **Summary table** `funnel_daily` (03 §`funnel_daily`), rebuilt per IST day by the cron `report-rollup` every 15 min: today and yesterday every run, plus up to 30 older days (within 180) not built yet, newest first. The page reads only this table and shows "Updated <time>" (the oldest refresh among the shown days, or "not built yet").
+- **Operations** (`reports.view` + `booking.view`, city-scoped like the dashboard; content editors don't see the tab). Filters: from / to, city, service, booking source (`app` / `phone` / `whatsapp` / `walk_in`). Read live from the booking tables (small and indexed; a summary table can come later):
+  - **Bookings:** created in the range — total, then by status (today's status), source, city and service; created per day as a sparkline. Completed and cancelled tiles count those bookings' current status.
+  - **Average assignment time:** minutes from `created_at` to the first `assigned` event, for bookings first assigned in the range (the dashboard's definition, over the range).
+  - **On-time arrival:** of the bookings whose first `arrived` event is in the range, the share that arrived before the slot ended.
+  - **Cancellation reasons:** bookings cancelled in the range (`cancelled_at`) grouped by who cancelled (customer / GharCare / system) and the reason text (the customer's quick reasons are stored in English, 06 §7), top 10, the rest as "Other reasons".
+  - **SMS:** status SMS created in the range by status (sent / failed / pending / skipped) and by template (top 8). With a city scope or filter only booking SMS in those cities count. No cost here (that stays on the finance card, `payment.view`).
+  - **Maps (ADR-006 trigger 1):** per city and week (Monday–Sunday IST) inside the range: pins saved after a search (`address_pin_set` `found` + `not_found`), `not_found` %, and failed lookups (`maps_lookup_failed`: `no_results` / `error`). A week is **red** when it has ≥ 30 searched pins and `not_found` > 15%, or when errors exceed 2% — measured against searched pins, because there is no event per search. Read live from `analytics_events` (the `(event, created_at)` index).
+  - Filters that a block can't use are ignored there (service and booking source don't narrow SMS or maps).
+- **Finance and content insights** stay where they are: revenue, refunds and balances on Payments / Payouts (AC-T15, P7-T06); banner and popup clicks on their managers (AC-T13, AC-T22).
 - **Finance:** revenue by day/method, commission, refunds, outstanding mechanic balances.
 - **Content:** page views per CMS page (first-party `page_view` events), banner click-through (first-party events).
 

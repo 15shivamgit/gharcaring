@@ -541,6 +541,11 @@ Public pages read the support contact, late-cancel fee and warranty days through
 
 Insert only via the `/api/events` route (server, validated against the allow-list, rate-limited). Admin read. Retention 180 days.
 
+### `funnel_daily` and `report_rollups` (P8-T14, 09 §6.7)
+Summary tables for the funnel report, written only by `lib/services/reports.ts` (`rollupFunnel`, cron `report-rollup`); read by staff with `reports.view`.
+- `funnel_daily`: `day date` (IST), `service varchar(80)`, `city varchar(80)` ('' = unknown), `source varchar(80)` (''), `locale varchar(8)` (''), `viewed`, `step1`, `step2`, `step3`, `confirmed` (int unsigned: visitor-days that reached that stage). PK `(day, service, city, source, locale)`. A day is rebuilt whole (delete + insert in one transaction).
+- `report_rollups`: `report varchar(40)` (`funnel`), `day date`, `refreshed_at datetime(3)`. PK `(report, day)`. Says which days are built and when.
+
 **Booking funnel (P2-T15, FR-D-15)** — sent by `web/lib/analytics/funnel.ts`:
 
 | Event | Sent when | Props |
@@ -719,6 +724,7 @@ Every route runs its work through `runCronJob(job, fn)` (`lib/cron/run.ts`, AC-T
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | `purgeLiveLocations` (P5-T01): delete any `booking_live_location` / `booking_routes` row whose booking is no longer `on_the_way`/`arrived`. Answers `{ purged }`. Later, before any data is a year old: null the distance-from-pin values in `booking_events` older than 1 year (guides/05 §6) |
 | `ops_watch` | `/api/cron/ops-watch` | 15 min | `watchOps` (P8-T08): reads Integrations health; red lines → `ops_alert` to active staff with `settings.edit`, unless the latest `ops_alert` named the same lines less than 6 h ago. Answers `{ red, notified }` |
 | `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | `anonymiseDeletedUsers` (P8-T02, guides/05 §5.1): profiles with `deleted_at` older than 30 days and no `anonymised_at`, 50 per run, one transaction each; files removed after commit. Answers `{ anonymised }`; safe to run twice |
+| `report_rollup` | `/api/cron/report-rollup` | 15 min | `rollupFunnel` (P8-T14, 09 §6.7): rebuilds `funnel_daily` for today and yesterday (IST) and up to 30 older days within 180 without a `report_rollups` row, newest first (empty days are marked too). Answers `{ days, rows }` |
 | `db_backup` | `/api/cron/db-backup` | weekly (Sat 21:30 UTC) | `writeBackup` (P8-T09, guides/07 §7): every table in one consistent snapshot as `gharcare-<UTC time>.sql.gz` in `BACKUP_DIR` (503 `NO_BACKUP_DIR` when production has none); backups older than 4 weeks deleted, the newest always kept. Answers `{ file, bytes, tables, rows, pruned }` (name only, no path); a second run in the same second fails instead of overwriting |
 
 \*Cron can't do the old 15 s schedule, and the minimum interval is unconfirmed (P0-T13). Two safety nets cover the gap. `respondOffer` rejects an offer whose `expires_at` has passed. The booking status poll (§5) also calls `advanceDispatchIfDue(bookingId)` for its own booking when an offer is overdue or a retry is due, and the partner offer poll expires that mechanic's own overdue offer (P4-T08). So dispatch moves on within ~10 s while someone is watching.

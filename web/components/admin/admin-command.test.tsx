@@ -38,18 +38,20 @@ describe("AdminCommand", () => {
       { label: en.admin.customers, href: "/en/admin/customers" },
       { label: en.admin.complaints, href: "/en/admin/complaints" },
       { label: en.admin.leads, href: "/en/admin/leads" },
+      { label: en.admin.reports, href: "/en/admin/reports/funnel" },
     ]);
     expect(p?.links).toEqual({ dashboard: "/en/admin", bookings: "/en/admin/bookings", newBooking: "/en/admin/bookings/new" });
     expect(p?.labels).toBe(en.admin.kit);
   });
 
-  it("a content editor: dashboard, website and communication, no booking shortcuts", async () => {
+  it("a content editor: dashboard, website, communication and reports, no booking shortcuts", async () => {
     as("content_editor");
     const p = await props();
     expect(p?.pages).toEqual([
       { label: en.admin.dashboard, href: "/en/admin" },
       { label: en.admin.website, href: "/en/admin/website" },
       { label: en.admin.communication, href: "/en/admin/communication" },
+      { label: en.admin.reports, href: "/en/admin/reports/funnel" },
     ]);
     expect(p?.links).toEqual({ dashboard: "/en/admin", bookings: undefined, newBooking: undefined });
   });

@@ -21,10 +21,17 @@ async function eventsFor(anonId: string) {
 
 test("valid events are stored; bad names and personal data are rejected", async ({ request }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "server-side check; run once");
+  test.setTimeout(120_000);
   const anonId = `e2e${Date.now()}x${Math.floor(Math.random() * 1e6)}`;
 
-  const ok = await request.post("/api/events", { data: { event: "booking_step_viewed", anonId, props: { step: 1, service: "ac-repair" } } });
-  expect(ok.status()).toBe(204);
+  // Every browser in the run shares 127.0.0.1, so a busy minute (the a11y sweep) can use up the
+  // 300-per-IP limit: wait it out. A refused (429) event is not stored, so one row still lands.
+  await expect
+    .poll(async () => (await request.post("/api/events", { data: { event: "booking_step_viewed", anonId, props: { step: 1, service: "ac-repair" } } })).status(), {
+      timeout: 75_000,
+      intervals: [2_000, 5_000, 10_000],
+    })
+    .toBe(204);
   expect((await request.post("/api/events", { data: { event: "credit_card", anonId } })).status()).toBe(400);
   expect((await request.post("/api/events", { data: { event: "page_view", anonId, props: { phone: "9876543210" } } })).status()).toBe(400);
   expect((await request.post("/api/events", { data: { event: "page_view", anonId, props: { path: "/en/login?phone=9876543210" } } })).status()).toBe(400);

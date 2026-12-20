@@ -3,7 +3,7 @@ import { loginWithTestOtp, queryDb, seedBooking, staffMember } from "./helpers";
 
 /*
  * AC-T01 (ADR-021, 09 §2) "done when": an ops agent for Begusarai can't see Patna bookings, edit
- * prices or open Staff; a content editor sees only the Website and Communication menus.
+ * prices or open Staff; a content editor sees only the Website, Communication and Reports menus.
  * AC-T17 (09 §6.8): one test per staff role — the menus it sees and a page it may not open.
  */
 
@@ -32,7 +32,7 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
 
   await loginWithTestOtp(page, await staffMember("ops_agent", ["Begusarai"], "Desk Agent"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/]);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/, "Reports"]);
 
   // The bookings list: the Begusarai booking is there, the Patna one is not, even by its code.
   await page.goto(`/en/admin/bookings?q=${begusaraiCode}`);
@@ -52,10 +52,10 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
   for (const path of ["/en/admin/services", "/en/admin/settings", "/en/admin/stores", "/en/admin/staff"]) await denied(page, path);
 });
 
-test("a content editor sees only Dashboard, Website and Communication", async ({ page }) => {
+test("a content editor sees only Dashboard, Website, Communication and Reports", async ({ page }) => {
   await loginWithTestOtp(page, await staffMember("content_editor", [], "Content Editor"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", /^Website/, /^Communication/]);
+  await expect(menu(page)).toHaveText(["Dashboard", /^Website/, /^Communication/, "Reports"]);
   await expect(page.getByTestId("content-card")).toBeVisible(); // their dashboard widget (AC-T03)
   await expect(page.getByTestId("sms-usage")).toHaveCount(0);
 
@@ -93,6 +93,7 @@ test("a super admin sees every menu; their own access can't be changed from the 
     "Service areas",
     /^Website/,
     /^Communication/,
+    "Reports",
     "Staff & roles",
     "Settings",
     "Audit log",
@@ -125,6 +126,7 @@ test("an ops manager for Begusarai: operations, money read-only, no staff, setti
     "Stores",
     "Service areas",
     /^Communication/,
+    "Reports",
     "Audit log",
   ]);
   for (const path of ["/en/admin/staff", "/en/admin/settings", "/en/admin/payouts"]) await denied(page, path);
@@ -140,6 +142,6 @@ test("a field agent sees Partners and Quality only; bookings and customers are c
 test("finance sees bookings, partners, customers and money; no dispatch, prices or website", async ({ page }) => {
   await loginWithTestOtp(page, await staffMember("finance", [], "Accounts"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, "Payments", "Payouts", "Reports"]);
   for (const path of ["/en/admin/dispatch", "/en/admin/services", "/en/admin/website"]) await denied(page, path);
 });

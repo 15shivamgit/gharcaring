@@ -3656,6 +3656,120 @@
       "badge": "Warranty re-visit",
       "ofBooking": "Re-visit of {code}",
       "noTechnician": "—"
+    },
+    "reports": "Reports",
+    "rp": {
+      "title": "Reports",
+      "tabsLabel": "Report",
+      "tabs": {
+        "funnel": "Funnel",
+        "ops": "Operations"
+      },
+      "funnelTitle": "Booking funnel",
+      "funnelIntro": "How visitors move from a service page to a confirmed booking. A visitor counts once per day and service; each step counts everyone who got at least that far.",
+      "opsTitle": "Operations",
+      "opsIntro": "Bookings created in these days, how fast they were assigned, arrivals on time, cancellations, SMS and map search failures.",
+      "filters": {
+        "label": "Filters",
+        "from": "From",
+        "to": "To",
+        "city": "City",
+        "allCities": "All cities",
+        "service": "Service",
+        "allServices": "All services",
+        "source": "Entry source",
+        "allSources": "All sources",
+        "locale": "Language",
+        "allLocales": "All languages",
+        "bookingSource": "Booked through",
+        "allBookingSources": "All channels",
+        "apply": "Apply"
+      },
+      "updated": "Summary updated {time}",
+      "missing": "{n} of these days aren't summarised yet — the summary is refreshed every 15 minutes.",
+      "neverBuilt": "Not summarised yet — the summary is refreshed every 15 minutes.",
+      "stages": {
+        "viewed": "Viewed the service",
+        "step1": "Booking step 1",
+        "step2": "Booking step 2",
+        "step3": "Booking step 3",
+        "confirmed": "Confirmed"
+      },
+      "funnelCols": {
+        "stage": "Step",
+        "visitors": "Visitors",
+        "ofStart": "Of first step",
+        "fromPrev": "From previous",
+        "dropOff": "Drop-off"
+      },
+      "funnelLabel": "Funnel bars",
+      "byService": "By service",
+      "bySource": "By entry source",
+      "byLocale": "By language",
+      "groupCols": {
+        "name": "Name",
+        "visitors": "Visitors",
+        "confirmed": "Confirmed",
+        "conversion": "Conversion"
+      },
+      "noSource": "(none)",
+      "funnelEmpty": "No booking funnel visits in these days.",
+      "tiles": {
+        "total": "Bookings created",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "assign": "Avg. time to assign",
+        "assignHint": "{n} bookings first assigned",
+        "onTime": "On-time arrival",
+        "onTimeHint": "{n} arrivals"
+      },
+      "minutes": "{n} min",
+      "none": "—",
+      "perDay": "Bookings per day",
+      "perDayLabel": "Bookings per day from {from} to {to}: {values}",
+      "byStatus": "By status",
+      "byChannel": "Booked through",
+      "byCity": "By city",
+      "noBookings": "No bookings created in these days.",
+      "cancelTitle": "Cancellation reasons",
+      "cancelCols": {
+        "by": "Cancelled by",
+        "reason": "Reason",
+        "n": "Bookings"
+      },
+      "cancelBy": {
+        "customer": "Customer",
+        "mechanic": "Technician",
+        "admin": "GharCare",
+        "system": "System"
+      },
+      "noReason": "(no reason)",
+      "otherReasons": "Other reasons",
+      "noCancels": "No cancellations in these days.",
+      "smsTitle": "SMS",
+      "smsTotal": "{n} SMS",
+      "smsByStatus": "By status",
+      "smsByTemplate": "By message",
+      "smsStatus": {
+        "pending": "Waiting",
+        "sent": "Sent",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "noSms": "No SMS in these days.",
+      "mapsTitle": "Map search",
+      "mapsIntro": "Pins saved after a search, per city and week. Red: at least 30 pins and more than 15% not found, or errors above 2% — time to plan the switch to Google Maps (ADR-006).",
+      "mapsCols": {
+        "week": "Week of",
+        "city": "City",
+        "searched": "Searched pins",
+        "notFound": "Not found",
+        "noResults": "Searches with no results",
+        "errors": "Errors"
+      },
+      "mapsRed": "Over the limit",
+      "noMaps": "No map searches in these days.",
+      "blockNote": "Service and booking channel don't narrow SMS and map search."
     }
   },
   "offline": {

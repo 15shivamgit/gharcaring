@@ -259,14 +259,16 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 
 ---
 
-### [ ] P8-T14 · Admin analytics: funnel & ops reports · `M`
+### [x] P8-T14 · Admin analytics: funnel & ops reports · `M`
 **Steps:**
 - `/admin/reports/funnel`: steps from `analytics_events` with conversion % and drop-off per step, filters (date, city, service, source, locale).
 - `/admin/reports/ops`: bookings by source/city/service/status, average assignment time, on-time arrival %, cancellation reasons, map lookup failure rate (ADR-006 trigger), SMS count.
 - SQL views/materialised views refreshed every 15 min by cron; lightweight SVG charts (admin budget).
 
 **Done when:**
-- [ ] Numbers match manual SQL checks for a sample week
+- [x] Numbers match manual SQL checks for a sample week
+
+**Done (2026-12-20):** sidebar **Reports** (`reports.view`) → `/admin/reports/funnel` and `/admin/reports/ops` (+ `booking.view`), plain GET filters, CSS bars, no new package (09 §6.7). Funnel = visitor-days per service, cumulative stages, from the `funnel_daily` summary (migration 0052 with `report_rollups`) rebuilt by cron `report-rollup` every 15 min (today, yesterday, + 30 missing days newest first). Operations read live: bookings by status / channel / city / service and per day, time to assign, on-time %, cancellation reasons, SMS by status / message, maps pins per city and week with ADR-006 trigger 1 in red. MySQL has no materialised views, so the summary table stands in; ops stays live until it gets slow. Sample-week check: `tests/db/680-reports.test.ts` (hand-worked numbers for 2–8 March 2020, IST day edges, a plain SQL count of the raw events); e2e `admin-reports.spec.ts`. **Owner:** add the Hostinger cron `report-rollup` (every 15 min, guides/07). Also: analytics e2e now waits out the 300/min per-IP events limit (P8-T13's CI failure: every browser in CI shares 127.0.0.1).
 
 **Depends on:** P2-T15, P0-T12 · **Refs:** FR-D-15, ADR-018, 09-module-admin-console
 

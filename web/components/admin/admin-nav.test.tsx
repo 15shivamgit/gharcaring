@@ -55,6 +55,7 @@ describe("AdminNav", () => {
       en.admin.areas,
       en.admin.website,
       en.admin.communication,
+      en.admin.reports,
       en.admin.staff,
       en.admin.settings,
       en.admin.auditLog,
@@ -66,6 +67,8 @@ describe("AdminNav", () => {
     expect(screen.getByRole("link", { name: en.admin.auditLog })).toHaveAttribute("href", "/en/admin/audit");
     expect(screen.getByRole("link", { name: en.admin.privacyRequests })).toHaveAttribute("href", "/en/admin/privacy");
     expect(screen.getByRole("link", { name: en.admin.health })).toHaveAttribute("href", "/en/admin/health");
+    // P8-T14: Reports opens the funnel.
+    expect(screen.getByRole("link", { name: en.admin.reports })).toHaveAttribute("href", "/en/admin/reports/funnel");
     // AC-T17: Staff & roles.
     expect(screen.getByRole("link", { name: en.admin.staff })).toHaveAttribute("href", "/en/admin/staff");
     expect(screen.getAllByRole("link")).toHaveLength(labels().length);
@@ -86,6 +89,7 @@ describe("AdminNav", () => {
       en.admin.customers,
       en.admin.complaints,
       en.admin.leads,
+      en.admin.reports,
     ]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
     expect(screen.queryByTestId("leads-badge")).toBeNull();
@@ -151,15 +155,16 @@ describe("AdminNav", () => {
       en.admin.customers,
       en.admin.payments,
       en.admin.payouts,
+      en.admin.reports,
     ]);
     expect(screen.getByRole("link", { name: en.admin.payments })).toHaveAttribute("href", "/en/admin/payments");
     expect(screen.getByRole("link", { name: en.admin.payouts })).toHaveAttribute("href", "/en/admin/payouts");
   });
 
-  it("a content editor: only Dashboard, Website and Communication", async () => {
+  it("a content editor: only Dashboard, Website, Communication and Reports", async () => {
     as("content_editor");
     render(await AdminNav({ t: en, locale: "en" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.website, en.admin.communication]);
+    expect(labels()).toEqual([en.admin.dashboard, en.admin.website, en.admin.communication, en.admin.reports]);
     // Website opens with the media library (AC-T09).
     expect(screen.getByRole("link", { name: en.admin.website })).toHaveAttribute("href", "/en/admin/website");
   });

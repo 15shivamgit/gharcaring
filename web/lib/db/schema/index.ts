@@ -22,3 +22,4 @@ export * from "./invoices";
 export * from "./complaints";
 export * from "./system";
 export * from "./redirects";
+export * from "./reports";

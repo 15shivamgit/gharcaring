@@ -96,6 +96,11 @@ export default defineConfig({
         "lib/bookings/reminders.ts",
         // Warranty re-visits (P8-T13): eligibility, inputs, dispatch preference.
         "lib/bookings/warranty.ts",
+        // Reports (P8-T14): filters, funnel maths, the maps trigger and the pages' parts.
+        "lib/reports/filters.ts",
+        "lib/reports/funnel.ts",
+        "lib/reports/maps.ts",
+        "components/admin/reports.tsx",
         "lib/validation/warranty.ts",
         "lib/reviews/*.ts",
         "lib/validation/review.ts",
