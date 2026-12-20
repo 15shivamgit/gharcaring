@@ -15,7 +15,7 @@ Our users are on ₹8,000–15,000 Android phones with patchy 4G. **Performance 
 | Our client JS on top of the framework baseline (gzip) — ADR-026 | **≤ +25 KB** | **≤ +60 KB** (excluding lazy map chunk) | ≤ +150 KB |
 | Total first-load JS (gzip), for trend tracking | ~190 KB measured at P0 (framework ≈ 186 KB) | — | — |
 | Total page weight (first visit) | ≤ 500 KB | ≤ 800 KB | — |
-| Web fonts | ≤ 2 files on first paint (Inter Latin + Devanagari only when needed) | same | same |
+| Web fonts | ≤ 2 files on first paint (Instrument Sans Latin, + Mulish on website pages; Devanagari only when Hindi text is shown) | same | same |
 | Hero image / illustration | Inline SVG ≤ 8 KB, or AVIF/WebP ≤ 60 KB | — | — |
 
 Lab test profile: Lighthouse **mobile** (Moto G Power class emulation, Slow 4G throttling). The lab check (`pnpm perf:audit`, §3) holds public pages to **lab LCP ≤ 2.5 s** and signed-in app pages to **lab LCP ≤ 4.5 s** (ADR-037: their content streams in after the shell, and Lighthouse's simulation counts all page JS before it; the 2.5 s field p75 target above is unchanged), every page to an **observed (unthrottled) LCP ≤ 1.5 s**, and, on top of the table above, **accessibility ≥ 95**. The budgets it uses live in `web/tests/perf/budgets.ts` — change them here first, then there. Field data will come from a tiny `web-vitals` beacon (~2 KB, loaded after page load) posting to `/api/vitals`, stored in the first-party events table (ADR-018) — **not built yet** (P0-T10).
@@ -47,7 +47,7 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 11. Compress user uploads in the browser before upload: WebP, max 1600 px, ≤ 400 KB.
 12. Fonts via `next/font` (self-hosted, `display: swap`, subsetted). No external font CSS requests.
 13. Always reserve space for images, maps and embeds (`width`/`height` or `aspect-ratio`) to prevent CLS.
-13a. The **₹ sign** comes from the phone's own font (`"Rupee Local"` in `globals.css`, `local()` sources): Inter has it only in its latin-ext file (~86 KB) and Noto Sans Devanagari only in its whole file. Noto Sans Devanagari is **not preloaded** (`preload: false`); its unicode-range loads it only on pages with Hindi text.
+13a. The **₹ sign** comes from the phone's own font (`"Rupee Local"` in `globals.css`, `local()` sources): one rule for every web font, so a missing glyph never pulls an extra file (Inter, used before 2026-12-20, had it only in latin-ext (~86 KB)) and Noto Sans Devanagari only in its whole file. Noto Sans Devanagari is **not preloaded** (`preload: false`); its unicode-range loads it only on pages with Hindi text.
 13b. Don't hide a page's main content until hydration (no "render only in the browser" skeleton for a form): render it on the server and fill in browser-only state (sessionStorage drafts) right after hydration. A card that only the browser can decide on (the push card) goes **last** on the page, so nothing moves when it appears (P8-T06).
 
 ### Data

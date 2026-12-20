@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BadgeCheck, ChevronDown, ShieldCheck, Star, Wrench } from "lucide-react";
+import { ChevronDown, IdCard, ShieldCheck, Star, Wrench } from "lucide-react";
 import type { HomeContent, TestimonialView } from "@/lib/cms/cached";
 import type { FaqView } from "@/lib/cms/faqs";
 import { fmt } from "@/lib/i18n/format";
@@ -14,8 +14,6 @@ import { formatINR } from "@/lib/utils/money";
 import { ButtonLink } from "@/components/shared/button-link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ServiceIcon } from "@/components/shared/service-icon";
-import { HeroIllustration } from "@/components/marketing/hero-illustration";
 import { HeroSlides } from "@/components/marketing/hero-slides";
 import { PincodeCheck } from "@/components/marketing/pincode-check";
 import type { SlideView } from "@/lib/cms/hero-slides";
@@ -24,9 +22,11 @@ import { HomeIcon } from "@/components/marketing/home-icon";
 /*
  * The public home page's sections (AC-T10), in the order and with the texts from the CMS (code
  * defaults where nothing is published). Server Components only: no client JS is added.
- * Layout "trust & technician first": a two-column hero with the verified-technician card and
- * three facts, the services as a rate card on a full-width navy band, and the partner / app
- * calls side by side. Each section sets its own width so the band can run edge to edge.
+ * Layout "trust & technician first" (the owner's Stitch mock, 08 §1.1): a two-column hero with a
+ * photo, the verified-technician card and three facts; the services as a rate card on a
+ * full-width navy band; the app and partner cards side by side. Headings use the website's
+ * heading font (`font-heading`, Mulish), the page sits on the warm canvas. Each section sets its
+ * own width so the band can run edge to edge.
  */
 
 type Props = {
@@ -44,8 +44,13 @@ type Text = Record<string, string>;
 type Item = Record<string, string>;
 
 const container = "mx-auto w-full max-w-280 px-4 md:px-6";
-const eyebrowClass = "text-xs font-extrabold tracking-[0.14em] text-orange-700 uppercase";
-const h2Class = "mt-1 text-2xl font-bold tracking-tight md:text-3xl";
+const eyebrowClass = "text-xs font-semibold tracking-wider text-orange-700 uppercase";
+const h2Class = "mt-1 font-heading text-2xl leading-tight font-bold tracking-tight md:text-[2rem]";
+/** The mock's buttons: 44 px tall, 14 px text, 12 px corners. */
+const buttonShape = "rounded-(--radius-md) px-6";
+
+/** The photo shown until the CMS hero has its own image (the owner's, 2026-12-20; WebP in public/images). */
+const DEFAULT_HERO = { src: "/images/hero-technician-1200.webp", small: "/images/hero-technician-720.webp", width: 1200, height: 772 };
 
 /** The facts under the hero's buttons: real numbers only (catalogue, settings), never made-up counts. */
 function heroFacts(services: PublicService[], warrantyDays: number, locale: Locale, t: Messages) {
@@ -56,62 +61,75 @@ function heroFacts(services: PublicService[], warrantyDays: number, locale: Loca
   return facts;
 }
 
+function HeroImage({ data, content, locale, t }: { data: Text; content: HomeContent; locale: Locale; t: Messages }) {
+  const media = data.imageId ? content.media[data.imageId] : undefined;
+  const className = "h-72 w-full rounded-(--radius-xl) border border-border object-cover sm:h-96";
+  return media ? (
+    // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed in the media library; served by /api/files
+    <img
+      src={`/api/files/${data.imageId}`}
+      alt={locale === "hi" && media.altHi ? media.altHi : media.altEn}
+      width={media.width}
+      height={media.height}
+      fetchPriority="high"
+      className={className}
+    />
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element -- two fixed WebP sizes in public/; next/image would add a JS-free optimiser round trip for no gain
+    <img
+      src={DEFAULT_HERO.src}
+      srcSet={`${DEFAULT_HERO.small} 720w, ${DEFAULT_HERO.src} 1200w`}
+      sizes="(min-width: 1024px) 560px, 100vw"
+      alt={t.home.heroImageAlt}
+      width={DEFAULT_HERO.width}
+      height={DEFAULT_HERO.height}
+      fetchPriority="high"
+      className={className}
+    />
+  );
+}
+
 function Hero({ data, content, services, warrantyDays, locale, t }: { data: Text; content: HomeContent; services: PublicService[]; warrantyDays: number; locale: Locale; t: Messages }) {
-  const image = data.imageId ? content.media[data.imageId] : undefined;
   const facts = heroFacts(services, warrantyDays, locale, t);
   return (
-    <section className={`${container} grid items-center gap-8 py-8 md:py-12 lg:grid-cols-12 lg:gap-10`}>
+    <section className={`${container} grid items-center gap-10 py-10 lg:grid-cols-12`}>
       <div className="flex flex-col gap-5 lg:col-span-6">
         <p className="inline-flex items-center gap-2 self-start rounded-full bg-green-50 px-3.5 py-1.5 text-xs font-semibold text-green-700">
           <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
           {data.eyebrow}
         </p>
-        <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight text-balance md:text-5xl md:leading-[1.1]">
-          {data.title} <span className="text-orange-700">{data.accent}</span>
+        <h1 className="font-heading text-[2rem] leading-[1.19] font-extrabold tracking-tight text-balance lg:text-5xl lg:leading-[1.125]">
+          {data.title} {data.accent}
         </h1>
-        <p className="max-w-prose text-lg text-pretty text-ink-muted">{data.body}</p>
-        <div className="flex flex-wrap gap-3 pt-1">
-          <ButtonLink href={`/${locale}#services`} variant="cta" size="lg">
+        <p className="max-w-prose text-pretty text-ink-muted">{data.body}</p>
+        <div className="flex flex-wrap items-center gap-4 pt-2">
+          <ButtonLink href={`/${locale}#services`} variant="cta" size="sm" className={buttonShape}>
             {data.cta}
           </ButtonLink>
-          <ButtonLink href={`/${locale}#how-it-works`} variant="primary" size="lg">
+          <ButtonLink href={`/${locale}#how-it-works`} variant="primary" size="sm" className="rounded-(--radius-md) px-5">
             {t.nav.howItWorks}
           </ButtonLink>
         </div>
-        <ul className="grid grid-cols-3 gap-3 border-t border-border pt-4" data-testid="hero-facts">
+        <ul className="grid grid-cols-3 gap-4 border-t border-border pt-4" data-testid="hero-facts">
           {facts.map((f) => (
             <li key={f.label}>
-              <p className={`text-xl font-extrabold tabular-nums sm:text-2xl ${f.tone === "green" ? "text-green-700" : "text-navy-700"}`}>{f.value}</p>
-              <p className="text-xs leading-snug text-ink-muted">{f.label}</p>
+              <p className={`font-heading text-2xl font-bold tabular-nums ${f.tone === "green" ? "text-green-700" : "text-navy-700"}`}>{f.value}</p>
+              <p className="text-xs leading-snug font-semibold text-ink-muted">{f.label}</p>
             </li>
           ))}
         </ul>
       </div>
 
       <div className="relative lg:col-span-6">
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- already sized and compressed in the media library; served by /api/files
-          <img
-            src={`/api/files/${data.imageId}`}
-            alt={locale === "hi" && image.altHi ? image.altHi : image.altEn}
-            width={image.width}
-            height={image.height}
-            fetchPriority="high"
-            className="h-64 w-full rounded-(--radius-xl) border border-border object-cover sm:h-72 lg:h-104"
-          />
-        ) : (
-          <div className="grid h-64 place-items-center rounded-(--radius-xl) bg-navy-50 sm:h-72 lg:h-104 lg:pb-20">
-            <HeroIllustration className="h-auto w-3/5 max-w-72" />
-          </div>
-        )}
-        <div className="mt-4 flex items-center justify-between gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 shadow-(--shadow-card) lg:absolute lg:inset-x-5 lg:bottom-5 lg:mt-0">
+        <HeroImage data={data} content={content} locale={locale} t={t} />
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 shadow-md lg:absolute lg:inset-x-5 lg:bottom-5 lg:mt-0">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-green-50 text-green-700">
-              <BadgeCheck aria-hidden="true" className="size-5" />
+              <IdCard aria-hidden="true" className="size-5" />
             </span>
             <div className="min-w-0">
-              <p className="leading-snug font-semibold">{t.home.heroCard.title}</p>
-              <p className="text-xs leading-snug text-ink-muted">{t.home.heroCard.body}</p>
+              <p className="font-heading leading-snug font-bold">{t.home.heroCard.title}</p>
+              <p className="text-xs leading-snug font-semibold text-ink-muted">{t.home.heroCard.body}</p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">{t.home.heroCard.badge}</span>
@@ -121,14 +139,14 @@ function Hero({ data, content, services, warrantyDays, locale, t }: { data: Text
   );
 }
 
-/** The services as a rate card on a navy band: name, starting fee, what's checked, a book button. */
+/** The services as a rate card on a navy band: name, visit fee, what's checked, a book button. */
 function ServicesBand({ text, services, locale, t }: { text: Text; services: PublicService[]; locale: Locale; t: Messages }) {
   return (
-    <section id="services" className="scroll-mt-24 bg-navy-900 py-12 text-white md:py-16" data-section="featured_services">
+    <section id="services" className="scroll-mt-24 bg-navy-900 py-12 text-white" data-section="featured_services">
       <div className={container}>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-extrabold tracking-[0.14em] text-orange-500 uppercase">{text.eyebrow}</p>
+            <p className="text-xs font-semibold tracking-wider text-orange-500 uppercase">{text.eyebrow}</p>
             <h2 className={h2Class}>{text.title}</h2>
           </div>
           <p className="max-w-md text-sm text-white/80">{t.home.servicesNote}</p>
@@ -138,22 +156,28 @@ function ServicesBand({ text, services, locale, t }: { text: Text; services: Pub
             <EmptyState icon={Wrench} title={t.services.emptyTitle} body={t.services.emptyBody} />
           </div>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3" data-testid="home-services">
+          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-services">
             {services.map((s) => {
               const name = localized(s.name, locale);
               return (
                 <li key={s.slug}>
                   <Link
                     href={`/${locale}/services/${s.slug}`}
-                    className="group flex h-full flex-col gap-4 rounded-(--radius-lg) border border-white/10 bg-surface p-5 text-ink transition-colors focus-visible:outline-white md:p-6"
+                    className="group flex h-full flex-col justify-between gap-4 rounded-(--radius-lg) bg-surface p-6 text-ink focus-visible:outline-white"
                   >
-                    <div className="flex items-start gap-3">
-                      <ServiceIcon icon={s.icon} />
-                      <h3 className="flex-1 pt-1 text-lg leading-snug font-bold">{name}</h3>
-                      <span className="shrink-0 pt-1 font-bold text-green-700 tabular-nums">{fmt(t.common.from, { price: formatINR(s.inspectionFeePaise, locale) })}</span>
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-heading text-xl leading-snug font-bold">{name}</h3>
+                        <span className="shrink-0 pt-1 font-mono text-sm font-semibold text-green-700 tabular-nums">
+                          {formatINR(s.inspectionFeePaise, locale)}
+                          <span className="sr-only"> {t.home.visitFee}</span>
+                        </span>
+                      </div>
+                      <p className="mt-2 line-clamp-3 text-sm text-ink-muted">{localized(s.description, locale)}</p>
                     </div>
-                    <p className="line-clamp-3 flex-1 text-sm text-ink-muted">{localized(s.description, locale)}</p>
-                    <span className={buttonVariants({ variant: "cta", block: true, className: "group-hover:brightness-95" })}>{fmt(t.home.bookThis, { service: name })}</span>
+                    <span className={buttonVariants({ variant: "cta", size: "sm", block: true, className: "rounded-(--radius-md) group-hover:brightness-95" })}>
+                      {fmt(t.home.bookThis, { service: name })}
+                    </span>
                   </Link>
                 </li>
               );
@@ -170,10 +194,10 @@ function Testimonials({ items, text, locale, t }: { items: TestimonialView[]; te
   return (
     <section className={`${container} pb-12`} data-section="testimonials">
       <p className={eyebrowClass}>{text.eyebrow}</p>
-      <h2 className={`${h2Class} mb-5`}>{text.title}</h2>
-      <ul className="grid gap-4 md:grid-cols-3">
+      <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
+      <ul className="grid gap-6 md:grid-cols-3">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-5">
+          <li key={item.id} className="flex flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-6">
             <p className="flex gap-0.5 text-orange-500" aria-label={fmt(t.home.testimonialRating, { n: item.rating })} role="img">
               {[1, 2, 3, 4, 5].map((n) => (
                 <Star key={n} aria-hidden="true" className={n <= item.rating ? "size-4 fill-current" : "size-4 text-border"} />
@@ -209,11 +233,11 @@ function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; 
   return (
     <section className={`${container} pb-12`} data-section="faq_preview">
       <p className={eyebrowClass}>{text.eyebrow}</p>
-      <h2 className={`${h2Class} mb-5`}>{text.title}</h2>
+      <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
       <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
         {items.map((item) => (
           <details key={item.id} className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold [&::-webkit-details-marker]:hidden">
               {item.q}
               <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
             </summary>
@@ -228,48 +252,52 @@ function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; 
   );
 }
 
-/** One partner / app card; two in a row share the width, so their button goes under the text until xl. */
+/** One app / partner card; two in a row share the width, so their button goes beside the text from 1024 px. */
 function CtaCard({ type, text, paired, locale, t }: { type: "partner_cta" | "install_cta"; text: Text; paired: boolean; locale: Locale; t: Messages }) {
   const partner = type === "partner_cta";
   return (
     <section
       id={partner ? "partner" : "install"}
-      className={`flex scroll-mt-24 flex-col items-start gap-4 rounded-(--radius-lg) border border-border bg-surface p-6 ${paired ? "xl:flex-row xl:items-center xl:justify-between" : "sm:flex-row sm:items-center sm:justify-between md:p-8"}`}
+      className={`flex scroll-mt-24 flex-col items-start gap-4 rounded-(--radius-lg) border border-border bg-surface p-6 ${paired ? "lg:flex-row lg:items-center lg:justify-between lg:gap-6" : "sm:flex-row sm:items-center sm:justify-between sm:gap-6"}`}
       data-section={type}
     >
-      <div>
-        <p className={`text-xs font-extrabold tracking-[0.14em] uppercase ${partner ? "text-green-700" : "text-orange-700"}`}>
+      <div className="flex flex-col gap-2">
+        <p className={`text-xs font-semibold tracking-wider uppercase ${partner ? "text-green-700" : "text-orange-700"}`}>
           {partner ? t.home.partnerEyebrow : t.home.installEyebrow}
         </p>
-        <h2 className="mt-1 text-xl font-bold tracking-tight md:text-2xl">{text.title}</h2>
-        <p className="mt-1 max-w-xl text-ink-muted">{text.body}</p>
+        <h2 className="font-heading text-xl font-bold">{text.title}</h2>
+        <p className="text-sm text-ink-muted">{text.body}</p>
       </div>
-      <ButtonLink href={partner ? `/${locale}/partner` : `/${locale}/app`} variant={partner ? "primary" : "cta"} size="lg" className="shrink-0">
+      <ButtonLink href={partner ? `/${locale}/partner` : `/${locale}/app`} variant={partner ? "primary" : "cta"} size="sm" className="shrink-0 rounded-(--radius-md)">
         {text.cta}
       </ButtonLink>
     </section>
   );
 }
 
-/** Every section but the partner / app cards, which HomeSections lays out in pairs. */
+type CtaSection = HomeSection & { type: "partner_cta" | "install_cta" };
+const isCta = (s: HomeSection): s is CtaSection => s.type === "partner_cta" || s.type === "install_cta";
+
+/** Every section but the app / partner cards, which HomeSections lays out in pairs. */
 function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type"], CtaSection["type"]> }, { content, services, faqs, testimonials, slides = [], warrantyDays = 0, locale, t }: Props): ReactNode {
   const text = data as Text;
   switch (type) {
     case "hero":
       // AC-T18: live slides take the hero's place; the block's headline stays the page's h1.
       return slides.length ? (
-        <div key={type} className={container}>
+        <div key={type} className={`${container} pt-5 md:pt-8`}>
           <HeroSlides slides={slides} heading={`${text.title} ${text.accent}`.trim()} t={t.home.slides} />
         </div>
       ) : (
         <Hero key={type} data={text} content={content} services={services} warrantyDays={warrantyDays} locale={locale} t={t} />
       );
     case "trust_badges":
+      // Small trust pills under the hero, in the hero pill's style.
       return (
-        <ul key={type} className={`${container} grid grid-cols-2 gap-2 pb-10 lg:grid-cols-4`} data-section={type}>
+        <ul key={type} className={`${container} flex flex-wrap gap-2 pb-10`} data-section={type}>
           {(data.items as Item[]).map((item, i) => (
-            <li key={i} className="flex items-center gap-2 rounded-(--radius-md) bg-green-50 px-3 py-2.5 text-sm font-semibold text-green-700">
-              <HomeIcon name={item.icon!} className="size-5 shrink-0" />
+            <li key={i} className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3.5 py-1.5 text-xs font-semibold text-green-700">
+              <HomeIcon name={item.icon!} className="size-4 shrink-0" />
               {item.label}
             </li>
           ))}
@@ -281,17 +309,17 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
       return (
         <section key={type} id="how-it-works" className={`${container} scroll-mt-24 py-12`} data-section={type}>
           <p className={eyebrowClass}>{text.eyebrow}</p>
-          <h2 className={`${h2Class} mb-5`}>{text.title}</h2>
-          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
+          <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {(data.steps as Item[]).map((step, i) => (
-              <li key={i} className="rounded-(--radius-lg) border border-border bg-surface p-5">
+              <li key={i} className="rounded-(--radius-lg) border border-border bg-surface p-6">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-full bg-navy-50 text-navy-700">
                     <HomeIcon name={step.icon!} className="size-5" />
                   </span>
-                  <span className="text-sm font-bold text-ink-muted tabular-nums">0{i + 1}</span>
+                  <span className="font-mono text-sm font-semibold text-ink-muted tabular-nums">0{i + 1}</span>
                 </div>
-                <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
+                <h3 className="mt-3 font-heading text-xl font-bold">{step.title}</h3>
                 <p className="mt-1 text-sm text-ink-muted">{step.body}</p>
               </li>
             ))}
@@ -301,9 +329,9 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
     case "cities":
       return (
         <div key={type} className={container}>
-          <section className="mb-12 rounded-(--radius-xl) bg-navy-50 p-6 md:p-8" data-section={type}>
+          <section className="mb-12 rounded-(--radius-xl) border border-border bg-surface p-6 md:p-8" data-section={type}>
             <p className={eyebrowClass}>{text.eyebrow}</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight">{text.title}</h2>
+            <h2 className={h2Class}>{text.title}</h2>
             <p className="mt-2 max-w-2xl text-ink-muted">{text.body}</p>
             <ul className="mt-4 flex flex-wrap gap-2">
               {CITIES.map((c) => (
@@ -311,8 +339,8 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
                   key={c.key}
                   className={
                     c.pilot
-                      ? "rounded-full bg-navy-700 px-3 py-1.5 text-sm font-semibold text-on-strong"
-                      : "rounded-full border border-navy-100 bg-surface px-3 py-1.5 text-sm font-medium text-navy-700"
+                      ? "rounded-full bg-navy-700 px-3.5 py-1.5 text-sm font-semibold text-on-strong"
+                      : "rounded-full border border-border bg-canvas px-3.5 py-1.5 text-sm font-semibold text-navy-700"
                   }
                 >
                   {c[locale]}
@@ -320,7 +348,7 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
               ))}
             </ul>
             <div className="mt-6 max-w-xl space-y-2">
-              <h3 className="font-semibold">{t.pincode.title}</h3>
+              <h3 className="font-heading font-bold">{t.pincode.title}</h3>
               <PincodeCheck bookHref={`/${locale}#services`} locale={locale} t={t.pincode} tl={t.leads} />
             </div>
           </section>
@@ -333,9 +361,6 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
   }
 }
 
-type CtaSection = HomeSection & { type: "partner_cta" | "install_cta" };
-const isCta = (s: HomeSection): s is CtaSection => s.type === "partner_cta" || s.type === "install_cta";
-
 export function HomeSections(props: Props) {
   const out: ReactNode[] = [];
   const sections = props.content.sections;
@@ -345,11 +370,11 @@ export function HomeSections(props: Props) {
       out.push(section(s as Parameters<typeof section>[0], props));
       continue;
     }
-    // A partner card and an app card next to each other in the CMS order sit side by side.
+    // An app card and a partner card next to each other in the CMS order sit side by side.
     const group = [s];
     while (group.length < 2 && sections[i + 1] && isCta(sections[i + 1]!)) group.push(sections[++i] as CtaSection);
     out.push(
-      <div key={group.map((g) => g.type).join("+")} className={`${container} mb-14 grid gap-4 md:gap-6 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
+      <div key={group.map((g) => g.type).join("+")} className={`${container} grid gap-6 pt-2 pb-14 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
         {group.map((g) => (
           <CtaCard key={g.type} type={g.type} text={g.data as Text} paired={group.length > 1} locale={props.locale} t={props.t} />
         ))}

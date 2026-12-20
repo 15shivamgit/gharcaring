@@ -66,7 +66,7 @@ describe("defaults and the public merge", () => {
 
   it("an empty CMS shows today's page: default order, install app hidden", () => {
     const sections = buildHome([], defaults, "en");
-    expect(sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta"]);
+    expect(sections.map((s) => s.type)).toEqual(["hero", "trust_badges", "featured_services", "how_it_works", "cities", "testimonials", "faq_preview", "partner_cta", "install_cta"]);
     // AC-T12: the two list sections only carry their headings.
     expect(sections[5]!.data).toEqual({ eyebrow: en.home.testimonialsEyebrow, title: en.home.testimonialsTitle });
     expect(sections[6]!.data).toEqual({ eyebrow: en.home.faqEyebrow, title: en.home.faqTitle });

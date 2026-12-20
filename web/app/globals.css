@@ -4,10 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * The rupee sign (₹) from the phone's own font (P8-T06, guides/04): Inter has it only in its
- * latin-ext file (~86 KB) and Noto Sans Devanagari in its whole file, so without this face every
- * page with a price downloads one of them. A face that isn't installed is skipped, falling back to
- * Inter as before.
+ * The rupee sign (₹) from the phone's own font (P8-T06, guides/04): Latin web fonts keep it in their
+ * latin-ext file and Noto Sans Devanagari in its whole file, so without this face every page with a
+ * price downloads one of them. A face that isn't installed is skipped, falling back to the next font.
  */
 @font-face {
   font-family: "Rupee Local";
@@ -47,13 +46,15 @@
   --color-ink-subtle: #94a3b8;
   --color-border: #e2e8f0;
   --color-bg: #f5f7fa;
+  /* The public website's warm page background (home layout "trust & technician first"). */
+  --color-canvas: #f9f3ea;
   --color-surface: #ffffff;
   /* Text on solid navy-700 / green-700 / red-600 / blue-600 fills, and on orange-500 (always dark). */
   --color-on-strong: #ffffff;
   --color-on-accent: #17283d;
 
   --font-sans:
-    "Rupee Local", var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+    "Rupee Local", var(--font-instrument), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
   /* The phone's own fonts only: "हिंदी" in the language switch on English pages, so they don't
      download Noto Sans Devanagari for one word (P8-T06). */
   --font-system: ui-sans-serif, system-ui, sans-serif;
@@ -65,6 +66,16 @@
 
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
   --shadow-sheet: 0 -8px 24px rgb(16 24 40 / 0.12);
+}
+
+/*
+ * Headings on the public website: Mulish, loaded by the marketing layout only (falls back to the
+ * body font elsewhere). `inline` so `font-heading` resolves --font-mulish on the element itself:
+ * the variable is set on the marketing wrapper, not on :root.
+ */
+@theme inline {
+  --font-heading:
+    "Rupee Local", var(--font-mulish, var(--font-instrument)), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
 }
 
 /*
@@ -99,6 +110,7 @@
   --color-ink-subtle: #6f7f94;
   --color-border: #2a3749;
   --color-bg: #0d1520;
+  --color-canvas: #0d1520;
   --color-surface: #151f2d;
   --color-on-strong: #0d1520;
 

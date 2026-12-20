@@ -715,13 +715,13 @@ Schedule: banners use start/end times; pages can be "Publish at <time>" (cron pu
 
   | Type | Kind | Fields (en + hi) |
   |---|---|---|
-  | `hero` | content | eyebrow, headline (two lines: `title` + `accent`), subtext, CTA label, image (media library; optional — without one the illustration stays) |
+  | `hero` | content | eyebrow, headline (two lines: `title` + `accent`), subtext, CTA label, image (media library; optional — without one the default technician photo `public/images/hero-technician-*.webp` is shown) |
   | `trust_badges` | content | up to 4 × (icon, text) |
   | `featured_services` | auto | eyebrow, title (the cards come from the catalog) |
   | `how_it_works` | content | eyebrow, title, 4 × (icon, title, text) |
   | `cities` | auto | eyebrow, title, text (the chips come from the city list) |
   | `partner_cta` | content | title, text, button label |
-  | `install_cta` | content | title, text, button label (hidden by default; the button opens the customer app) |
+  | `install_cta` | content | title, text, button label (shown by default, next to the partner card; the button opens the customer app) |
   | `faq_preview` | auto | eyebrow, title (up to 6 FAQs marked "Home", AC-T12) |
   | `testimonials` | auto | eyebrow, title (up to 6 published testimonials, AC-T12) |
 

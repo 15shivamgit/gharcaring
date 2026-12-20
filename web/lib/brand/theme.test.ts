@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCENT_KEYS,
   BASE_ACCENT,
+  CANVAS,
   DARK_BASE_ACCENT,
   DARK_FESTIVE_ACCENTS,
   DARK_FIXED,
@@ -64,6 +65,16 @@ describe("contrast (WCAG AA for every preset × accent)", () => {
     for (const [t, hex] of Object.entries(LIGHT_STATUS)) expect(light.match(new RegExp(`--color-${t}: (#[0-9a-f]{6});`))?.[1]).toBe(hex);
     const names = contrastPairs(THEME_PRESETS.navy, BASE_ACCENT).map((p) => p.name);
     expect(names).toEqual(expect.arrayContaining(["red-600 on red-50", "red-600 on bg", "white on red-600", "amber-800 on amber-100"]));
+  });
+
+  it("the website's canvas is app/globals.css's, readable for every text colour, and plain bg in dark mode", () => {
+    const css = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+    const light = css.slice(0, css.indexOf(":root.dark {"));
+    const dark = css.slice(css.indexOf(":root.dark {"));
+    expect(light.match(/--color-canvas: (#[0-9a-f]{6});/)?.[1]).toBe(CANVAS);
+    expect(dark.match(/--color-canvas: (#[0-9a-f]{6});/)?.[1]).toBe(DARK_FIXED.bg);
+    const names = contrastPairs(THEME_PRESETS.navy, BASE_ACCENT).map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["ink on canvas", "ink-muted on canvas", "navy-700 on canvas", "orange-700 on canvas", "green-700 on canvas", "red-600 on canvas"]));
   });
 
   it("the dark default preset, base accent and neutrals are app/globals.css's :root.dark", () => {

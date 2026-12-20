@@ -97,7 +97,8 @@ describe("sections list", () => {
     expect(screen.getByLabelText("Headline, line 1 (Hindi)")).toHaveValue(hi.home.heroTitle);
     expect(screen.getByRole("button", { name: `Move ${t.sections.hero} up` })).toBeDisabled();
     expect(screen.getByRole("button", { name: `Move ${t.sections.install_cta} down` })).toBeDisabled();
-    expect(screen.getByRole("button", { name: `Show ${t.sections.install_cta} on the page` })).toHaveAttribute("aria-pressed", "false");
+    // Every section is shown by default (the app card too, since the "trust & technician first" layout).
+    expect(screen.getByRole("button", { name: `Show ${t.sections.install_cta} on the page` })).toHaveAttribute("aria-pressed", "true");
     expect(status()).toBeEmptyDOMElement();
   });
 
@@ -131,9 +132,11 @@ describe("sections list", () => {
   it("shows or hides a section", async () => {
     show();
     await click(`Show ${t.sections.install_cta} on the page`);
-    expect(screen.getByRole("button", { name: `Show ${t.sections.install_cta} on the page` })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: `Show ${t.sections.install_cta} on the page` })).toHaveAttribute("aria-pressed", "false");
     await click(t.saveNow);
-    expect(lastSave()).toMatchObject({ type: "install_cta", content: { visible: true }, loaded: null });
+    expect(lastSave()).toMatchObject({ type: "install_cta", content: { visible: false }, loaded: null });
+    await click(`Show ${t.sections.install_cta} on the page`);
+    expect(screen.getByRole("button", { name: `Show ${t.sections.install_cta} on the page` })).toHaveAttribute("aria-pressed", "true");
   });
 });
 

@@ -9,7 +9,7 @@ import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
 const navLink =
-  "rounded-[10px] px-3 py-2 text-sm font-medium whitespace-nowrap text-ink-muted hover:bg-navy-50 hover:text-navy-700";
+  "rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-navy-50 hover:text-navy-700";
 
 export async function SiteHeader() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
@@ -28,7 +28,7 @@ export async function SiteHeader() {
           <Logo tagline={t.common.tagline} markSrc={theme.logo} className="max-sm:[&_small]:hidden md:max-lg:[&_small]:hidden" />
         </Link>
 
-        <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex" data-testid="header-menu">
+        <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 md:flex lg:gap-3" data-testid="header-menu">
           {header.items.map((item) =>
             item.children.length ? (
               // Sub-items: a disclosure without JS; the item's own link comes first in it.
@@ -53,7 +53,7 @@ export async function SiteHeader() {
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Phones: in the footer instead, so the header fits 360 px (guides/03 §2.1). */}
-          <ColorModeToggle label={t.common.colorMode} className="hidden sm:grid" />
+          <ColorModeToggle label={t.common.colorMode} className="hidden rounded-full sm:grid" />
           <LanguageToggle current={locale} label={t.language.label} />
           <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm" className="px-3 sm:px-4">
             {t.common.login}
@@ -64,7 +64,7 @@ export async function SiteHeader() {
             prefetch={false}
             variant="cta"
             size="sm"
-            className="hidden sm:inline-flex md:hidden lg:inline-flex"
+            className="hidden rounded-(--radius-md) px-5 sm:inline-flex md:hidden lg:inline-flex"
           >
             {t.common.bookService}
           </ButtonLink>

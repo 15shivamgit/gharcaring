@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import { Instrument_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import { locales } from "@/lib/i18n/config";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getSiteSettings, getTheme } from "@/lib/cms/cached";
@@ -12,7 +12,8 @@ import { COLOR_MODE_SCRIPT } from "@/lib/brand/color-mode";
 import { DARK_FIXED } from "@/lib/brand/theme";
 import "../globals.css";
 
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+// Body text everywhere (the website's headings add Mulish in the marketing layout).
+const instrument = Instrument_Sans({ subsets: ["latin"], display: "swap", variable: "--font-instrument" });
 
 // unicode-range means the Devanagari file only downloads when Hindi text is on the page; not
 // preloaded, so English pages don't fetch its ~120 KB (P8-T06, guides/04: ≤ 2 font files).
@@ -68,7 +69,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
 
   return (
     // The colour-mode script adds `dark` to <html> before React hydrates (guides/03 §2.1).
-    <html lang={locale} className={`${inter.variable} ${devanagari.variable} antialiased`} suppressHydrationWarning>
+    <html lang={locale} className={`${instrument.variable} ${devanagari.variable} antialiased`} suppressHydrationWarning>
       <head>
         {/* Light / dark before the first paint: a fixed script from code, no user data. */}
         <script id="color-mode" dangerouslySetInnerHTML={{ __html: COLOR_MODE_SCRIPT }} />

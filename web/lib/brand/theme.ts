@@ -39,6 +39,9 @@ export const ACCENT_KEYS = Object.keys(FESTIVE_ACCENTS) as FestiveAccent[];
 /** Tokens that no preset changes (app/globals.css). */
 const FIXED = { white: "#ffffff", bg: "#f5f7fa", ink: "#17283d", inkMuted: "#475569" } as const;
 
+/** The public website's warm page background (`--color-canvas`, light mode; dark mode uses `bg`). No preset changes it. */
+export const CANVAS = "#f9f3ea";
+
 /** The light status colours (app/globals.css @theme): text on cards, on `bg` and on their tint; solid fills carry white. */
 export const LIGHT_STATUS = {
   "green-50": "#eaf7f1",
@@ -118,9 +121,12 @@ export function contrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette
   pairs.push(aa("navy-50 on navy-900", navy["navy-50"], navy["navy-900"]));
   pairs.push(aa("navy-100 on navy-900", navy["navy-100"], navy["navy-900"]));
   // Light surfaces: links, outline buttons, chips and info boxes.
-  for (const [name, bg] of [["white", FIXED.white], ["bg", FIXED.bg], ["navy-50", navy["navy-50"]], ["navy-100", navy["navy-100"]]] as const) {
+  for (const [name, bg] of [["white", FIXED.white], ["bg", FIXED.bg], ["canvas", CANVAS], ["navy-50", navy["navy-50"]], ["navy-100", navy["navy-100"]]] as const) {
     pairs.push(aa(`navy-700 on ${name}`, navy["navy-700"], bg));
   }
+  // The website's canvas carries body text like `bg` does.
+  pairs.push(aa("ink on canvas", FIXED.ink, CANVAS));
+  pairs.push(aa("ink-muted on canvas", FIXED.inkMuted, CANVAS));
   pairs.push(aa("navy-900 on navy-50", navy["navy-900"], navy["navy-50"]));
   pairs.push(aa("ink on navy-50", FIXED.ink, navy["navy-50"]));
   pairs.push(aa("ink on navy-100", FIXED.ink, navy["navy-100"]));
@@ -128,7 +134,7 @@ export function contrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette
   // Accent: call-to-action buttons carry dark text; orange-700 is the readable orange text.
   pairs.push(aa("ink on orange-500", FIXED.ink, orange["orange-500"]));
   pairs.push(aa("ink on orange-50", FIXED.ink, orange["orange-50"]));
-  for (const [name, bg] of [["white", FIXED.white], ["bg", FIXED.bg], ["orange-50", orange["orange-50"]]] as const) {
+  for (const [name, bg] of [["white", FIXED.white], ["bg", FIXED.bg], ["canvas", CANVAS], ["orange-50", orange["orange-50"]]] as const) {
     pairs.push(aa(`orange-700 on ${name}`, orange["orange-700"], bg));
   }
   // Status colours (P8-T11): text on cards, on the page background and on their tint; solid buttons with white.
@@ -136,6 +142,7 @@ export function contrastPairs(navy: Palette<typeof NAVY_TOKENS>, orange: Palette
   for (const [fg, tint] of [["green-700", "green-50"], ["red-600", "red-50"], ["blue-600", "blue-50"], ["amber-800", "amber-100"]] as const) {
     pairs.push(aa(`${fg} on white`, S[fg], FIXED.white));
     pairs.push(aa(`${fg} on bg`, S[fg], FIXED.bg));
+    pairs.push(aa(`${fg} on canvas`, S[fg], CANVAS));
     pairs.push(aa(`${fg} on ${tint}`, S[fg], S[tint]));
   }
   for (const fill of ["green-700", "red-600", "blue-600"] as const) pairs.push(aa(`white on ${fill}`, FIXED.white, S[fill]));

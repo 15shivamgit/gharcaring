@@ -8,8 +8,8 @@ import type { PublicService } from "@/lib/catalog/model";
 import type { HomeContent } from "@/lib/cms/cached";
 import { HomeSections } from "./home-sections";
 
-// Home page layout "trust & technician first" (08 §1.1): hero facts from real data, the services
-// rate card, partner / app cards side by side.
+// Home page layout "trust & technician first" (08 §1.1): hero facts from real data, the default
+// photo, the services rate card, the app and partner cards side by side.
 
 const tEn = en as unknown as Messages;
 const tHi = hi as unknown as Messages;
@@ -33,33 +33,49 @@ function content(blocks: HomeBlock[] = [], locale: "en" | "hi" = "en", media: Ho
 }
 
 describe("HomeSections", () => {
-  it("shows the hero with real facts, the services rate card and the partner card", () => {
+  it("shows the hero with real facts and the default photo, the services rate card, and the partner and app cards side by side", () => {
     const { container } = render(<HomeSections content={content()} services={services} faqs={[]} testimonials={[]} warrantyDays={30} locale="en" t={tEn} />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(`${en.home.heroTitle} ${en.home.heroTitleAccent}`);
     const facts = within(screen.getByTestId("hero-facts")).getAllByRole("listitem").map((li) => li.textContent);
     expect(facts).toEqual(["₹199Starting visit fee", "30 daysRepair warranty", "₹0Hidden charges"]);
     expect(screen.getByText(en.home.heroCard.title)).toBeInTheDocument();
-    // No hero image: the illustration on a tint.
-    expect(container.querySelector("svg[viewBox='0 0 260 220']")).not.toBeNull();
+    // No hero image in the CMS: the default photo, in two sizes.
+    const photo = screen.getByRole("img", { name: en.home.heroImageAlt });
+    expect(photo).toHaveAttribute("src", "/images/hero-technician-1200.webp");
+    expect(photo.getAttribute("srcset")).toContain("/images/hero-technician-720.webp 720w");
 
     const cards = within(screen.getByTestId("home-services")).getAllByRole("link");
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveAttribute("href", "/en/services/ac-repair");
     expect(cards[0]).toHaveTextContent("AC Repair");
-    expect(cards[0]).toHaveTextContent("From ₹249");
+    expect(cards[0]).toHaveTextContent("₹249 visit fee");
     expect(cards[0]).toHaveTextContent("Book AC Repair");
     expect(screen.getByText(en.home.servicesNote)).toBeInTheDocument();
 
-    // Install card is hidden by default: the partner card has the row to itself.
+    // The app card is shown by default, next to the partner card.
     const partner = container.querySelector('[data-section="partner_cta"]')!;
-    expect(partner.parentElement!.className).not.toContain("md:grid-cols-2");
-    expect(partner.className).toContain("sm:flex-row");
+    const install = container.querySelector('[data-section="install_cta"]')!;
+    expect(partner.parentElement).toBe(install.parentElement);
+    expect(partner.parentElement!.className).toContain("md:grid-cols-2");
+    expect(install.className).toContain("lg:flex-row");
+    expect(within(install as HTMLElement).getByText(en.home.installEyebrow)).toBeInTheDocument();
+    expect(within(install as HTMLElement).getByRole("link", { name: en.home.installCta })).toHaveAttribute("href", "/en/app");
     expect(within(partner as HTMLElement).getByRole("link", { name: en.home.partnerCta })).toHaveAttribute("href", "/en/partner");
-    expect(container.querySelector('[data-section="install_cta"]')).toBeNull();
     // Empty testimonials and FAQs leave their sections out.
     expect(container.querySelector('[data-section="testimonials"]')).toBeNull();
     expect(container.querySelector('[data-section="faq_preview"]')).toBeNull();
+  });
+
+  it("a partner card on its own has the row to itself", () => {
+    const blocks: HomeBlock[] = [{ type: "install_cta", content: { sort: 99, visible: false, data: defaults.install_cta } }];
+    const { container } = render(<HomeSections content={content(blocks)} services={services} faqs={[]} testimonials={[]} locale="en" t={tEn} />);
+    const partner = container.querySelector('[data-section="partner_cta"]')!;
+    expect(container.querySelector('[data-section="install_cta"]')).toBeNull();
+    expect(partner.parentElement!.className).not.toContain("md:grid-cols-2");
+    expect(partner.className).toContain("sm:flex-row");
+    // Without a warranty setting the fact is left out.
+    expect(within(screen.getByTestId("hero-facts")).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("leaves out the warranty at 0 days and the fee without services, and says when there are none", () => {
@@ -70,21 +86,7 @@ describe("HomeSections", () => {
     expect(screen.queryByTestId("home-services")).toBeNull();
   });
 
-  it("puts a partner and an app card next to each other", () => {
-    const blocks: HomeBlock[] = [{ type: "install_cta", content: { sort: 99, visible: true, data: defaults.install_cta } }];
-    const { container } = render(<HomeSections content={content(blocks)} services={services} faqs={[]} testimonials={[]} locale="en" t={tEn} />);
-    const partner = container.querySelector('[data-section="partner_cta"]')!;
-    const install = container.querySelector('[data-section="install_cta"]')!;
-    expect(partner.parentElement).toBe(install.parentElement);
-    expect(partner.parentElement!.className).toContain("md:grid-cols-2");
-    expect(install.className).toContain("xl:flex-row");
-    expect(within(install as HTMLElement).getByText(en.home.installEyebrow)).toBeInTheDocument();
-    expect(within(install as HTMLElement).getByRole("link", { name: en.home.installCta })).toHaveAttribute("href", "/en/app");
-    // Without a warranty setting the fact is left out.
-    expect(within(screen.getByTestId("hero-facts")).getAllByRole("listitem")).toHaveLength(2);
-  });
-
-  it("shows the hero image with the alt text of the page's language (English when Hindi is empty)", () => {
+  it("shows the CMS hero image with the alt text of the page's language (English when Hindi is empty)", () => {
     const id = "11111111-2222-3333-4444-555555555555";
     const hero = { ...defaults.hero, imageId: id };
     const blocks: HomeBlock[] = [{ type: "hero", content: { sort: 0, visible: true, data: hero } }];
@@ -97,11 +99,10 @@ describe("HomeSections", () => {
     expect(screen.getByRole("img", { name: "Technician" })).toBeInTheDocument();
   });
 
-  it("an image id without its media falls back to the illustration", () => {
+  it("an image id without its media falls back to the default photo", () => {
     const blocks: HomeBlock[] = [{ type: "hero", content: { sort: 0, visible: true, data: { ...defaults.hero, imageId: "11111111-2222-3333-4444-555555555555" } } }];
-    const { container } = render(<HomeSections content={content(blocks)} services={services} faqs={[]} testimonials={[]} locale="en" t={tEn} />);
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("svg[viewBox='0 0 260 220']")).not.toBeNull();
+    render(<HomeSections content={content(blocks, "hi")} services={services} faqs={[]} testimonials={[]} locale="hi" t={tHi} />);
+    expect(screen.getByRole("img", { name: hi.home.heroImageAlt })).toHaveAttribute("src", "/images/hero-technician-1200.webp");
   });
 
   it("live hero slides take the hero's place", () => {

@@ -69,7 +69,8 @@ export const HOME_SECTIONS: readonly SectionDef[] = [
   { type: "testimonials", kind: "auto", texts: [eyebrow, title], visible: true },
   { type: "faq_preview", kind: "auto", texts: [eyebrow, title], visible: true },
   { type: "partner_cta", kind: "content", texts: [title, { key: "body", max: 200, multiline: true }, { key: "cta", max: 30 }], visible: true },
-  { type: "install_cta", kind: "content", texts: [title, { key: "body", max: 200, multiline: true }, { key: "cta", max: 30 }], visible: false },
+  // Shown by default since the "trust & technician first" layout (the app and partner cards side by side).
+  { type: "install_cta", kind: "content", texts: [title, { key: "body", max: 200, multiline: true }, { key: "cta", max: 30 }], visible: true },
 ];
 
 export function sectionDef(type: unknown): SectionDef | null {

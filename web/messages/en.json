@@ -119,7 +119,9 @@
       "badge": "Verified"
     },
     "partnerEyebrow": "For technicians",
-    "installEyebrow": "Customer app"
+    "installEyebrow": "Customer app",
+    "heroImageAlt": "A GharCare technician servicing a split AC in a family's living room",
+    "visitFee": "visit fee"
   },
   "services": {
     "pageNote": "Repair, parts and extra labour are charged only after you approve the estimate.",

@@ -104,7 +104,10 @@ Every surface (website, customer app, partner app, admin console, sign-in) has a
   --color-ink: #17283D; --color-ink-muted: #475569; --color-ink-subtle: #94A3B8;
   --color-border: #E2E8F0; --color-bg: #F5F7FA; --color-surface: #FFFFFF;
 
-  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #F9F3EA;  /* warm website background (marketing pages); dark: #0D1520 */
+
+  --font-sans: "Rupee Local", var(--font-instrument), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Rupee Local", var(--font-mulish, var(--font-instrument)), var(--font-devanagari), …; /* @theme inline */
 
   --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
@@ -115,7 +118,7 @@ shadcn/ui CSS variables (`--primary`, `--accent`, `--destructive`…) map to the
 
 ## 4. Typography
 
-- **Fonts:** **Inter** (variable, Latin subset) + **Noto Sans Devanagari** (variable, Devanagari subset), both self-hosted via `next/font/google` with `display: 'swap'`. Thanks to `unicode-range`, the Devanagari file downloads only when Hindi text is on the page.
+- **Fonts:** **Instrument Sans** (body, every page, Latin subset) + **Noto Sans Devanagari** (variable, Devanagari subset), self-hosted via `next/font/google` with `display: 'swap'`. Website (marketing) headings use **Mulish** 700/800 through the `font-heading` utility; Mulish is loaded only in the marketing layout, so the apps and the console never download it. Thanks to `unicode-range`, the Devanagari file downloads only when Hindi text is on the page. The website background is `bg-canvas` (#F9F3EA — the Stitch mock's #F6EDE2 failed 4.5:1 for orange-700 and blue links).
 - **Scale** (mobile; desktop +2 px on headings):
 
   | Token | Size / line-height | Weight | Use |
