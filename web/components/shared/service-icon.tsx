@@ -66,6 +66,27 @@ const ICONS: Record<IconKey, React.ReactNode> = {
       <path d="M18.5 29c2 2 4 2 5.5 0s3.5-2 5.5 0" {...common} stroke={ORANGE} />
     </>
   ),
+  plumber: (
+    <>
+      <rect x="5" y="13" width="22" height="9" rx="3" {...common} fill={TINT} />
+      <path d="M27 17.5h3a6 6 0 0 1 6 6V27" {...common} />
+      <path d="M16 13V8M11 8h10" {...common} />
+      <path d="M36 32c2 3 3 4.5 3 6a3 3 0 0 1-6 0c0-1.5 1-3 3-6Z" {...common} stroke={ORANGE} />
+    </>
+  ),
+  electrician: (
+    <>
+      <path d="M24 5a12 12 0 0 0-7 21.7V31h14v-4.3A12 12 0 0 0 24 5Z" {...common} fill={TINT} />
+      <path d="M18 36h12M20 41h8" {...common} />
+      <path d="M26 11l-5 8h6l-4 7" {...common} stroke={ORANGE} />
+    </>
+  ),
+  carpenter: (
+    <>
+      <path d="M7 9h22l5 4.5-5 4.5H7Z" {...common} fill={TINT} />
+      <rect x="16" y="18" width="7" height="24" rx="2.5" {...common} stroke={ORANGE} />
+    </>
+  ),
 };
 
 function isIconKey(icon: string): icon is IconKey {

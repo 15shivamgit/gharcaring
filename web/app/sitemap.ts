@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const service = services.find((s) => s.id === p.serviceId);
     return service ? [cityPagePath(p.city, service.slug)] : [];
   });
-  const paths = ["", "/faq", "/track", "/become-a-partner", ...pages, ...services.map((s) => `/services/${s.slug}`), ...cities];
+  const paths = ["", "/services", "/faq", "/track", "/become-a-partner", ...pages, ...services.map((s) => `/services/${s.slug}`), ...cities];
   return paths.flatMap((path) =>
     locales.map((locale) => ({
       url: `${siteUrl}/${locale}${path}`,

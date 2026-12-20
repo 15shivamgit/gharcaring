@@ -1000,6 +1000,9 @@
         "geyser": "Geyser",
         "induction": "Induction",
         "washingMachine": "Washing machine",
+        "plumber": "Plumber",
+        "electrician": "Electrician",
+        "carpenter": "Carpenter",
         "wrench": "Wrench (any other service)"
       },
       "fee": "Inspection fee (₹)",
@@ -5041,5 +5044,27 @@
     "requested": "Re-visit {code}",
     "waitingShort": "waiting for approval",
     "backToBooking": "Back to the booking"
+  },
+  "servicesPage": {
+    "metaTitle": "All home services",
+    "metaDescription": "Home appliance repair, plumbers, electricians and carpenters in Bihar. See the visit fee before you book; nothing starts until you approve the quote.",
+    "eyebrow": "Home services · Bihar",
+    "title": "What needs fixing?",
+    "intro": "Pick a service to see its visit fee. The technician quotes the repair after checking, and nothing starts until you approve.",
+    "cityLabel": "City",
+    "searchLabel": "Search services",
+    "searchPlaceholder": "Search AC, plumber, fridge…",
+    "noResults": "No service matches “{query}”.",
+    "clearSearch": "Clear search",
+    "bookThis": "Book {service}",
+    "summaryEyebrow": "Booking summary",
+    "visitFee": "Visit fee",
+    "serviceCity": "Service city",
+    "promiseVerified": "ID-checked local technician",
+    "promiseQuote": "Repair quote shared before work starts",
+    "promiseApprove": "Nothing starts until you approve",
+    "continue": "Continue with {service}",
+    "notLive": "We don't serve {city} yet. Leave your number on the next page and we'll call when we start.",
+    "listLabel": "Services"
   }
 }

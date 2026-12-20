@@ -75,7 +75,7 @@ describe("MenuManager", () => {
     expect(editor()).toHaveTextContent(t.hints.header);
     expect(within(editor()).queryByLabelText(`${t.titleLabel} · English`)).toBeNull();
     expect(rows()).toEqual(["Services", "How it works", "Become a partner"]);
-    expect(editor()).toHaveTextContent(`${t.types.url}: /#services`);
+    expect(editor()).toHaveTextContent(`${t.types.url}: /services`);
 
     pick("Footer column 1");
     expect(within(editor()).getByLabelText(`${t.titleLabel} · English`)).toHaveValue("Services");

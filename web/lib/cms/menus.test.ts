@@ -46,9 +46,9 @@ describe("menus and their kinds", () => {
 
 describe("links", () => {
   it("a site address must lead to a page that exists; https anywhere", () => {
-    for (const ok of ["/", "/#services", "/?ref=menu", "/track", "/faq/", "/contact", "/careers", "/services/ac-repair", "/services/ac-repair#rates", "/begusarai/ac-repair", "/patna/ac-repair/", "https://example.org/jobs"])
+    for (const ok of ["/", "/#services", "/services", "/?ref=menu", "/track", "/faq/", "/contact", "/careers", "/services/ac-repair", "/services/ac-repair#rates", "/begusarai/ac-repair", "/patna/ac-repair/", "https://example.org/jobs"])
       expect(menuLinkOk(ok, targets), ok).toBe(true);
-    for (const bad of ["/nope", "/services/tv-repair", "/services", "/begusarai/tv-repair", "/gaya/ac-repair", "/begusarai", "/en/track", "/a/b/c", "//evil.example", "http://example.org", "javascript:alert(1)", "track"])
+    for (const bad of ["/nope", "/services/tv-repair", "/begusarai/tv-repair", "/gaya/ac-repair", "/begusarai", "/en/track", "/a/b/c", "//evil.example", "http://example.org", "javascript:alert(1)", "track"])
       expect(menuLinkOk(bad, targets), bad).toBe(false);
   });
 
@@ -134,7 +134,7 @@ describe("menuDefault", () => {
   it("today's header and footer, in both languages, and it passes its own check", () => {
     const header = menuDefault("header", m(en), m(hi));
     expect(header.items.map((i) => [i.id, i.target, i.labelEn])).toEqual([
-      ["header-1", "/#services", "Services"],
+      ["header-1", "/services", "Services"],
       ["header-2", "/#how-it-works", "How it works"],
       ["header-3", "/#partner", "Become a partner"],
     ]);

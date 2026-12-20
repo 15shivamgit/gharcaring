@@ -155,6 +155,7 @@ export default defineConfig({
         "lib/validation/areas.ts",
         "components/marketing/pincode-check.tsx",
         "components/marketing/home-sections.tsx",
+        "components/marketing/service-directory.tsx",
         "components/admin/booking-sms.tsx",
         // Public track page (P6-T11): the ID, name and ETA-band rules; the form.
         "lib/tracking/public.ts",

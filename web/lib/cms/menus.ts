@@ -50,7 +50,7 @@ export const menuAllowsChildren = (key: MenuKey) => key === "header";
 export const isAutoType = (type: MenuItemType) => type === "auto_services" || type === "auto_cities";
 
 /** The app's own pages a site address may lead to (besides home, services and content pages). */
-export const APP_PATHS = ["track", "faq", "contact", "become-a-partner", "login"] as const;
+export const APP_PATHS = ["services", "track", "faq", "contact", "become-a-partner", "login"] as const;
 
 /** What a menu can link to: content pages that are live (built-in or published) and active services. */
 export type MenuTargets = {
@@ -59,7 +59,7 @@ export type MenuTargets = {
 };
 
 /**
- * A site address (`/`, `/#…`, `/track`, `/services/<active>`, `/<live page>`, a city page
+ * A site address (`/`, `/#…`, `/services`, `/track`, `/services/<active>`, `/<live page>`, a city page
  * `/<city>/<active service>` — P8-T07) or any `https://` address.
  */
 export function menuLinkOk(link: string, targets: MenuTargets): boolean {
@@ -166,7 +166,7 @@ export function menuDefault(key: MenuKey, en: Messages, hi: Messages): MenuConte
       return {
         titleEn: "",
         titleHi: "",
-        items: [item("url", "/#services", (m) => m.nav.services), item("url", "/#how-it-works", (m) => m.nav.howItWorks), item("url", "/#partner", (m) => m.nav.becomePartner)],
+        items: [item("url", "/services", (m) => m.nav.services), item("url", "/#how-it-works", (m) => m.nav.howItWorks), item("url", "/#partner", (m) => m.nav.becomePartner)],
       };
     case "footer_col_1":
       return titled((m) => m.footer.services, [item("auto_services", "")]);

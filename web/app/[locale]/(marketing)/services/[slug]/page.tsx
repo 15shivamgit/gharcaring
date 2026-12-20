@@ -73,7 +73,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <ServiceViewed service={service.slug} />
       <Link
-        href={`/${locale}#services`}
+        href={`/${locale}/services`}
         className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />

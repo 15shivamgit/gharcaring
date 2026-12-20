@@ -60,7 +60,7 @@ export async function SiteHeader() {
           </ButtonLink>
           {/* Tablets (768–1023 px) show the menu instead: both don't fit, and the page's own button is near. */}
           <ButtonLink
-            href={`/${locale}#services`}
+            href={`/${locale}/services`}
             prefetch={false}
             variant="cta"
             size="sm"

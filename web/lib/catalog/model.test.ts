@@ -36,6 +36,9 @@ describe("catalog model", () => {
       "geyser-repair",
       "induction-repair",
       "washing-machine-repair",
+      "plumber",
+      "electrician",
+      "carpenter",
     ]);
     expect(featuredServices(list).map((s) => s.slug)).toEqual(["geyser-repair"]);
     expect(list[0]!.rateCard.length).toBeGreaterThan(0);

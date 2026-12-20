@@ -306,6 +306,39 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 
 ---
 
+### [ ] P8-T17 · All-services page + plumber, electrician, carpenter · `M`
+**Steps:**
+- Owner asked for it (2026-12-21) with the Stitch mock "Services 2: Filterable Directory & Booking Summary" and "add plumber, kude wala etc." (ADR-039; 08 §1.1 `/services`).
+- `/services`: search, city picker, service cards, sticky booking summary; header "Services" link and the service page's back link go there; in the sitemap.
+- Seed Plumber, Electrician, Carpenter (draft fees and rate cards, both languages, common issues) with new duotone icons; the admin icon picker offers them.
+
+**Done when:**
+- [x] `/services` matches the mock on desktop, tablet and phone, light and dark, English and Hindi; no sideways scroll at 360 / 768 / 1024 px
+- [x] Search (English or Hindi words) and the city picker work; Continue goes to booking in a live city, else to the city page
+- [ ] The three new services appear on `/services`, the home rate card, their own pages and city pages; a partner can pick them as skills and a booking for one is dispatched
+- [x] Unit + e2e for the page; seed test for the new categories
+- [ ] Owner: visit fees and rate cards confirmed in Admin → Services; `pnpm db:seed` run on production after deploy
+
+> 2026-12-21: page and services built and checked (unit 100%, catalogue test:db, e2e `services-directory.spec.ts`, screenshots at 1366 / 1024 / 768 / 360 px, EN + HI, light + dark). Open: a real partner with the new skills taking a booking, and the owner's fee check + `pnpm db:seed` on production.
+
+**Depends on:** P2-T04, P8-T07 · **Refs:** ADR-039
+
+---
+
+### [ ] P8-T18 · Scrap (kabadi) pickup · `M`
+**Steps:**
+- Owner chose it (2026-12-21) as the "kude wala" service: the customer books a pickup, the partner weighs the scrap and pays the customer at the published per-kg rates (ADR-039).
+- Spec first: a `kind` on service categories (`repair` | `scrap_pickup`), a buying-rate list instead of the rate card, the partner's "weigh & pay" step instead of estimate → repair, a receipt for the customer, and how GharCare earns (owner decides: per-kg margin or a fee from the scrap partner) — then data model, services, screens.
+
+**Done when:**
+- [ ] Owner has decided the earning model and the first buying rates
+- [ ] Spec (06, 08, 03) updated; booking → weigh & pay → receipt works end to end with tests
+- [ ] Shown on `/services` and the home page only when switched on
+
+**Depends on:** P8-T17 · **Refs:** ADR-039
+
+---
+
 ### [ ] P8-T12 · 🚀 Public launch gate · `S`
 - [ ] M4 criteria met (`04-roadmap.md`)
 - [ ] **Zero `[OWNER: …]` placeholders** on any published page; business, GSTIN (if registered) and grievance officer details filled (AC-T24)
