@@ -27,6 +27,9 @@ export const NOTIFICATION_TYPES = [
   "complaint_received",
   "complaint_in_progress",
   "complaint_resolved",
+  "revisit_requested",
+  "revisit_approved",
+  "revisit_rejected",
   // technician
   "offer_sent",
   "job_assigned",
@@ -47,6 +50,7 @@ export const NOTIFICATION_TYPES = [
   "booking_needs_staff",
   "otp_locked",
   "job_not_started",
+  "revisit_waiting",
   // monitoring (P8-T08): a check on Integrations health turned red
   "ops_alert",
 ] as const;
@@ -77,6 +81,10 @@ const SPECS: Record<NotificationType, Spec> = {
   complaint_received: { audience: "customer", ttl: "long" },
   complaint_in_progress: { audience: "customer", ttl: "long" },
   complaint_resolved: { audience: "customer", ttl: "long" },
+  // Warranty re-visits (P8-T13, 06 §12): open the re-visit booking.
+  revisit_requested: { audience: "customer", ttl: "long" },
+  revisit_approved: { audience: "customer", ttl: "long" },
+  revisit_rejected: { audience: "customer", ttl: "long" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
   job_assigned: { audience: "mechanic", ttl: "long" },
   job_removed: { audience: "mechanic", ttl: "long", page: "jobs" }, // no longer theirs to open
@@ -95,6 +103,7 @@ const SPECS: Record<NotificationType, Spec> = {
   booking_needs_staff: { audience: "admin", urgent: true, ttl: "short" },
   otp_locked: { audience: "admin", urgent: true, ttl: "short" },
   job_not_started: { audience: "admin", urgent: true, ttl: "short" },
+  revisit_waiting: { audience: "admin", ttl: "long" },
   ops_alert: { audience: "admin", urgent: true, ttl: "short", page: "health" },
 };
 

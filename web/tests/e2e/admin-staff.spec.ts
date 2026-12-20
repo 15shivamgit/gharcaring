@@ -44,7 +44,7 @@ test("invite a staff member, change their role, deactivate and reactivate them",
     await expect(desk.getByLabel("Full name")).toHaveValue("Naya Desk");
     await completeProfile(desk, "Naya Desk");
     await expect(desk).toHaveURL(/\/en\/admin$/);
-    await expect(menu(desk)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/]);
+    await expect(menu(desk)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/]);
 
     // The owner makes them finance, for every city: their next page shows the finance menus.
     await owner.goto(`/en/admin/staff/${id}`);
@@ -54,7 +54,7 @@ test("invite a staff member, change their role, deactivate and reactivate them",
     await access.getByRole("button", { name: "Save changes" }).click();
     await expect(access.getByText("Saved. It applies on their next page load.")).toBeVisible();
     await desk.reload();
-    await expect(menu(desk)).toHaveText(["Dashboard", "Bookings", "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
+    await expect(menu(desk)).toHaveText(["Dashboard", "Bookings", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
 
     // Deactivate: the reason; their sessions end and their next page is "No access" (the session
     // cookie cache can keep them signed in for up to 5 minutes, ADR-036).

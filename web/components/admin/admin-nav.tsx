@@ -15,6 +15,7 @@ import {
   MessageSquareWarning,
   Megaphone,
   Package,
+  RotateCcw,
   Settings,
   ShieldCheck,
   Store,
@@ -29,6 +30,7 @@ import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { countLeadsNeedingAttention } from "@/lib/data/admin-leads";
 import { countDispatchQueue } from "@/lib/data/admin-dispatch";
 import { countOpenComplaints } from "@/lib/data/complaints";
+import { countWaitingRevisits } from "@/lib/data/warranty";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -42,6 +44,7 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
     { href: `${base}/bookings`, label: t.admin.bookings, Icon: ClipboardList, permission: "booking.view" },
     { href: `${base}/dispatch`, label: t.admin.dispatch, Icon: TrafficCone, permission: "booking.assign" },
     { href: `${base}/live-map`, label: t.admin.liveMap, Icon: MapIcon, permission: "booking.assign" },
+    { href: `${base}/revisits`, label: t.admin.revisits, Icon: RotateCcw, permission: "booking.view" },
     { href: `${base}/partners`, label: t.admin.partners, Icon: Wrench, permission: "partner.view" },
     { href: `${base}/quality`, label: t.admin.qualityNav, Icon: Gauge, permission: "partner.view" },
     { href: `${base}/customers`, label: t.admin.customers, Icon: Users, permission: "customer.view" },
@@ -67,14 +70,19 @@ export function adminNavItems(t: Messages, locale: string): Item[] {
  * Only the menus this staff member's role can open (AC-T01, 09 §3). Reads the session, so it goes
  * inside <Suspense>; the pages check the permission again (requirePermission). Leads shows how many
  * need attention (AC-T23); Dispatch the queue's Unassigned + At risk (AC-T04); Complaints the open
- * ones (P8-T03).
+ * ones (P8-T03); Warranty re-visits the ones waiting for staff (P8-T13).
  */
 export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
   const session = await getSession();
   const items = adminNavItems(t, locale).filter((item) => hasPermission(session?.actor, item.permission));
-  const [leadsDue, queue, complaintsOpen] = session
-    ? await Promise.all([countLeadsNeedingAttention(session.actor), countDispatchQueue(session.actor), countOpenComplaints(session.actor)])
-    : [0, null, 0];
+  const [leadsDue, queue, complaintsOpen, revisitsDue] = session
+    ? await Promise.all([
+        countLeadsNeedingAttention(session.actor),
+        countDispatchQueue(session.actor),
+        countOpenComplaints(session.actor),
+        countWaitingRevisits(session.actor),
+      ])
+    : [0, null, 0, 0];
   const dispatchDue = queue ? queue.unassigned + queue.atRisk : 0;
   return (
     <ul className="space-y-1" data-testid="admin-nav">
@@ -93,6 +101,12 @@ export async function AdminNav({ t, locale }: { t: Messages; locale: string }) {
               <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="complaints-badge">
                 <span aria-hidden="true">{complaintsOpen}</span>
                 <span className="sr-only">{fmt(t.admin.complaintsDue, { count: complaintsOpen })}</span>
+              </span>
+            ) : null}
+            {href.endsWith("/revisits") && revisitsDue > 0 ? (
+              <span className="ml-auto rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-on-accent" data-testid="revisits-badge">
+                <span aria-hidden="true">{revisitsDue}</span>
+                <span className="sr-only">{fmt(t.admin.revisitsDue, { count: revisitsDue })}</span>
               </span>
             ) : null}
             {href.endsWith("/dispatch") && dispatchDue > 0 ? (

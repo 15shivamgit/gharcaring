@@ -101,6 +101,12 @@ export const errorCodes = [
   "REDIRECT_LOOP",
   "REDIRECT_EXISTS",
   "REDIRECT_TOO_MANY",
+  // Warranty re-visits (P8-T13, 06 §12)
+  "REVISIT_NOT_ALLOWED",
+  "REVISIT_WINDOW_CLOSED",
+  "REVISIT_EXISTS",
+  "REVISIT_NOT_APPROVED",
+  "REVISIT_LABOUR_FREE",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

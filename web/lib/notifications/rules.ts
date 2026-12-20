@@ -65,6 +65,13 @@ export function noticesFor(event: string, facts: EventFacts): Notice[] {
       return [{ to: "admins", type: "job_not_started" }];
     case "unassigned_alert":
       return [{ to: "admins", type: "booking_needs_staff" }];
+    // Warranty re-visits (P8-T13, 06 §12): the customer's own request is confirmed, like "created".
+    case "revisit_requested":
+      return [customer("revisit_requested"), { to: "admins", type: "revisit_waiting" }];
+    case "revisit_approved":
+      return [customer("revisit_approved")];
+    case "revisit_rejected":
+      return [customer("revisit_rejected")];
     case "otp_failed":
       return facts.locked ? [{ to: "admins", type: "otp_locked" }] : [];
     default:

@@ -30,7 +30,7 @@ const FACTS: SmsFacts = {
 };
 
 describe("smsTemplateFor", () => {
-  it("only the four customer steps have an SMS (pay-online's ending shares 'job done'); the start code rides on the assignment", () => {
+  it("only the four customer steps and an approved re-visit have an SMS (pay-online's ending shares 'job done'); the start code rides on the assignment", () => {
     const withSms = NOTIFICATION_TYPES.filter((t) => smsTemplateFor(t) !== null);
     expect(Object.fromEntries(withSms.map((t) => [t, smsTemplateFor(t)]))).toEqual({
       booking_created: "booking_confirmed",
@@ -38,6 +38,7 @@ describe("smsTemplateFor", () => {
       journey_started: "on_the_way",
       job_completed: "job_completed",
       payment_due: "job_completed",
+      revisit_approved: "revisit_approved", // P8-T13
     });
   });
 
@@ -116,6 +117,10 @@ describe("bookingSmsVars", () => {
     expect(bookingSmsVars("on_the_way", FACTS)).toEqual({ code: "GC2612-00042", name: "Raju Sharma" });
     expect(bookingSmsVars("on_the_way", { ...FACTS, mechanicName: null })).toBeNull();
     expect(bookingSmsVars("job_completed", FACTS)).toEqual({ code: "GC2612-00042", amount: "1,250" });
+  });
+
+  it("re-visit approved: code, day and slot (P8-T13)", () => {
+    expect(bookingSmsVars("revisit_approved", FACTS)).toEqual({ code: "GC2612-00042", date: "8 Dec", slot: "12-3 PM" });
   });
 
   it("every value but the link fits DLT's 30 characters and is plain ASCII", () => {

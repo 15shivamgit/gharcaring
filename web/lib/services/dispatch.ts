@@ -7,6 +7,7 @@ import { notifyBookingEvent } from "./notify";
 import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, profiles, type Booking } from "@/lib/db/schema";
 import type { ActorType } from "@/lib/db/schema/enums";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { awaitingReview, preferOriginal } from "@/lib/bookings/warranty";
 import { rankCandidates, type ScoreWeights } from "@/lib/bookings/dispatch-score";
 import { getAllSettings } from "@/lib/data/settings";
 import { AppError } from "@/lib/errors";
@@ -75,6 +76,13 @@ async function event(tx: Tx, bookingId: string, name: string, payload: Record<st
 async function lockBooking(tx: Tx, id: string): Promise<Booking | null> {
   const [row] = await tx.select().from(bookings).where(eq(bookings.id, id)).for("update");
   return row ?? null;
+}
+
+/** A warranty re-visit's original technician (P8-T13); null for any other booking. */
+async function originalMechanic(tx: Tx, booking: Booking): Promise<string | null> {
+  if (!booking.isWarrantyRevisit || !booking.parentBookingId) return null;
+  const [parent] = await tx.select({ mechanicId: bookings.mechanicId }).from(bookings).where(eq(bookings.id, booking.parentBookingId)).limit(1);
+  return parent?.mechanicId ?? null;
 }
 
 /** An unfinished booking already assigned to them in the same date + slot. */
@@ -195,6 +203,8 @@ async function round(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date, e
   // Auto-dispatch switched off (AC-T07): staff assign from the queue; nothing is counted.
   if (!cfg.enabled) return { outcome: "skipped" };
   if (booking.status !== "pending" || booking.lat === null || booking.lng === null) return { outcome: "skipped" };
+  // A warranty re-visit waits for staff (P8-T13); approving it schedules the first round.
+  if (awaitingReview(booking)) return { outcome: "skipped" };
   if (booking.dispatchAttempts >= cfg.maxAttempts) {
     if (ended) {
       await tx.update(bookings).set({ dispatchRetryAt: null }).where(eq(bookings.id, booking.id));
@@ -204,7 +214,8 @@ async function round(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date, e
   }
 
   const attempt = booking.dispatchAttempts + 1;
-  const [best] = await findNearbyMechanics(tx, booking, cfg, now);
+  // A warranty re-visit goes to the technician of the original job first, when eligible (06 §12).
+  const best = preferOriginal(await findNearbyMechanics(tx, booking, cfg, now), await originalMechanic(tx, booking));
   if (!best) {
     const last = attempt >= cfg.maxAttempts;
     await tx
@@ -395,6 +406,7 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
       if (!booking || !hasPermission(actor, "booking.assign", booking.city)) throw new AppError("NOT_FOUND");
       if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (booking.status !== "pending" || booking.lat === null || booking.lng === null) throw new AppError("NOT_ALLOWED");
+      if (awaitingReview(booking)) throw new AppError("REVISIT_NOT_APPROVED"); // P8-T13, 06 §12
 
       const [mechanic] = await tx
         .select({ status: mechanics.status, baseCity: mechanics.baseCity, isOnline: mechanics.isOnline, pausedUntil: mechanics.dispatchPausedUntil, deletedAt: profiles.deletedAt })

@@ -95,7 +95,16 @@ async function rawCounts(ids: readonly string[], now: Date): Promise<Map<string,
       .select({ mechanicId: parent.mechanicId, n: count() })
       .from(bookings)
       .innerJoin(parent, eq(parent.id, bookings.parentBookingId))
-      .where(and(eq(bookings.isWarrantyRevisit, true), inArray(parent.mechanicId, idList), gte(bookings.createdAt, since), lte(bookings.createdAt, now)))
+      // Rejected or withdrawn re-visits (cancelled) don't count against the technician (P8-T13).
+      .where(
+        and(
+          eq(bookings.isWarrantyRevisit, true),
+          ne(bookings.status, "cancelled"),
+          inArray(parent.mechanicId, idList),
+          gte(bookings.createdAt, since),
+          lte(bookings.createdAt, now),
+        ),
+      )
       .groupBy(parent.mechanicId),
     db
       .select({ mechanicId: bookings.mechanicId, n: count() })

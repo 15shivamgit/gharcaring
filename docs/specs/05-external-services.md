@@ -84,6 +84,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   | `TECHNICIAN_ASSIGNED` | `booking_assigned` (also reassigned) | `code`, `name`, `phone` (10 digits), `otp` | `GharCare: {#var#} ({#var#}) will service booking {#var#}. Share start code {#var#} only when the technician arrives.` |
   | `ON_THE_WAY` | `journey_started` | `code`, `name` | `GharCare: {#var#} is on the way for booking {#var#}.` |
   | `JOB_COMPLETED` | `job_completed` | `code`, `amount` ("1,250") | `GharCare: Booking {#var#} done. Amount: Rs. {#var#}. Thank you!` |
+  | `REVISIT_APPROVED` | `revisit_approved` (P8-T13) | `code`, `date`, `slot` | `GharCare: Free re-visit {#var#} approved for {#var#}, {#var#}. We will send the technician's details.` |
   | `PARTNER_WELCOME` | staff submit an assisted partner application (first time, P3-T14) | `link` | `Welcome to GharCare Partner. Log in with this number: {#url#}` |
 
   - **The start code goes in the assignment SMS.** That is one SMS, not two, and it arrives before the visit (06 §11). It has no separate template.
@@ -93,7 +94,6 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
     - reminders;
     - cancellations (staff cancel on a call; a customer who cancels knows).
 
-    The warranty re-visit SMS comes with P8-T13.
   - **Hindi (optional):** `MSG91_TEMPLATE_<KEY>_HI`, used for customers whose language is Hindi. Without it they get the English one.
   - **Variable values:**
     - Always plain ASCII ("Rs.", "-" instead of "₹" and "–"), so an English SMS stays one 160-character credit. A Hindi template is Unicode: 70 characters per credit.

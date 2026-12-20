@@ -43,6 +43,10 @@ describe("noticesFor", () => {
     ["unassigned_alert", {}, ["admins:booking_needs_staff"]],
     ["otp_failed", { actor: "mechanic", locked: true }, ["admins:otp_locked"]],
     ["otp_failed", { actor: "mechanic" }, []],
+    // Warranty re-visits (P8-T13): the request is confirmed to the customer and goes to staff.
+    ["revisit_requested", { actor: "customer", hasMechanic: false }, ["customer:revisit_requested", "admins:revisit_waiting"]],
+    ["revisit_approved", { actor: "admin", hasMechanic: false }, ["customer:revisit_approved"]],
+    ["revisit_rejected", { actor: "admin", hasMechanic: false }, ["customer:revisit_rejected"]],
   ] as const)("%s %j → %j", (event, over, expected) => {
     expect(said(event, over)).toEqual(expected);
   });

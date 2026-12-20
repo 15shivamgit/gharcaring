@@ -6,6 +6,7 @@ import { cancelBooking } from "@/lib/services/bookings";
 import { addBookingNote, adminAssign, adminUnassign } from "@/lib/services/admin-bookings";
 import { resendBookingSms } from "@/lib/services/sms";
 import { adminOffer } from "@/lib/services/dispatch";
+import { reviewWarrantyRevisit } from "@/lib/services/warranty";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { adminCreateBooking } from "@/lib/services/assisted-booking";
 import { findCallerByPhone, type CallerLookup } from "@/lib/data/admin-customers";
@@ -55,6 +56,11 @@ export const adminOfferAction = adminAction("booking.assign", (actor, bookingId:
 /** "Send SMS again" (P6-T10). */
 export const adminResendSmsAction = adminAction("booking.assign", (actor, bookingId: unknown, template: unknown) =>
   run(() => resendBookingSms(actor, str(bookingId), str(template))),
+);
+
+/** Approve or reject a warranty re-visit (P8-T13, 06 §12); a rejection needs a reason. */
+export const adminReviewRevisitAction = adminAction("booking.assign", (actor, bookingId: unknown, approve: unknown, reason: unknown) =>
+  run(() => reviewWarrantyRevisit(actor, str(bookingId), approve, typeof reason === "string" ? reason : null)),
 );
 
 /* ─── Assisted booking (P2-T14) ───────────────────────────────────────────────────────────── */

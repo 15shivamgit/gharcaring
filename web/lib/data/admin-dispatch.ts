@@ -7,7 +7,7 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission } from "@/lib/auth/permissions";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
-import { attentionReason, hasOpenOffer, needsStaff, STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
+import { attentionReason, hasOpenOffer, needsStaff, notAwaitingReview, STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
 import { lateSlotsToday, minutesLate, nearestMechanics, slotKey, type QueueMechanic } from "@/lib/bookings/dispatch-queue";
 import { STALE_ONLINE_MS } from "@/lib/services/locations";
 import { getSetting } from "./settings";
@@ -39,7 +39,8 @@ function inCities(actor: Actor): SQL | undefined {
   return scope ? inArray(bookings.city, scope) : undefined;
 }
 
-const unassignedWhere = (actor: Actor, now: Date) => and(eq(bookings.status, "pending"), notExists(liveOffer(now)), inCities(actor));
+// Waiting re-visits (P8-T13) are left out: staff approve them in Warranty re-visits first.
+const unassignedWhere = (actor: Actor, now: Date) => and(eq(bookings.status, "pending"), notAwaitingReview(), notExists(liveOffer(now)), inCities(actor));
 const offeringWhere = (actor: Actor, now: Date) => and(eq(bookings.status, "pending"), exists(liveOffer(now)), inCities(actor));
 
 function atRiskWhere(actor: Actor, now: Date): SQL {

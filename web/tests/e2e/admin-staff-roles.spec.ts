@@ -32,7 +32,7 @@ test("an ops agent for Begusarai: Begusarai bookings only, no prices, settings o
 
   await loginWithTestOtp(page, await staffMember("ops_agent", ["Begusarai"], "Desk Agent"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/]);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Dispatch/, "Live map", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, /^Complaints/, /^Leads/]);
 
   // The bookings list: the Begusarai booking is there, the Patna one is not, even by its code.
   await page.goto(`/en/admin/bookings?q=${begusaraiCode}`);
@@ -79,6 +79,7 @@ test("a super admin sees every menu; their own access can't be changed from the 
     "Bookings",
     /^Dispatch/,
     "Live map",
+    /^Warranty re-visits/,
     "Partners",
     "Quality",
     /^Customers/,
@@ -112,6 +113,7 @@ test("an ops manager for Begusarai: operations, money read-only, no staff, setti
     "Bookings",
     /^Dispatch/,
     "Live map",
+    /^Warranty re-visits/,
     "Partners",
     "Quality",
     /^Customers/,
@@ -138,6 +140,6 @@ test("a field agent sees Partners and Quality only; bookings and customers are c
 test("finance sees bookings, partners, customers and money; no dispatch, prices or website", async ({ page }) => {
   await loginWithTestOtp(page, await staffMember("finance", [], "Accounts"));
   await expect(page).toHaveURL(/\/en\/admin$/);
-  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
+  await expect(menu(page)).toHaveText(["Dashboard", "Bookings", /^Warranty re-visits/, "Partners", "Quality", /^Customers/, "Payments", "Payouts"]);
   for (const path of ["/en/admin/dispatch", "/en/admin/services", "/en/admin/website"]) await denied(page, path);
 });

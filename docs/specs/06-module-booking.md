@@ -219,12 +219,17 @@ Customer calls/WhatsApps support
 
 ## 12. Warranty re-visit — FR-C-25
 
-- Eligible: a `completed` booking with an approved estimate (an actual repair), within `warranty_days` (default 30, Q8) of `completed_at`, with no earlier re-visit.
-- Customer: on the booking detail, "Same problem again? Request free re-visit" → short note + optional photo → `requestWarrantyRevisit`.
-- Admin reviews (`reviewWarrantyRevisit`). On approval, a new booking is created with `parent_booking_id`, `is_warranty_revisit = true`, inspection fee 0.
-- Dispatch offers it to the **original mechanic first**. If they don't accept, normal dispatch follows.
-- Parts that need replacing are charged only if the customer approves a new estimate. Labour for the same fault is free.
-- Re-visit rates per mechanic feed into partner quality metrics (see `09-module-admin-console.md`).
+- **Eligible** (`revisitBlock`, `lib/bookings/warranty.ts`): a `completed` booking with an approved estimate (`approved_estimate_paise` set — an actual repair), not itself a re-visit, within `warranty_days` (default 30, Q8; 0 = re-visits off) of `completed_at`, and no earlier re-visit of it. A re-visit the customer cancelled before anyone was assigned doesn't count, so they may ask again; a rejected one does.
+- **Customer:** on the booking detail, "Same problem again? Request free re-visit" (shown while eligible, with the last day) → `/app/bookings/[id]/revisit`: what is wrong again (10–500 characters), a day + slot (the usual picker) and up to 3 optional photos → `requestWarrantyRevisit`.
+- **The request is the booking:** `requestWarrantyRevisit` creates it at once — `pending`, `parent_booking_id`, `is_warranty_revisit = true`, the original's service, address copy and pin, inspection fee 0, total 0 (late-cancel fees are never carried onto it), its own start code, flag `warranty_review` and no dispatch scheduled. Events: `revisit_requested` on both bookings. The customer is told "Re-visit request received"; staff with `booking.view` in the city get "Warranty re-visit to review".
+- **While `warranty_review` is set** nothing dispatches it: rounds skip it, staff Assign / Offer answer `REVISIT_NOT_APPROVED`, a reschedule doesn't start dispatch, and it stays out of the dispatch queue and the "needs staff" alerts (it has its own queue and badge). The customer can still reschedule or cancel it (free: it is `pending`).
+- **Staff review** (`reviewWarrantyRevisit`, `booking.assign` in the city) from the booking page or **Bookings → Warranty re-visits** (`/admin/revisits`, nav badge = waiting count):
+  - **Approve** → the flag goes, dispatch starts (`dispatch_retry_at = now` when pinned); event `revisit_approved`; the customer gets "Free re-visit approved" (SMS `revisit_approved` when they get SMS, 05 §3.1). Audit `booking.revisit_approve`.
+  - **Reject** (reason, 3–500, shown to the customer) → `cancelled` by admin, no fee; event `revisit_rejected`; the customer gets "Re-visit not approved" with the reason. Audit `booking.revisit_reject`.
+- **Dispatch offers it to the original mechanic first:** in each round, if the original technician is among the eligible candidates (online, free, in range, skilled, not asked yet this cycle) they get the offer whatever their score. If they reject or let it expire, or aren't eligible, normal dispatch follows. Staff can always offer or assign them directly.
+- **Money:** the inspection fee is 0. Parts that need replacing are charged only if the customer approves a new estimate; labour for the same fault is free — `submitEstimate` refuses a labour line above ₹0 on a re-visit (`REVISIT_LABOUR_FREE`). No commission is taken on a re-visit (`postJobLedger`); a ₹0 visit is completed with ₹0 collected, and its invoice shows ₹0.
+- **Who sees what:** the customer's re-visit shows "Free warranty re-visit of GC…" (and "Waiting for approval" while flagged); the original shows a link to it. The partner's job shows "Warranty re-visit — no inspection fee, labour free; charge only parts the customer approves".
+- Re-visit rates per mechanic feed into partner quality metrics (see `09-module-admin-console.md`): re-visits created in the window, counted against the original job's technician.
 
 Each code has a key in `messages/{hi,en}.json` under `errors.*`.
 

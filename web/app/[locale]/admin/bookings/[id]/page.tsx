@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone, RotateCcw } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
@@ -10,6 +10,9 @@ import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
 import { complaintForBooking } from "@/lib/data/complaints";
+import { revisitLinksForAdmin } from "@/lib/data/warranty";
+import { awaitingReview } from "@/lib/bookings/warranty";
+import { RevisitReview } from "@/components/admin/revisit-review";
 import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 import type { BookingEvent } from "@/lib/db/schema";
 import { canCancel } from "@/lib/bookings/state";
@@ -41,6 +44,8 @@ type Payload = {
   template?: string;
   amountPaise?: number;
   toCode?: string;
+  revisitCode?: string;
+  parentCode?: string;
 };
 
 /** Events about money that carry an amount (P7-T08). */
@@ -61,6 +66,9 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
   if (e.event === "sms_sent" && p.template && isSmsTemplate(p.template)) out.push(t.admin.sms.templates[p.template]);
   if (AMOUNT_EVENTS.has(e.event) && typeof p.amountPaise === "number") out.push(fmt(b.pay.eventAmount, { amount: formatINR(p.amountPaise, locale) }));
   if (e.event === "fee_carried" && p.toCode) out.push(fmt(b.pay.eventTo, { code: p.toCode }));
+  // Warranty re-visits (P8-T13): which booking it is about.
+  if (e.event === "revisit_requested" && p.revisitCode) out.push(p.revisitCode);
+  if (e.event === "revisit_requested" && p.parentCode) out.push(fmt(t.admin.rv.ofBooking, { code: p.parentCode }));
   return out;
 }
 
@@ -78,15 +86,16 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
   const status: BookingStatus = booking.status;
   // The dispatch desk (assign, notes, SMS) and cancelling, by staff role and city (AC-T01).
   const desk = hasPermission(session.actor, "booking.assign", booking.city);
+  // A warranty re-visit waiting for staff is approved or rejected first (P8-T13, 06 §12).
+  const waiting = booking.isWarrantyRevisit && status === "pending" && awaitingReview(booking);
   const can = {
-    assign: desk && (status === "pending" || status === "assigned"),
+    assign: desk && !waiting && (status === "pending" || status === "assigned"),
     unassign: desk && status === "assigned",
     cancel: canCancel(status, "admin") && hasPermission(session.actor, "booking.cancel", booking.city),
   };
-  const [mechanics, complaint]: [AssignableMechanic[], Awaited<ReturnType<typeof complaintForBooking>>] = await Promise.all([
-    can.assign ? listAssignableMechanics(session.actor, id) : [],
-    complaintForBooking(session.actor, id),
-  ]);
+  const [mechanics, complaint, revisits]: [AssignableMechanic[], Awaited<ReturnType<typeof complaintForBooking>>, Awaited<ReturnType<typeof revisitLinksForAdmin>>] =
+    await Promise.all([can.assign ? listAssignableMechanics(session.actor, id) : [], complaintForBooking(session.actor, id), revisitLinksForAdmin(session.actor, booking)]);
+  const rv = t.admin.rv;
   const b = t.admin.bk;
   const d = t.admin.dash;
   const a = booking.addressSnapshot;
@@ -115,6 +124,12 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         <span className="text-sm text-ink-muted">
           {name} · {b.sources[booking.source]} · {formatDateTimeIST(booking.createdAt, locale)}
         </span>
+        {booking.isWarrantyRevisit ? (
+          <span className="inline-flex min-h-6 items-center gap-1 rounded-full bg-green-50 px-3 text-sm font-semibold text-green-700" data-testid="admin-revisit-badge">
+            <RotateCcw aria-hidden="true" className="size-4" />
+            {rv.badge}
+          </span>
+        ) : null}
         {complaint ? (
           <Link
             href={`/${locale}/admin/complaints/${complaint.id}`}
@@ -186,6 +201,37 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         </div>
 
         <div className="space-y-5">
+          {revisits.parent ? (
+            <section aria-labelledby="admin-revisit" className="space-y-3 rounded-(--radius-lg) border-2 border-green-700 bg-surface p-4 text-sm" data-testid="admin-revisit">
+              <h2 id="admin-revisit" className="font-semibold">
+                {rv.panelTitle}
+              </h2>
+              <p>
+                <Link href={`/${locale}/admin/bookings/${revisits.parent.id}`} className="font-medium text-navy-700 hover:underline">
+                  {fmt(rv.panelBody, { code: revisits.parent.code, name: revisits.parent.technician ?? rv.noTechnician })}
+                </Link>
+              </p>
+              {waiting ? <p className="rounded-md bg-amber-50 p-2 text-amber-800">{rv.waitingNote}</p> : null}
+              {waiting && desk ? <RevisitReview bookingId={booking.id} t={rv} te={t.errors} /> : null}
+            </section>
+          ) : null}
+          {revisits.revisits.length > 0 ? (
+            <section aria-labelledby="admin-revisits" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="admin-revisits-of">
+              <h2 id="admin-revisits" className="font-semibold">
+                {rv.revisitsTitle}
+              </h2>
+              <ul className="space-y-1">
+                {revisits.revisits.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/${locale}/admin/bookings/${r.id}`} className="font-medium text-navy-700 tabular-nums hover:underline">
+                      {r.code}
+                    </Link>{" "}
+                    · {t.status[r.status]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {/* Every role with booking.cancel also has booking.assign (09 §2), so the desk covers both. */}
           {desk ? (
             <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />

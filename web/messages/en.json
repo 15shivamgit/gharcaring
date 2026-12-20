@@ -502,7 +502,8 @@
         "estimate_sent": "Estimate sent",
         "in_repair": "Estimate approved, repair",
         "completed": "Completed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "approved": "Re-visit approved"
       },
       "startJourney": "Start journey",
       "startsAt": "You can start the journey at {time}.",
@@ -549,7 +550,8 @@
       "reviseTitle": "Change the estimate?",
       "reviseBody": "The estimate you sent will be taken back, and the customer can't approve it until you send the new one.",
       "reviseConfirm": "Yes, change it",
-      "reviseCancel": "Keep it"
+      "reviseCancel": "Keep it",
+      "revisit": "Warranty re-visit — no inspection fee and labour is free. Charge only for parts the customer approves."
     },
     "estimate": {
       "title": "Send estimate",
@@ -698,7 +700,10 @@
         "refund_started": "Refund started",
         "refund_failed": "Refund failed",
         "fee_carried": "Late-cancel fee added to the next booking",
-        "fee_waived": "Late-cancel fee waived"
+        "fee_waived": "Late-cancel fee waived",
+        "revisit_requested": "Warranty re-visit requested",
+        "revisit_approved": "Re-visit approved",
+        "revisit_rejected": "Re-visit rejected"
       },
       "actors": {
         "customer": "customer",
@@ -1653,7 +1658,8 @@
         "technician_assigned": "Technician assigned + start code",
         "on_the_way": "Technician on the way",
         "job_completed": "Job done + amount",
-        "partner_welcome": "Partner welcome"
+        "partner_welcome": "Partner welcome",
+        "revisit_approved": "Free re-visit approved"
       },
       "usageTitle": "SMS sent",
       "usageHint": "Status SMS and partner welcomes, by month (India time). Cost is an estimate at {price} per SMS; MSG91's bill is exact (long or Hindi messages use more than one credit).",
@@ -2124,7 +2130,11 @@
         "complaint_received": "Complaint received",
         "complaint_in_progress": "Complaint in progress",
         "complaint_resolved": "Complaint resolved",
-        "ops_alert": "System alert"
+        "ops_alert": "System alert",
+        "revisit_requested": "Re-visit requested",
+        "revisit_approved": "Re-visit approved",
+        "revisit_rejected": "Re-visit not approved",
+        "revisit_waiting": "Re-visit to review"
       },
       "colNotification": "Notification",
       "colTitle": "Title now",
@@ -3610,6 +3620,42 @@
       "confirmDelete": "Delete this redirect? The old address will stop working.",
       "deleteYes": "Yes, delete",
       "keep": "Keep"
+    },
+    "revisits": "Warranty re-visits",
+    "revisitsDue": "{count} re-visits to review",
+    "rv": {
+      "title": "Warranty re-visits",
+      "intro": "Customers asking for a free re-visit of a repair within the warranty. Approve to send a technician (the original one is asked first), or reject with a reason the customer will see.",
+      "tabs": {
+        "waiting": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "tabsLabel": "Show",
+      "empty": "Nothing here.",
+      "cols": {
+        "requested": "Requested",
+        "revisit": "Re-visit",
+        "original": "Original job",
+        "customer": "Customer",
+        "when": "Visit",
+        "note": "Problem"
+      },
+      "technician": "Technician: {name}",
+      "panelTitle": "Warranty re-visit",
+      "panelBody": "Free re-visit of {code} · technician {name}. No inspection fee, labour free, no commission.",
+      "waitingNote": "Waiting for your decision — nothing is dispatched until you approve.",
+      "approve": "Approve",
+      "approving": "Approving…",
+      "reject": "Reject",
+      "rejecting": "Rejecting…",
+      "reasonLabel": "Why not? (the customer sees this)",
+      "rejectConfirm": "Reject re-visit",
+      "cancel": "Cancel",
+      "revisitsTitle": "Warranty re-visits",
+      "badge": "Warranty re-visit",
+      "ofBooking": "Re-visit of {code}",
+      "noTechnician": "—"
     }
   },
   "offline": {
@@ -4069,7 +4115,12 @@
     "REDIRECT_PATH": "Use a path on this site that starts with / — for example /services/ac-repair. Not /admin or /api.",
     "REDIRECT_LOOP": "This would make the page redirect back to itself. Check the target.",
     "REDIRECT_EXISTS": "This old address already has a redirect. Edit that one instead.",
-    "REDIRECT_TOO_MANY": "A file can have at most 500 redirects. Split it and import the parts."
+    "REDIRECT_TOO_MANY": "A file can have at most 500 redirects. Split it and import the parts.",
+    "REVISIT_NOT_ALLOWED": "This booking can't get a free re-visit.",
+    "REVISIT_WINDOW_CLOSED": "The warranty for this repair has ended.",
+    "REVISIT_EXISTS": "A re-visit has already been requested for this repair.",
+    "REVISIT_NOT_APPROVED": "Approve or reject this warranty re-visit first.",
+    "REVISIT_LABOUR_FREE": "Labour is free on a warranty re-visit — only parts can be charged."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -4094,7 +4145,8 @@
       "estimate_sent": "Estimate sent",
       "in_repair": "Repair in progress",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "approved": "Free re-visit approved"
     },
     "mechanicTitle": "Your technician",
     "mechanicJobs": "{count} jobs done",
@@ -4497,6 +4549,22 @@
     "ops_alert": {
       "title": "Something needs attention",
       "body": "{count} checks are red on Integrations health: {items}. Open it to see what to do."
+    },
+    "revisit_requested": {
+      "title": "Re-visit request received",
+      "body": "Free re-visit {code} for {when}. We'll check it and confirm soon."
+    },
+    "revisit_approved": {
+      "title": "Free re-visit approved",
+      "body": "{code} on {when}. We'll send the technician's details."
+    },
+    "revisit_rejected": {
+      "title": "Re-visit not approved",
+      "body": "{code}: {reason}"
+    },
+    "revisit_waiting": {
+      "title": "Warranty re-visit to review",
+      "body": "{code} · {service} · {when}"
     }
   },
   "reviews": {
@@ -4764,5 +4832,40 @@
     "webPartner": "I'm a GharCare partner",
     "webHelp": "Can't sign in any more? Contact us and we'll delete it for you.",
     "webHelpLink": "Contact us"
+  },
+  "revisit": {
+    "cardTitle": "Same problem again?",
+    "cardBody": "Free re-visit for this repair until {date}. No inspection fee and no labour charge; a new part only if you approve its estimate.",
+    "cardButton": "Request free re-visit",
+    "title": "Free re-visit",
+    "intro": "{service} · repair {code}",
+    "terms": "No inspection fee and no labour charge for the same fault. If a part needs replacing, the technician sends an estimate and you decide. We check every request and confirm it.",
+    "noteLabel": "What's wrong again?",
+    "noteHelp": "At least 10 characters, e.g. \"The AC stopped cooling again after 2 days\".",
+    "counter": "{n}/{max}",
+    "photosTitle": "Photos (optional)",
+    "photosHint": "Up to 3 photos of the problem.",
+    "send": "Request free re-visit",
+    "sending": "Sending…",
+    "sent": "Re-visit requested. We'll check it and confirm soon.",
+    "errors": {
+      "note": "Tell us what's wrong again (at least 10 characters).",
+      "slot": "Pick a day and a time.",
+      "failed": "Couldn't send. Please try again."
+    },
+    "blocked": {
+      "off": "Free re-visits aren't available right now.",
+      "not_repaired": "Free re-visits are for completed repairs.",
+      "is_revisit": "This is already a re-visit. For a new problem, please book a new visit.",
+      "window_closed": "The warranty for this repair has ended. Please book a new visit.",
+      "exists": "A re-visit has already been requested for this repair."
+    },
+    "badge": "Free warranty re-visit",
+    "ofBooking": "Free re-visit of {code}",
+    "waiting": "Waiting for approval — we'll confirm your re-visit soon.",
+    "rejected": "Re-visit not approved: {reason}",
+    "requested": "Re-visit {code}",
+    "waitingShort": "waiting for approval",
+    "backToBooking": "Back to the booking"
   }
 }

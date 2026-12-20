@@ -369,7 +369,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - **On-time arrival:** of their bookings that reached `arrived` in the window, those that arrived before the slot ended (`slotEnd`).
     - **Avg rating:** the mean of the visible reviews written in the window.
     - **Complaint rate** (P8-T03): complaints raised in the 30 days about their jobs ÷ jobs completed in the 30 days, a whole percent ("—" with no completed jobs). Shown and sortable on the Quality list; not a flag threshold yet.
-    - **Re-visit rate** = warranty re-visits created in the window whose original job was theirs ÷ jobs they completed in the window.
+    - **Re-visit rate** = warranty re-visits created in the window whose original job was theirs ÷ jobs they completed in the window. Cancelled re-visits (rejected by staff, or withdrawn by the customer) don't count (P8-T13).
     - **Out-of-range estimates:** their bookings created in the window flagged `estimate_out_of_range`.
   - **Thresholds:** a new **Quality** settings tab with these keys.
 

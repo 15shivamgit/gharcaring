@@ -5,6 +5,7 @@ import { getActiveSession } from "@/lib/auth/session";
 import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
 import { respondEstimate } from "@/lib/services/jobs";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
+import { requestWarrantyRevisit } from "@/lib/services/warranty";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { MAX_BOOKING_PHOTOS } from "@/lib/files/limits";
 import { cancelReasonText } from "@/lib/bookings/cancel-reasons";
@@ -62,6 +63,45 @@ export async function confirmBookingAction(formData: FormData): Promise<ConfirmB
   }
 
   return { ok: true, id: booking.id, code: booking.code, photosSaved, photosFailed };
+}
+
+// ── Free warranty re-visit (P8-T13, 06 §12) ──────────────────────────────────
+
+export type RevisitRequestResult = { ok: true; id: string; code: string; photosFailed: boolean } | { ok: false; code: ErrorCode };
+
+/** The re-visit request: the booking first, then its optional photos (a failure never undoes it). */
+export async function requestRevisitAction(formData: FormData): Promise<RevisitRequestResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  const text = (key: string) => {
+    const v = formData.get(key);
+    return typeof v === "string" ? v : "";
+  };
+
+  let booking: { id: string; code: string };
+  try {
+    booking = await requestWarrantyRevisit(session.actor, text("bookingId"), {
+      issueNote: text("issueNote"),
+      scheduledDate: text("scheduledDate"),
+      timeSlot: text("timeSlot") as never, // validated by zod inside the service
+    });
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, code: error.code };
+    console.error("[booking] re-visit request failed", error);
+    return { ok: false, code: "VALIDATION" };
+  }
+
+  let photosFailed = false;
+  const photos = formData.getAll("photos").filter((v): v is File => v instanceof File && v.size > 0).slice(0, MAX_BOOKING_PHOTOS);
+  if (photos.length > 0) {
+    try {
+      await addProblemPhotos(session.actor, booking.id, await Promise.all(photos.map(async (p) => new Uint8Array(await p.arrayBuffer()))));
+    } catch (error) {
+      photosFailed = true;
+      console.error("[booking] re-visit photos failed", isAppError(error) ? error.code : error);
+    }
+  }
+  return { ok: true, id: booking.id, code: booking.code, photosFailed };
 }
 
 // ── Booking detail actions (P2-T07) ──────────────────────────────────────────

@@ -102,7 +102,7 @@ Also added on 2026-12-02:
 Customer- and partner-side additions:
 - Rate card on service pages and booking step 1 (FR-C-23)
 - Featured seasonal strip on home (FR-C-24)
-- "Request free re-visit" on completed bookings (FR-C-25)
+- "Request free re-visit" on completed bookings (FR-C-25): a card on the repaired booking while eligible → `/app/bookings/[id]/revisit` (note, day + slot, optional photos); the re-visit booking says "Free warranty re-visit of GC…" and "Waiting for approval" until staff decide (06 §12)
 - Partner first-launch language picker (FR-M-17)
 | Route | Screen |
 |---|---|
@@ -123,6 +123,7 @@ Customer- and partner-side additions:
 | `/admin/communication/broadcasts` | Broadcasts (AC-T08, `comms.broadcast`; scoped staff see their cities' only): title, message, audience, time, by, status (Scheduled / Sent / Cancelled), "Reached: N" once sent, **Cancel** (with a confirm) while scheduled; **New broadcast** |
 | `/admin/communication/broadcasts/new` | New broadcast (AC-T08): partners or customers, cities (none = all; scoped staff must pick theirs), skills for partners, English and Hindi title (≤ 60) and message (≤ 200), an optional link on our site, **Send now** or **Schedule** (India date and time, ≤ 30 days), "Reaches about N" as the audience changes, a preview; at most 2 per audience per day |
 | `/admin/live-map` | Online mechanics + active bookings (Phase 5), polled every 30 s. **As built (P5-T07, 07 §8):** city + status filters; the map (bookings = dots coloured waiting / assigned / travelling / working, technicians = rings, online / on a job) beside a list that works without the map; selecting a booking opens a panel (code → booking page, status, service, slot, technician) and, while on the way / arrived, its live bike (~10 s). Polling pauses in a hidden tab |
+| `/admin/revisits` | Warranty re-visits (P8-T13, 06 §12, `booking.view`): re-visits in the staff member's cities — Waiting (flag `warranty_review`, the default, oldest first) / Approved / Rejected — with requested at, re-visit code, original code + its technician, customer, service, day + slot and the note. A row opens the booking, where staff with `booking.assign` Approve or Reject (reason). Nav badge = waiting count |
 | `/admin/services` | CRUD service categories |
 | `/admin/areas` | Cities & areas (P4-T05, `areas.edit`, sidebar next to Stores). **Service areas:** city, centre, radius, Active / Off, Edit; **Add area**. **PIN codes:** how many are active; search by PIN or city (`?q=`), up to 100 rows (PIN, city, **Switch off** / **Switch on**); **Add or import**: a box for lines `pincode,city[,active]` (or pick a `.csv` file to fill it), up to 2000 lines → **Import** → "N added, N updated, N skipped" with the first skipped lines and why |
 | `/admin/areas/new`, `/admin/areas/[id]` | Area form: city (our cities), the map (move it so the centre pin sits in the middle of the area; the circle shows the radius), centre latitude / longitude (typed in too — the map follows), radius 0.5–50 km, Active (the city's launch switch). Without the map (no key, Ola down) the typed fields still work. No delete |

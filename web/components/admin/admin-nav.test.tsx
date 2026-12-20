@@ -14,6 +14,8 @@ const dispatch = vi.hoisted(() => ({ countDispatchQueue: vi.fn() }));
 vi.mock("@/lib/data/admin-dispatch", () => dispatch);
 const complaints = vi.hoisted(() => ({ countOpenComplaints: vi.fn() }));
 vi.mock("@/lib/data/complaints", () => complaints);
+const warranty = vi.hoisted(() => ({ countWaitingRevisits: vi.fn() }));
+vi.mock("@/lib/data/warranty", () => warranty);
 const { AdminNav } = await import("./admin-nav");
 const { Can } = await import("./can");
 
@@ -27,6 +29,7 @@ beforeEach(() => {
   leads.countLeadsNeedingAttention.mockReset().mockResolvedValue(0);
   dispatch.countDispatchQueue.mockReset().mockResolvedValue({ unassigned: 0, offering: 0, atRisk: 0, needsAttention: 0 });
   complaints.countOpenComplaints.mockReset().mockResolvedValue(0);
+  warranty.countWaitingRevisits.mockReset().mockResolvedValue(0);
 });
 
 describe("AdminNav", () => {
@@ -38,6 +41,7 @@ describe("AdminNav", () => {
       en.admin.bookings,
       en.admin.dispatch,
       en.admin.liveMap,
+      en.admin.revisits,
       en.admin.partners,
       en.admin.qualityNav,
       en.admin.customers,
@@ -71,11 +75,33 @@ describe("AdminNav", () => {
   it("an ops agent: no Services, Stores, Settings or Staff", async () => {
     as("ops_agent", ["Begusarai"]);
     render(await AdminNav({ t: en, locale: "hi" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.dispatch, en.admin.liveMap, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.complaints, en.admin.leads]);
+    expect(labels()).toEqual([
+      en.admin.dashboard,
+      en.admin.bookings,
+      en.admin.dispatch,
+      en.admin.liveMap,
+      en.admin.revisits,
+      en.admin.partners,
+      en.admin.qualityNav,
+      en.admin.customers,
+      en.admin.complaints,
+      en.admin.leads,
+    ]);
     expect(screen.getByRole("link", { name: en.admin.bookings })).toHaveAttribute("href", "/hi/admin/bookings");
     expect(screen.queryByTestId("leads-badge")).toBeNull();
     expect(screen.queryByTestId("dispatch-badge")).toBeNull();
     expect(screen.queryByTestId("complaints-badge")).toBeNull();
+    expect(screen.queryByTestId("revisits-badge")).toBeNull();
+  });
+
+  it("Warranty re-visits shows the ones waiting for staff (P8-T13)", async () => {
+    as("ops_agent", ["Begusarai"]);
+    warranty.countWaitingRevisits.mockResolvedValue(4);
+    render(await AdminNav({ t: en, locale: "en" }));
+    const link = screen.getByRole("link", { name: /^Warranty re-visits/ });
+    expect(link).toHaveAttribute("href", "/en/admin/revisits");
+    expect(within(link).getByTestId("revisits-badge")).toHaveTextContent("4");
+    expect(link).toHaveTextContent("4 re-visits to review");
   });
 
   it("Complaints shows the open ones (P8-T03)", async () => {
@@ -116,7 +142,16 @@ describe("AdminNav", () => {
   it("finance: Payments and Payouts with bookings, partners and customers (P7-T06, AC-T15)", async () => {
     as("finance");
     render(await AdminNav({ t: en, locale: "en" }));
-    expect(labels()).toEqual([en.admin.dashboard, en.admin.bookings, en.admin.partners, en.admin.qualityNav, en.admin.customers, en.admin.payments, en.admin.payouts]);
+    expect(labels()).toEqual([
+      en.admin.dashboard,
+      en.admin.bookings,
+      en.admin.revisits,
+      en.admin.partners,
+      en.admin.qualityNav,
+      en.admin.customers,
+      en.admin.payments,
+      en.admin.payouts,
+    ]);
     expect(screen.getByRole("link", { name: en.admin.payments })).toHaveAttribute("href", "/en/admin/payments");
     expect(screen.getByRole("link", { name: en.admin.payouts })).toHaveAttribute("href", "/en/admin/payouts");
   });
@@ -136,6 +171,7 @@ describe("AdminNav", () => {
     expect(leads.countLeadsNeedingAttention).not.toHaveBeenCalled();
     expect(dispatch.countDispatchQueue).not.toHaveBeenCalled();
     expect(complaints.countOpenComplaints).not.toHaveBeenCalled();
+    expect(warranty.countWaitingRevisits).not.toHaveBeenCalled();
   });
 });
 

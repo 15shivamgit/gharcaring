@@ -16,6 +16,7 @@ import { resolveSetting } from "@/lib/settings/registry";
  *
  * Online / UPI-to-GharCare → balance + earning (GharCare owes it); cash / UPI to the technician →
  * balance − commission (they owe it). In-house technicians (ADR-028) and a 0 total write nothing.
+ * Warranty re-visits (P8-T13) take no commission.
  * Unique (payment_id, entry_type): a payment is posted once.
  */
 
@@ -36,7 +37,8 @@ export async function postJobLedger(tx: Tx, booking: Booking, payment: PostedPay
   const [mechanic] = await tx.select({ employmentType: mechanics.employmentType }).from(mechanics).where(eq(mechanics.id, booking.mechanicId));
   if (!mechanic || mechanic.employmentType !== "partner") return 0;
 
-  const percent = await commissionPercent(tx);
+  // A warranty re-visit takes no commission (P8-T13, 06 §12): the partner keeps the parts money.
+  const percent = booking.isWarrantyRevisit ? 0 : await commissionPercent(tx);
   const commission = commissionOf(payment.amountPaise, percent);
   const base = { mechanicId: booking.mechanicId, bookingId: booking.id, paymentId: payment.id, createdAt: now };
   const rows: (typeof mechanicLedger.$inferInsert)[] = [{ ...base, id: uuidv7(), entryType: "job_earning", amountPaise: payment.amountPaise }];

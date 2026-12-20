@@ -7,7 +7,7 @@ import type { NotificationType } from "@/lib/notifications/catalog";
  * lib/services/sms.ts does the database and the sending.
  */
 
-export const SMS_TEMPLATES = ["booking_confirmed", "technician_assigned", "on_the_way", "job_completed", "partner_welcome"] as const;
+export const SMS_TEMPLATES = ["booking_confirmed", "technician_assigned", "on_the_way", "job_completed", "revisit_approved", "partner_welcome"] as const;
 export type SmsTemplate = (typeof SMS_TEMPLATES)[number];
 
 /** Each DLT template's variables, in its approved text (shown read-only in Communication → SMS, AC-T08). */
@@ -16,6 +16,7 @@ export const SMS_TEMPLATE_VARS: Record<SmsTemplate, readonly string[]> = {
   technician_assigned: ["code", "name", "phone", "otp"],
   on_the_way: ["code", "name"],
   job_completed: ["code", "amount"],
+  revisit_approved: ["code", "date", "slot"],
   partner_welcome: ["link"],
 };
 
@@ -30,6 +31,7 @@ const BY_NOTICE: Partial<Record<NotificationType, SmsTemplate>> = {
   journey_started: "on_the_way",
   job_completed: "job_completed",
   payment_due: "job_completed", // "Job done + amount" fits the pay-online ending too (P7-T02)
+  revisit_approved: "revisit_approved", // P8-T13
 };
 
 export function smsTemplateFor(type: NotificationType): SmsTemplate | null {
@@ -128,5 +130,7 @@ export function bookingSmsVars(template: Exclude<SmsTemplate, "partner_welcome">
       return { code: f.code, name: smsText(f.mechanicName, "Technician") };
     case "job_completed":
       return { code: f.code, amount: smsAmount(f.totalDuePaise) };
+    case "revisit_approved":
+      return { code: f.code, date: smsDate(f.date), slot: SLOTS[f.slot] };
   }
 }

@@ -50,6 +50,11 @@ export default async function EstimateBuilderPage({ params }: PageProps<"/[local
           </p>
         </div>
       </header>
+      {job.isWarrantyRevisit ? (
+        <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="estimate-revisit">
+          {t.partner.job.revisit}
+        </p>
+      ) : null}
       <EstimateBuilder
         bookingId={job.id}
         rateCard={job.rateCard}

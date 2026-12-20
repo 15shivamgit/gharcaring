@@ -9,6 +9,7 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { awaitingReview } from "@/lib/bookings/warranty";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
 import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
@@ -59,6 +60,8 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
       const booking = await lockBooking(tx, actor, bookingId);
       if (FINAL_STATUSES.includes(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (!ASSIGNABLE.includes(booking.status)) throw new AppError("NOT_ALLOWED");
+      // A warranty re-visit is approved or rejected first (P8-T13, 06 §12).
+      if (awaitingReview(booking)) throw new AppError("REVISIT_NOT_APPROVED");
       if (booking.mechanicId === mechanicId) return { id: bookingId, status: "assigned" as const, mechanicId, changed: false };
 
       const [mechanic] = await tx

@@ -94,6 +94,9 @@ export default defineConfig({
         "components/push/push-sync.tsx",
         "lib/notifications/*.ts",
         "lib/bookings/reminders.ts",
+        // Warranty re-visits (P8-T13): eligibility, inputs, dispatch preference.
+        "lib/bookings/warranty.ts",
+        "lib/validation/warranty.ts",
         "lib/reviews/*.ts",
         "lib/validation/review.ts",
         "components/reviews/*.tsx",

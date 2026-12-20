@@ -245,13 +245,15 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 
 ---
 
-### [ ] P8-T13 · Warranty re-visit · `M`
+### [x] P8-T13 · Warranty re-visit · `M`
 **Steps:**
 - Migration: `bookings.parent_booking_id`, `is_warranty_revisit`; services `requestWarrantyRevisit`, `reviewWarrantyRevisit`; dispatch offers the original mechanic first; fee 0 and no commission.
 - Customer: a "Same problem again? Request free re-visit" button within the warranty window. Admin: a re-visit queue + approve/reject. The invoice shows the warranty period.
 
 **Done when:**
-- [ ] `test:db` for eligibility (window, one per booking, only repaired bookings); the end-to-end flow works
+- [x] `test:db` for eligibility (window, one per booking, only repaired bookings); the end-to-end flow works
+
+**Done (2026-12-20):** the request is a new ₹0 booking (`parent_booking_id`, `is_warranty_revisit`, the parent's address) flagged `warranty_review`: no dispatch, no auto-offers, not in the dispatch queue or the "needs staff" alerts until staff approve under Warranty re-visits (`/admin/revisits`, nav badge) or on the booking page; approve dispatches with the original technician offered first, reject cancels with a reason the customer sees. One re-visit per repair (a customer-cancelled one before a technician doesn't count), only completed repairs with an approved estimate, inside `warranty_days`. Labour on a re-visit estimate is refused, commission is 0, cancelled re-visits don't count in the quality re-visit rate. Customer card / form / banners, partner job + estimate banners, SMS `revisit_approved` (06 §12, 05). Tests: `tests/db/670-warranty-revisit.test.ts`, `tests/e2e/warranty-revisit.spec.ts`. **Owner:** register the DLT template `REVISIT_APPROVED` (text in 05) and set `MSG91_TEMPLATE_REVISIT_APPROVED`.
 
 **Depends on:** P4-T07 · **Refs:** FR-C-25, FR-D-16, 06-module-booking §12
 

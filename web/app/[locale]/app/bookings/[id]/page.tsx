@@ -12,6 +12,8 @@ import { reviewBlock } from "@/lib/reviews/rules";
 import { getOwnComplaint } from "@/lib/data/complaints";
 import { complaintBlock } from "@/lib/complaints/rules";
 import { ComplaintCard } from "@/components/complaints/complaint-card";
+import { getRevisitInfo } from "@/lib/data/warranty";
+import { RevisitCard } from "@/components/booking/revisit-card";
 import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
 import { canCancel, canReschedule, cancellationFeeFor, feePayableOnline, isFinal } from "@/lib/bookings/state";
@@ -82,12 +84,16 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("slots_enabled"),
     getSetting("late_cancel_fee_next_booking"),
   ]);
-  const [help, live, review, complaint] = await Promise.all([
+  const [help, live, review, complaint, revisit] = await Promise.all([
     helpSheetProps(locale, booking.code),
     isLiveStatus(booking.status) ? getJourneyLocation(session.actor, booking.id) : null,
     booking.status === "completed" ? getOwnReview(session.actor, booking.id) : null,
     booking.status === "completed" ? getOwnComplaint(session.actor, booking.id) : null,
+    getRevisitInfo(session.actor, booking.id),
   ]);
+  // A re-visit staff rejected (P8-T13): cancelled by GharCare with the `revisit_rejected` event.
+  const rejectedReason =
+    booking.isWarrantyRevisit && booking.status === "cancelled" && booking.events.some((e) => e.event === "revisit_rejected") ? (booking.cancelReason ?? "—") : null;
   const canRate = booking.status === "completed" && reviewBlock(booking, { reviewed: review !== null }) === null;
   // Report a problem (P8-T03, 06 §15): once, up to 7 days after the visit.
   const canReport = complaintBlock(booking, { exists: complaint !== null }) === null;
@@ -148,6 +154,24 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <StatusChip status={booking.status} label={t.status[booking.status]} />
         </span>
       </header>
+
+      {query.revisit === "1" ? (
+        <div className="space-y-2">
+          <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+            {t.revisit.sent}
+          </p>
+          {query.photos === "failed" ? <FormMessage tone="error">{t.book.bookedPhotosFailed}</FormMessage> : null}
+        </div>
+      ) : null}
+      <RevisitCard
+        bookingId={booking.id}
+        info={revisit}
+        rejectedReason={rejectedReason}
+        statusLabels={t.status}
+        locale={locale}
+        t={t.revisit}
+      />
 
       {query.rated === "1" ? (
         <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
@@ -216,7 +240,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         />
       ) : null}
 
-      {!isFinal(booking.status) || booking.mechanic ? (
+      {/* No "finding a technician" while a re-visit waits for staff (P8-T13): nothing is dispatched yet. */}
+      {(!isFinal(booking.status) && !revisit.waiting) || booking.mechanic ? (
         <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
       ) : null}
 

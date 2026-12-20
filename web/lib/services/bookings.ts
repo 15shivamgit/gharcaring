@@ -25,6 +25,7 @@ import { isAddressServed } from "@/lib/data/areas";
 import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
+import { awaitingReview } from "@/lib/bookings/warranty";
 import {
   cancelBookingInput,
   createBookingInput,
@@ -61,7 +62,7 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   return parsed.data;
 }
 
-function newOtp(): string {
+export function newOtp(): string {
   return String(randomInt(0, 10_000)).padStart(4, "0");
 }
 
@@ -380,7 +381,8 @@ export async function rescheduleBooking(
       if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
 
       // Still looking for a technician: the open offer was for the old slot — start again (06 §4).
-      const pending = booking.status === "pending";
+      // A re-visit waiting for staff (P8-T13) isn't dispatched yet, so nothing starts.
+      const pending = booking.status === "pending" && !awaitingReview(booking);
       if (pending) await withdrawOpenOffer(tx, id, "rescheduled", { type: "customer", id: actor.userId });
       await tx
         .update(bookings)
@@ -400,6 +402,6 @@ export async function rescheduleBooking(
       return result;
     }),
   );
-  if (rescheduled.status === "pending") await dispatchAfterCommit(id, now);
+  if (rescheduled.status === "pending") await dispatchAfterCommit(id, now); // a waiting re-visit has no retry set: a no-op
   return rescheduled;
 }

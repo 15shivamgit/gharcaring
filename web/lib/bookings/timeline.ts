@@ -8,6 +8,7 @@ import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
 
 export type TimelineKey =
   | "booked"
+  | "approved"
   | "rescheduled"
   | "reassigning"
   | "assigned"
@@ -64,8 +65,12 @@ export function buildTimeline(booking: { status: BookingStatus; createdAt: Date 
   let currentIndex = -1; // the item that put the booking in its present status
 
   for (const e of events) {
-    if (e.event === "created") {
+    // A warranty re-visit (P8-T13) starts with the request, then staff approve it.
+    if (e.event === "created" || e.event === "revisit_requested") {
       items.push({ key: "booked", state: "done", at: e.createdAt });
+      currentIndex = items.length - 1;
+    } else if (e.event === "revisit_approved") {
+      items.push({ key: "approved", state: "done", at: e.createdAt });
       currentIndex = items.length - 1;
     } else if (e.event === "rescheduled") {
       items.push({ key: "rescheduled", state: "done", at: e.createdAt, rescheduledTo: e.rescheduledTo });

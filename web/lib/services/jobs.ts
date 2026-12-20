@@ -11,6 +11,7 @@ import { getSetting } from "@/lib/data/settings";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { canTransition } from "@/lib/bookings/state";
+import { chargesLabour } from "@/lib/bookings/warranty";
 import { ARRIVAL_RADIUS_M, journeyOpensAt, MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { distanceKm } from "@/lib/utils/geo";
 import { getPaymentsProvider } from "@/lib/payments/provider";
@@ -232,6 +233,8 @@ export async function submitEstimate(
           above_range: rate ? item.amountPaise > rate.max_paise : false,
         };
       });
+      // Warranty re-visit (P8-T13, 06 §12): labour for the same fault is free; parts may cost money.
+      if (booking.isWarrantyRevisit && chargesLabour(items)) throw new AppError("REVISIT_LABOUR_FREE");
       const totalPaise = items.reduce((sum, item) => sum + item.amount_paise, 0);
       const aboveRange = items.some((item) => item.above_range);
       const estimateId = uuidv7();

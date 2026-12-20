@@ -17,6 +17,15 @@ describe("buildTimeline", () => {
     ]);
   });
 
+  it("a warranty re-visit: the request is the booking, then approved is current (P8-T13)", () => {
+    const requested: TimelineEvent = { event: "revisit_requested", toStatus: "pending", createdAt: t(0) };
+    expect(shape(buildTimeline({ status: "pending", createdAt: t(0) }, [requested])).slice(0, 2)).toEqual(["booked:current", "assigned:upcoming"]);
+    const approved = buildTimeline({ status: "pending", createdAt: t(0) }, [requested, { event: "revisit_approved", toStatus: null, createdAt: t(5) }]);
+    expect(shape(approved).slice(0, 3)).toEqual(["booked:done", "approved:current", "assigned:upcoming"]);
+    const rejected = buildTimeline({ status: "cancelled", createdAt: t(0) }, [requested, { event: "revisit_rejected", toStatus: "cancelled", createdAt: t(5) }]);
+    expect(shape(rejected)).toEqual(["booked:done", "cancelled:done"]);
+  });
+
   it("a reschedule is listed with its new date and doesn't move the current step", () => {
     const items = buildTimeline({ status: "pending", createdAt: t(0) }, [
       created,

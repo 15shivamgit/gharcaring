@@ -129,6 +129,13 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </span>
       </header>
 
+      {/* P8-T13 (06 §12): no inspection fee, labour free, only approved parts are charged. */}
+      {job.isWarrantyRevisit ? (
+        <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-revisit">
+          {j.revisit}
+        </p>
+      ) : null}
+
       {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
       {routeTo ? <RouteCard bookingId={job.id} home={routeTo} navigateHref={navigateHref(job)} locale={locale} t={t.partner.route} /> : null}
 

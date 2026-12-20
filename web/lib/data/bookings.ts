@@ -538,6 +538,7 @@ export async function getEstimateBuilder(actor: Actor, id: string) {
       code: bookings.code,
       status: bookings.status,
       inspectionFeePaise: bookings.inspectionFeePaise,
+      isWarrantyRevisit: bookings.isWarrantyRevisit, // P8-T13: labour lines must stay ₹0
       category: { id: serviceCategories.id, nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi, icon: serviceCategories.icon },
       rateCard: serviceCategories.rateCard,
     })
