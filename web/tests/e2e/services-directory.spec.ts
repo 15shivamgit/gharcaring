@@ -50,6 +50,15 @@ test.describe("all services (P8-T17)", () => {
       await expect(page.getByTestId("booking-summary")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `no sideways scroll at ${width}px`).toBeLessThanOrEqual(0);
+      // The header row needs room to spare: Linux fonts are a little wider than Windows ones.
+      const spare = await page.evaluate(() => {
+        const row = document.querySelector("header > div") as HTMLElement;
+        const cs = getComputedStyle(row);
+        const visible = [...row.children].filter((c) => (c as HTMLElement).offsetWidth > 0);
+        const used = visible.reduce((sum, c) => sum + c.getBoundingClientRect().width, 0) + parseFloat(cs.columnGap) * (visible.length - 1);
+        return row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - used;
+      });
+      expect(spare, `header room at ${width}px`).toBeGreaterThanOrEqual(8);
     }
   });
 });

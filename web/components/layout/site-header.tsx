@@ -8,8 +8,9 @@ import { ChevronDown } from "lucide-react";
 import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
+// Tablets (768–1023 px): tighter links, so the row keeps ~25 px to spare even with wider Linux fonts.
 const navLink =
-  "rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-navy-50 hover:text-navy-700";
+  "rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-navy-50 hover:text-navy-700 md:max-lg:px-2";
 
 export async function SiteHeader() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
