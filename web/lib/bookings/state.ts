@@ -1,4 +1,4 @@
-import type { ActorType, BookingStatus } from "@/lib/db/schema/enums";
+import type { ActorType, BookingStatus, ServiceKind } from "@/lib/db/schema/enums";
 
 /*
  * Booking state machine (06-module-booking §1–§2). Services call assertTransition before every
@@ -45,8 +45,12 @@ export function canCancel(status: BookingStatus, by: ActorType): boolean {
   return false;
 }
 
-/** Customer late-cancel fee applies once the technician is on the way (§7). Staff cancels are free. */
-export function cancellationFeeFor(status: BookingStatus, by: ActorType, lateFeePaise: number): number {
+/**
+ * Customer late-cancel fee applies once the technician is on the way (§7). Staff cancels are free,
+ * and so is cancelling a scrap pickup (§16).
+ */
+export function cancellationFeeFor(status: BookingStatus, by: ActorType, lateFeePaise: number, kind: ServiceKind = "repair"): number {
+  if (kind === "scrap") return 0;
   return by === "customer" && (status === "on_the_way" || status === "arrived") ? lateFeePaise : 0;
 }
 

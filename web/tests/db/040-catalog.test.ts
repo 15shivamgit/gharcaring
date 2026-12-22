@@ -50,12 +50,16 @@ afterAll(async () => {
 });
 
 describe("seed", () => {
-  it("gives the 6 active services with hi/en text, issues and a rate card", async () => {
+  it("gives the active services with hi/en text, issues and a rate card; scrap pickup starts switched off", async () => {
     const active = await listActiveCategories();
     const slugs = active.map((c) => c.slug);
-    for (const seed of SEED_CATEGORIES) expect(slugs).toContain(seed.slug);
+    for (const seed of SEED_CATEGORIES) {
+      if (seed.isActive === false) expect(slugs).not.toContain(seed.slug);
+      else expect(slugs).toContain(seed.slug);
+    }
+    expect(SEED_CATEGORIES.find((s) => s.slug === "scrap-pickup")).toMatchObject({ kind: "scrap", isActive: false, inspectionFeePaise: 0 });
 
-    for (const c of active.filter((c) => !c.slug.startsWith("test-"))) {
+    for (const c of active.filter((c) => !c.slug.startsWith("test-") && c.kind === "repair")) {
       expect(c.nameHi).toBeTruthy();
       expect(c.commonIssues.length).toBeGreaterThanOrEqual(4);
       expect(c.rateCard.length).toBeGreaterThanOrEqual(4);

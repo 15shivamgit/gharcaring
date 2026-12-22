@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookingLiveLocation, bookingRoutes, bookingOtps, bookings, estimates, mechanics, payments, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
+import { bookingEvents, bookingLiveLocation, bookingRoutes, bookingOtps, bookings, estimates, mechanics, payments, scrapOffers, serviceCategories, type Booking, type EstimateItem } from "@/lib/db/schema";
 import type { BookingStatus, PaymentMethod, PaymentPayee } from "@/lib/db/schema/enums";
 import { getSetting } from "@/lib/data/settings";
 import { AppError, type ErrorCode } from "@/lib/errors";
@@ -43,7 +43,8 @@ import {
  *   recordPayment    completed (unpaid)           cash/UPI after a rejected estimate or instead of online
  *
  * Paying the booking also writes the partner's ledger entries (postJobLedger, P7-T04) and issues
- * its invoice (issueInvoice, P7-T07).
+ * its invoice (issueInvoice, P7-T07). A scrap pickup (P8-T18, 06 §16) uses lib/services/scrap.ts
+ * from `inspecting` on: the repair functions answer NOT_ALLOWED for it (reviseEstimate serves both).
  *
  * Errors: FORBIDDEN (wrong role), NOT_FOUND (not your job / booking), INVALID_TRANSITION (any
  * other status), plus NOT_ALLOWED, MECHANIC_NOT_APPROVED, OTP_INVALID, OTP_LOCKED,
@@ -61,18 +62,18 @@ export type RespondedEstimate = JobStep & { estimateId: string; totalDuePaise: n
 /** `paymentId` null: "Customer pays online" — no money yet (P7-T02). */
 export type CollectedPayment = JobStep & { paymentId: string | null; amountPaise: number; method: PaymentMethod; paidTo: PaymentPayee };
 
-function parse<S extends z.ZodType>(schema: S, input: unknown, code: ErrorCode = "VALIDATION"): z.output<S> {
+export function parse<S extends z.ZodType>(schema: S, input: unknown, code: ErrorCode = "VALIDATION"): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new AppError(code, parsed.error.message);
   return parsed.data;
 }
 
-function requireRole(actor: Actor, role: "mechanic" | "customer") {
+export function requireRole(actor: Actor, role: "mechanic" | "customer") {
   if (actor.role !== role) throw new AppError("FORBIDDEN");
 }
 
 /** The booking, locked, when it is this mechanic's job and in the `from` status. */
-async function lockJob(tx: Tx, actor: Actor, bookingId: string, from: BookingStatus): Promise<Booking> {
+export async function lockJob(tx: Tx, actor: Actor, bookingId: string, from: BookingStatus): Promise<Booking> {
   const [row] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).for("update");
   if (!row || row.mechanicId !== actor.userId) throw new AppError("NOT_FOUND");
   if (row.status !== from) throw new AppError("INVALID_TRANSITION", `status ${row.status}`);
@@ -80,7 +81,7 @@ async function lockJob(tx: Tx, actor: Actor, bookingId: string, from: BookingSta
 }
 
 /** Status change + its event, checked against the state machine (lib/bookings/state.ts). */
-async function move(
+export async function move(
   tx: Tx,
   booking: Booking,
   to: BookingStatus,
@@ -116,11 +117,16 @@ async function flagged(tx: Tx, bookingId: string, actor: Actor, flag: string, de
   await tx.insert(bookingEvents).values({ bookingId, actorType: "mechanic", actorId: actor.userId, event: "flagged", payload: { flag, ...detail } });
 }
 
-async function countCompleted(tx: Tx, mechanicId: string) {
+export async function countCompleted(tx: Tx, mechanicId: string) {
   await tx
     .update(mechanics)
     .set({ jobsCompleted: sql`${mechanics.jobsCompleted} + 1` })
     .where(eq(mechanics.id, mechanicId));
+}
+
+/** The repair steps (estimate, repair, payment) don't apply to a scrap pickup (06 §16). */
+export function requireKind(booking: Booking, kind: Booking["serviceKind"]) {
+  if (booking.serviceKind !== kind) throw new AppError("NOT_ALLOWED", `${booking.serviceKind} booking`);
 }
 
 function sameCode(expected: string, given: string): boolean {
@@ -215,6 +221,7 @@ export async function submitEstimate(
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "inspecting");
+      requireKind(booking, "repair");
       const [category] = await tx
         .select({ rateCard: serviceCategories.rateCard })
         .from(serviceCategories)
@@ -254,6 +261,17 @@ export async function reviseEstimate(actor: Actor, bookingId: string): Promise<J
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "estimate_sent");
+      if (booking.serviceKind === "scrap") {
+        // A scrap offer (06 §16): superseded = declined with no responded_at.
+        const [offer] = await tx
+          .select({ id: scrapOffers.id })
+          .from(scrapOffers)
+          .where(and(eq(scrapOffers.bookingId, bookingId), eq(scrapOffers.status, "pending")))
+          .for("update");
+        if (offer) await tx.update(scrapOffers).set({ status: "declined" }).where(eq(scrapOffers.id, offer.id));
+        await move(tx, booking, "inspecting", actor, "estimate_revised", {}, { offerId: offer?.id ?? null });
+        return { id: bookingId, status: "inspecting" as const };
+      }
       const [pending] = await tx
         .select({ id: estimates.id })
         .from(estimates)
@@ -285,6 +303,7 @@ export async function respondEstimate(
       // Booking first, then the estimate: the same lock order as the mechanic's functions.
       const [booking] = await tx.select().from(bookings).where(eq(bookings.id, ref.bookingId)).for("update");
       if (!booking || booking.customerId !== actor.userId) throw new AppError("NOT_FOUND");
+      requireKind(booking, "repair");
       const [estimate] = await tx.select().from(estimates).where(eq(estimates.id, estimateId)).for("update");
       if (booking.status !== "estimate_sent" || estimate?.status !== "pending") throw new AppError("INVALID_TRANSITION");
 
@@ -363,6 +382,7 @@ async function completeForOnline(actor: Actor, bookingId: string, amountPaise: u
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "in_repair");
+      requireKind(booking, "repair");
       if (amountPaise !== booking.totalDuePaise) throw new AppError("PAYMENT_MISMATCH", `due ${booking.totalDuePaise}, got ${amountPaise}`);
       const pay = { method: "razorpay" as const, amountPaise, paidTo: "company" as const };
       await move(tx, booking, "completed", actor, "completed", { completedAt: now }, pay);
@@ -386,6 +406,7 @@ export async function completeJob(
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "in_repair");
+      requireKind(booking, "repair");
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await move(tx, booking, "completed", actor, "completed", { completedAt: now, paymentStatus: "paid" }, { paymentId, ...pay });
       await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
@@ -410,6 +431,7 @@ export async function recordPayment(
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       const booking = await lockJob(tx, actor, bookingId, "completed");
+      requireKind(booking, "repair");
       if (booking.paymentStatus !== "unpaid") throw new AppError("NOT_ALLOWED", `payment ${booking.paymentStatus}`);
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, bookingId));

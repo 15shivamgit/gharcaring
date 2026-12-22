@@ -2,7 +2,8 @@ import { ChevronDown } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/config";
 import type { PublicService } from "@/lib/catalog/model";
-import { formatINR } from "@/lib/utils/money";
+import { feeLabel } from "@/lib/catalog/fee";
+import { isScrap } from "@/lib/catalog/model";
 import { PriceRow } from "@/components/shared/price-row";
 import { Card } from "@/components/ui/card";
 import { LeadForm } from "@/components/leads/lead-form";
@@ -17,7 +18,7 @@ import { PincodeCheck } from "@/components/marketing/pincode-check";
 export function ServiceSideCard({ service, locale, t }: { service: PublicService; locale: Locale; t: Messages }) {
   return (
     <Card className="h-fit space-y-4 md:sticky md:top-24">
-      <PriceRow label={t.common.inspectionFee} amount={formatINR(service.inspectionFeePaise, locale)} emphasis />
+      <PriceRow label={isScrap(service) ? t.scrap.pickupCharge : t.common.inspectionFee} amount={feeLabel(service, locale, t.scrap.freePickup)} emphasis />
       <div className="rounded-md bg-orange-50 p-4">
         <p className="font-semibold">{t.services.bookingSoonTitle}</p>
         <p className="mt-1 text-sm text-ink-muted">{t.services.bookingSoonBody}</p>

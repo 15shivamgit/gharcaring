@@ -5,6 +5,7 @@ import { getActiveSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { completeJob, markArrived, recordPayment, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
+import { payScrapOffer, submitScrapOffer } from "@/lib/services/scrap";
 
 /*
  * The job detail's step buttons (P3-T08–T10). Every rule lives in lib/services/jobs.ts; these only
@@ -52,6 +53,15 @@ export async function submitEstimateAction(bookingId: unknown, input: unknown): 
 }
 
 /** Takes the sent estimate back so the builder can send a new one. */
+/** Scrap pickup (P8-T18, 06 §16): the weighing, then "paid the customer". */
+export async function submitScrapOfferAction(bookingId: unknown, input: unknown): Promise<JobActionResult> {
+  return run("submitScrapOffer", (actor) => submitScrapOffer(actor, str(bookingId), input as never));
+}
+
+export async function payScrapOfferAction(bookingId: unknown, method: unknown, amountPaise: unknown): Promise<JobActionResult> {
+  return run("payScrapOffer", (actor) => payScrapOffer(actor, str(bookingId), method, amountPaise));
+}
+
 export async function reviseEstimateAction(bookingId: unknown): Promise<JobActionResult> {
   return run("reviseEstimate", (actor) => reviseEstimate(actor, str(bookingId)));
 }

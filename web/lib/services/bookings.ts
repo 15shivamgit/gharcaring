@@ -189,7 +189,7 @@ export async function insertBookingTx(
   if (!pinned && args.requirePin && !address.locationUnconfirmed) throw new AppError("LOCATION_REQUIRED");
 
   const [category] = await tx
-    .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise })
+    .select({ id: serviceCategories.id, fee: serviceCategories.inspectionFeePaise, kind: serviceCategories.kind })
     .from(serviceCategories)
     .where(and(eq(serviceCategories.id, data.categoryId), eq(serviceCategories.isActive, true)))
     .limit(1);
@@ -200,8 +200,11 @@ export async function insertBookingTx(
 
   await args.beforeInsert?.();
 
-  // P7-T08 (06 §7): with the setting on, the customer's unpaid late-cancel fees ride on this booking.
-  const owed = (await getSetting("late_cancel_fee_next_booking")) ? await owedLateFees(tx, args.customerId, { lock: true }) : [];
+  // P7-T08 (06 §7): with the setting on, the customer's unpaid late-cancel fees ride on this booking —
+  // never on a scrap pickup, which has no bill (P8-T18, 06 §16); they wait for the next repair.
+  const scrap = category.kind === "scrap";
+  const owed = !scrap && (await getSetting("late_cancel_fee_next_booking")) ? await owedLateFees(tx, args.customerId, { lock: true }) : [];
+  const fee = scrap ? 0 : category.fee;
   const carriedPaise = owed.reduce((sum, b) => sum + b.feePaise, 0);
 
   const snapshot: AddressSnapshot = {
@@ -219,6 +222,7 @@ export async function insertBookingTx(
     code,
     customerId: args.customerId,
     categoryId: category.id,
+    serviceKind: category.kind,
     status: "pending",
     addressSnapshot: snapshot,
     lat: address.lat,
@@ -229,9 +233,9 @@ export async function insertBookingTx(
     timeSlot: data.timeSlot,
     issueTags: data.issueTags,
     issueNote: data.issueNote,
-    inspectionFeePaise: category.fee,
+    inspectionFeePaise: fee,
     cancellationFeePaise: carriedPaise,
-    totalDuePaise: category.fee + carriedPaise,
+    totalDuePaise: fee + carriedPaise,
     clientRequestId: data.clientRequestId,
     source: args.source,
     createdBy: args.createdBy,
@@ -307,7 +311,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
       if (isFinal(booking.status)) throw new AppError("INVALID_TRANSITION");
       if (!canCancel(booking.status, by)) throw new AppError("NOT_ALLOWED");
 
-      const fee = cancellationFeeFor(booking.status, by, lateFee);
+      const fee = cancellationFeeFor(booking.status, by, lateFee, booking.serviceKind);
       await withdrawOpenOffer(tx, id, "cancelled", { type: by, id: actor.userId });
       // Location sharing ends with the trip (07 §7): no live point outlives the cancellation.
       await tx.delete(bookingLiveLocation).where(eq(bookingLiveLocation.bookingId, id));

@@ -41,7 +41,9 @@ payment_txn_status ENUM('created','captured','failed','refunded')        -- paym
 actor_type       ENUM('customer','mechanic','admin','system')
 booking_source   ENUM('app','phone','whatsapp','walk_in')
 photo_kind       ENUM('problem','before','after')
-ledger_entry     ENUM('job_earning','commission','collected','payout','adjustment')
+ledger_entry     ENUM('job_earning','commission','collected','payout','adjustment','scrap_margin')
+service_kind     ENUM('repair','scrap')                                  -- service_categories.kind, bookings.service_kind (P8-T18)
+scrap_offer_status ENUM('pending','accepted','declined')                 -- scrap_offers.status (P8-T18)
 push_app         ENUM('customer','partner')
 push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
 sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
@@ -143,6 +145,8 @@ Rules (`lib/data/addresses.ts`, input schema `lib/validation/address.ts`, shared
 | inspection_fee_paise | int unsigned | |
 | common_issues | json | `[{ "en": "Not cooling", "hi": "ठंडा नहीं कर रहा" }]` |
 | rate_card | json | Indicative repair prices (FR-C-23), also used as estimate templates: `[{ "key": "gas_refill", "en": "Gas refill", "hi": "गैस रिफिल", "kind": "part", "min_paise": 150000, "max_paise": 250000 }]` |
+| kind | service_kind default `repair` | `scrap`: a scrap pickup — no visit fee, no rate card, buying rates instead (06 §16, P8-T18) |
+| buy_rates | json default `[]` | Scrap only: `[{ "key": "newspaper", "en": "Newspaper", "hi": "अख़बार", "unit": "kg"\|"piece", "rate_paise": 1400, "margin_paise": 200 }]` — `rate_paise` to the customer, `margin_paise` to GharCare (staff-only), both per unit |
 | is_featured | boolean default false | Seasonal highlight on home (FR-C-24) |
 | featured_label_en / featured_label_hi | varchar(60) | e.g. "Winter special" |
 | is_active | boolean | |
@@ -277,6 +281,7 @@ Written only by `getJourneyRoute` (P5-T04) while the booking is `on_the_way`. A 
 | customer_id | char(36) → profiles | |
 | mechanic_id | char(36) null → mechanics | Set when assigned |
 | category_id | char(36) → service_categories | |
+| service_kind | service_kind default `repair` | Copied from the category at creation (P8-T18, 06 §16) |
 | status | booking_status default 'pending' | Changed **only** by service functions |
 | address_snapshot | json | Copy of the address at booking time (line1, area, landmark, city, pincode) |
 | city | varchar(64) generated stored | `JSON_UNQUOTE(JSON_EXTRACT(address_snapshot,'$.city'))` — indexed for staff city scope (ADR-021) |
@@ -356,6 +361,26 @@ Inserted only inside service-function transactions. Nothing updates or deletes r
 | created_at | datetime(3) | |
 
 Only one `pending` estimate per booking at a time (the unique generated column + booking row lock). Index `(booking_id, created_at)`. The customer's reject reason goes in the `estimate_rejected` event payload.
+
+### `scrap_offers` (P8-T18, 06 §16)
+The partner's weighing of a scrap pickup: what the partner will pay the customer. Same shape and rules as `estimates` (one `pending` per booking; a revision → `declined` with `responded_at` null).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| booking_id | char(36) → bookings | |
+| items | json | `[{ "key": "newspaper", "en": …, "hi": …, "unit": "kg"\|"piece", "qty": 12500, "rate_paise": 1400, "margin_paise": 200, "amount_paise": 17500, "margin_amount_paise": 2500 }]` — `qty` in grams (kg) or pieces; rates copied from the category |
+| total_paise | int unsigned | To the customer; computed in `submitScrapOffer` |
+| margin_paise | int unsigned | GharCare's margin on it |
+| status | scrap_offer_status | |
+| note | text null | Partner's note |
+| responded_at | datetime(3) null | Customer accepted / declined |
+| paid_method | payment_method null | `cash` / `upi_direct` — how the partner paid the customer |
+| paid_at | datetime(3) null | |
+| pending_booking_id | char(36) generated stored | `IF(status = 'pending', booking_id, NULL)`, unique |
+| created_at | datetime(3) | |
+
+Index `(booking_id, created_at)`. The decline reason goes in the `scrap_offer_declined` event payload.
 
 ### `payments`
 | Column | Type | Notes |
@@ -448,7 +473,7 @@ Entries written by `postJobLedger` (`lib/services/ledger.ts`) in the transaction
 - `commission` **− round(total × commission_percent / 100)** (setting read in the transaction; skipped when 0);
 - `collected` **− total**, only when the technician kept the money (`payments.paid_to = 'mechanic'`: cash or UPI to their own account).
 
-So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a cash job leaves **− commission** (the technician owes it). A job paid 0 writes nothing. Later: `payout` (money that moved to settle: GharCare paid the technician → −, the technician paid GharCare → +) and `adjustment` (staff, signed, with a note) — P7-T06/T08. Refunds don't change the ledger by themselves; staff add an adjustment when the technician's share should change.
+So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a cash job leaves **− commission** (the technician owes it). A job paid 0 writes nothing. A scrap pickup (P8-T18, 06 §16) writes one `scrap_margin` **− margin** in `payScrapOffer` (booking id, no payment id). Later: `payout` (money that moved to settle: GharCare paid the technician → −, the technician paid GharCare → +) and `adjustment` (staff, signed, with a note) — P7-T06/T08. Refunds don't change the ledger by themselves; staff add an adjustment when the technician's share should change.
 
 Unique `(payment_id, entry_type)` (a payment is posted once; payouts and adjustments have no payment) and `(mechanic_id, reference)` (a UTR is recorded once per partner). Indexes `(mechanic_id, created_at)` (balance, earnings list), `booking_id`. FKs RESTRICT.
 

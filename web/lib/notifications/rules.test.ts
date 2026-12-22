@@ -22,6 +22,11 @@ describe("noticesFor", () => {
     ["estimate_submitted", { actor: "mechanic" }, ["customer:estimate_ready"]],
     ["estimate_approved", { actor: "customer" }, ["mechanic:estimate_approved"]],
     ["estimate_rejected", { actor: "customer" }, ["mechanic:estimate_rejected"]],
+    // P8-T18 (06 §16): the scrap offer, the customer's answer, the payment to the customer.
+    ["scrap_offer_sent", { actor: "mechanic" }, ["customer:scrap_offer"]],
+    ["scrap_offer_accepted", { actor: "customer" }, ["mechanic:scrap_accepted"]],
+    ["scrap_offer_declined", { actor: "customer" }, ["mechanic:scrap_declined"]],
+    ["scrap_paid", { actor: "mechanic" }, ["customer:scrap_paid"]],
     ["completed", { actor: "mechanic" }, ["customer:job_completed"]],
     // P7-T02: "Customer pays online" asks them to pay; their online payment tells the technician.
     ["completed", { actor: "mechanic", payOnline: true }, ["customer:payment_due"]],

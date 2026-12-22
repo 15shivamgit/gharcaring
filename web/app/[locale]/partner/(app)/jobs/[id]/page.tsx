@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardList, MapPin, Navigation, Phone, User } from "lucide-react";
+import { ArrowLeft, ClipboardList, MapPin, Navigation, Phone, Scale, User } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireApprovedPartner } from "@/lib/mechanics/partner-routing";
@@ -25,6 +25,8 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { BookingTimeline } from "@/components/booking/booking-timeline";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { EstimateCard } from "@/components/booking/estimate-card";
+import { ScrapOfferCard } from "@/components/booking/scrap-offer-card";
+import { PayScrap } from "@/components/partner/pay-scrap";
 import { jobDay } from "@/lib/partner/job-day";
 import { JobActionBar, type JobActionStatus } from "@/components/partner/job-action-bar";
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
@@ -60,7 +62,13 @@ function navigateHref(job: MechanicBookingDetail): string {
 }
 
 /** What the bar says for the current status. */
-function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"], online = false): string {
+function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["partner"]["job"], online = false, s?: Messages["scrap"]): string {
+  // A scrap pickup (P8-T18, 06 §16): weigh → offer → pay the customer; nothing to collect.
+  if (s && job.serviceKind === "scrap") {
+    if (job.status === "estimate_sent" && job.scrapOffer) return fmt(s.waiting, { amount: formatINR(job.scrapOffer.totalPaise, locale) });
+    if (job.status === "inspecting" || job.status === "estimate_sent" || job.status === "in_repair") return s.hint[job.status];
+    if (job.status === "completed") return job.scrapOffer?.paidAt ? s.statusPaid : s.statusDeclined;
+  }
   switch (job.status) {
     case "inspecting":
     case "estimate_sent":
@@ -93,9 +101,13 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       ? fmt(j.startsAt, { time: formatTimeIST(opensAt, locale) })
       : fmt(j.startsOn, { day: formatDayIST(job.scheduledDate, locale), time: formatTimeIST(opensAt, locale) });
   const customerName = job.customer.fullName || j.customer;
-  const showTotal = job.totalDuePaise !== job.inspectionFeePaise || job.status === "completed";
-  // Money to collect: after the repair, or the fee after a rejected estimate (P3-T10).
-  const collect = job.status === "in_repair" ? "complete" : job.status === "completed" && job.paymentStatus === "unpaid" ? "record" : null;
+  const scrap = job.serviceKind === "scrap";
+  const s = t.scrap;
+  const showTotal = !scrap && (job.totalDuePaise !== job.inspectionFeePaise || job.status === "completed");
+  // Money to collect: after the repair, or the fee after a rejected estimate (P3-T10). Never on a scrap pickup.
+  const collect = scrap ? null : job.status === "in_repair" ? "complete" : job.status === "completed" && job.paymentStatus === "unpaid" ? "record" : null;
+  const payScrap = scrap && job.status === "in_repair" && job.scrapOffer?.status === "accepted" ? job.scrapOffer : null;
+  const statusLabel = (scrap && s.status[job.status as keyof typeof s.status]) || t.status[job.status];
   // Online payments on (P7-T02): "Customer pays online" when completing; the unpaid line says they may pay in the app.
   const online = collect !== null && getPaymentsProvider() !== null;
   // P5-T04: on the way to a pinned address, the in-app route (Google Maps behind a note) replaces Navigate.
@@ -125,7 +137,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           </p>
         </div>
         <span data-testid="job-status">
-          <StatusChip status={job.status} label={t.status[job.status]} />
+          <StatusChip status={job.status} label={statusLabel} />
         </span>
       </header>
 
@@ -206,8 +218,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           </dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <dt>{j.fee}</dt>
-          <dd className="font-semibold tabular-nums">{formatINR(job.inspectionFeePaise, locale)}</dd>
+          <dt>{scrap ? s.pickupCharge : j.fee}</dt>
+          <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : formatINR(job.inspectionFeePaise, locale)}</dd>
         </div>
         {showTotal ? (
           <div className="flex items-baseline justify-between">
@@ -220,6 +232,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       </dl>
 
       {job.estimate ? <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} locale={locale} t={t.estimate} /> : null}
+      {job.scrapOffer ? <ScrapOfferCard offer={job.scrapOffer} code={job.code} locale={locale} t={s} viewer="partner" /> : null}
 
       {job.photos.length > 0 ? (
         <section className="space-y-2">
@@ -239,7 +252,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       <BookingTimeline
         items={buildTimeline(job, job.events)}
         locale={locale}
-        t={{ ...t.bookings, timelineTitle: j.timelineTitle, timeline: j.timeline }}
+        t={{ ...t.bookings, timelineTitle: j.timelineTitle, timeline: scrap ? { ...j.timeline, ...s.timeline } : j.timeline }}
         slotLabels={t.slots}
       />
 
@@ -257,6 +270,13 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           t={j}
           te={t.errors}
         />
+      ) : payScrap ? (
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
+          <p className="text-center text-sm font-medium" data-testid="job-status-line">
+            {statusLine(job, locale, j, false, s)}
+          </p>
+          <PayScrap bookingId={job.id} amountPaise={payScrap.totalPaise} amount={formatINR(payScrap.totalPaise, locale)} t={s} te={t.errors} />
+        </div>
       ) : collect ? (
         <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">
@@ -278,13 +298,20 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
         <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
           <p className="text-center text-sm font-medium" data-testid="job-status-line">
-            {statusLine(job, locale, j)}
+            {statusLine(job, locale, j, false, s)}
           </p>
-          {job.status === "inspecting" ? (
+          {job.status === "inspecting" && scrap ? (
+            <ButtonLink href={`/${locale}/partner/jobs/${job.id}/weigh`} variant="cta" size="lg" block data-testid="job-action">
+              <Scale aria-hidden="true" />
+              {s.weighButton}
+            </ButtonLink>
+          ) : job.status === "inspecting" ? (
             <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
               <ClipboardList aria-hidden="true" />
               {j.sendEstimate}
             </ButtonLink>
+          ) : scrap ? (
+            <ReviseEstimate bookingId={job.id} locale={locale} t={{ ...j, revise: s.revise, reviseTitle: s.reviseTitle, reviseBody: s.reviseBody }} te={t.errors} next="weigh" />
           ) : (
             <ReviseEstimate bookingId={job.id} locale={locale} t={j} te={t.errors} />
           )}
@@ -294,7 +321,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
           data-testid="job-status-line"
         >
-          {statusLine(job, locale, j)}
+          {statusLine(job, locale, j, false, s)}
         </p>
       )}
     </div>

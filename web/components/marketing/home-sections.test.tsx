@@ -24,6 +24,8 @@ const service = (slug: string, name: string, fee: number): PublicService => ({
   inspectionFeePaise: fee,
   commonIssues: [],
   rateCard: [],
+  kind: "repair",
+  buyRates: [],
   featuredLabel: null,
 });
 const services = [service("ac-repair", "AC Repair", 24900), service("ro-service", "RO Service", 19900)];
@@ -65,6 +67,15 @@ describe("HomeSections", () => {
     // Empty testimonials and FAQs leave their sections out.
     expect(container.querySelector('[data-section="testimonials"]')).toBeNull();
     expect(container.querySelector('[data-section="faq_preview"]')).toBeNull();
+  });
+
+  it("a scrap pickup (P8-T18) says Free pickup and doesn't count for the lowest visit fee", () => {
+    const scrap = { ...service("scrap-pickup", "Scrap Pickup", 0), kind: "scrap" as const };
+    render(<HomeSections content={content()} services={[...services, scrap]} faqs={[]} testimonials={[]} locale="en" t={tEn} />);
+    expect(within(screen.getByTestId("hero-facts")).getAllByRole("listitem")[0]).toHaveTextContent("₹199");
+    const cards = within(screen.getByTestId("home-services")).getAllByRole("link");
+    expect(cards[2]).toHaveTextContent(en.scrap.freePickup);
+    expect(cards[2]).not.toHaveTextContent(en.home.visitFee);
   });
 
   it("a partner card on its own has the row to itself", () => {

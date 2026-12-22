@@ -174,7 +174,15 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
               return (
                 <li key={s.id} className="flex items-start justify-between gap-3 p-3 text-sm">
                   <div className="min-w-0">
-                    <p className="font-medium">{s.entryType === "adjustment" ? e.adjustment : s.amountPaise < 0 ? e.paidToYou : e.paidByYou}</p>
+                    <p className="font-medium">
+                      {s.entryType === "scrap_margin"
+                        ? fmt(e.scrapMargin, { code: s.bookingCode ?? "—" })
+                        : s.entryType === "adjustment"
+                          ? e.adjustment
+                          : s.amountPaise < 0
+                            ? e.paidToYou
+                            : e.paidByYou}
+                    </p>
                     <p className="text-xs text-ink-muted">
                       {formatDateIST(s.createdAt, locale)}
                       {note ? ` · ${note}` : ""}
@@ -182,7 +190,7 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
                   </div>
                   <p className="shrink-0 font-semibold tabular-nums" data-testid="earnings-settlement-amount">
                     {/* A payout's direction is in its label; an adjustment shows + (for you) or − (against). */}
-                    {s.entryType === "adjustment" ? (s.amountPaise < 0 ? "−" : "+") : ""}
+                    {s.entryType === "adjustment" || s.entryType === "scrap_margin" ? (s.amountPaise < 0 ? "−" : "+") : ""}
                     {money(Math.abs(s.amountPaise))}
                   </p>
                 </li>

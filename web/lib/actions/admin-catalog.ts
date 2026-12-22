@@ -15,8 +15,8 @@ import { isAppError, type ErrorCode } from "@/lib/errors";
  * so the website and the customer app show the change on their next request.
  */
 
-/** `rateKeys`: the saved rate card keys in row order, so the form can keep editing the same rows. */
-export type SaveServiceResult = { ok: true; id: string; rateKeys: string[] } | { ok: false; code: ErrorCode; fields?: string[] };
+/** `rateKeys` / `buyKeys`: the saved rate card and buying-rate keys in row order, so the form keeps editing the same rows. */
+export type SaveServiceResult = { ok: true; id: string; rateKeys: string[]; buyKeys: string[] } | { ok: false; code: ErrorCode; fields?: string[] };
 
 export const saveServiceAction = adminAction("catalog.edit", async (actor, id: unknown, form: unknown): Promise<SaveServiceResult> => {
   const parsed = serviceForm.safeParse(form);
@@ -39,7 +39,7 @@ export const saveServiceAction = adminAction("catalog.edit", async (actor, id: u
     }
     updateTag(CATALOG_TAG);
     refresh();
-    return { ok: true, id: savedId, rateKeys: data.rateCard.map((r) => r.key) };
+    return { ok: true, id: savedId, rateKeys: data.rateCard.map((r) => r.key), buyKeys: data.buyRates.map((r) => r.key) };
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code, fields: error.code === "SLUG_TAKEN" ? ["slug"] : undefined };
     console.error("[admin] save service failed", error);

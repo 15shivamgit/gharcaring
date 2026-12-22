@@ -38,6 +38,8 @@ import { PushCard } from "@/components/push/push-card";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { EstimateCard } from "@/components/booking/estimate-card";
 import { EstimateResponse } from "@/components/booking/estimate-response";
+import { ScrapOfferCard } from "@/components/booking/scrap-offer-card";
+import { ScrapOfferResponse } from "@/components/booking/scrap-offer-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
 import { PayOnline } from "@/components/booking/pay-online";
 import { getPaymentsProvider } from "@/lib/payments/provider";
@@ -99,9 +101,12 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
   const canReport = complaintBlock(booking, { exists: complaint !== null }) === null;
   const name = locale === "hi" ? booking.category.nameHi : booking.category.nameEn;
   const a = booking.addressSnapshot;
-  const tb = t.bookings;
+  // A scrap pickup (P8-T18, 06 §16): an offer to accept instead of an estimate, and never a bill.
+  const scrap = booking.serviceKind === "scrap";
+  const tb = scrap ? { ...t.bookings, timeline: { ...t.bookings.timeline, ...t.scrap.timeline } } : t.bookings;
+  const statusLabel = (scrap && t.scrap.status[booking.status as keyof typeof t.scrap.status]) || t.status[booking.status];
 
-  const fee = cancellationFeeFor(booking.status, "customer", lateFee);
+  const fee = cancellationFeeFor(booking.status, "customer", lateFee, booking.serviceKind);
   const cancel = canCancel(booking.status, "customer") ? { fee: fee > 0 ? formatINR(fee, locale) : null } : null;
   const reschedule = canReschedule(booking.status)
     ? {
@@ -110,7 +115,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         slot: booking.timeSlot,
       }
     : null;
-  const due = booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid");
+  const due = !scrap && (booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid"));
   // Pay online (P7-T02): a completed, unpaid booking while Razorpay keys are set.
   const payOnline = due && booking.status === "completed" && getPaymentsProvider() !== null;
   // A cancelled booking's late-cancel fee (P7-T08, 06 §7): paid online here, or carried to the next booking.
@@ -151,7 +156,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           </p>
         </div>
         <span data-testid="booking-status">
-          <StatusChip status={booking.status} label={t.status[booking.status]} />
+          <StatusChip status={booking.status} label={statusLabel} />
         </span>
       </header>
 
@@ -264,6 +269,15 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         </div>
       ) : null}
 
+      {booking.scrapOffer ? (
+        <div className="space-y-3">
+          <ScrapOfferCard offer={booking.scrapOffer} code={booking.code} locale={locale} t={t.scrap} />
+          {booking.status === "estimate_sent" && booking.scrapOffer.status === "pending" ? (
+            <ScrapOfferResponse offerId={booking.scrapOffer.id} t={t.scrap} te={t.errors} />
+          ) : null}
+        </div>
+      ) : null}
+
       {payOnline ? (
         <PayOnline bookingId={booking.id} amount={formatINR(booking.totalDuePaise, locale)} t={tb.payment} te={t.errors} />
       ) : due ? (
@@ -334,8 +348,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <dd className="font-medium">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <dt className="font-semibold">{t.book.detailFee}</dt>
-          <dd className="text-base font-bold">{formatINR(booking.inspectionFeePaise, locale)}</dd>
+          <dt className="font-semibold">{scrap ? t.scrap.pickupCharge : t.book.detailFee}</dt>
+          <dd className="text-base font-bold">{scrap ? t.scrap.freePickup : formatINR(booking.inspectionFeePaise, locale)}</dd>
         </div>
         {booking.status !== "cancelled" && booking.cancellationFeePaise > 0 ? (
           // A late-cancel fee carried over from an earlier booking (P7-T08, 06 §7).

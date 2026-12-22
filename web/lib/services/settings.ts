@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray, min } from "drizzle-orm";
+import { and, eq, inArray, min } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
 import { appSettings, serviceCategories } from "@/lib/db/schema";
@@ -59,7 +59,7 @@ async function crossFieldProblems(merged: Settings, changed: Set<SettingKey>): P
     const [row] = await requireDb()
       .select({ lowest: min(serviceCategories.inspectionFeePaise) })
       .from(serviceCategories)
-      .where(eq(serviceCategories.isActive, true));
+      .where(and(eq(serviceCategories.isActive, true), eq(serviceCategories.kind, "repair"))); // scrap pickups are free (06 §16)
     const lowest = row?.lowest ?? null;
     if (lowest !== null && merged.late_cancel_fee_paise > Number(lowest)) problems.push("late_cancel_fee_paise");
   }

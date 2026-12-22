@@ -31,12 +31,17 @@ export type TokenSources = {
   settings: TokenSettings;
   /** Site settings' contact email and hours, already in this language. */
   site: { email: string; hours: string };
-  services: readonly Pick<PublicService, "slug" | "name" | "rateCard" | "inspectionFeePaise">[];
+  services: readonly (Pick<PublicService, "slug" | "name" | "rateCard" | "inspectionFeePaise"> & { kind?: PublicService["kind"] })[];
   onlinePayments: boolean;
 };
 
 const phone = (e164: string) => (e164 ? formatPhoneDisplay(e164) : null);
 const text = (value: string) => value.trim() || null;
+
+function feeLowest(services: TokenSources["services"], money: (paise: number) => string): string | null {
+  const fees = services.filter((s) => s.kind !== "scrap").map((s) => s.inspectionFeePaise);
+  return fees.length ? money(Math.min(...fees)) : null;
+}
 
 export function buildTokenValues({ settings: s, site, services, onlinePayments }: TokenSources, locale: Locale): TokenValues {
   const money = (paise: number) => formatINR(paise, locale);
@@ -47,8 +52,9 @@ export function buildTokenValues({ settings: s, site, services, onlinePayments }
     support_hours: text(site.hours),
     warranty_days: String(s.warranty_days),
     late_cancel_fee: money(s.late_cancel_fee_paise),
-    // The lowest inspection fee ("from ₹149", AC-T12); nothing while the catalog is empty.
-    inspection_fee_from: services.length ? money(Math.min(...services.map((x) => x.inspectionFeePaise))) : null,
+    // The lowest inspection fee ("from ₹149", AC-T12); nothing while the catalog is empty. Free
+    // scrap pickups (P8-T18, 06 §16) don't count.
+    inspection_fee_from: feeLowest(services, money),
     cities_served: CITIES.map((c) => c[locale]).join(", "),
     "business.name": text(s.business_name),
     "business.address": text(s.business_address),

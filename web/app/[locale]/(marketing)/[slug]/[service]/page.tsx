@@ -8,17 +8,17 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
 import { CITIES } from "@/lib/catalog/cities";
-import { localized } from "@/lib/catalog/model";
+import { isScrap, localized } from "@/lib/catalog/model";
 import { getCityPage, getFaqs, getSiteSettings } from "@/lib/cms/cached";
 import { getPublicSettings } from "@/lib/settings/cached";
 import { cityOf, cityPagePath } from "@/lib/cms/city-pages";
-import { formatINR } from "@/lib/utils/money";
+import { feeLabel } from "@/lib/catalog/fee";
 import { jsonLdHtml } from "@/lib/utils/json-ld";
 import { seoAlternates } from "@/lib/seo/alternates";
 import { serviceGraph } from "@/lib/seo/structured-data";
 import { siteUrl } from "@/lib/seo/site-url";
 import { ServiceIcon } from "@/components/shared/service-icon";
-import { RateCard } from "@/components/shared/rate-card";
+import { ServiceRates } from "@/components/shared/buy-rates";
 import { ServiceViewed } from "@/components/booking/step-viewed";
 import { CommonIssues } from "@/components/marketing/common-issues";
 import { FaqList } from "@/components/marketing/faq-list";
@@ -48,7 +48,7 @@ async function load(params: Params, locale: Locale, t: Messages) {
   const service = city ? await getCatalogService(serviceSlug) : null;
   if (!city || !service) return null;
   const cms = await getCityPage(city.key, service.id, locale);
-  const vars = { service: localized(service.name, locale), city: city[locale], fee: formatINR(service.inspectionFeePaise, locale) };
+  const vars = { service: localized(service.name, locale), city: city[locale], fee: feeLabel(service, locale, t.scrap.freePickup) };
   return {
     city,
     service,
@@ -137,8 +137,8 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
             </section>
           ) : null}
 
-          <CommonIssues service={service} locale={locale} title={t.services.commonIssuesTitle} />
-          <RateCard items={service.rateCard} t={t} locale={locale} />
+          <CommonIssues service={service} locale={locale} title={isScrap(service) ? t.scrap.whatWeTake : t.services.commonIssuesTitle} />
+          <ServiceRates service={service} t={t} locale={locale} />
           <FaqList title={t.services.faqTitle} items={faqs} />
         </div>
 

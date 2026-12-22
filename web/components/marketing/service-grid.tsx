@@ -36,7 +36,7 @@ export function ServiceGrid({
             <ServiceIcon icon={s.icon} />
             <span className="leading-snug font-semibold">{localized(s.name, locale)}</span>
             <span className="text-sm font-semibold text-orange-700">
-              {fmt(t.common.from, { price: formatINR(s.inspectionFeePaise, locale) })}
+              {s.kind === "scrap" ? t.scrap.freePickup : fmt(t.common.from, { price: formatINR(s.inspectionFeePaise, locale) })}
             </span>
             <span className="line-clamp-2 text-xs text-ink-muted">{localized(s.description, locale)}</span>
             <ChevronRight

@@ -103,7 +103,8 @@ describe("saveSettings", () => {
       "VALIDATION",
       ["dispatch_score_weights"],
     );
-    const [{ lowest }] = (await db.select({ lowest: min(serviceCategories.inspectionFeePaise) }).from(serviceCategories).where(eq(serviceCategories.isActive, true))) as [{ lowest: number }];
+    // Free scrap pickups (P8-T18) are left out of the lowest visit fee.
+    const [{ lowest }] = (await db.select({ lowest: min(serviceCategories.inspectionFeePaise) }).from(serviceCategories).where(and(eq(serviceCategories.isActive, true), eq(serviceCategories.kind, "repair")))) as [{ lowest: number }];
     await refused(saveSettings(admin, { late_cancel_fee_paise: { from: s.late_cancel_fee_paise, to: Number(lowest) + 100 } }), "VALIDATION", ["late_cancel_fee_paise"]);
     expect(await getAllSettings()).toEqual(s); // nothing saved
   });

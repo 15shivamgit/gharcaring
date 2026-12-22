@@ -28,6 +28,7 @@ import {
   cmsSettings,
   mediaAssets,
   estimates,
+  scrapOffers,
   files,
   mechanicDocuments,
   mechanicLocations,
@@ -167,6 +168,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.delete(bookingOtps).where(inArray(bookingOtps.bookingId, bookingIds));
     await db.delete(bookingPhotos).where(inArray(bookingPhotos.bookingId, bookingIds));
     await db.delete(estimates).where(inArray(estimates.bookingId, bookingIds));
+    await db.delete(scrapOffers).where(inArray(scrapOffers.bookingId, bookingIds));
     await db.delete(webhookEvents).where(inArray(webhookEvents.bookingId, bookingIds));
     await db.delete(invoices).where(inArray(invoices.bookingId, bookingIds));
     await db.delete(refunds).where(inArray(refunds.bookingId, bookingIds));

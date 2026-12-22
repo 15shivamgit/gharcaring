@@ -47,6 +47,8 @@ export const errorCodes = [
   "OTP_LOCKED",
   "ESTIMATE_INVALID",
   "PAYMENT_MISMATCH",
+  // Scrap pickup (P8-T18, 06 §16)
+  "SCRAP_INVALID",
   // Pay online (P7-T02, 05 §6.2)
   "PAYMENTS_OFF",
   "PAYMENT_PROVIDER_ERROR",

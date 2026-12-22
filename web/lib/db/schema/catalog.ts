@@ -1,5 +1,6 @@
-import { boolean, decimal, int, json, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
+import { boolean, decimal, int, json, mysqlEnum, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
 import { asciiChar, asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
+import { serviceKinds } from "./enums";
 
 /*
  * Service catalog, service areas and settings (03-data-model §3, P2-T01).
@@ -17,6 +18,16 @@ export type RateCardItem = {
   max_paise: number;
 };
 
+/** A scrap buying rate (P8-T18, 06 §16), per kg or per piece: `rate_paise` to the customer, `margin_paise` to GharCare. */
+export type ScrapRate = {
+  key: string;
+  en: string;
+  hi: string;
+  unit: "kg" | "piece";
+  rate_paise: number;
+  margin_paise: number;
+};
+
 export const serviceCategories = mysqlTable("service_categories", {
   id: uuidColumn("id").primaryKey(),
   slug: asciiVarchar("slug", { length: 64 }).notNull().unique(),
@@ -30,6 +41,9 @@ export const serviceCategories = mysqlTable("service_categories", {
   commonIssues: json("common_issues").$type<LocalizedText[]>().notNull(),
   // Indicative prices (FR-C-23); also the estimate quick-picks (ADR-020).
   rateCard: json("rate_card").$type<RateCardItem[]>().notNull(),
+  // `scrap`: a pickup that pays the customer — no visit fee, buying rates instead (P8-T18).
+  kind: mysqlEnum("kind", serviceKinds).notNull().default("repair"),
+  buyRates: json("buy_rates").$type<ScrapRate[]>().notNull().default([]),
   isFeatured: boolean("is_featured").notNull().default(false),
   featuredLabelEn: varchar("featured_label_en", { length: 60 }),
   featuredLabelHi: varchar("featured_label_hi", { length: 60 }),

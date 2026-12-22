@@ -49,6 +49,15 @@ export function noticesFor(event: string, facts: EventFacts): Notice[] {
       return [mechanic("estimate_approved")];
     case "estimate_rejected":
       return [mechanic("estimate_rejected")];
+    // Scrap pickup (P8-T18, 06 §16).
+    case "scrap_offer_sent":
+      return [customer("scrap_offer")];
+    case "scrap_offer_accepted":
+      return [mechanic("scrap_accepted")];
+    case "scrap_offer_declined":
+      return [mechanic("scrap_declined")];
+    case "scrap_paid":
+      return [customer("scrap_paid")];
     case "completed":
       return [customer(facts.payOnline ? "payment_due" : "job_completed")];
     case "payment_recorded":

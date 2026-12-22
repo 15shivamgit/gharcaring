@@ -21,11 +21,14 @@ import { cn } from "@/lib/utils/cn";
 
 type IssueRow = { uid: number; en: string; hi: string };
 type RateRow = { uid: number; key?: string; en: string; hi: string; kind: "part" | "labour"; min: string; max: string };
-type State = Omit<ServiceFormValues, "commonIssues" | "rateCard" | "feeRupees" | "sortOrder"> & {
+/** A scrap buying rate (P8-T18): rupees per kg / piece to the customer, and GharCare's margin. */
+type BuyRow = { uid: number; key?: string; en: string; hi: string; unit: "kg" | "piece"; rate: string; margin: string };
+type State = Omit<ServiceFormValues, "commonIssues" | "rateCard" | "buyRates" | "feeRupees" | "sortOrder"> & {
   feeRupees: string;
   sortOrder: string;
   commonIssues: IssueRow[];
   rateCard: RateRow[];
+  buyRates: BuyRow[];
 };
 
 let nextUid = 1;
@@ -65,6 +68,7 @@ export function ServiceForm({
     sortOrder: String(initial.sortOrder),
     commonIssues: initial.commonIssues.map((i) => ({ uid: uid(), en: i.en, hi: i.hi })),
     rateCard: initial.rateCard.map((r) => ({ uid: uid(), key: r.key, en: r.en, hi: r.hi, kind: r.kind, min: String(r.minRupees), max: String(r.maxRupees) })),
+    buyRates: initial.buyRates.map((r) => ({ uid: uid(), key: r.key, en: r.en, hi: r.hi, unit: r.unit, rate: String(r.rateRupees), margin: String(r.marginRupees) })),
   }));
   const [fields, setFields] = useState<string[]>([]);
   const [problem, setProblem] = useState<keyof Messages["errors"] | "checkFields" | null>(null);
@@ -81,6 +85,9 @@ export function ServiceForm({
     set("commonIssues", form.commonIssues.map((row, n) => (n === i ? { ...row, ...patch } : row)));
   const setRate = (i: number, patch: Partial<RateRow>) =>
     set("rateCard", form.rateCard.map((row, n) => (n === i ? { ...row, ...patch } : row)));
+  const setBuy = (i: number, patch: Partial<BuyRow>) =>
+    set("buyRates", form.buyRates.map((row, n) => (n === i ? { ...row, ...patch } : row)));
+  const scrap = form.kind === "scrap";
 
   const bad = (path: string) => fields.includes(path);
   const invalid = (path: string) => (bad(path) ? { "aria-invalid": true as const, "aria-describedby": `${path}-error` } : {});
@@ -106,9 +113,11 @@ export function ServiceForm({
       descriptionEn: form.descriptionEn,
       descriptionHi: form.descriptionHi,
       icon: form.icon,
-      feeRupees: num(form.feeRupees),
+      feeRupees: scrap ? 0 : num(form.feeRupees),
       commonIssues: form.commonIssues.map(({ en, hi }) => ({ en, hi })),
       rateCard: form.rateCard.map((r) => ({ ...(r.key ? { key: r.key } : {}), en: r.en, hi: r.hi, kind: r.kind, minRupees: num(r.min), maxRupees: num(r.max) })),
+      kind: form.kind,
+      buyRates: form.buyRates.map((r) => ({ ...(r.key ? { key: r.key } : {}), en: r.en, hi: r.hi, unit: r.unit, rateRupees: num(r.rate), marginRupees: num(r.margin) })),
       isFeatured: form.isFeatured,
       featuredLabelEn: form.isFeatured ? form.featuredLabelEn : "",
       featuredLabelHi: form.isFeatured ? form.featuredLabelHi : "",
@@ -130,7 +139,11 @@ export function ServiceForm({
           router.replace(`/${locale}/admin/services/${result.id}?saved=1`);
           return;
         }
-        setForm((f) => ({ ...f, rateCard: f.rateCard.map((r, n) => ({ ...r, key: result.rateKeys[n] ?? r.key })) }));
+        setForm((f) => ({
+          ...f,
+          rateCard: f.rateCard.map((r, n) => ({ ...r, key: result.rateKeys[n] ?? r.key })),
+          buyRates: f.buyRates.map((r, n) => ({ ...r, key: result.buyKeys[n] ?? r.key })),
+        }));
         setSaved(true);
       } catch {
         setProblem(navigator.onLine ? "generic" : "network");
@@ -189,6 +202,15 @@ export function ServiceForm({
             {errorFor("slug", slugTaken ? te.SLUG_TAKEN : t.fieldError)}
           </label>
           <label className={label}>
+            <span>{t.kindLabel}</span>
+            <select value={form.kind} onChange={(e) => set("kind", e.target.value as State["kind"])} className={inputClass} data-testid="svc-kind">
+              <option value="repair">{t.kindRepair}</option>
+              <option value="scrap">{t.kindScrap}</option>
+            </select>
+            <span className="block text-xs font-normal text-ink-muted">{scrap ? t.kindScrapHint : t.kindRepairHint}</span>
+          </label>
+          {scrap ? null : (
+          <label className={label}>
             <span>{t.fee}</span>
             <input
               type="number"
@@ -204,6 +226,7 @@ export function ServiceForm({
             <span className="block text-xs font-normal text-ink-muted">{t.feeHint}</span>
             {errorFor("feeRupees")}
           </label>
+          )}
           <label className={label}>
             <span>{t.icon}</span>
             <span className="flex items-center gap-3">
@@ -265,7 +288,76 @@ export function ServiceForm({
         </Button>
       </section>
 
-      <section aria-labelledby="svc-rates" className={section}>
+      {scrap ? (
+        <section aria-labelledby="svc-buy" className={section}>
+          <div>
+            <h2 id="svc-buy" className="font-semibold">
+              {t.sectionBuy}
+            </h2>
+            <p className="text-sm text-ink-muted">{t.sectionBuyHint}</p>
+          </div>
+          {form.buyRates.length === 0 ? <p className="text-sm text-ink-muted">{t.noRows}</p> : null}
+          {errorFor("buyRates", t.buyNeeded)}
+          <ol className="space-y-3" data-testid="buy-rates-editor">
+            {form.buyRates.map((row, i) => (
+              <li
+                key={row.uid}
+                aria-label={fmt(t.rowName, { n: i + 1 })}
+                className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+              >
+                <label className={label}>
+                  <span>{t.rateEn}</span>
+                  <input value={row.en} onChange={(e) => setBuy(i, { en: e.target.value })} maxLength={80} className={inputClass} {...invalid(`buyRates.${i}.en`)} />
+                </label>
+                <label className={label}>
+                  <span>{t.rateHi}</span>
+                  <input value={row.hi} onChange={(e) => setBuy(i, { hi: e.target.value })} maxLength={80} lang="hi" className={inputClass} {...invalid(`buyRates.${i}.hi`)} />
+                </label>
+                <label className={label}>
+                  <span>{t.unit}</span>
+                  <select value={row.unit} onChange={(e) => setBuy(i, { unit: e.target.value as BuyRow["unit"] })} className={inputClass}>
+                    <option value="kg">{t.units.kg}</option>
+                    <option value="piece">{t.units.piece}</option>
+                  </select>
+                </label>
+                <label className={label}>
+                  <span>{t.buyRate}</span>
+                  <input type="number" inputMode="decimal" min={0} step="0.01" value={row.rate} onChange={(e) => setBuy(i, { rate: e.target.value })} className={inputClass} {...invalid(`buyRates.${i}.rateRupees`)} />
+                </label>
+                <label className={label}>
+                  <span>{t.margin}</span>
+                  <input type="number" inputMode="decimal" min={0} step="0.01" value={row.margin} onChange={(e) => setBuy(i, { margin: e.target.value })} className={inputClass} {...invalid(`buyRates.${i}.marginRupees`)} />
+                </label>
+                <RowButtons
+                  t={t}
+                  first={i === 0}
+                  last={i === form.buyRates.length - 1}
+                  onUp={() => set("buyRates", move(form.buyRates, i, i - 1))}
+                  onDown={() => set("buyRates", move(form.buyRates, i, i + 1))}
+                  onRemove={() => set("buyRates", form.buyRates.filter((_, n) => n !== i))}
+                />
+                <div className="sm:col-span-2 lg:col-span-6">
+                  {errorFor(`buyRates.${i}.en`)}
+                  {errorFor(`buyRates.${i}.hi`)}
+                  {errorFor(`buyRates.${i}.rateRupees`)}
+                  {errorFor(`buyRates.${i}.marginRupees`)}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={form.buyRates.length >= 30}
+            onClick={() => set("buyRates", [...form.buyRates, { uid: uid(), en: "", hi: "", unit: "kg", rate: "", margin: "" }])}
+          >
+            <Plus aria-hidden="true" />
+            {t.addBuyRate}
+          </Button>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="svc-rates" className={cn(section, scrap && "hidden")}>
         <div>
           <h2 id="svc-rates" className="font-semibold">
             {t.sectionRates}

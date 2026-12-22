@@ -185,9 +185,9 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
     return admins;
   };
 
-  // Estimates: the estimate's total; a refund: what went back; the end of a visit: what is due.
+  // Estimates and scrap offers: their total; a refund: what went back; the end of a visit: what is due.
   const amount =
-    e.event === "estimate_submitted" || e.event === "estimate_approved"
+    e.event === "estimate_submitted" || e.event === "estimate_approved" || e.event.startsWith("scrap_")
       ? num(payload.totalPaise)
       : e.event === "refunded"
         ? num(payload.amountPaise)

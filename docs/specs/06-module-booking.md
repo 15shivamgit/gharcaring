@@ -358,3 +358,44 @@ Staff can edit their text like the other templates (AC-T08).
 - Complaint photos are readable only by the customer and by staff with `complaint.manage` in the city.
 - When the customer's account is erased (guides/05 §5.1), the description is emptied and the photos are deleted (rows and files). Category, status, the resolution and the staff events are kept.
 - The data export (§5.1) includes the customer's complaints.
+
+## 16. Scrap (kabadi) pickup — P8-T18 (ADR-039)
+
+A service whose category has `kind = scrap`. The customer books a pickup like any service; the partner **weighs the scrap and pays the customer** at the published buying rates; GharCare earns a **margin per kg (or per piece)** from the partner. The booking statuses and the state machine (§1–§2) are the same; only what happens in `inspecting` → `completed` differs.
+
+**Buying rates** (`service_categories.buy_rates`, admin-edited, 1–30 rows): `{key, en, hi, unit: kg | piece, rate_paise, margin_paise}`.
+- `rate_paise` (per kg or per piece) is what the **customer gets**; shown publicly ("We buy at").
+- `margin_paise` (per kg or per piece) is what the **partner pays GharCare** on top; staff-only. Both 0–₹10,000.
+- A scrap category's visit fee is always ₹0 (the form hides it; the service saves 0), and it has no repair rate card. Owner's first rates are DRAFT.
+
+**Booking rules (differences only).**
+- `bookings.service_kind` is copied from the category at creation, so later edits to the category don't change running bookings.
+- Fee snapshot ₹0; `total_due_paise` stays 0 for the whole booking.
+- No late-cancel fee (§7): cancelling is always free. Unpaid late-cancel fees from earlier bookings are **not** carried into a scrap booking (they wait for the next repair booking).
+- No warranty re-visit (§12): a scrap booking never has an approved estimate, so `revisitBlock` answers `REVISIT_NOT_ALLOWED`.
+- No payment, invoice or refund: `payment_status` stays `unpaid`, and screens never ask the customer to pay. Reviews (§14) and complaints (§15) work as usual.
+- The settings check "late-cancel fee ≤ the lowest visit fee" and the `inspection_fee_from` token ignore scrap categories.
+
+**Flow (`lib/services/scrap.ts`).**
+
+| From | To | Function | Who | Guards / side effects |
+|---|---|---|---|---|
+| inspecting | estimate_sent | `submitScrapOffer` | mechanic | Lines `{key, qty}`: 1–30, keys unique and in the category's buying rates (no custom items); kg lines 0.001–2,000 kg (stored in grams), piece lines 1–100; note ≤ 500; total ≤ ₹1,00,000. Else `SCRAP_INVALID`. Rates are copied into the offer. Event `scrap_offer_sent` |
+| estimate_sent | inspecting | `reviseEstimate` | mechanic | The pending offer → `declined` with no `responded_at` (superseded); event `estimate_revised` |
+| estimate_sent | in_repair | `respondScrapOffer(accept)` | customer | Event `scrap_offer_accepted` |
+| estimate_sent | completed | `respondScrapOffer(decline)` | customer | Optional reason ≤ 300; nothing is paid or charged; event `scrap_offer_declined`; counts as a completed job |
+| in_repair | completed | `payScrapOffer` | mechanic | Method `cash` / `upi_direct`; the amount must equal the offer's total (`PAYMENT_MISMATCH`). Sets `paid_method`, `paid_at`; event `scrap_paid`; partner ledger `scrap_margin` (below) |
+
+- Amount per line = `round(rate_paise × grams / 1000)` for kg, `rate_paise × pieces` for pieces; the margin the same way. Totals are computed on the server.
+- Only the customer's own account accepts (as with estimates, §6). A customer who can't use the app tells the technician to **Ask support**.
+- **Ledger** (partners only, in the `payScrapOffer` transaction): one `scrap_margin` entry `−margin_total` (booking id, no payment id; note "on 12.5 kg"), skipped when 0. In-house technicians write nothing (ADR-028). The money the partner paid the customer is the partner's own and is not in the ledger.
+
+**What each side sees.**
+- **Partner job** (`inspecting`): "Weigh & pay" — each buying rate with a quantity box (kg with up to 3 decimals, or pieces), the line amount and the total the customer gets, live; a note. `estimate_sent`: "Waiting for the customer to accept ₹X" + Revise. `in_repair`: "Pay the customer ₹X" with Cash / UPI and a confirm step. Margins are not shown to the partner here; they see the charge in Earnings.
+- **Customer booking**: `estimate_sent` → the offer card (items, weight × rate, total "You get ₹X", note) with **Accept & get paid** / **Decline**. `completed` with a paid offer → **Pickup slip** (items, total paid, method, time). Never a Pay button or invoice.
+- **Admin booking detail**: the offers (items, totals, margin, status, paid method/time).
+- **Public**: the service shows "Free pickup" instead of a visit fee (home rate cards, `/services`, the service page, the booking wizard), and the service page has a "We buy at" table (rate per kg/piece) instead of the price card. There the fee row reads "Pickup charge", the issue chips are "What we pick up", and the note says nothing is taken until the customer accepts the offer. The partner's job page words the offer for the partner ("Waiting for the customer", "Customer gets"); the admin timeline names the scrap events.
+
+**Notifications** (§13): `scrap_offer_sent` → customer `scrap_offer` "Your scrap: ₹{amount}"; `scrap_offer_accepted` → technician `scrap_accepted`; `scrap_offer_declined` → technician `scrap_declined`; `scrap_paid` → customer `scrap_paid` "You got ₹{amount} for your scrap". `{amount}` is the offer total.
+
+**Errors:** `SCRAP_INVALID`, plus the job errors of §2 (`FORBIDDEN`, `NOT_FOUND`, `INVALID_TRANSITION`, `PAYMENT_MISMATCH`). Calling the repair functions (`submitEstimate`, `respondEstimate`, `completeJob`, `recordPayment`) on a scrap booking, or the scrap functions on a repair booking → `NOT_ALLOWED`.

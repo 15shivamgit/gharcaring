@@ -12,14 +12,16 @@ import {
   mechanics,
   payments,
   profiles,
+  scrapOffers,
   serviceCategories,
   type AddressSnapshot,
   type BookingEvent,
   type EstimateItem,
   type LocalizedText,
   type RateCardItem,
+  type ScrapLine,
 } from "@/lib/db/schema";
-import type { BookingSource, BookingStatus, EstimateStatus, PaymentMethod, PaymentPayee, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingSource, BookingStatus, EstimateStatus, PaymentMethod, PaymentPayee, ScrapOfferStatus, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission, seesFullPhones } from "@/lib/auth/permissions";
@@ -78,6 +80,7 @@ const listColumns = {
   id: bookings.id,
   code: bookings.code,
   status: bookings.status,
+  serviceKind: bookings.serviceKind,
   scheduledDate: bookings.scheduledDate,
   timeSlot: bookings.timeSlot,
   inspectionFeePaise: bookings.inspectionFeePaise,
@@ -228,6 +231,42 @@ async function receiptFor(bookingId: string): Promise<PaymentReceipt | null> {
   return { ...rest, createdAt: capturedAt ?? row.createdAt };
 }
 
+/** A scrap offer as the booking parties see it (P8-T18, 06 §16): GharCare's margin stays staff-only. */
+export type ScrapLineView = Omit<ScrapLine, "margin_paise" | "margin_amount_paise">;
+export type ScrapOfferView = {
+  id: string;
+  status: ScrapOfferStatus;
+  items: ScrapLineView[];
+  totalPaise: number;
+  note: string | null;
+  respondedAt: Date | null;
+  paidMethod: PaymentMethod | null;
+  paidAt: Date | null;
+  createdAt: Date;
+};
+
+/** The newest scrap offer not superseded by a revision (pending, accepted, or declined by the customer). */
+async function visibleScrapOffer(bookingId: string): Promise<ScrapOfferView | null> {
+  const [row] = await requireDb()
+    .select()
+    .from(scrapOffers)
+    .where(and(eq(scrapOffers.bookingId, bookingId), or(ne(scrapOffers.status, "declined"), isNotNull(scrapOffers.respondedAt))))
+    .orderBy(desc(scrapOffers.id))
+    .limit(1);
+  if (!row) return null;
+  return {
+    id: row.id,
+    status: row.status,
+    items: row.items.map(({ margin_paise: _m, margin_amount_paise: _a, ...line }) => line),
+    totalPaise: row.totalPaise,
+    note: row.note,
+    respondedAt: row.respondedAt,
+    paidMethod: row.paidMethod,
+    paidAt: row.paidAt,
+    createdAt: row.createdAt,
+  };
+}
+
 /** Booking statuses that can have an estimate to show. */
 const HAS_ESTIMATE: readonly BookingStatus[] = ["estimate_sent", "in_repair", "completed", "cancelled"];
 
@@ -303,9 +342,11 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
   const { mechanicId, mechanicPhone, lat, lng, ...booking } = row;
   const paid = row.paymentStatus !== "unpaid";
   // One round trip for the parts (P8-T06: the page streams sooner).
-  const [mechanic, estimate, payment, invoiceNumber, refunds, feeCarriedTo, events, photos] = await Promise.all([
+  const scrap = row.serviceKind === "scrap";
+  const [mechanic, estimate, scrapOffer, payment, invoiceNumber, refunds, feeCarriedTo, events, photos] = await Promise.all([
     mechanicId ? getMechanicPublic(mechanicId) : null,
-    HAS_ESTIMATE.includes(row.status) ? visibleEstimate(id, row.category.id) : null,
+    HAS_ESTIMATE.includes(row.status) && !scrap ? visibleEstimate(id, row.category.id) : null,
+    HAS_ESTIMATE.includes(row.status) && scrap ? visibleScrapOffer(id) : null,
     // Paid, or partly / fully refunded since (P7-T08): the receipt stays, with the refunds.
     paid ? receiptFor(id) : null,
     paid ? invoiceNumberOf(id) : null,
@@ -321,6 +362,7 @@ export async function getBookingForCustomer(actor: Actor, id: string, { now = ne
     mechanicPhone: mechanicId && mechanicPhone && phonesVisible(row.status, row.completedAt, now) ? mechanicPhone : null,
     startOtp: otpRow?.otp ?? null,
     estimate,
+    scrapOffer,
     payment,
     invoiceNumber,
     refunds,
@@ -506,8 +548,10 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
   const { mechanicId: _assigned, customerName, customerPhone, otpAttempts, ...booking } = row;
   // Q19: a week after the job ended, the street line, landmark and map pin are gone.
   const street = streetVisible(row, now);
-  const [estimate, events, photos] = await Promise.all([
-    HAS_ESTIMATE.includes(row.status) ? visibleEstimate(id, row.category.id) : null,
+  const scrap = row.serviceKind === "scrap";
+  const [estimate, scrapOffer, events, photos] = await Promise.all([
+    HAS_ESTIMATE.includes(row.status) && !scrap ? visibleEstimate(id, row.category.id) : null,
+    HAS_ESTIMATE.includes(row.status) && scrap ? visibleScrapOffer(id) : null,
     eventsFor(id, false),
     photosFor(id),
   ]);
@@ -520,6 +564,7 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
     customer: { fullName: customerName, phone: phonesVisible(row.status, row.completedAt, now) ? customerPhone : null },
     startCodeTriesLeft: Math.max(0, MAX_OTP_ATTEMPTS - (otpAttempts ?? 0)),
     estimate,
+    scrapOffer,
     events: events as PublicBookingEvent[],
     photos,
   };
@@ -557,6 +602,41 @@ export async function getEstimateBuilder(actor: Actor, id: string) {
 }
 
 export type EstimateBuilderData = Awaited<ReturnType<typeof getEstimateBuilder>>;
+
+/**
+ * What the weigh screen needs (P8-T18, 06 §16): the job basics, the service's buying rates (the
+ * customer's rate only) and — after a revision — the previous offer's quantities. Assigned mechanic only.
+ */
+export async function getScrapWeigh(actor: Actor, id: string) {
+  const [row] = await requireDb()
+    .select({
+      id: bookings.id,
+      code: bookings.code,
+      status: bookings.status,
+      serviceKind: bookings.serviceKind,
+      category: { id: serviceCategories.id, nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi, icon: serviceCategories.icon },
+      buyRates: serviceCategories.buyRates,
+    })
+    .from(bookings)
+    .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+    .where(and(eq(bookings.id, id), eq(bookings.mechanicId, actor.userId)))
+    .limit(1);
+  if (!row) throw new AppError("NOT_FOUND");
+  const [previous] = await requireDb()
+    .select({ items: scrapOffers.items, note: scrapOffers.note })
+    .from(scrapOffers)
+    .where(eq(scrapOffers.bookingId, id))
+    .orderBy(desc(scrapOffers.id))
+    .limit(1);
+  const { buyRates, ...rest } = row;
+  return {
+    ...rest,
+    rates: buyRates.map(({ margin_paise: _m, ...r }) => r),
+    previous: previous ? { qty: Object.fromEntries(previous.items.map((i) => [i.key, i.qty])), note: previous.note } : null,
+  };
+}
+
+export type ScrapWeighData = Awaited<ReturnType<typeof getScrapWeigh>>;
 
 // ── Staff ─────────────────────────────────────────────────────────────────────
 
@@ -779,6 +859,9 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     /** P7-T08: payments with their refunds, for `payment.view` in the city (else null). */
     payments: await paymentsForAdmin(actor, row.booking),
     feeCarriedTo: await carriedToOf(row.booking.feeCarriedTo),
+    /** P8-T18: every weighing of a scrap pickup, newest first, with GharCare's margin. */
+    scrapOffers:
+      row.booking.serviceKind === "scrap" ? await requireDb().select().from(scrapOffers).where(eq(scrapOffers.bookingId, id)).orderBy(desc(scrapOffers.id)) : [],
   };
 }
 

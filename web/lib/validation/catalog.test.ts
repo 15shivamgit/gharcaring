@@ -55,6 +55,38 @@ describe("service form ↔ category", () => {
     expect(featured.error?.issues.map((i) => i.path.join("."))).toEqual(["featuredLabelEn"]);
   });
 
+  it("a scrap pickup (P8-T18): no visit fee or rate card, buying rates in paise with stable keys", () => {
+    const form = {
+      ...asForm(),
+      kind: "scrap" as const,
+      buyRates: [
+        { key: "newspaper", en: "Newspaper", hi: "अख़बार", unit: "kg" as const, rateRupees: 14, marginRupees: 2 },
+        { en: "Old AC", hi: "पुराना AC", unit: "piece" as const, rateRupees: 2500.5, marginRupees: 250 },
+      ],
+    };
+    const out = serviceFormToCategory(serviceForm.parse(form));
+    expect(out).toMatchObject({ kind: "scrap", inspectionFeePaise: 0, rateCard: [] });
+    expect(out.buyRates).toEqual([
+      { key: "newspaper", en: "Newspaper", hi: "अख़बार", unit: "kg", rate_paise: 1400, margin_paise: 200 },
+      { key: "old_ac", en: "Old AC", hi: "पुराना AC", unit: "piece", rate_paise: 250050, margin_paise: 25000 },
+    ]);
+    expect(categoryInput.omit({ slug: true }).safeParse(out).success).toBe(true);
+    // Back to the form: rupees again.
+    const again = categoryToServiceForm({ ...ac, ...out, slug: "scrap-pickup", featuredLabelEn: null, featuredLabelHi: null });
+    expect(again.buyRates[1]).toEqual({ key: "old_ac", en: "Old AC", hi: "पुराना AC", unit: "piece", rateRupees: 2500.5, marginRupees: 250 });
+    // A repair service drops buying rates.
+    expect(serviceFormToCategory(serviceForm.parse({ ...form, kind: "repair" })).buyRates).toEqual([]);
+  });
+
+  it("a scrap pickup needs a buying rate; rates stay ≤ ₹10,000 and keys unique", () => {
+    const scrap = { ...asForm(), kind: "scrap" as const, buyRates: [] };
+    expect(serviceForm.safeParse(scrap).error?.issues.map((i) => i.path.join("."))).toEqual(["buyRates"]);
+    const high = { ...scrap, buyRates: [{ en: "Gold", hi: "सोना", unit: "kg" as const, rateRupees: 10_001, marginRupees: 0 }] };
+    expect(serviceForm.safeParse(high).error?.issues.map((i) => i.path.join("."))).toEqual(["buyRates.0.rateRupees"]);
+    const dup = { key: "x1", en: "X", hi: "X", unit: "kg" as const, rate_paise: 1, margin_paise: 0 };
+    expect(categoryInput.safeParse({ ...ac, kind: "scrap", buyRates: [dup, dup] }).success).toBe(false);
+  });
+
   it("the empty form for a new service is hidden and needs filling in", () => {
     expect(EMPTY_SERVICE_FORM.isActive).toBe(false);
     expect(serviceForm.safeParse(EMPTY_SERVICE_FORM).success).toBe(false);

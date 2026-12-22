@@ -47,3 +47,24 @@ export async function postJobLedger(tx: Tx, booking: Booking, payment: PostedPay
   await tx.insert(mechanicLedger).values(rows);
   return rows.length;
 }
+
+/**
+ * GharCare's margin on a scrap pickup the partner paid for (P8-T18, 06 §16): one `scrap_margin`
+ * entry `−margin` (the partner owes it), booking id, no payment. In-house technicians and a 0
+ * margin write nothing. Returns how many entries (0 or 1).
+ */
+export async function postScrapMargin(tx: Tx, booking: Booking, marginPaise: number, note: string, now: Date): Promise<number> {
+  if (!booking.mechanicId || marginPaise <= 0) return 0;
+  const [mechanic] = await tx.select({ employmentType: mechanics.employmentType }).from(mechanics).where(eq(mechanics.id, booking.mechanicId));
+  if (!mechanic || mechanic.employmentType !== "partner") return 0;
+  await tx.insert(mechanicLedger).values({
+    id: uuidv7(),
+    mechanicId: booking.mechanicId,
+    bookingId: booking.id,
+    entryType: "scrap_margin",
+    amountPaise: -marginPaise,
+    note,
+    createdAt: now,
+  });
+  return 1;
+}

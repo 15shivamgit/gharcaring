@@ -330,7 +330,8 @@
       "paidToYou": "Paid to you",
       "paidByYou": "Paid by you",
       "payoutUpTo": "for jobs up to {date}",
-      "adjustment": "Adjustment"
+      "adjustment": "Adjustment",
+      "scrapMargin": "GharCare margin on scrap · {code}"
     },
     "profileTitle": "Profile",
     "onb": {
@@ -720,7 +721,11 @@
         "fee_waived": "Late-cancel fee waived",
         "revisit_requested": "Warranty re-visit requested",
         "revisit_approved": "Re-visit approved",
-        "revisit_rejected": "Re-visit rejected"
+        "revisit_rejected": "Re-visit rejected",
+        "scrap_offer_sent": "Scrap offer sent",
+        "scrap_offer_accepted": "Customer accepted the scrap offer",
+        "scrap_offer_declined": "Customer declined the scrap offer",
+        "scrap_paid": "Partner paid the customer"
       },
       "actors": {
         "customer": "customer",
@@ -1003,6 +1008,8 @@
         "plumber": "Plumber",
         "electrician": "Electrician",
         "carpenter": "Carpenter",
+        "waste": "Waste pickup",
+        "scrap": "Scrap (kabadi)",
         "wrench": "Wrench (any other service)"
       },
       "fee": "Inspection fee (₹)",
@@ -1040,7 +1047,23 @@
       "fieldError": "Please check this.",
       "maxBelowMin": "Max must be at least the min.",
       "labelNeeded": "Write a label to feature this service.",
-      "empty": "No services yet."
+      "empty": "No services yet.",
+      "kindLabel": "Type of service",
+      "kindRepair": "Repair / visit (customer pays)",
+      "kindScrap": "Scrap pickup (we pay the customer)",
+      "kindRepairHint": "Visit fee, quote, approve, repair, pay.",
+      "kindScrapHint": "No visit fee. The partner weighs the scrap and pays the customer at the buying rates; GharCare charges the partner its margin.",
+      "sectionBuy": "Buying rates",
+      "sectionBuyHint": "What the customer gets per kg or per piece (shown on the website), and GharCare's margin the partner pays on top (staff only).",
+      "buyNeeded": "Add at least one buying rate.",
+      "unit": "Per",
+      "units": {
+        "kg": "kg",
+        "piece": "piece"
+      },
+      "buyRate": "Customer gets ₹",
+      "margin": "GharCare margin ₹",
+      "addBuyRate": "Add buying rate"
     },
     "nb": {
       "title": "New booking (phone / WhatsApp)",
@@ -2154,7 +2177,11 @@
         "revisit_requested": "Re-visit requested",
         "revisit_approved": "Re-visit approved",
         "revisit_rejected": "Re-visit not approved",
-        "revisit_waiting": "Re-visit to review"
+        "revisit_waiting": "Re-visit to review",
+        "scrap_offer": "Scrap offer",
+        "scrap_paid": "Scrap paid",
+        "scrap_accepted": "Scrap offer accepted",
+        "scrap_declined": "Scrap offer declined"
       },
       "colNotification": "Notification",
       "colTitle": "Title now",
@@ -3790,6 +3817,12 @@
       "mapsRed": "Over the limit",
       "noMaps": "No map searches in these days.",
       "blockNote": "Service and booking channel don't narrow SMS and map search."
+    },
+    "scrap": {
+      "title": "Scrap weighing",
+      "superseded": "Replaced by a revision",
+      "customerGot": "Customer gets",
+      "margin": "GharCare margin (partner pays)"
     }
   },
   "offline": {
@@ -4012,19 +4045,19 @@
     },
     "privacy": {
       "title": "Privacy Policy",
-      "body": "In short: we collect your name, phone number and address only to provide repair services and send booking updates. Technicians see your address only after they are assigned to your booking. We never sell your data.\n\nThe full privacy policy is being finalised and will be published here before launch.{{#if grievance.name}}\n\n## Grievance officer\n{{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
+      "body": "**In short:** we collect only what we need to send a verified technician to your home and to run your booking. Technicians see your address only after they are assigned to your booking. We use a technician's location only while they are travelling to a booking and while they are online for job matching. We never sell your data.\n\nThis policy explains what we collect, why, who we share it with, how long we keep it and what you can do about it. It applies to the GharCare website, the GharCare customer app and the GharCare Partner app.\n\n## Who we are\n\nGharCare connects customers in Bihar with verified technicians for home repairs and services. In this policy \"GharCare\", \"we\" and \"us\" mean {{#if business.name}}{{business.name}}, {{/if}}the business that runs the GharCare website and apps.{{#if business.address}} Our address: {{business.address}}.{{/if}}\n\nGharCare is for adults. You must be 18 or older to create an account.\n\n## What we collect\n\n### When you create an account\n\n- Your **mobile number**. It is your account: you sign in with a one-time code (OTP) sent by SMS or WhatsApp.\n- Your **name**, and optionally a profile photo and your preferred language.\n- If you choose to sign in by **e-mail** or with **Google**: your e-mail address, and from Google your name and e-mail. These are linked to your mobile number; they never replace it.\n- A record that you accepted this policy (which version and when), and your message choices (see \"Messages\" below).\n\n### When you book\n\n- Your **addresses**: house and street, area, landmark, city, PIN code and a map pin. You set the pin yourself, or tap \"Use my current location\" once when you save the address.\n- Booking details: the service, the problem you describe, up to 3 photos, the date and time slot.\n- What happens on the visit: the start code check, the estimate, what you approve or reject, the amount and how you paid, the invoice.\n- Ratings, reviews and complaints you send us, including complaint photos.\n\nIf you book by phone or WhatsApp, our team enters these details for you. They read out a short consent note on the call and record that you agreed (with the time and the staff member).\n\n### When you pay\n\n- If you pay online, payment is handled by **Razorpay**. The card, UPI or bank details you enter there go to Razorpay; we receive the result of the payment and its reference number.\n- If you pay in cash or by UPI, the technician records the method and the amount in the app.\n\n### If you are a GharCare partner (technician)\n\n- Application details: name, photo, skills, years of experience, base city, how far you travel, languages, a short bio.\n- Identity documents: a **masked Aadhaar** (only the last 4 digits visible), Voter ID, Driving Licence or PAN, a selfie, and optionally a skill certificate. We never collect a full Aadhaar number.\n- Payout details: UPI ID, or the bank account holder's name, IFSC and the last 4 digits of the account number.\n- Your location (see \"Location\" below), your jobs, earnings and dues, ratings, performance figures and any quality actions.\n\n### When you use the website or app\n\n- Technical data needed to run the service: sign-in cookies, your language choice, your phone's notification subscription (if you turn notifications on) and short-lived server logs.\n- Error reports when something breaks. Before they leave our server we mask phone numbers, e-mail addresses, locations, codes and other personal details.\n- Simple visit statistics (which pages are used, where people stop when booking). These carry no personal data.\n- If you fill in a form on the website (contact, \"Notify me when you launch here\"): what you type in it.\n\n## Why we use it\n\n- To create your account and sign you in safely.\n- To take your booking, find a nearby technician with the right skill and send them to you.\n- To show the start code, the estimate and the bill, and to take payment and make invoices.\n- To send booking updates by in-app notification, push notification or SMS.\n- To check and approve technicians, pay them, and keep the quality of work high.\n- To handle complaints, warranty re-visits, refunds and disputes.\n- To prevent fraud and misuse, and to keep the service secure.\n- To meet legal, tax and accounting duties.\n- To send offers and tips, **only if you said yes** to them.\n\n## Location\n\n**Customers:** we use your home's map pin so the technician can find you. We do not track customers live.\n\n**Technicians:**\n- While you are **online** and the app is open, the app saves your last known location about once a minute, so we can offer you nearby jobs. Only the latest point is kept. After you go offline it is deleted within 24 hours.\n- While you are **travelling to a booking**, your live location is shared with that customer and our team. It stops as soon as the customer's start code is entered or the booking is cancelled, and the point is deleted. We keep **no location history**.\n- When you mark \"Arrived\" and when the job starts, we save only your distance from the customer's pin, for 1 year, to help settle disputes.\n\n## Who can see your data\n\n- **Your technician** sees your name, address, map pin, the problem you described and your photos only after they are assigned to your booking. Before that, a job offer shows only the area and distance. Seven days after the job is completed or cancelled, the technician no longer sees your street, landmark or pin.\n- **Phone numbers:** you and your technician can see each other's number from assignment until 24 hours after the job is completed. Never for a cancelled booking.\n- **Customers** see their technician's name, photo, rating and skills, and their live location while they are on the way.\n- **GharCare staff** see what they need for their role and their city. Every staff action on your data is recorded. Staff accounts use two-step sign-in.\n\nWe use these service providers to run GharCare. Each gets only what it needs for its job:\n\n- **Hostinger** – hosting for our website, apps, database and files.\n- **MSG91** – sign-in codes and booking updates by SMS and WhatsApp.\n- **Resend** – sign-in codes by e-mail, if you use e-mail sign-in.\n- **Google** – \"Continue with Google\", if you choose it. Technicians' \"Navigate\" button opens Google Maps with the customer's pin.\n- **Razorpay** – online payments and refunds.\n- **Ola Maps** – maps, address search and pins.\n- **Sentry** – error reports, masked as described above.\n- Your phone's **push service** (for example Google or Apple) – delivers notifications. The content is encrypted.\n- **Google Analytics, Meta and Google Ads** – only if we have turned these on **and** you accept the cookie banner. If you don't accept, nothing is sent to them.\n\nSome of these providers may process data outside India. We may also share data when the law requires it, for example with a court or a government authority. **We never sell your data.**\n\n## How long we keep it\n\n- Technician's live location on a trip: only the latest point, deleted when the job starts or is cancelled.\n- Technician's last known location: while online, then up to 24 hours.\n- Distance from the pin at arrival: 1 year.\n- Booking photos: 90 days after the job is completed.\n- Technician ID documents: while the account exists.\n- Bookings, payments and invoices: 8 years, as tax and accounting law requires. Your name is removed from them if you delete your account.\n- Records of consent taken on a phone call: as long as the account exists.\n- Visit statistics (no personal data): 180 days.\n- Records of staff actions: 3 years.\n- An e-mail or Google sign-in that was never linked to a mobile number: 7 days.\n- Deleted accounts: personal details are erased 30 days after deletion.\n- Our backups: 4 weeks, so deleted data also leaves our backups within about 4 weeks after it is erased.\n\n## Your rights and choices\n\n- **See and correct:** you can see and edit your name, photo, language and addresses in the app.\n- **Get a copy:** ask us through the [contact page](/en/contact) or the grievance officer below, and we will send you a copy of your data.\n- **Delete your account:** customers go to [Profile → Delete account](/en/app/profile/delete); partners go to [Delete account](/en/partner/delete-account) in the Partner app. More on the [account deletion page](/en/delete-account).\n- **After you delete:** you are signed out everywhere. Your name, phone number, photo, addresses and (for partners) documents and bank details are erased after 30 days. Bookings, payments and invoices stay for 8 years without your name. If you sign in again within 30 days, you can restore the account. Deletion has to wait while a booking of yours is still open, or while a partner's balance with GharCare is not settled.\n- **Withdraw consent:** you can change your message choices at any time in Profile → Messages from GharCare. Deleting your account withdraws all consent.\n- **Complain:** you can raise a grievance with us (below), and you may also approach the Data Protection Board of India.\n\n## Messages\n\nAccepting this policy covers the messages the service needs: sign-in codes, booking or job SMS, and in-app notifications. Two kinds of message need your separate \"yes\", and you can use GharCare without them:\n\n- **Offers and tips** on WhatsApp and SMS (customers).\n- **Booking or job updates on WhatsApp.**\n\nPush notifications are switched on or off on each phone, in Profile → Notifications.\n\n## How we protect your data\n\n- Your browser never talks to our database directly. Every request is checked on our server for who you are and what you may see.\n- The connection to our site is encrypted.\n- ID documents and photos are kept in a private store, never on a public web address. Only permitted staff can open ID documents.\n- Sign-in codes expire after 10 minutes and are limited per number, so they can't be guessed.\n\n## If there is a data breach\n\nIf personal data is leaked or misused, we act at once to stop it, find out what was affected, and inform the Data Protection Board of India and the people affected, as the law requires. We tell you what happened, what it means for you and what we are doing about it.\n\n## Changes to this policy\n\nWhen we change this policy, the new version is published on this page with the date it was updated. If the change matters for how we use your data, the app asks you to read it and agree again before you continue.\n\n## Contact and grievances\n\nFor any question about your data or this policy, write to us through the [contact page](/en/contact){{#if support_email}}, e-mail {{support_email}}{{/if}}{{#if support_phone}} or call {{support_phone}}{{/if}}.{{#if support_hours}} Support hours: {{support_hours}}.{{/if}}{{#if grievance.name}}\n\n## Grievance officer\n{{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
     },
     "terms": {
       "title": "Terms of Service",
-      "body": "## Cancelling\nYou can cancel free of charge until the technician sets off. After that, a late-cancel fee of {{late_cancel_fee}} applies.\n\n## Warranty\nRepairs carry a {{warranty_days}}-day warranty on the work done. If the same problem comes back within that time, contact us and we send a technician back.\n\nThe full terms of service are being finalised and will be published here before launch."
+      "body": "These terms apply when you use the GharCare website or the GharCare app to book a home repair or service. Please read them with our [Privacy Policy](/en/privacy) and our [Refund & Cancellation Policy](/en/refund-policy). By creating an account or making a booking, you agree to them.\n\n## Who we are\n\nIn these terms \"GharCare\", \"we\" and \"us\" mean {{#if business.name}}{{business.name}}, {{/if}}the business that runs the GharCare website and apps.{{#if business.address}} Our address: {{business.address}}.{{/if}}{{#if business.gstin}} GSTIN: {{business.gstin}}.{{/if}}\n\n## What GharCare does\n\nGharCare connects you with verified technicians who come to your home to check and repair appliances and to do other household work, such as plumbing, electrical and carpentry jobs. We serve {{cities_served}}.\n\nThe work is done by **independent partner technicians**, whose identity and documents we have checked, or by GharCare's own technicians. Either way, GharCare takes your booking, chooses the technician, sets the rules of the visit, and handles payment, warranty and complaints.\n\n## Your account\n\n- You must be **18 or older** to use GharCare.\n- Your account is your **mobile number**. You sign in with a one-time code (OTP) by SMS or WhatsApp. You can also sign in by e-mail or with Google once they are linked to your number.\n- Keep your phone and codes to yourself. Never share a sign-in code with anyone, including someone who says they are from GharCare.\n- Give your real name and correct details. You are responsible for bookings made from your account.\n- We may block an account that misuses the service or breaks these terms.\n\n## Booking a visit\n\n- Book in the app, on the website, or by calling or WhatsApping us. Phone bookings follow the same rules as app bookings.\n- Choose the service, describe the problem, pick an address and a time slot. Set your address pin carefully: the technician uses it to find you.\n- We can only book addresses inside the areas we serve. Sometimes bookings may be paused for a short time, for example during maintenance.\n- We offer your booking to a nearby verified technician with the right skill. If no one is free, our team will contact you.\n- Once a technician is assigned, you see their name, photo, rating and phone number, and you can follow them on a map while they are on the way.\n\n## The start code\n\nYour booking has a 4-digit **start code**. Share it with the technician **only when they are at your door**. The job cannot start without it. This is how we know the technician really visited you.\n\n## Inspection fee\n\nEvery visit has an **inspection fee** (visit fee) for the technician's visit and check.{{#if inspection_fee_from}} It starts from {{inspection_fee_from}}.{{/if}} The fee for your service is shown before you confirm the booking. The inspection fee is part of your final bill.\n\n## Estimate and your approval\n\n- After checking, the technician sends you an **estimate** in the app: each part and labour item with its price, and the total.\n- Usual prices are listed on each service's page. If an item is above the usual range, the app marks it, and our team reviews it.\n- **No repair starts until you approve the estimate** from your own account. The technician cannot approve it for you.\n- If you can't use the app, our team can call you, confirm the estimate with you and approve it on your behalf. This is recorded.\n- The technician may send a revised estimate. You can approve or reject the new one.\n- If you **reject** the estimate, the visit ends and you pay **only the inspection fee**.\n\n## Paying\n\n- Your bill is the inspection fee plus the estimate you approved.{{#if late_cancel_fee.next_booking}} An unpaid late-cancel fee from an earlier booking is added to it; the app tells you before you confirm the booking.{{/if}}\n- Pay the technician in **cash** or by **UPI**{{#if payment.online_enabled}}, or pay **online** (UPI, card, netbanking) through our payment partner Razorpay{{/if}}. Pay exactly the amount shown in the app, and nothing extra.\n- After payment you get a receipt and an invoice in the app.\n- Never pay anyone for a GharCare job outside these ways. If someone asks you to, please tell us.\n\n## Cancelling and changing a booking\n\n- You can **reschedule** or **cancel free of charge** until the technician sets off for your visit.\n- If you cancel after the technician has set off, a **late-cancel fee of {{late_cancel_fee}}** applies. The app shows it before you confirm.\n- Once the start code has been entered, the booking can't be cancelled. You can still reject the estimate and pay only the inspection fee.\n\nThe details, including refunds, are in our [Refund & Cancellation Policy](/en/refund-policy).\n\n## Warranty\n\nRepairs carry a **{{warranty_days}}-day warranty** on the work done. It applies to a completed repair (a visit where you approved an estimate), counted from the day the job was completed.\n\n- If the **same problem** comes back within that time, tap \"Request free re-visit\" on the booking in the app, tell us what is wrong and pick a slot.\n- Our team checks the request and approves it, or tells you why it can't be approved.\n- On an approved re-visit there is **no inspection fee** and **labour is free**. If a part has to be replaced, you pay only for parts you approve in a new estimate.\n- Each repair can have one warranty re-visit. We try to send the same technician first.\n\n## Scrap pickup\n\nWhere GharCare offers scrap (kabadi) pickup, it works differently from a repair:\n\n- There is **no visit fee**, and no late-cancel fee if you cancel.\n- The technician weighs or counts your scrap at your home and sends you an **offer in the app**, worked out from the buying rates shown on the service page. You accept or decline it. Nothing is taken unless you accept.\n- If you accept, the technician **pays you** the offered amount in cash or by UPI and takes the scrap. The app shows a pickup slip. There is no warranty on a scrap pickup.\n- GharCare earns a margin on what it buys; the amount you get is the amount in the accepted offer.\n\n## Your responsibilities\n\n- Give correct details about the problem, your address and your pin.\n- Be at home for the slot you chose, or have someone you trust there who can share the start code.\n- Give the technician safe access to the appliance or the work area. Tell them about any known danger.\n- Treat technicians with respect. Abuse, threats or harassment of a technician can lead to your account being blocked.\n\n## Electrical emergencies\n\nGharCare is for planned work. We don't take emergency electrical work. If you see **sparks**, smell **burning** or get a **shock**, switch off the mains at once and call an electrician or emergency services.\n\n## Ratings and reviews\n\nAfter a completed visit you can rate it and write a review, once, within 30 days. A review can't be changed later. Please keep it honest and about the visit. We may hide a review that breaks these terms, for example one that is abusive or shares someone's personal details.\n\n## Complaints and disputes\n\n- If something went wrong with a completed visit, tap **\"Report a problem\"** on the booking within 7 days of completion. You can choose what went wrong (poor work, the technician's behaviour, overcharging, damage or something else), describe it and add up to 3 photos.\n- We aim to look into it within 2 working days. You can follow its status on the booking, and we tell you what we did to resolve it.\n- If money needs to go back to you, we refund it as described in our [Refund & Cancellation Policy](/en/refund-policy).\n{{#if grievance.name}}- If you are not satisfied with our answer, you can contact our grievance officer (below).\n{{/if}}\n## Our responsibility\n\n- We take reasonable care in checking technicians and running the service, and we stand behind the warranty above.\n- We are not responsible for problems caused by wrong information you gave us, by damage or faults that were already there, by an appliance's age or wear, or by events outside our reasonable control.\n- To the extent the law allows, we are not liable for indirect losses, and our total liability for a booking is limited to the amount you paid for that booking.\n- Nothing in these terms takes away rights you have under Indian consumer law.\n\n## Changes to these terms\n\nWe may update these terms. The new version is published on this page with the date it was updated. If the change is important, the app asks you to read it and agree again before you continue.\n\n## Law\n\nThese terms are governed by the laws of India.\n\n## Contact us\n\nWrite to us through the [contact page](/en/contact){{#if support_phone}} or call {{support_phone}}{{/if}}{{#if support_whatsapp}}, WhatsApp {{support_whatsapp}}{{/if}}{{#if support_email}}, e-mail {{support_email}}{{/if}}.{{#if support_hours}} Support hours: {{support_hours}}.{{/if}}{{#if grievance.name}}\n\n## Grievance officer\n{{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
     },
     "refundPolicy": {
       "title": "Refund & Cancellation Policy",
-      "body": "## Cancelling a booking\n- You can cancel free of charge until the technician sets off for your visit.\n- If you cancel after the technician has set off, a late-cancel fee of {{late_cancel_fee}} applies. The app shows it before you confirm.{{#if late_cancel_fee.next_booking}} If you don't pay it then, it is added to your next booking.{{/if}}\n\n## Inspection fee\nThe inspection fee pays for the technician's visit and check. It is not refunded once the visit has happened.\n\n## Refunds\n{{#if payment.online_enabled}}- If you paid online and are owed money back, we refund it to the same UPI, card or bank account. It reaches you in 5–7 working days.\n{{/if}}- If you paid the technician in cash or by UPI, our team arranges the refund with you.\n\nThe full policy is being finalised and will be published here before launch."
+      "body": "This policy explains when you can cancel a GharCare booking, what it costs, and how refunds work. It is part of our [Terms of Service](/en/terms).\n\n## Cancelling a booking\n\n- You can cancel **free of charge** until the technician sets off for your visit. Cancel from the booking in the app, or call us.\n- If you cancel **after the technician has set off** (or after they have arrived), a **late-cancel fee of {{late_cancel_fee}}** applies. It pays for the technician's trip. The app shows it before you confirm.{{#if late_cancel_fee.next_booking}} If you don't pay it then, it is added to your next booking. The app tells you before you confirm that booking.{{/if}}\n- Once you have shared the start code and the job has started, the booking **can't be cancelled**. You can still reject the estimate (see below).\n- If you called us before the technician left, or there is another good reason, our team may waive an unpaid late-cancel fee.\n{{#if payment.online_enabled}}- If the cancelled booking shows a **Pay online** button, you can pay the late-cancel fee there and get a receipt and invoice for it.\n{{/if}}\n## Changing the date or time\n\nYou can **reschedule** for free until the technician sets off. Pick a new date and slot on the booking in the app.\n\n## If we cancel\n\nIf our team cancels your booking, you are not charged a late-cancel fee for it.\n\n## Inspection fee\n\nThe inspection fee (visit fee) pays for the technician's visit and check. It is shown before you book. It is **not refunded once the visit has happened**, whether or not you go ahead with the repair.\n\n## If you reject the estimate\n\nNo repair starts until you approve the estimate. If you reject it, the visit ends and you pay **only the inspection fee**. Nothing else is charged.\n\n## Refunds\n\nYou may be owed money back, for example if you were charged twice, or if we agree that a complaint about the visit is justified.\n\n{{#if payment.online_enabled}}- **If you paid online**, we refund it to the same UPI, card or bank account you paid from. Once we process the refund, the app tells you, and it reaches your account in **5–7 working days**. The receipt in the app shows the refunded amount.\n{{/if}}- **If you paid the technician in cash or by UPI**, our team arranges the refund with you.\n- Refunds can be full or partial, depending on what went wrong. We never refund more than you paid.\n- If you paid twice for the same booking, the extra payment is refunded.\n- **We will never ask for your UPI PIN, card details or a sign-in code to send you a refund.** If someone asks for them, it is not GharCare.\n\n## Warranty re-visit\n\nRepairs carry a **{{warranty_days}}-day warranty** on the work done. If the same problem comes back within that time, request a free re-visit from the booking in the app instead of booking again:\n\n- no inspection fee,\n- labour is free,\n- you pay only for new parts that you approve in an estimate.\n\nOur team reviews each request. If it is not approved, we tell you why, and you pay nothing for it. You can cancel a re-visit request free of charge while it is waiting for a technician; if you cancel before a technician is assigned, you can ask again within the warranty time. More in our [Terms of Service](/en/terms).\n\n## How to ask for a refund\n\n1. Open the booking in the app and tap **\"Report a problem\"**. You can do this within 7 days after the job was completed. Choose what went wrong, describe it and add photos if they help.\n2. Or contact us through the [contact page](/en/contact){{#if support_phone}} or call {{support_phone}}{{/if}}{{#if support_whatsapp}} or WhatsApp {{support_whatsapp}}{{/if}}, with your booking code.\n3. We aim to look into it within 2 working days and tell you what we decided. If a refund is due, we start it as described above.\n\n{{#if grievance.name}}If you are not happy with our decision, write to our grievance officer: {{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
     },
     "partnerTerms": {
       "title": "Partner Terms",
-      "body": "These terms apply to technicians who work with GharCare as partners.\n\nThe full partner agreement is being finalised and will be published here before launch. Until then, ask our team about commission, payouts or jobs."
+      "body": "These terms are the agreement between you and GharCare when you work with GharCare as a **partner technician**. In these terms \"GharCare\", \"we\" and \"us\" mean {{#if business.name}}{{business.name}}, {{/if}}the business that runs the GharCare website and apps. \"You\" means the partner technician.\n\nYou accept these terms in the GharCare Partner app while you apply. We record which version you accepted and when. If our team helps you sign up in person, they read these terms out to you and record that you accepted them, with the version, the time and the staff member's name.\n\nThese terms are for partners. GharCare's own salaried technicians work under their employment terms instead.\n\n## 1. Your relationship with GharCare\n\n- You are an **independent partner**, not an employee of GharCare. You decide when you go online and which job offers you accept.\n- GharCare brings you customers, sets the rules of the visit (start code, estimate approval, payment), collects its commission and handles customer payments, complaints and warranty.\n- GharCare does not promise a minimum number of jobs or a minimum income.\n- You are responsible for tax on your own earnings, unless the law requires GharCare to deduct or pay it.\n\n## 2. Who can join\n\n- You must be **18 or older** and have the skills for the services you choose.\n- You sign up with your own mobile number, which is your account. Don't let anyone else use your account.\n- You give your name, photo, skills, years of experience, base city, how far you can travel, the languages you speak and a short bio.\n- You upload **identity documents**: a **masked Aadhaar** (only the last 4 digits visible), Voter ID, Driving Licence or PAN (front and back; the back is not needed for PAN), a **selfie**, and optionally a skill certificate. Never upload a full Aadhaar number.\n- You give your **payout details**: a UPI ID, or a bank account (holder's name, account number and IFSC). We keep only the last 4 digits of the account number.\n- Everything you give us must be true and your own.\n\n## 3. Verification and approval\n\n- Our team checks your documents and matches your photo and name with your selfie. The app shows how long a review usually takes.\n- Your application is **approved** or **rejected**. If it is rejected, the app tells you why, and you can correct it and send it again.\n- Only approved partners can go online and get jobs.\n\n## 4. Going online and your location\n\n- When you switch **online**, the app shares your location about once a minute while it is open, so we can offer you jobs near you. Only your latest location is kept.\n- If your location stops reaching us for 20 minutes (the app closed, location off), you are set offline automatically. You can go online again any time.\n- After you go offline, your last location is deleted within 24 hours.\n- **On a job:** from \"Start journey\" until the customer's start code is entered, your live location is shared with that customer and our team. You need location turned on to start a journey. We keep no history of your route.\n\n## 5. Job offers\n\n- A job offer shows the service, the area, the distance, the slot and the fee. Accept or reject it before the countdown ends.\n- You see the customer's exact address and pin only after you accept.\n- GharCare chooses whom to offer a job by distance, rating and how often a partner accepts offers. GharCare's own technicians may be offered jobs first.\n- Accept only jobs you can do in that slot. If you can't make it to an accepted job, tell our team as early as possible. Dropped jobs count in your quality record.\n\n## 6. On the job\n\n- You can start the journey from 2 hours before the slot. Tap **Arrived** when you reach the customer. If you are more than 300 m from the customer's pin, the app warns you and our team reviews it.\n- Ask the customer for the **4-digit start code** only when you are at their door, and enter it in the app. After 5 wrong tries the code locks and you must call support.\n- After checking, send an **estimate** in the app: each part and labour item with its price. Use the rate card items where they fit. A price above the rate card's usual range is allowed, but the customer sees it marked and our team reviews it.\n- **Never start a repair before the customer approves the estimate** in their own app. Never approve it from their phone or ask for their sign-in code. If the customer can't use the app, ask support from the job screen, and our team will confirm the estimate with them.\n- If the customer rejects the estimate, collect **only the inspection fee**.\n- Do only the work the customer approved, with suitable parts, and leave the place clean and safe.\n\n## 7. Payment from the customer\n\n- Collect **exactly the amount shown in the app**: no more, no less, and no extra charges outside the app.\n- Record how the customer paid: cash, UPI to your account, UPI to GharCare's UPI ID (when available), or \"Customer pays online\".\n- Never take payment for a GharCare job outside the app, and don't ask a customer to book you outside GharCare for a job you got through GharCare.\n\n## 8. Commission, earnings and payouts\n\n- GharCare takes a **commission** on each paid booking: the commission shown in your partner app and agreed at onboarding. Your earning is the amount paid minus the commission.\n- Commission is counted only when the booking is paid.\n- **If you keep the money** (cash, or UPI to your own account), you owe GharCare its commission on that job.\n- **If GharCare receives the money** (online payment, or UPI to GharCare's UPI ID), GharCare owes you your earning.\n- Your **Earnings** screen shows each job, the commission, your earning and your balance: \"GharCare owes you\" or \"You owe GharCare\".\n- **Payouts** are made weekly, on Mondays, for jobs up to the Sunday before. GharCare pays what it owes to your UPI ID or bank account, or, if you owe GharCare, you pay GharCare. Each payout is recorded with a reference number (UTR) and shows in your payout history.\n- If a customer cancels late after you set off and pays the late-cancel fee, you get your share of it like any paid job.\n- **Warranty re-visits:** if the same problem comes back within the warranty time, the job is usually offered to you first. There is no inspection fee, labour is free, and you may charge only for parts the customer approves. GharCare takes no commission on a re-visit.\n- If a customer gets money back because of a problem with your work, GharCare may adjust your earning. The adjustment shows in your Earnings.\n\n- **Scrap pickups** (where offered): you pay the customer the amount in the offer they accepted, from your own money, and the scrap is yours to sell. GharCare's margin on that pickup (shown per kg or per piece to GharCare's team) is added to your Earnings as an amount you owe GharCare. There is no commission and no customer payment on a scrap pickup.\n\n## 9. Conduct and safety\n\n- Be polite, honest and on time, and respect the customer's home.\n- Never behave badly, threaten, harass or discriminate against anyone.\n- Work safely. Switch off power before electrical work. Don't take on work you are not trained for. If a job is unsafe, stop and call support.\n- Don't come to work under the influence of alcohol or drugs.\n\n## 10. Customer data\n\n- Use a customer's name, number, address and photos **only for that job**. Don't share them, save them elsewhere or contact the customer for anything else.\n- The customer's phone number is visible to you from assignment until 24 hours after the job is completed. Seven days after a job is completed or cancelled, you no longer see the street, landmark or pin.\n- Our [Privacy Policy](/en/privacy) explains how GharCare uses your own data.\n\n## 11. Ratings and quality\n\n- Customers rate each completed visit. Your rating is the average of your visible reviews, and you can see your reviews in the app.\n- We look at your acceptance rate, response time, dropped jobs, on-time arrival, rating, complaints, warranty re-visits and estimates above the usual range, over the last 30 days. New partners are not judged on a few jobs only.\n- If your figures fall below our standards, we may send you a **warning** in the app, **pause** new job offers for a time (4 hours, 1 day, 3 days or 7 days), or **suspend** your account.\n- Customer complaints go to our team, and we may ask you about them.\n\n## 12. Suspension and removal\n\n- We may **suspend** you, with a reason, for serious or repeated problems: for example poor quality, bad behaviour, fraud, false documents, taking extra money, or breaking these terms. While suspended you can't go online or get jobs.\n- We can **reinstate** a suspended partner after review.\n- Your jobs already assigned may be given to another technician.\n\n## 13. Ending the partnership\n\n- You can stop any time: go offline, or delete your account in the app ([Delete account](/en/partner/delete-account)). First finish or hand back any open job and settle your balance with GharCare.\n- After deletion, your name, phone number, photo, documents and bank details are erased after 30 days. Job, payment and earnings records are kept for 8 years, as tax and accounting law requires.\n\n## 14. Changes to these terms\n\nWe may update these terms. The new version is published on this page with the date it was updated. If the change is important, the Partner app asks you to read it and agree again before you continue.\n\nThese terms are governed by the laws of India.\n\n## Contact\n\nQuestions about jobs, commission or payouts: contact our team through the [contact page](/en/contact){{#if support_phone}} or call {{support_phone}}{{/if}}{{#if support_whatsapp}}, WhatsApp {{support_whatsapp}}{{/if}}.{{#if support_hours}} Support hours: {{support_hours}}.{{/if}}{{#if grievance.name}}\n\n## Grievance officer\n{{grievance.name}}{{#if grievance.email}} · {{grievance.email}}{{/if}}{{#if grievance.phone}} · {{grievance.phone}}{{/if}}{{/if}}"
     }
   },
   "legalPage": {
@@ -4297,7 +4330,8 @@
     "REVISIT_WINDOW_CLOSED": "The warranty for this repair has ended.",
     "REVISIT_EXISTS": "A re-visit has already been requested for this repair.",
     "REVISIT_NOT_APPROVED": "Approve or reject this warranty re-visit first.",
-    "REVISIT_LABOUR_FREE": "Labour is free on a warranty re-visit — only parts can be charged."
+    "REVISIT_LABOUR_FREE": "Labour is free on a warranty re-visit — only parts can be charged.",
+    "SCRAP_INVALID": "Check the weights: pick from the buying rates, each once, with a weight up to 2,000 kg (or up to 100 pieces)."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -4742,6 +4776,22 @@
     "revisit_waiting": {
       "title": "Warranty re-visit to review",
       "body": "{code} · {service} · {when}"
+    },
+    "scrap_offer": {
+      "title": "Your scrap: {amount} — please check",
+      "body": "{name} weighed your scrap ({service}). Check the weights and accept to get paid."
+    },
+    "scrap_paid": {
+      "title": "You got {amount} for your scrap",
+      "body": "Your {service} pickup is done. The pickup slip is in the app — tap to rate {name}."
+    },
+    "scrap_accepted": {
+      "title": "Accepted — pay {amount}",
+      "body": "The customer accepted your scrap offer for booking {code}. Pay them and mark it paid."
+    },
+    "scrap_declined": {
+      "title": "Scrap offer declined",
+      "body": "The customer declined your offer for booking {code}. Leave the scrap; nothing is paid."
     }
   },
   "reviews": {
@@ -5066,5 +5116,86 @@
     "continue": "Continue with {service}",
     "notLive": "We don't serve {city} yet. Leave your number on the next page and we'll call when we start.",
     "listLabel": "Services"
+  },
+  "scrap": {
+    "freePickup": "Free pickup",
+    "weBuyAt": "We buy at",
+    "weBuyAtIntro": "Rates we pay you, per kg or per piece. The partner weighs your scrap at home and pays you cash or UPI on the spot.",
+    "qtyKg": "{kg} kg",
+    "qtyPieces": "{count} pcs",
+    "perKg": "{rate} / kg",
+    "perPiece": "{rate} / piece",
+    "statusPending": "Waiting for you",
+    "statusAccepted": "Accepted",
+    "statusDeclined": "Declined",
+    "statusPaid": "Paid",
+    "offerTitle": "Scrap offer",
+    "slipTitle": "Pickup slip",
+    "note": "Partner's note",
+    "youGet": "You get",
+    "paidTotal": "Paid to you",
+    "paidBy": "Paid by",
+    "paidOn": "Paid on",
+    "bookingId": "Booking ID",
+    "cash": "Cash",
+    "upi": "UPI",
+    "acceptedNote": "Accepted — your partner pays you {amount} now.",
+    "declinedNote": "You declined. Nothing was paid; the partner left the scrap with you.",
+    "intro": "Check the items and weights. Accept, and the partner pays you this amount now.",
+    "accept": "Accept & get paid",
+    "decline": "Decline",
+    "declineTitle": "Decline this offer?",
+    "declineBody": "Nothing is paid and nothing is charged. The partner leaves the scrap with you.",
+    "reason": "Reason (optional)",
+    "declineConfirm": "Decline offer",
+    "close": "Close",
+    "status": {
+      "inspecting": "Weighing",
+      "estimate_sent": "Offer sent",
+      "in_repair": "Offer accepted"
+    },
+    "timeline": {
+      "inspecting": "Weighing your scrap",
+      "estimate_sent": "Offer sent",
+      "in_repair": "Offer accepted"
+    },
+    "weighTitle": "Weigh scrap",
+    "weighIntro": "Enter the weight of each item you take (kg, up to 3 decimals) or the number of pieces. The customer checks it and accepts before you pay.",
+    "weighButton": "Weigh scrap",
+    "kgLabel": "{name} — kg",
+    "piecesLabel": "{name} — pieces",
+    "customerGets": "Customer gets",
+    "noteLabel": "Note to the customer (optional)",
+    "send": "Send to customer",
+    "enterOne": "Enter at least one weight.",
+    "badQty": "Use a weight like 12.5 (up to 2,000 kg) or whole pieces (up to 100).",
+    "backToJob": "Back to the job",
+    "notWeighing": "This job isn't waiting for a weighing.",
+    "waiting": "Waiting for the customer to accept {amount}.",
+    "revise": "Revise weights",
+    "payButton": "Pay the customer {amount}",
+    "payTitle": "Pay the customer",
+    "payBody": "Pay the customer {amount} now, then tell us how you paid.",
+    "payCash": "Cash",
+    "payUpi": "UPI",
+    "paidConfirm": "Paid {amount}",
+    "freeFee": "₹0 — free pickup",
+    "hint": {
+      "inspecting": "Weigh the scrap and send the offer to the customer.",
+      "estimate_sent": "The customer is checking your offer.",
+      "in_repair": "The customer accepted. Pay them and confirm."
+    },
+    "noRates": "This service has no buying rates yet. Ask support.",
+    "unitKg": "kg",
+    "unitPiece": "pcs",
+    "reviseTitle": "Revise the weights?",
+    "reviseBody": "Your offer is taken back from the customer, and the weigh screen opens with your weights filled in.",
+    "statusWaitingCustomer": "Waiting for the customer",
+    "paidToCustomer": "Paid to the customer",
+    "acceptedNotePartner": "Accepted — pay the customer {amount} now, then confirm.",
+    "declinedNotePartner": "The customer declined. Nothing is paid; leave the scrap with them.",
+    "pickupCharge": "Pickup charge",
+    "pageNote": "Nothing is taken until you accept the partner's offer in the app. Pickup is free.",
+    "whatWeTake": "What we pick up"
   }
 }

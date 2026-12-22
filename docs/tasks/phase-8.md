@@ -11,13 +11,16 @@
 ### [ ] P8-L1 · Privacy policy (hi/en) · `S` (+ lawyer review)
 - Covers: data collected, purposes, location use (only during jobs/online), retention table, sharing (mechanic ↔ customer, payment processor, SMS provider), rights & how to exercise them, grievance officer, breach process, children (18+).
 - `/privacy` page with a version number; bump `consent_version` on changes.
+- *2026-12-22: full draft written from the specs (en + hi) as the page's code default (`cmsPages.privacy` in messages); business name/address, contacts and the grievance officer come from Settings tokens and are hidden while empty. Left for the owner: fill Settings → Business (legal name, address, GSTIN, grievance officer), lawyer review (liability, data outside India), then publish from Admin → Website → Pages (that bumps `consent_version`).*
 
 ### [ ] P8-L2 · Terms of service + cancellation & refund policy (hi/en) · `S` (+ lawyer review)
 - Inspection fee, estimate approval, cancellation fees, warranty (Q8), liability limits, payment terms, dispute process.
+- *2026-12-22: Terms (with a scrap-pickup section) and the Refund & cancellation policy drafted in en + hi as the code defaults (`cmsPages.terms`, `cmsPages.refundPolicy`); fees, warranty days and cities come from tokens. Left: lawyer review, owner publishes.*
 
 ### [ ] P8-L3 · Partner agreement + grievance officer details · `S` (+ lawyer review)
 - Mechanic responsibilities, conduct, commission, payouts, document verification, suspension rules, data use. Accepted in-app during onboarding (stored with version + timestamp).
 - Assisted onboarding (P3-T14): staff read it out and tick "accepted in person, by <admin>" on the review step (stored with version, timestamp and the admin).
+- *2026-12-22: Partner agreement drafted in en + hi (`cmsPages.partnerTerms`: relationship, joining, verification, location, offers, conduct, commission and payouts, scrap margin, data, quality, suspension, ending). Grievance officer is shown on every legal page from Settings → Business once filled. Left: owner fills the officer's details, lawyer review (tax, independent-contractor wording), publish.*
 
 ---
 
@@ -328,12 +331,13 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 ### [ ] P8-T18 · Scrap (kabadi) pickup · `M`
 **Steps:**
 - Owner chose it (2026-12-21) as the "kude wala" service: the customer books a pickup, the partner weighs the scrap and pays the customer at the published per-kg rates (ADR-039).
-- Spec first: a `kind` on service categories (`repair` | `scrap_pickup`), a buying-rate list instead of the rate card, the partner's "weigh & pay" step instead of estimate → repair, a receipt for the customer, and how GharCare earns (owner decides: per-kg margin or a fee from the scrap partner) — then data model, services, screens.
+- Spec first: a `kind` on service categories (`repair` | `scrap`), a buying-rate list instead of the rate card, the partner's "weigh & pay" step instead of estimate → repair, a receipt for the customer, and how GharCare earns (owner decides: per-kg margin or a fee from the scrap partner) — then data model, services, screens.
+- Owner decided (2026-12-21): **per-kg margin** (06 §16). Also asked for a **waste (kachra) pickup** service — an ordinary paid category (`waste-pickup`, DRAFT ₹49 visit fee, ADR-039).
 
 **Done when:**
-- [ ] Owner has decided the earning model and the first buying rates
-- [ ] Spec (06, 08, 03) updated; booking → weigh & pay → receipt works end to end with tests
-- [ ] Shown on `/services` and the home page only when switched on
+- [ ] Owner has decided the earning model and the first buying rates — *model decided (per-kg margin); the seeded rates and margins are DRAFT: owner sets real ones in Admin → Services, then switches the service on*
+- [x] Spec (06, 08, 03) updated; booking → weigh & pay → receipt works end to end with tests (*DB `700-scrap-pickup`, e2e `partner-scrap`, unit tests; browser-checked 2026-12-22*)
+- [x] Shown on `/services` and the home page only when switched on (*seeded off*)
 
 **Depends on:** P8-T17 · **Refs:** ADR-039
 

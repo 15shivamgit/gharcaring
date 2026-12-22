@@ -40,7 +40,7 @@ test("customer home: greeting, address chip, featured strip and service grid", a
   await expect(featured).toContainText("Geyser Repair");
 
   const grid = page.getByTestId("service-grid");
-  await expect(grid.getByRole("link")).toHaveCount(9);
+  await expect(grid.getByRole("link")).toHaveCount(10); // scrap pickup is seeded off
   await expect(grid.getByRole("link", { name: /AC Repair/ })).toContainText("₹199");
   await expect(page.getByTestId("active-booking")).toHaveCount(0);
 });

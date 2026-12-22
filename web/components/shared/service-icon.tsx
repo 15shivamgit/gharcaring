@@ -87,6 +87,21 @@ const ICONS: Record<IconKey, React.ReactNode> = {
       <rect x="16" y="18" width="7" height="24" rx="2.5" {...common} stroke={ORANGE} />
     </>
   ),
+  waste: (
+    <>
+      <path d="M12 14h24l-2.5 28h-19Z" {...common} fill={TINT} />
+      <path d="M8 14h32M19 14V9h10v5" {...common} />
+      <path d="M20 21v15M28 21v15" {...common} stroke={ORANGE} />
+    </>
+  ),
+  scrap: (
+    <>
+      <path d="M6 30h36l-4 10H10Z" {...common} fill={TINT} />
+      <path d="M14 30V17l8 5V12l12 7v11" {...common} />
+      <circle cx="16" cy="40" r="1" {...common} stroke={ORANGE} />
+      <path d="M33 8l3 3-3 3M36 11h-7" {...common} stroke={ORANGE} />
+    </>
+  ),
 };
 
 function isIconKey(icon: string): icon is IconKey {

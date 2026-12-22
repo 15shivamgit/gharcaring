@@ -372,6 +372,13 @@
       "when": 1797756197797,
       "tag": "0052_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "5",
+      "when": 1797871007677,
+      "tag": "0053_scrap_pickup",
+      "breakpoints": true
     }
   ]
 }

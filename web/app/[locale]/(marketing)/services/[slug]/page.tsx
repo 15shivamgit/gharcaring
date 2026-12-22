@@ -6,7 +6,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog, getCatalogService } from "@/lib/catalog/cached";
 import { getFaqs, getServiceSeo, getSiteSettings } from "@/lib/cms/cached";
 import { getPublicSettings } from "@/lib/settings/cached";
-import { localized } from "@/lib/catalog/model";
+import { isScrap, localized } from "@/lib/catalog/model";
 import { CITIES } from "@/lib/catalog/cities";
 import { cityPagePath } from "@/lib/cms/city-pages";
 import { fmt } from "@/lib/i18n/format";
@@ -15,7 +15,7 @@ import { serviceGraph } from "@/lib/seo/structured-data";
 import { jsonLdHtml } from "@/lib/utils/json-ld";
 import { siteUrl } from "@/lib/seo/site-url";
 import { ServiceIcon } from "@/components/shared/service-icon";
-import { RateCard } from "@/components/shared/rate-card";
+import { ServiceRates } from "@/components/shared/buy-rates";
 import { ServiceViewed } from "@/components/booking/step-viewed";
 import { CommonIssues } from "@/components/marketing/common-issues";
 import { FaqList } from "@/components/marketing/faq-list";
@@ -99,13 +99,13 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
             <p className="mt-5 text-lg">{localized(service.description, locale)}</p>
             <p className="mt-4 flex gap-2 rounded-md bg-blue-50 p-3 text-sm text-ink">
               <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
-              {t.services.pageNote}
+              {isScrap(service) ? t.scrap.pageNote : t.services.pageNote}
             </p>
           </section>
 
-          <CommonIssues service={service} locale={locale} title={t.services.commonIssuesTitle} />
+          <CommonIssues service={service} locale={locale} title={isScrap(service) ? t.scrap.whatWeTake : t.services.commonIssuesTitle} />
 
-          <RateCard items={service.rateCard} t={t} locale={locale} />
+          <ServiceRates service={service} t={t} locale={locale} />
 
           <FaqList title={t.services.faqTitle} items={faqs} />
 

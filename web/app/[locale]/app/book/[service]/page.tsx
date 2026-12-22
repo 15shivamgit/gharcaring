@@ -5,9 +5,9 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
-import { formatINR } from "@/lib/utils/money";
 import { ServiceIcon } from "@/components/shared/service-icon";
-import { RateCard } from "@/components/shared/rate-card";
+import { ServiceRates } from "@/components/shared/buy-rates";
+import { feeLabel } from "@/lib/catalog/fee";
 import { WizardHeader } from "@/components/booking/wizard-header";
 import { ProblemStep } from "@/components/booking/problem-step";
 import { StepViewed } from "@/components/booking/step-viewed";
@@ -36,7 +36,7 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{name}</p>
           <p className="text-sm text-ink-muted">
-            {t.common.inspectionFee}: <span className="font-semibold text-ink">{formatINR(service.inspectionFeePaise, locale)}</span>
+            {t.common.inspectionFee}: <span className="font-semibold text-ink">{feeLabel(service, locale, t.scrap.freePickup)}</span>
           </p>
         </div>
       </div>
@@ -47,14 +47,14 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
         nextHref={`/${locale}/app/book/${service.slug}/address`}
         t={t.book}
         rates={
-          service.rateCard.length > 0 ? (
+          (service.kind === "scrap" ? service.buyRates.length : service.rateCard.length) > 0 ? (
             <details className="group rounded-(--radius-lg) border border-border bg-surface">
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
                 {t.book.ratesToggle}
                 <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
               </summary>
               <div className="border-t border-border p-4">
-                <RateCard items={service.rateCard} t={t} locale={locale} />
+                <ServiceRates service={service} t={t} locale={locale} />
               </div>
             </details>
           ) : null

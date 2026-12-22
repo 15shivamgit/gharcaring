@@ -10,6 +10,7 @@ import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { labelledBookableDays } from "@/lib/booking/days";
 import { formatINR } from "@/lib/utils/money";
+import { feeLabel } from "@/lib/catalog/fee";
 import { WizardHeader } from "@/components/booking/wizard-header";
 import { SlotStep } from "@/components/booking/slot-step";
 
@@ -31,7 +32,8 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
     getSetting("late_cancel_fee_next_booking"),
   ]);
   // P7-T08 (06 §7): unpaid late-cancel fees ride on this booking — say so before Confirm.
-  const owed = carryToNext ? await owedLateFeeOf(session.actor) : null;
+  // A scrap pickup never carries late-cancel fees (06 §16).
+  const owed = carryToNext && service.kind !== "scrap" ? await owedLateFeeOf(session.actor) : null;
 
   const base = `/${locale}/app/book/${service.slug}`;
   const name = localized(service.name, locale);
@@ -40,7 +42,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
     <div className="space-y-6">
       <WizardHeader title={fmt(t.book.title, { service: name })} step={3} backHref={`${base}/address`} t={t} />
       <SlotStep
-        service={{ id: service.id, slug: service.slug, name, fee: formatINR(service.inspectionFeePaise, locale) }}
+        service={{ id: service.id, slug: service.slug, name, fee: feeLabel(service, locale, t.scrap.freePickup) }}
         days={labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow })}
         slotLabels={t.slots}
         issueLabels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}

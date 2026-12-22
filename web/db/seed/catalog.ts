@@ -255,6 +255,72 @@ export const SEED_CATEGORIES: CategoryInput[] = [
     ]),
     sortOrder: 90,
   },
+  // Waste pickup (P8-T18, ADR-039): the owner's "kude wala" for rubbish nobody buys. An ordinary
+  // paid visit: the technician sees the load and quotes from the rate card. DRAFT prices.
+  {
+    slug: "waste-pickup",
+    icon: "waste",
+    nameEn: "Waste Pickup",
+    nameHi: "कचरा उठाना",
+    descriptionEn:
+      "We take away household rubbish nobody buys: old mattresses, broken furniture, garden waste and small amounts of building debris. No medical, chemical or other hazardous waste.",
+    descriptionHi:
+      "घर का ऐसा कचरा जिसे कोई नहीं ख़रीदता, हम ले जाते हैं: पुराने गद्दे, टूटा फ़र्नीचर, बगीचे का कचरा और थोड़ा मलबा। मेडिकल, केमिकल या दूसरा ख़तरनाक कचरा नहीं।",
+    inspectionFeePaise: r(49),
+    commonIssues: [
+      { en: "Old mattress or sofa", hi: "पुराना गद्दा या सोफ़ा" },
+      { en: "Broken furniture", hi: "टूटा फ़र्नीचर" },
+      { en: "Garden waste", hi: "बगीचे का कचरा" },
+      { en: "Building debris (malba)", hi: "मलबा" },
+      { en: "After shifting house", hi: "घर बदलने के बाद का कचरा" },
+    ],
+    rateCard: card([
+      ["small_load", "Small load (up to 2 bags)", "छोटा लोड (2 बोरी तक)", "labour", 100, 200],
+      ["large_load", "Large load (3–6 bags)", "बड़ा लोड (3–6 बोरी)", "labour", 250, 500],
+      ["debris_sack", "Building debris (per sack)", "मलबा (प्रति बोरी)", "labour", 50, 80],
+      ["bulky_item", "Mattress / sofa / furniture (per item)", "गद्दा / सोफ़ा / फ़र्नीचर (प्रति आइटम)", "labour", 150, 400],
+    ]),
+    sortOrder: 100,
+  },
+  // P8-T18 (06 §16, ADR-039): the partner buys the scrap; DRAFT rates and margins (per kg or per
+  // piece), corrected by the owner in Admin → Services. Off until scrap partners are onboarded.
+  {
+    slug: "scrap-pickup",
+    icon: "scrap",
+    nameEn: "Scrap Pickup (Kabadi)",
+    nameHi: "कबाड़ पिकअप",
+    descriptionEn:
+      "Sell your old newspapers, cardboard, metal, plastic and old appliances from home. Our partner weighs them in front of you and pays you cash or UPI at our published rates. Pickup is free.",
+    descriptionHi:
+      "पुराने अख़बार, गत्ता, धातु, प्लास्टिक और पुराने उपकरण घर से बेचें। हमारा पार्टनर आपके सामने तौलकर हमारी तय दरों पर कैश या UPI से भुगतान करता है। पिकअप मुफ़्त है।",
+    inspectionFeePaise: 0,
+    commonIssues: [
+      { en: "Newspapers & books", hi: "अख़बार और किताबें" },
+      { en: "Cardboard boxes", hi: "गत्ते के डिब्बे" },
+      { en: "Iron & steel", hi: "लोहा और स्टील" },
+      { en: "Old appliance", hi: "पुराना उपकरण" },
+      { en: "Mixed scrap", hi: "मिला-जुला कबाड़" },
+    ],
+    rateCard: [],
+    kind: "scrap",
+    buyRates: [
+      { key: "newspaper", en: "Newspaper", hi: "अख़बार", unit: "kg", rate_paise: r(14), margin_paise: r(2) },
+      { key: "books", en: "Books & copies", hi: "किताबें और कॉपियाँ", unit: "kg", rate_paise: r(12), margin_paise: r(2) },
+      { key: "cardboard", en: "Cardboard", hi: "गत्ता", unit: "kg", rate_paise: r(8), margin_paise: r(1) },
+      { key: "plastic", en: "Plastic (hard)", hi: "प्लास्टिक (सख़्त)", unit: "kg", rate_paise: r(10), margin_paise: r(2) },
+      { key: "iron", en: "Iron", hi: "लोहा", unit: "kg", rate_paise: r(26), margin_paise: r(3) },
+      { key: "steel", en: "Steel utensils", hi: "स्टील के बर्तन", unit: "kg", rate_paise: r(38), margin_paise: r(4) },
+      { key: "aluminium", en: "Aluminium", hi: "एल्युमिनियम", unit: "kg", rate_paise: r(105), margin_paise: r(10) },
+      { key: "copper", en: "Copper", hi: "ताँबा", unit: "kg", rate_paise: r(420), margin_paise: r(30) },
+      { key: "brass", en: "Brass", hi: "पीतल", unit: "kg", rate_paise: r(280), margin_paise: r(20) },
+      { key: "battery", en: "Inverter battery", hi: "इन्वर्टर बैटरी", unit: "piece", rate_paise: r(600), margin_paise: r(60) },
+      { key: "old_fridge", en: "Old fridge", hi: "पुराना फ़्रिज", unit: "piece", rate_paise: r(900), margin_paise: r(100) },
+      { key: "old_washer", en: "Old washing machine", hi: "पुरानी वॉशिंग मशीन", unit: "piece", rate_paise: r(500), margin_paise: r(60) },
+      { key: "old_ac", en: "Old AC (outdoor + indoor)", hi: "पुराना AC (आउटडोर + इनडोर)", unit: "piece", rate_paise: r(2500), margin_paise: r(250) },
+    ],
+    isActive: false,
+    sortOrder: 110,
+  },
 ];
 
 /** Cities from the overview (lib/catalog/services.ts CITIES); only the pilot city is active. */

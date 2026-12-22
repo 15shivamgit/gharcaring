@@ -55,7 +55,9 @@ const DEFAULT_HERO = { src: "/images/hero-technician-1200.webp", small: "/images
 /** The facts under the hero's buttons: real numbers only (catalogue, settings), never made-up counts. */
 function heroFacts(services: PublicService[], warrantyDays: number, locale: Locale, t: Messages) {
   const facts: { value: string; label: string; tone?: "green" }[] = [];
-  if (services.length) facts.push({ value: formatINR(Math.min(...services.map((s) => s.inspectionFeePaise)), locale), label: t.home.stats.fee });
+  // Free scrap pickups (P8-T18) don't count towards the lowest visit fee.
+  const fees = services.filter((s) => s.kind !== "scrap").map((s) => s.inspectionFeePaise);
+  if (fees.length) facts.push({ value: formatINR(Math.min(...fees), locale), label: t.home.stats.fee });
   if (warrantyDays > 0) facts.push({ value: fmt(t.home.stats.warrantyValue, { n: warrantyDays }), label: t.home.stats.warranty });
   facts.push({ value: formatINR(0, locale), label: t.home.stats.hidden, tone: "green" });
   return facts;
@@ -169,8 +171,14 @@ function ServicesBand({ text, services, locale, t }: { text: Text; services: Pub
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="font-heading text-xl leading-snug font-bold">{name}</h3>
                         <span className="shrink-0 pt-1 font-mono text-sm font-semibold text-green-700 tabular-nums">
-                          {formatINR(s.inspectionFeePaise, locale)}
-                          <span className="sr-only"> {t.home.visitFee}</span>
+                          {s.kind === "scrap" ? (
+                            t.scrap.freePickup
+                          ) : (
+                            <>
+                              {formatINR(s.inspectionFeePaise, locale)}
+                              <span className="sr-only"> {t.home.visitFee}</span>
+                            </>
+                          )}
                         </span>
                       </div>
                       <p className="mt-2 line-clamp-3 text-sm text-ink-muted">{localized(s.description, locale)}</p>

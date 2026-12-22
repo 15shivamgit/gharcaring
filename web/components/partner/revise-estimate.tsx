@@ -18,7 +18,20 @@ type ErrorKey = keyof Messages["errors"];
  * "Revise estimate" while the customer hasn't answered (P3-T09, 06 §2): a confirm sheet, then the
  * sent estimate is taken back (superseded) and the builder opens with its lines filled in.
  */
-export function ReviseEstimate({ bookingId, locale, t, te }: { bookingId: string; locale: Locale; t: Messages["partner"]["job"]; te: Messages["errors"] }) {
+export function ReviseEstimate({
+  bookingId,
+  locale,
+  t,
+  te,
+  next = "estimate",
+}: {
+  bookingId: string;
+  locale: Locale;
+  t: Messages["partner"]["job"];
+  te: Messages["errors"];
+  /** The screen that opens afterwards: the estimate builder, or the weigh screen of a scrap pickup (P8-T18). */
+  next?: "estimate" | "weigh";
+}) {
   const router = useRouter();
   const hydrated = useHydrated();
   const noNetwork = useOffline(); // P6-T08: no network, nothing to send; the global banner says why
@@ -35,7 +48,7 @@ export function ReviseEstimate({ bookingId, locale, t, te }: { bookingId: string
       try {
         const result = await reviseEstimateAction(bookingId);
         if (result.ok) {
-          router.push(`/${locale}/partner/jobs/${bookingId}/estimate`);
+          router.push(`/${locale}/partner/jobs/${bookingId}/${next}`);
           return;
         }
         if (result.code === "INVALID_TRANSITION") router.refresh(); // the customer answered first

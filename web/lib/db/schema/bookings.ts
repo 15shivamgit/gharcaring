@@ -30,6 +30,8 @@ import {
   paymentTxnStatuses,
   refundStatuses,
   photoKinds,
+  scrapOfferStatuses,
+  serviceKinds,
   timeSlots,
   webhookOutcomes,
   webhookProviders,
@@ -69,6 +71,8 @@ export const bookings = mysqlTable(
     categoryId: uuidColumn("category_id")
       .notNull()
       .references(() => serviceCategories.id, { onDelete: "restrict" }),
+    // Copied from the category at creation (P8-T18, 06 §16).
+    serviceKind: mysqlEnum("service_kind", serviceKinds).notNull().default("repair"),
     status: mysqlEnum("status", bookingStatuses).notNull().default("pending"),
     addressSnapshot: json("address_snapshot").$type<AddressSnapshot>().notNull(),
     // Staff city scope (ADR-021). Portable JSON functions only (MariaDB, 03 conventions).
@@ -222,6 +226,46 @@ export const estimates = mysqlTable(
 );
 
 export type Estimate = typeof estimates.$inferSelect;
+
+/** One line of a scrap weighing (P8-T18): `qty` in grams (kg) or pieces; rates copied from the category. */
+export type ScrapLine = {
+  key: string;
+  en: string;
+  hi: string;
+  unit: "kg" | "piece";
+  qty: number;
+  rate_paise: number;
+  margin_paise: number;
+  amount_paise: number;
+  margin_amount_paise: number;
+};
+
+/**
+ * Scrap pickups (P8-T18, 06 §16): what the partner weighed and will pay the customer. Like
+ * `estimates`: one `pending` per booking; a revision → `declined` with no `responded_at`.
+ */
+export const scrapOffers = mysqlTable(
+  "scrap_offers",
+  {
+    id: uuidColumn("id").primaryKey(),
+    bookingId: uuidColumn("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "restrict" }),
+    items: json("items").$type<ScrapLine[]>().notNull(),
+    totalPaise: int("total_paise", { unsigned: true }).notNull(),
+    marginPaise: int("margin_paise", { unsigned: true }).notNull(),
+    status: mysqlEnum("status", scrapOfferStatuses).notNull().default("pending"),
+    note: text("note"),
+    respondedAt: dt("responded_at"),
+    paidMethod: mysqlEnum("paid_method", paymentMethods),
+    paidAt: dt("paid_at"),
+    pendingBookingId: uuidColumn("pending_booking_id").generatedAlwaysAs(sql`IF(status = 'pending', booking_id, NULL)`, { mode: "stored" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("scrap_offers_booking_created_idx").on(t.bookingId, t.createdAt), uniqueIndex("scrap_offers_pending_booking_uq").on(t.pendingBookingId)],
+);
+
+export type ScrapOffer = typeof scrapOffers.$inferSelect;
 
 /**
  * Dispatch offers (P4-T07, 06-module-booking §4): a booking offered to one mechanic at a time.

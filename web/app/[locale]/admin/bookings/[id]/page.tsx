@@ -20,6 +20,8 @@ import { isAppError } from "@/lib/errors";
 import { formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { StatusChip } from "@/components/shared/status-chip";
+import { scrapQty } from "@/components/booking/scrap-offer-card";
+import type { ScrapOffer } from "@/lib/db/schema";
 import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { BookingSms } from "@/components/admin/booking-sms";
@@ -198,6 +200,8 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
               </ul>
             ) : null}
           </section>
+
+          {booking.scrapOffers.length > 0 ? <AdminScrapOffers offers={booking.scrapOffers} locale={locale} t={t.scrap} ta={t.admin.scrap} /> : null}
         </div>
 
         <div className="space-y-5">
@@ -432,6 +436,60 @@ function PaymentsCard({
           ) : null}
         </div>
       ) : null}
+    </section>
+  );
+}
+
+/** A scrap pickup's weighings (P8-T18, 06 §16), newest first: lines, what the customer got and GharCare's margin. */
+function AdminScrapOffers({ offers, locale, t, ta }: { offers: ScrapOffer[]; locale: Locale; t: Messages["scrap"]; ta: Messages["admin"]["scrap"] }) {
+  const status = (o: ScrapOffer) =>
+    o.paidAt ? t.statusPaid : o.status === "declined" && !o.respondedAt ? ta.superseded : { pending: t.statusPending, accepted: t.statusAccepted, declined: t.statusDeclined }[o.status];
+  return (
+    <section aria-labelledby="admin-scrap" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="admin-scrap">
+      <h2 id="admin-scrap" className="font-semibold">
+        {ta.title}
+      </h2>
+      <ol className="space-y-3">
+        {offers.map((o) => (
+          <li key={o.id} className="space-y-2 rounded-md border border-border p-3">
+            <p className="flex flex-wrap justify-between gap-2 text-xs text-ink-muted">
+              <span>{formatDateTimeIST(o.createdAt, locale)}</span>
+              <span className="font-semibold text-ink">{status(o)}</span>
+            </p>
+            <ul className="divide-y divide-border">
+              {o.items.map((i) => (
+                <li key={i.key} className="flex justify-between gap-3 py-1">
+                  <span>
+                    {i[locale] || i.en} · <span className="tabular-nums">{scrapQty(i.unit, i.qty, t)}</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {formatINR(i.amount_paise, locale)} <span className="text-ink-muted">+ {formatINR(i.margin_amount_paise, locale)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-1 border-t border-border pt-2">
+              <div className="flex justify-between">
+                <dt>{ta.customerGot}</dt>
+                <dd className="font-semibold tabular-nums">{formatINR(o.totalPaise, locale)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>{ta.margin}</dt>
+                <dd className="font-semibold tabular-nums">{formatINR(o.marginPaise, locale)}</dd>
+              </div>
+              {o.paidAt ? (
+                <div className="flex justify-between">
+                  <dt>{t.paidBy}</dt>
+                  <dd>
+                    {o.paidMethod === "cash" ? t.cash : t.upi} · {formatDateTimeIST(o.paidAt, locale)}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {o.note ? <p className="text-xs text-ink-muted">{o.note}</p> : null}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

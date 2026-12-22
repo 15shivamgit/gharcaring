@@ -162,7 +162,8 @@ export async function getMyEarnings(actor: Actor, { period, now = new Date() }: 
       })
       .from(mechanicLedger)
       .leftJoin(bookings, eq(bookings.id, mechanicLedger.bookingId))
-      .where(and(mine, inArray(mechanicLedger.entryType, ["payout", "adjustment"])))
+      // P8-T18: GharCare's margin on a scrap pickup is listed with the settlements (it isn't a paid job).
+      .where(and(mine, inArray(mechanicLedger.entryType, ["payout", "adjustment", "scrap_margin"])))
       .orderBy(desc(mechanicLedger.createdAt), desc(mechanicLedger.id))
       .limit(SETTLEMENTS_SHOWN),
   ]);

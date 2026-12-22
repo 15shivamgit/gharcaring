@@ -3,7 +3,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { getCatalog } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { CITIES } from "@/lib/catalog/cities";
-import { formatINR } from "@/lib/utils/money";
+import { feeLabel } from "@/lib/catalog/fee";
 import { Wrench } from "lucide-react";
 import { seoAlternates } from "@/lib/seo/alternates";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -26,7 +26,7 @@ export default async function ServicesPage() {
     icon: s.icon,
     name: localized(s.name, locale),
     description: localized(s.description, locale),
-    fee: formatINR(s.inspectionFeePaise, locale),
+    fee: feeLabel(s, locale, t.scrap.freePickup),
     // Both languages, so "plumber" finds प्लंबर on the Hindi page and the other way round.
     search: [s.name.en, s.name.hi, s.description.en, s.description.hi, ...s.commonIssues.flatMap((i) => [i.en, i.hi])].join(" ").toLowerCase(),
   }));

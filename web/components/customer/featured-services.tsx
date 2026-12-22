@@ -43,7 +43,7 @@ export function FeaturedServices({
                 ) : null}
                 <span className="block font-semibold">{localized(s.name, locale)}</span>
                 <span className="block text-sm font-semibold text-orange-700">
-                  {fmt(t.common.from, { price: formatINR(s.inspectionFeePaise, locale) })}
+                  {s.kind === "scrap" ? t.scrap.freePickup : fmt(t.common.from, { price: formatINR(s.inspectionFeePaise, locale) })}
                 </span>
               </span>
             </Link>

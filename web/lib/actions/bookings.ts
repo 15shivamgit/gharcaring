@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { getActiveSession } from "@/lib/auth/session";
 import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
 import { respondEstimate } from "@/lib/services/jobs";
+import { respondScrapOffer } from "@/lib/services/scrap";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
 import { requestWarrantyRevisit } from "@/lib/services/warranty";
 import { isAppError, type ErrorCode } from "@/lib/errors";
@@ -138,4 +139,9 @@ export async function rescheduleBookingAction(id: unknown, scheduledDate: unknow
 /** Customer approves or rejects the technician's estimate (P3-T09); `reason` only matters for a reject. */
 export async function respondEstimateAction(estimateId: unknown, approve: unknown, reason: unknown): Promise<BookingActionResult> {
   return run((actor) => respondEstimate(actor, str(estimateId), approve, typeof reason === "string" ? reason : null));
+}
+
+/** Customer accepts or declines the partner's scrap offer (P8-T18, 06 §16). */
+export async function respondScrapOfferAction(offerId: unknown, accept: unknown, reason: unknown): Promise<BookingActionResult> {
+  return run((actor) => respondScrapOffer(actor, str(offerId), accept, typeof reason === "string" ? reason : null));
 }

@@ -30,6 +30,9 @@ export const NOTIFICATION_TYPES = [
   "revisit_requested",
   "revisit_approved",
   "revisit_rejected",
+  // scrap pickup (P8-T18, 06 §16)
+  "scrap_offer",
+  "scrap_paid",
   // technician
   "offer_sent",
   "job_assigned",
@@ -43,6 +46,8 @@ export const NOTIFICATION_TYPES = [
   "job_reminder",
   "quality_warning",
   "dispatch_paused",
+  "scrap_accepted",
+  "scrap_declined",
   // broadcasts (AC-T08): the text is the broadcast's own, in params
   "broadcast_customer",
   "broadcast_partner",
@@ -85,6 +90,11 @@ const SPECS: Record<NotificationType, Spec> = {
   revisit_requested: { audience: "customer", ttl: "long" },
   revisit_approved: { audience: "customer", ttl: "long" },
   revisit_rejected: { audience: "customer", ttl: "long" },
+  // Scrap pickup (P8-T18, 06 §16): the offer to accept, then what was paid; open the booking.
+  scrap_offer: { audience: "customer", ttl: "long" },
+  scrap_paid: { audience: "customer", ttl: "long" },
+  scrap_accepted: { audience: "mechanic", ttl: "long" },
+  scrap_declined: { audience: "mechanic", ttl: "long" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
   job_assigned: { audience: "mechanic", ttl: "long" },
   job_removed: { audience: "mechanic", ttl: "long", page: "jobs" }, // no longer theirs to open

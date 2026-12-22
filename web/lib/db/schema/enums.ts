@@ -38,6 +38,14 @@ export type DocumentStatus = (typeof documentStatuses)[number];
 export const idKinds = ["masked_aadhaar", "voter_id", "driving_licence", "pan"] as const;
 export type IdKind = (typeof idKinds)[number];
 
+/** `service_categories.kind`, copied to `bookings.service_kind` (P8-T18, 06 §16): a scrap pickup pays the customer. */
+export const serviceKinds = ["repair", "scrap"] as const;
+export type ServiceKind = (typeof serviceKinds)[number];
+
+/** `scrap_offers.status` (P8-T18): `declined` with no `responded_at` = superseded by a revision. */
+export const scrapOfferStatuses = ["pending", "accepted", "declined"] as const;
+export type ScrapOfferStatus = (typeof scrapOfferStatuses)[number];
+
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [
   "pending",
@@ -97,7 +105,7 @@ export const refundStatuses = ["requested", "pending", "processed", "failed"] as
 export type RefundStatus = (typeof refundStatuses)[number];
 
 /** `mechanic_ledger.entry_type` (P7-T04, 03 §mechanic_ledger): signed; balance > 0 = GharCare owes the partner. */
-export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment"] as const;
+export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment", "scrap_margin"] as const;
 export type LedgerEntryType = (typeof ledgerEntryTypes)[number];
 
 // Store opening hours (P3-T15): the days a store is shut.
