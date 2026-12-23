@@ -51,6 +51,7 @@ describe("AdminNav", () => {
       en.admin.payments,
       en.admin.payouts,
       en.admin.services,
+      en.admin.couponsNav,
       en.admin.stores,
       en.admin.areas,
       en.admin.website,
@@ -128,6 +129,7 @@ describe("AdminNav", () => {
     expect(link).toHaveTextContent("3 need attention");
     // An ops manager reads the audit log (own cities) but not privacy requests or health (AC-T16).
     expect(screen.getByRole("link", { name: en.admin.auditLog })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: en.admin.couponsNav })).toHaveAttribute("href", "/en/admin/coupons"); // P9-T01
     expect(screen.queryByRole("link", { name: en.admin.privacyRequests })).toBeNull();
     expect(screen.queryByRole("link", { name: en.admin.health })).toBeNull();
   });

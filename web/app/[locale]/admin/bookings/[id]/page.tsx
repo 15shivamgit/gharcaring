@@ -304,6 +304,12 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                   <span className="tabular-nums">{formatINR(booking.cancellationFeePaise, locale)}</span>
                 </dd>
               ) : null}
+              {booking.discountPaise > 0 && booking.coupon ? (
+                <dd className="flex justify-between text-green-700" data-testid="admin-discount">
+                  <span>{fmt(t.coupon.discountRow, { code: booking.coupon.code })}</span>
+                  <span className="tabular-nums">−{formatINR(booking.discountPaise, locale)}</span>
+                </dd>
+              ) : null}
               <dd className="flex justify-between font-semibold">
                 <span>{b.totalDue}</span>
                 <span className="tabular-nums">{formatINR(booking.totalDuePaise, locale)}</span>

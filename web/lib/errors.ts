@@ -49,6 +49,16 @@ export const errorCodes = [
   "PAYMENT_MISMATCH",
   // Scrap pickup (P8-T18, 06 §16)
   "SCRAP_INVALID",
+  // Coupons & referrals (P9-E5, 06 §17)
+  "COUPON_INVALID",
+  "COUPON_EXPIRED",
+  "COUPON_SERVICE",
+  "COUPON_FIRST_BOOKING",
+  "COUPON_USED",
+  "COUPON_LIMIT",
+  "REFERRAL_SELF",
+  "COUPON_CODE_TAKEN",
+  "COUPON_CODE_LOCKED",
   // Pay online (P7-T02, 05 §6.2)
   "PAYMENTS_OFF",
   "PAYMENT_PROVIDER_ERROR",

@@ -43,6 +43,7 @@ import { ScrapOfferResponse } from "@/components/booking/scrap-offer-response";
 import { PaymentReceipt } from "@/components/booking/payment-receipt";
 import { PayOnline } from "@/components/booking/pay-online";
 import { getPaymentsProvider } from "@/lib/payments/provider";
+import { MIN_ORDER_PAISE } from "@/lib/payments/razorpay";
 import { HelpSheet } from "@/components/support/help-sheet";
 import { ReviewSummary } from "@/components/reviews/review-summary";
 import { buttonVariants } from "@/components/ui/button";
@@ -117,7 +118,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     : null;
   const due = !scrap && (booking.status === "in_repair" || (booking.status === "completed" && booking.paymentStatus === "unpaid"));
   // Pay online (P7-T02): a completed, unpaid booking while Razorpay keys are set.
-  const payOnline = due && booking.status === "completed" && getPaymentsProvider() !== null;
+  // Not for less than Razorpay takes, e.g. a coupon that covers the whole bill (P9-T01): the partner records ₹0.
+  const payOnline = due && booking.status === "completed" && booking.totalDuePaise >= MIN_ORDER_PAISE && getPaymentsProvider() !== null;
   // A cancelled booking's late-cancel fee (P7-T08, 06 §7): paid online here, or carried to the next booking.
   const feeOwed = booking.status === "cancelled" && booking.paymentStatus === "unpaid" && booking.cancellationFeePaise > 0;
   const feePayOnline = feeOwed && feePayableOnline(booking, carryToNext) && getPaymentsProvider() !== null;
@@ -257,7 +259,13 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
       {booking.estimate ? (
         <div className="space-y-3">
-          <EstimateCard estimate={booking.estimate} inspectionFeePaise={booking.inspectionFeePaise} locale={locale} t={t.estimate} />
+          <EstimateCard
+            estimate={booking.estimate}
+            inspectionFeePaise={booking.inspectionFeePaise}
+            coupon={booking.coupon}
+            locale={locale}
+            t={t.estimate}
+          />
           {booking.status === "estimate_sent" && booking.estimate.status === "pending" ? (
             <EstimateResponse
               estimateId={booking.estimate.id}
@@ -293,6 +301,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           approvedEstimatePaise={booking.approvedEstimatePaise}
           cancellationFeePaise={booking.cancellationFeePaise}
           cancelled={booking.status === "cancelled"}
+          discount={booking.discountPaise > 0 && booking.coupon ? { code: booking.coupon.code, paise: booking.discountPaise } : null}
           refunds={booking.refunds}
           bookingId={booking.id}
           invoiceNumber={booking.invoiceNumber}
@@ -356,6 +365,13 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           <div className="flex items-baseline justify-between" data-testid="carried-fee-line">
             <dt className="text-ink-muted">{tb.payment.lateCancelFee}</dt>
             <dd className="font-semibold tabular-nums">{feeText}</dd>
+          </div>
+        ) : null}
+        {booking.status !== "cancelled" && booking.discountPaise > 0 && booking.coupon ? (
+          // The coupon's discount on the bill so far (P9-T01, 06 §17.1).
+          <div className="flex items-baseline justify-between text-green-700" data-testid="discount-line">
+            <dt>{fmt(t.coupon.discountRow, { code: booking.coupon.code })}</dt>
+            <dd className="font-semibold tabular-nums">−{formatINR(booking.discountPaise, locale)}</dd>
           </div>
         ) : null}
       </dl>

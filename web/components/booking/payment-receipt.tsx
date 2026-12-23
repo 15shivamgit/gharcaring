@@ -20,6 +20,7 @@ export function PaymentReceipt({
   inspectionFeePaise,
   approvedEstimatePaise,
   cancellationFeePaise,
+  discount = null,
   cancelled = false,
   refunds = null,
   bookingId,
@@ -33,6 +34,8 @@ export function PaymentReceipt({
   inspectionFeePaise: number;
   approvedEstimatePaise: number | null;
   cancellationFeePaise: number;
+  /** A coupon's discount on this bill (P9-T01): shown as a minus line. */
+  discount?: { code: string; paise: number } | null;
   /** A cancelled booking's late-cancel fee was paid: that is the only line (P7-T08). */
   cancelled?: boolean;
   /** Money given back / on its way back (P7-T08). */
@@ -51,6 +54,8 @@ export function PaymentReceipt({
     ...(cancelled ? [] : [[t.inspectionFee, inspectionFeePaise] as [string, number]]),
     ...(approvedEstimatePaise && !cancelled ? [[t.repair, approvedEstimatePaise] as [string, number]] : []),
     ...(cancellationFeePaise > 0 ? [[t.lateCancelFee, cancellationFeePaise] as [string, number]] : []),
+    // A negative amount: the coupon's discount (P9-T01).
+    ...(discount && discount.paise > 0 && !cancelled ? [[fmt(ti.discountCode, { code: discount.code }), -discount.paise] as [string, number]] : []),
   ];
 
   return (
@@ -73,7 +78,7 @@ export function PaymentReceipt({
         {lines.map(([label, paise]) => (
           <div key={label} className="flex items-baseline justify-between">
             <dt className="text-ink-muted">{label}</dt>
-            <dd className="tabular-nums">{formatINR(paise, locale)}</dd>
+            <dd className={paise < 0 ? "text-green-700 tabular-nums" : "tabular-nums"}>{paise < 0 ? `−${formatINR(-paise, locale)}` : formatINR(paise, locale)}</dd>
           </div>
         ))}
         <div className="flex items-baseline justify-between border-t border-border pt-1.5">

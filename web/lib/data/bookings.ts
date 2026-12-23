@@ -108,6 +108,9 @@ const partyColumns = {
   cancelReason: bookings.cancelReason,
   cancellationFeePaise: bookings.cancellationFeePaise,
   feeCarriedTo: bookings.feeCarriedTo,
+  // P9-T01 (06 §17): the coupon's rule and the current discount (both parties see the bill).
+  coupon: bookings.coupon,
+  discountPaise: bookings.discountPaise,
   isWarrantyRevisit: bookings.isWarrantyRevisit,
   assignedAt: bookings.assignedAt,
   journeyStartedAt: bookings.journeyStartedAt,

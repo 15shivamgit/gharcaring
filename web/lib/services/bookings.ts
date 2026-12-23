@@ -36,6 +36,8 @@ import {
 import { nextBookingCode } from "./booking-code";
 import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
 import { notifyBookingEvent } from "./notify";
+import { couponForBooking } from "./coupons";
+import { discountFor } from "@/lib/coupons/rules";
 
 /*
  * Booking writes (06-module-booking §2, §3, §7; 03-data-model §4). Each function is one
@@ -127,6 +129,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
         now,
         enabled,
         requirePin: true,
+        couponCode: data.couponCode,
         beforeInsert: async () => {
           const [today] = await tx
             .select({ n: count() })
@@ -176,6 +179,8 @@ export async function insertBookingTx(
     enabled: readonly TimeSlot[];
     /** The customer's own booking needs a pin or a `location_unconfirmed` address (P4-T04); staff's doesn't. */
     requirePin: boolean;
+    /** P9-T01 (06 §17): the customer's coupon or referral code; checked again here with the coupon locked. */
+    couponCode?: string | null;
     beforeInsert?: () => Promise<void>;
   },
 ): Promise<CreatedBooking> {
@@ -206,6 +211,11 @@ export async function insertBookingTx(
   const owed = !scrap && (await getSetting("late_cancel_fee_next_booking")) ? await owedLateFees(tx, args.customerId, { lock: true }) : [];
   const fee = scrap ? 0 : category.fee;
   const carriedPaise = owed.reduce((sum, b) => sum + b.feePaise, 0);
+  // The discount is on the visit's own bill, never on a carried fee (06 §17.1); recomputed at the estimate.
+  const applied = args.couponCode
+    ? await couponForBooking(tx, { customerId: args.customerId, code: args.couponCode, category: { id: category.id, kind: category.kind, fee }, now })
+    : null;
+  const discountPaise = discountFor(applied?.snapshot ?? null, fee);
 
   const snapshot: AddressSnapshot = {
     label: address.label,
@@ -235,7 +245,10 @@ export async function insertBookingTx(
     issueNote: data.issueNote,
     inspectionFeePaise: fee,
     cancellationFeePaise: carriedPaise,
-    totalDuePaise: fee + carriedPaise,
+    couponId: applied?.couponId ?? null,
+    coupon: applied?.snapshot ?? null,
+    discountPaise,
+    totalDuePaise: fee + carriedPaise - discountPaise,
     clientRequestId: data.clientRequestId,
     source: args.source,
     createdBy: args.createdBy,
@@ -249,7 +262,12 @@ export async function insertBookingTx(
     actorId: args.actor.id,
     toStatus: "pending",
     event: "created",
-    payload: { code, ...(args.source === "app" ? {} : { source: args.source }), ...(carriedPaise > 0 ? { carriedFeePaise: carriedPaise } : {}) },
+    payload: {
+      code,
+      ...(args.source === "app" ? {} : { source: args.source }),
+      ...(carriedPaise > 0 ? { carriedFeePaise: carriedPaise } : {}),
+      ...(applied ? { coupon: applied.snapshot.code, discountPaise } : {}),
+    },
   });
   if (owed.length > 0) {
     await tx
@@ -328,6 +346,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
           cancelReason: why,
           cancellationFeePaise: totalDue,
           totalDuePaise: totalDue,
+          discountPaise: 0, // the coupon is free again (06 §17.1)
           cancelledAt: new Date(),
         })
         .where(eq(bookings.id, id));

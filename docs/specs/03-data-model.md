@@ -41,9 +41,11 @@ payment_txn_status ENUM('created','captured','failed','refunded')        -- paym
 actor_type       ENUM('customer','mechanic','admin','system')
 booking_source   ENUM('app','phone','whatsapp','walk_in')
 photo_kind       ENUM('problem','before','after')
-ledger_entry     ENUM('job_earning','commission','collected','payout','adjustment','scrap_margin')
+ledger_entry     ENUM('job_earning','commission','collected','payout','adjustment','scrap_margin','discount_credit')
 service_kind     ENUM('repair','scrap')                                  -- service_categories.kind, bookings.service_kind (P8-T18)
 scrap_offer_status ENUM('pending','accepted','declined')                 -- scrap_offers.status (P8-T18)
+coupon_kind      ENUM('flat','percent')                                  -- coupons.kind (P9-T01)
+referral_status  ENUM('pending','rewarded','capped')                     -- referrals.status (P9-T02)
 push_app         ENUM('customer','partner')
 push_status      ENUM('pending','sent','failed','skipped')               -- notifications.push_status (outbox)
 sms_status       ENUM('pending','sent','failed','skipped')               -- sms_messages.status (P6-T10)
@@ -282,6 +284,9 @@ Written only by `getJourneyRoute` (P5-T04) while the booking is `on_the_way`. A 
 | mechanic_id | char(36) null → mechanics | Set when assigned |
 | category_id | char(36) → service_categories | |
 | service_kind | service_kind default `repair` | Copied from the category at creation (P8-T18, 06 §16) |
+| coupon_id | char(36) null → coupons | The coupon used (null for none and for a referral discount) (P9-T01, 06 §17) |
+| coupon | json null | Snapshot `{ code, kind, value, maxPaise }` taken at booking; the discount is recomputed from it |
+| discount_paise | int unsigned default 0 | Current discount; `total_due_paise` already has it taken off; 0 once cancelled |
 | status | booking_status default 'pending' | Changed **only** by service functions |
 | address_snapshot | json | Copy of the address at booking time (line1, area, landmark, city, pincode) |
 | city | varchar(64) generated stored | `JSON_UNQUOTE(JSON_EXTRACT(address_snapshot,'$.city'))` — indexed for staff city scope (ADR-021) |
@@ -382,6 +387,39 @@ The partner's weighing of a scrap pickup: what the partner will pay the customer
 
 Index `(booking_id, created_at)`. The decline reason goes in the `scrap_offer_declined` event payload.
 
+### `coupons` (P9-T01, 06 §17)
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| code | varchar(20) ascii unique | Upper-case; staff codes never start with `REF` / `RW` |
+| kind | coupon_kind | |
+| value | int unsigned | Paise (`flat`) or percent 1–100 (`percent`) |
+| max_discount_paise | int unsigned null | Cap for `percent` |
+| category_ids | json | `[]` = every repair service |
+| valid_from / valid_until | date null | IST dates |
+| max_uses | int unsigned null | Total bookings (cancelled ones don't count) |
+| first_booking_only | boolean | |
+| owner_id | char(36) null → profiles | Referral rewards: only this customer (P9-T02) |
+| active | boolean | |
+| note | varchar(200) null | Staff note (campaign) |
+| created_by | char(36) null → profiles | Null for referral rewards |
+| created_at / updated_at | datetime(3) | |
+
+Uses are counted from `bookings.coupon_id` (status ≠ cancelled); `createBooking` locks the coupon row while it counts.
+
+### `referrals` (P9-T02, 06 §17.2)
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| referrer_id | char(36) → profiles | The friend whose code was used |
+| referee_id | char(36) → profiles, unique | The new customer: referred once |
+| booking_id | char(36) → bookings, unique | The referee's first booking; the row is deleted if it is cancelled |
+| status | referral_status | |
+| reward_coupon_id | char(36) null → coupons | |
+| created_at / rewarded_at | datetime(3) / datetime(3) null | |
+
+Index `(referrer_id, rewarded_at)` for the monthly cap. `profiles.referral_code` varchar(9) ascii unique null (`REF` + 6).
+
 ### `payments`
 | Column | Type | Notes |
 |---|---|---|
@@ -473,7 +511,7 @@ Entries written by `postJobLedger` (`lib/services/ledger.ts`) in the transaction
 - `commission` **− round(total × commission_percent / 100)** (setting read in the transaction; skipped when 0);
 - `collected` **− total**, only when the technician kept the money (`payments.paid_to = 'mechanic'`: cash or UPI to their own account).
 
-So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a cash job leaves **− commission** (the technician owes it). A job paid 0 writes nothing. A scrap pickup (P8-T18, 06 §16) writes one `scrap_margin` **− margin** in `payScrapOffer` (booking id, no payment id). Later: `payout` (money that moved to settle: GharCare paid the technician → −, the technician paid GharCare → +) and `adjustment` (staff, signed, with a note) — P7-T06/T08. Refunds don't change the ledger by themselves; staff add an adjustment when the technician's share should change.
+So an online / UPI-to-GharCare job leaves **+ earning** (GharCare owes it) and a cash job leaves **− commission** (the technician owes it). A coupon job (P9-T01, 06 §17) also gets `discount_credit` **+ discount** and its commission is taken on paid + discount; a job whose paid + discount is 0 writes nothing. A scrap pickup (P8-T18, 06 §16) writes one `scrap_margin` **− margin** in `payScrapOffer` (booking id, no payment id). Later: `payout` (money that moved to settle: GharCare paid the technician → −, the technician paid GharCare → +) and `adjustment` (staff, signed, with a note) — P7-T06/T08. Refunds don't change the ledger by themselves; staff add an adjustment when the technician's share should change.
 
 Unique `(payment_id, entry_type)` (a payment is posted once; payouts and adjustments have no payment) and `(mechanic_id, reference)` (a UTR is recorded once per partner). Indexes `(mechanic_id, created_at)` (balance, earnings list), `booking_id`. FKs RESTRICT.
 

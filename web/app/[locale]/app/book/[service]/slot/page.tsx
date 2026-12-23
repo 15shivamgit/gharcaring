@@ -42,7 +42,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
     <div className="space-y-6">
       <WizardHeader title={fmt(t.book.title, { service: name })} step={3} backHref={`${base}/address`} t={t} />
       <SlotStep
-        service={{ id: service.id, slug: service.slug, name, fee: feeLabel(service, locale, t.scrap.freePickup) }}
+        service={{ id: service.id, slug: service.slug, name, fee: feeLabel(service, locale, t.scrap.freePickup), feePaise: service.kind === "scrap" ? 0 : service.inspectionFeePaise }}
         days={labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow })}
         slotLabels={t.slots}
         issueLabels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
@@ -52,6 +52,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
         t={t.book}
         te={t.errors}
         feeLabel={t.common.inspectionFee}
+        tc={service.kind === "scrap" ? null : t.coupon}
         carriedNote={owed && owed.totalPaise > 0 ? fmt(t.book.carriedFee, { fee: formatINR(owed.totalPaise, locale) }) : null}
       />
     </div>

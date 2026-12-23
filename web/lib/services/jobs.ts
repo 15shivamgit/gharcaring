@@ -18,6 +18,7 @@ import { getPaymentsProvider } from "@/lib/payments/provider";
 import { notifyBookingEvent } from "./notify";
 import { postJobLedger } from "./ledger";
 import { issueInvoice } from "./invoices";
+import { dueWith } from "@/lib/coupons/rules";
 import {
   collectedPaymentInput,
   positionInput,
@@ -313,22 +314,23 @@ export async function respondEstimate(
         .where(eq(estimates.id, estimateId));
 
       if (data.approve) {
-        const totalDuePaise = booking.inspectionFeePaise + estimate.totalPaise + booking.cancellationFeePaise; // 06 §8
+        // 06 §8 / §17.1: the coupon's discount is worked out again on the new bill.
+        const { totalDuePaise, discountPaise } = dueWith({ ...booking, approvedEstimatePaise: estimate.totalPaise });
         await move(
           tx,
           booking,
           "in_repair",
           actor,
           "estimate_approved",
-          { approvedEstimatePaise: estimate.totalPaise, totalDuePaise },
+          { approvedEstimatePaise: estimate.totalPaise, totalDuePaise, discountPaise },
           { estimateId, totalPaise: estimate.totalPaise },
         );
         return { id: booking.id, status: "in_repair" as const, estimateId, totalDuePaise };
       }
 
       // Rejected: the visit ends here and only the inspection fee is due.
-      const totalDuePaise = booking.inspectionFeePaise + booking.cancellationFeePaise;
-      await move(tx, booking, "completed", actor, "estimate_rejected", { completedAt: now, totalDuePaise }, { estimateId, reason: data.reason });
+      const { totalDuePaise, discountPaise } = dueWith({ ...booking, approvedEstimatePaise: null });
+      await move(tx, booking, "completed", actor, "estimate_rejected", { completedAt: now, totalDuePaise, discountPaise }, { estimateId, reason: data.reason });
       if (booking.mechanicId) await countCompleted(tx, booking.mechanicId);
       return { id: booking.id, status: "completed" as const, estimateId, totalDuePaise };
     }),

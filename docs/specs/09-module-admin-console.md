@@ -44,6 +44,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `customer.block` | ✅ | ✅ | — | — | — | — |
 | `lead.view` / `lead.manage` (leads & enquiries, AC-T23) | ✅ | ✅ | ✅ | — | — | — |
 | `subscriber.manage` / `subscriber.export` (marketing opt-ins, AC-T23) | ✅ | ✅ | — | — | — | — |
+| `coupon.manage` (coupons, P9-T01, 06 §17) | ✅ | ✅ | — | — | — | — |
 | `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
 | `partner.approve` / `partner.suspend` | ✅ | ✅ | — | approve only if `field_can_approve` setting is on | — | — |
 | `quality.reviews_moderate` / `complaint.manage` | ✅ | ✅ | ✅ | — | — | — |

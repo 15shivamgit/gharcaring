@@ -104,6 +104,12 @@ describe("buildInvoiceView", () => {
     );
     expect(v.table.rows.at(-1)).toEqual({ text: "Late-cancel fee (an earlier booking)", amount: "₹49" });
     expect(v.billedTo.name).toBe("Customer");
+    // P9-T01: a coupon's line shows its code and a minus; the total is what was paid.
+    const paid = { method: "cash" as const, paidTo: "mechanic" as const, amountPaise: 209_900, paidAt: new Date() };
+    const withCode = buildInvoiceView(invoice({ discountPaise: 10_000, couponCode: "SAVE100", payment: paid }), "en", EN);
+    expect(withCode.table.rows.at(-1)).toEqual({ text: "Discount (SAVE100)", amount: "−₹100" });
+    expect(withCode.total.amount).toBe("₹2,099");
+    expect(buildInvoiceView(invoice({ discountPaise: 10_000, payment: paid }), "hi", HI).table.rows.at(-1)).toEqual({ text: "छूट", amount: "−₹100" });
     expect(addressLines({ ...address, area: " ", pincode: "" })).toEqual(["12, Kankarbagh Main Road", "Near Durga Mandir", "Patna"]);
   });
 });

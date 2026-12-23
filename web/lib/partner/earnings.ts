@@ -4,8 +4,9 @@ import { todayIST } from "@/lib/utils/dates";
 
 /*
  * The partner's earnings screen maths (P7-T05, 08 §1.4.1). Pure: the ledger rows come from
- * lib/data/ledger.ts. A job is one payment's `job_earning` (+ amount) and `commission` (−) entries;
- * the partner's share is amount − commission whoever holds the money. Days, weeks (Mon–Sun) and
+ * lib/data/ledger.ts. A job is one payment's `job_earning` (+ amount), `discount_credit` (+ a coupon's
+ * discount, which GharCare pays — P9-T01) and `commission` (−) entries; the partner's share is
+ * amount + discount − commission whoever holds the money. Days, weeks (Mon–Sun) and
  * months are India time.
  */
 
@@ -34,7 +35,7 @@ export function earliestNeeded(now: Date): Date {
 /** One ledger entry of a job, with what the screen shows about its payment and booking. */
 export type JobEntryRow = {
   paymentId: string;
-  entryType: "job_earning" | "commission";
+  entryType: "job_earning" | "commission" | "discount_credit";
   amountPaise: number;
   createdAt: Date;
   bookingId: string;
@@ -50,36 +51,48 @@ export type EarningsJob = {
   bookingCode: string;
   category: JobEntryRow["category"];
   paidAt: Date;
+  /** What the customer paid. */
   amountPaise: number;
+  /** A coupon's discount, paid to the partner by GharCare (0 without one). */
+  discountPaise: number;
   commissionPaise: number;
   sharePaise: number;
   method: PaymentMethod;
   paidTo: PaymentPayee;
 };
 
-/** Entries → one job per payment, newest first. A payment without its earning entry is skipped. */
+/**
+ * Entries → one job per payment, newest first. A payment with only a commission entry is skipped;
+ * one fully paid by a coupon (no `job_earning`, a `discount_credit`) is a job paid ₹0.
+ */
 export function jobsFromEntries(rows: readonly JobEntryRow[]): EarningsJob[] {
-  const byPayment = new Map<string, { earning?: JobEntryRow; commission: number }>();
+  const byPayment = new Map<string, { row?: JobEntryRow; amount: number; discount: number; commission: number }>();
   for (const row of rows) {
-    const job = byPayment.get(row.paymentId) ?? { commission: 0 };
-    if (row.entryType === "job_earning") job.earning = row;
-    else job.commission += -row.amountPaise;
+    const job = byPayment.get(row.paymentId) ?? { amount: 0, discount: 0, commission: 0 };
+    if (row.entryType === "job_earning") {
+      job.amount += row.amountPaise;
+      job.row = row;
+    } else if (row.entryType === "discount_credit") {
+      job.discount += row.amountPaise;
+      job.row ??= row;
+    } else job.commission += -row.amountPaise;
     byPayment.set(row.paymentId, job);
   }
   const jobs: EarningsJob[] = [];
-  for (const { earning, commission } of byPayment.values()) {
-    if (!earning) continue;
+  for (const { row, amount, discount, commission } of byPayment.values()) {
+    if (!row) continue;
     jobs.push({
-      paymentId: earning.paymentId,
-      bookingId: earning.bookingId,
-      bookingCode: earning.bookingCode,
-      category: earning.category,
-      paidAt: earning.createdAt,
-      amountPaise: earning.amountPaise,
+      paymentId: row.paymentId,
+      bookingId: row.bookingId,
+      bookingCode: row.bookingCode,
+      category: row.category,
+      paidAt: row.createdAt,
+      amountPaise: amount,
+      discountPaise: discount,
       commissionPaise: commission,
-      sharePaise: earning.amountPaise - commission,
-      method: earning.method,
-      paidTo: earning.paidTo,
+      sharePaise: amount + discount - commission,
+      method: row.method,
+      paidTo: row.paidTo,
     });
   }
   return jobs.sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime() || b.paymentId.localeCompare(a.paymentId));

@@ -78,6 +78,10 @@ describe("jobs", () => {
       ["p4", 50_000, 10_000, 40_000],
     ]);
     expect(jobs[0]).toMatchObject({ bookingId: "b-p1", bookingCode: "GC-p1", category: AC, method: "cash", paidTo: "mechanic", paidAt: ist("2026-12-10", "09:00") });
+    // P9-T01: GharCare's coupon credit adds to the share; a job paid only by a coupon still shows.
+    const credit = (paymentId: string, amount: number) => ({ ...job(paymentId, 0, 0, NOW)[0]!, entryType: "discount_credit" as const, amountPaise: amount });
+    expect(jobsFromEntries([credit("c1", 5_000), ...job("c1", 14_900, 3_980, NOW)]).map((j) => [j.amountPaise, j.discountPaise, j.commissionPaise, j.sharePaise])).toEqual([[14_900, 5_000, 3_980, 15_920]]);
+    expect(jobsFromEntries([credit("c2", 19_900), { ...job("c2", 0, 3_980, NOW)[1]! }]).map((j) => [j.paymentId, j.amountPaise, j.discountPaise, j.sharePaise])).toEqual([["c2", 0, 19_900, 15_920]]);
     // Same time: the payment id decides, so the order is stable.
     expect(jobsFromEntries([...job("a", 1, 0, NOW), ...job("b", 1, 0, NOW)]).map((j) => j.paymentId)).toEqual(["b", "a"]);
   });

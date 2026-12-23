@@ -8,6 +8,7 @@ import {
   invoiceCachePath,
   invoiceDetails,
   invoiceFileName,
+  linesTotal,
   type InvoiceSource,
 } from "./details";
 
@@ -105,6 +106,16 @@ describe("buildInvoiceDetails", () => {
     );
     expect(d.lines).toEqual([{ kind: "late_cancel", label: null, text: null, amount_paise: 4_900 }]);
     expect(d.completedAt).toBeNull();
+  });
+
+  it("a coupon (P9-T01): a discount line with its code, taken off the total; none on a cancelled booking", () => {
+    const paid = (amountPaise: number) => ({ method: "cash" as const, paidTo: "mechanic" as const, amountPaise, paidAt: new Date("2026-12-10T08:05:00Z") });
+    const d = buildInvoiceDetails(source({ discountPaise: 5_000, couponCode: "SAVE50", payment: paid(14_900) }));
+    expect(d.lines.at(-1)).toEqual({ kind: "discount", label: null, text: "SAVE50", amount_paise: 5_000 });
+    expect(linesTotal(d.lines)).toBe(14_900);
+    expect(buildInvoiceDetails(source({ discountPaise: 5_000, payment: paid(14_900) })).lines.at(-1)?.text).toBeNull();
+    const cancelled = buildInvoiceDetails(source({ cancelled: true, cancellationFeePaise: 4_900, discountPaise: 5_000, couponCode: "SAVE50", payment: paid(4_900) }));
+    expect(cancelled.lines.map((l) => l.kind)).toEqual(["late_cancel"]);
   });
 
   it("refuses lines that don't add up to the money received", () => {

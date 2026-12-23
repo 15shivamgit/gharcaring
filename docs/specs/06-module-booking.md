@@ -164,7 +164,7 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 
 ## 8. Pricing & money
 
-- `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`.
+- `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`. Minus `discount_paise` when the booking has a coupon (§17).
 - A **cancelled** booking owes only its `cancellation_fee_paise` (nothing else was delivered), so `cancelBooking` sets `total_due_paise = cancellation_fee_paise`. Any charge for work done before a staff cancel is an admin adjustment (Phase 7).
 - Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` (03 §`mechanic_ledger`) in the transaction that makes the booking **paid** — at completion for cash / UPI, when the payment is captured for online (GharCare never owes a share of money it hasn't received) — for partners only. When the technician kept the money (cash, UPI to their own account) a `collected` entry takes it back, so the balance shows the commission they owe. In-house technicians are salaried (ADR-028): no ledger entries; they collect cash or UPI to GharCare, never UPI to themselves (P3-T15).
 - GST handling and invoice numbering: Phase 7 (business must confirm GST registration status).
@@ -185,7 +185,7 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings.
+`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings. Coupons (§17): `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_SERVICE`, `COUPON_FIRST_BOOKING`, `COUPON_USED`, `COUPON_LIMIT`, `REFERRAL_SELF`.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -399,3 +399,42 @@ A service whose category has `kind = scrap`. The customer books a pickup like an
 **Notifications** (§13): `scrap_offer_sent` → customer `scrap_offer` "Your scrap: ₹{amount}"; `scrap_offer_accepted` → technician `scrap_accepted`; `scrap_offer_declined` → technician `scrap_declined`; `scrap_paid` → customer `scrap_paid` "You got ₹{amount} for your scrap". `{amount}` is the offer total.
 
 **Errors:** `SCRAP_INVALID`, plus the job errors of §2 (`FORBIDDEN`, `NOT_FOUND`, `INVALID_TRANSITION`, `PAYMENT_MISMATCH`). Calling the repair functions (`submitEstimate`, `respondEstimate`, `completeJob`, `recordPayment`) on a scrap booking, or the scrap functions on a repair booking → `NOT_ALLOWED`.
+
+## 17. Coupons & referrals — P9-E5 (ADR-040)
+
+### 17.1 Coupons (P9-T01)
+A coupon is created by staff with `coupon.manage` (Admin → Coupons):
+
+| Field | Rule |
+|---|---|
+| code | 4–20 of `A–Z 0–9`, saved upper-case, unique; may not start with `REF` or `RW` (kept for referral codes and rewards) |
+| kind, value | `flat`: ₹ off (value in paise, ≤ ₹5,000) · `percent`: 1–100 % off, optional cap `max_discount_paise` |
+| services | Empty = every repair service; else only these categories |
+| valid_from / valid_until | IST dates, both optional; the code works from the start of `valid_from` to the end of `valid_until` |
+| max_uses | Optional total number of (not cancelled) bookings |
+| first_booking_only | Only for a customer with no earlier booking that wasn't cancelled |
+| owner_id | Set on referral rewards only: just that customer may use it |
+| active | Off = the code stops working at once; bookings already made keep their discount |
+
+**Using one (customer app, the wizard's last step):** "Have a coupon or referral code?" → Apply checks it (`checkCoupon`) and shows the discount on the visit fee ("₹49 off — more off the final bill if it's a percent coupon"); Confirm booking sends the code with the booking and `createBooking` applies it again inside the booking transaction (the coupon row is locked, so a use limit can't be passed by two bookings at once). An invalid code at Confirm fails the booking with the coupon error; the customer removes the code or fixes it. Assisted (staff) bookings take no code in v1.
+
+**Checks, in order** (each fails with its error code): unknown, switched off, not this customer's (`owner_id`) or not started → `COUPON_INVALID`; past `valid_until` → `COUPON_EXPIRED`; not for this service, a scrap pickup or a warranty re-visit → `COUPON_SERVICE`; first booking only and the customer has another booking that isn't cancelled → `COUPON_FIRST_BOOKING`; this customer already has a booking (not cancelled) with it → `COUPON_USED`; `max_uses` reached → `COUPON_LIMIT`.
+
+**The discount** — `bookings.coupon` keeps a snapshot `{ code, kind, value, maxPaise }` and `bookings.discount_paise` the current amount:
+- bill = `inspection_fee_paise + (approved_estimate_paise or 0)` (never the carried late-cancel fee);
+- flat → `min(value, bill)`; percent → `min(bill × value / 100 rounded to whole rupees, maxPaise or bill)` (no paise to collect in cash);
+- `total_due_paise = bill + cancellation_fee_paise − discount_paise` (replaces §8's formula); set at booking (on the visit fee), and again when the estimate is approved or rejected;
+- a cancelled booking owes only its cancellation fee: `discount_paise = 0`, and the coupon (or referral, §17.2) is free again — the cancelled booking no longer counts as a use.
+
+**Money:** GharCare pays the discount. `postJobLedger` takes commission on `paid + discount` and writes `discount_credit +discount` for a partner, so the partner's balance is what it would have been without the coupon. A booking whose discount covers the whole bill completes with a ₹0 payment (as a warranty re-visit does) and still credits the partner; "Pay online" (customer) and "Customer pays online" (partner) are hidden while less than ₹1 is due, Razorpay's smallest order. The invoice has a "Discount (CODE)" line; its total is what the customer paid.
+
+**Shown:** the customer's booking (fee rows, estimate total, receipt), the partner's job page ("Discount (paid by GharCare)" — the partner still collects `total_due`), the admin booking detail, Admin → Coupons (uses so far).
+
+### 17.2 Referrals (P9-T02)
+Off until `referral_enabled` is on. Settings (Admin → Settings → Referrals, DRAFT values): `referral_new_discount_paise` ₹50 (the new customer's flat discount), `referral_reward_paise` ₹50 (the friend's reward coupon), `referral_reward_valid_days` 90, `referral_monthly_cap` 10 (rewards per referrer per IST month).
+
+- **Code:** `profiles.referral_code` = `REF` + 6 characters (`A–Z 2–9`, no look-alikes), made the first time the customer opens **Refer a friend** (`/app/refer`). The page shows the code, a WhatsApp share button (the message has the code and the site link), how it works, and the customer's reward coupons with their expiry.
+- **Using a friend's code:** typed in the same wizard field. Rules: referrals on; a real customer's code; not your own (`REFERRAL_SELF`); your first booking (`COUPON_FIRST_BOOKING`, as above); you were never referred before — a `referrals` row exists only while the booking isn't cancelled (`COUPON_USED`). The booking gets a flat coupon snapshot of `referral_new_discount_paise` (no `coupon_id`) and a `referrals` row (`pending`).
+- **Reward:** in the transaction that makes the referee's booking **paid** (cash / UPI completion, payment after a rejected estimate, captured online payment), if its bill was more than ₹0: the friend gets a coupon `RW…` (flat `referral_reward_paise`, `owner_id` = friend, one use, valid `referral_reward_valid_days` IST days, any repair service) → `rewarded`. If the friend already has `referral_monthly_cap` rewards this IST month → `capped`, no coupon. A cancelled referee booking deletes its `referrals` row.
+- Not done in v1 (PARKING-LOT): device checks, a referral link that fills the code in, a notification when a reward arrives.
+

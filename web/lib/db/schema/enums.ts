@@ -46,6 +46,10 @@ export type ServiceKind = (typeof serviceKinds)[number];
 export const scrapOfferStatuses = ["pending", "accepted", "declined"] as const;
 export type ScrapOfferStatus = (typeof scrapOfferStatuses)[number];
 
+// P9-T01 (06 §17): ₹ off or % off.
+export const couponKinds = ["flat", "percent"] as const;
+export type CouponKind = (typeof couponKinds)[number];
+
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [
   "pending",
@@ -105,7 +109,7 @@ export const refundStatuses = ["requested", "pending", "processed", "failed"] as
 export type RefundStatus = (typeof refundStatuses)[number];
 
 /** `mechanic_ledger.entry_type` (P7-T04, 03 §mechanic_ledger): signed; balance > 0 = GharCare owes the partner. */
-export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment", "scrap_margin"] as const;
+export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment", "scrap_margin", "discount_credit"] as const;
 export type LedgerEntryType = (typeof ledgerEntryTypes)[number];
 
 // Store opening hours (P3-T15): the days a store is shut.

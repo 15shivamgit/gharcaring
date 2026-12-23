@@ -43,6 +43,7 @@ export const PERMISSIONS = [
   "lead.manage",
   "subscriber.manage",
   "subscriber.export",
+  "coupon.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -76,6 +77,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "lead.manage",
     "subscriber.manage",
     "subscriber.export",
+    "coupon.manage",
   ],
   ops_agent: ["dashboard.view", ...BOOKING_DESK, "customer.view", "customer.note", "partner.view", "quality.reviews_moderate", "complaint.manage", "reports.view", "lead.view", "lead.manage"],
   field_agent: ["dashboard.view", "partner.view", "partner.onboard_assisted"],

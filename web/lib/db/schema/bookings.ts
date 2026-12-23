@@ -40,6 +40,7 @@ import { profiles } from "./profiles";
 import { mechanics } from "./mechanics";
 import { serviceCategories } from "./catalog";
 import { files } from "./files";
+import { coupons, type CouponSnapshot } from "./coupons";
 
 /*
  * Bookings and their child tables (03-data-model §3, 06-module-booking.md).
@@ -89,6 +90,10 @@ export const bookings = mysqlTable(
     inspectionFeePaise: int("inspection_fee_paise", { unsigned: true }).notNull(),
     approvedEstimatePaise: int("approved_estimate_paise", { unsigned: true }),
     totalDuePaise: int("total_due_paise", { unsigned: true }).notNull(),
+    // Coupons (P9-T01, 06 §17): the coupon (null for a referral discount), its rule at booking and the current discount.
+    couponId: uuidColumn("coupon_id").references(() => coupons.id, { onDelete: "restrict" }),
+    coupon: json("coupon").$type<CouponSnapshot>(),
+    discountPaise: int("discount_paise", { unsigned: true }).notNull().default(0),
     paymentStatus: mysqlEnum("payment_status", paymentStatuses).notNull().default("unpaid"),
     cancelledBy: mysqlEnum("cancelled_by", actorTypes),
     cancelReason: text("cancel_reason"),
@@ -130,6 +135,7 @@ export const bookings = mysqlTable(
     index("bookings_city_status_created_idx").on(t.city, t.status, t.createdAt),
     index("bookings_lat_lng_idx").on(t.lat, t.lng),
     uniqueIndex("bookings_customer_request_uq").on(t.customerId, t.clientRequestId),
+    index("bookings_coupon_idx").on(t.couponId, t.status),
   ],
 );
 

@@ -5,6 +5,7 @@ import { getActiveSession } from "@/lib/auth/session";
 import { cancelBooking, createBooking, rescheduleBooking } from "@/lib/services/bookings";
 import { respondEstimate } from "@/lib/services/jobs";
 import { respondScrapOffer } from "@/lib/services/scrap";
+import { checkCoupon } from "@/lib/services/coupons";
 import { addProblemPhotos } from "@/lib/services/booking-photos";
 import { requestWarrantyRevisit } from "@/lib/services/warranty";
 import { isAppError, type ErrorCode } from "@/lib/errors";
@@ -40,6 +41,7 @@ export async function confirmBookingAction(formData: FormData): Promise<ConfirmB
       issueTags: formData.getAll("issueTags").filter((v): v is string => typeof v === "string"),
       issueNote: text("issueNote"),
       clientRequestId: text("clientRequestId") || null,
+      couponCode: text("couponCode") || null,
     });
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code };
@@ -145,3 +147,20 @@ export async function respondEstimateAction(estimateId: unknown, approve: unknow
 export async function respondScrapOfferAction(offerId: unknown, accept: unknown, reason: unknown): Promise<BookingActionResult> {
   return run((actor) => respondScrapOffer(actor, str(offerId), accept, typeof reason === "string" ? reason : null));
 }
+
+export type CheckCouponResult = { ok: true; code: string; discountPaise: number } | { ok: false; code: ErrorCode };
+
+/** The wizard's Apply (P9-T01, 06 §17.1): what the code takes off the visit fee, or why it can't be used. */
+export async function checkCouponAction(code: unknown, categoryId: unknown): Promise<CheckCouponResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    const checked = await checkCoupon(session.actor, code, categoryId);
+    return { ok: true, code: checked.code, discountPaise: checked.discountPaise };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, code: error.code };
+    console.error("[booking] coupon check failed", error);
+    return { ok: false, code: "VALIDATION" };
+  }
+}
+

@@ -12,6 +12,7 @@ import {
   bookingOtps,
   bookingPhotos,
   bookings,
+  coupons,
   broadcasts,
   complaints,
   messageTemplates,
@@ -178,6 +179,8 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     await db.update(bookings).set({ parentBookingId: null, feeCarriedTo: null }).where(inArray(bookings.id, bookingIds));
     await db.delete(bookings).where(inArray(bookings.id, bookingIds));
   }
+  // Coupons (P9-T01) test staff made or a test customer owns; their bookings are gone by now.
+  await db.delete(coupons).where(or(inArray(coupons.createdBy, ids), inArray(coupons.ownerId, ids)));
   // Refunds staff started on other people's bookings (P7-T08).
   await db.delete(refunds).where(inArray(refunds.createdBy, ids));
   await db.delete(adminAuditLog).where(inArray(adminAuditLog.adminId, ids));

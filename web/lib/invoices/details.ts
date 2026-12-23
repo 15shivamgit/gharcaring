@@ -40,7 +40,8 @@ const localized = z.object({ en: z.string(), hi: z.string() }).strict();
 const paise = z.number().int().min(0);
 
 // `repair`: the approved repair amount as one line, when its estimate lines can't be found or don't add up to it.
-export const invoiceLineKinds = ["inspection", "part", "labour", "repair", "late_cancel"] as const;
+// `discount`: a coupon's discount (P9-T01, 06 §17) — its amount is taken off the total; `text` = the code.
+export const invoiceLineKinds = ["inspection", "part", "labour", "repair", "late_cancel", "discount"] as const;
 
 export const invoiceDetails = z
   .object({
@@ -73,6 +74,11 @@ export const invoiceDetails = z
 export type InvoiceDetails = z.infer<typeof invoiceDetails>;
 export type InvoiceLine = InvoiceDetails["lines"][number];
 
+/** What the lines add up to: every line, less a discount line. */
+export function linesTotal(lines: readonly InvoiceLine[]): number {
+  return lines.reduce((sum, l) => sum + (l.kind === "discount" ? -l.amount_paise : l.amount_paise), 0);
+}
+
 export type InvoiceSource = {
   seller: InvoiceDetails["seller"];
   bookingCode: string;
@@ -87,6 +93,9 @@ export type InvoiceSource = {
   /** The approved estimate's items, or null when there was none (or it was rejected). */
   estimateItems: { kind: "part" | "labour"; name: string; amount_paise: number; key: string | null }[] | null;
   rateCard: { key: string; en: string; hi: string }[];
+  /** A coupon's discount on the bill and its code (P9-T01); 0 / null without one. */
+  discountPaise?: number;
+  couponCode?: string | null;
   payment: { method: InvoiceDetails["payment"]["method"]; paidTo: InvoiceDetails["payment"]["paidTo"]; amountPaise: number; paidAt: Date };
   warrantyDays: number;
 };
@@ -112,8 +121,9 @@ export function buildInvoiceDetails(src: InvoiceSource): InvoiceDetails {
     lines.push({ kind: "repair", label: null, text: null, amount_paise: approved });
   }
   if (src.cancellationFeePaise > 0) lines.push({ kind: "late_cancel", label: null, text: null, amount_paise: src.cancellationFeePaise });
+  if (!src.cancelled && src.discountPaise) lines.push({ kind: "discount", label: null, text: src.couponCode ?? null, amount_paise: src.discountPaise });
 
-  const total = lines.reduce((sum, l) => sum + l.amount_paise, 0);
+  const total = linesTotal(lines);
   if (total !== src.payment.amountPaise) throw new Error(`Invoice lines ${total} ≠ payment ${src.payment.amountPaise}`);
 
   return invoiceDetails.parse({

@@ -134,6 +134,7 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
                     </p>
                     <p className="text-sm text-ink-muted">
                       {fmt(e.jobLine, { amount: money(j.amountPaise), method: e.method[methodKey(j.method, j.paidTo)] })}
+                      {j.discountPaise ? <span className="whitespace-nowrap">{` · ${fmt(e.couponCredit, { amount: money(j.discountPaise) })}`}</span> : null}
                       {j.commissionPaise ? (
                         <>
                           {` · ${e.commission} `}

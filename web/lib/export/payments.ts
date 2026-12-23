@@ -43,6 +43,7 @@ const GST_HEADERS = [
   "labour_inr",
   "repair_inr",
   "late_cancel_inr",
+  "discount_inr",
   "taxable_value_inr",
   "cgst_inr",
   "sgst_inr",
@@ -95,7 +96,7 @@ export async function exportPayments(actor: Actor, filters: PaymentFilters): Pro
 
 /** The invoice's frozen lines added up by kind. */
 export function linesByKind(lines: readonly InvoiceLine[]): Record<InvoiceLine["kind"], number> {
-  const sums = { inspection: 0, part: 0, labour: 0, repair: 0, late_cancel: 0 };
+  const sums = { inspection: 0, part: 0, labour: 0, repair: 0, late_cancel: 0, discount: 0 };
   for (const line of lines) sums[line.kind] += line.amount_paise;
   return sums;
 }
@@ -114,6 +115,7 @@ export function gstRow(r: GstInvoiceRow): (string | number | null)[] {
     inr(k.labour),
     inr(k.repair),
     inr(k.late_cancel),
+    inr(k.discount),
     inr(r.amountPaise),
     inr(0),
     inr(0),

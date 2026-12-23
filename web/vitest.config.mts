@@ -312,6 +312,13 @@ export default defineConfig({
         "components/partner/scrap-weigh-form.tsx",
         "components/partner/pay-scrap.tsx",
         "components/shared/buy-rates.tsx",
+        // Coupons (P9-T01, 06 §17.1): the rules and the form's values, the validation, the staff
+        // action and form, the wizard's coupon box.
+        "lib/coupons/*.ts",
+        "lib/validation/coupons.ts",
+        "lib/actions/admin-coupons.ts",
+        "components/admin/coupon-form.tsx",
+        "components/booking/coupon-field.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

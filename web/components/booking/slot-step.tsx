@@ -20,9 +20,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
 import { DateSlotPicker, firstOpenDate, isSlotOpen, type LabelledDay } from "./date-slot-picker";
 import { StepViewed } from "./step-viewed";
+import { CouponField, type AppliedCoupon } from "./coupon-field";
+import { formatINR } from "@/lib/utils/money";
+import { fmt } from "@/lib/i18n/format";
 
 type Props = {
-  service: { id: string; slug: string; name: string; fee: string };
+  service: { id: string; slug: string; name: string; fee: string; feePaise: number };
   days: LabelledDay[];
   slotLabels: Record<TimeSlot, string>;
   issueLabels: Record<string, string>;
@@ -34,6 +37,8 @@ type Props = {
   feeLabel: string;
   /** "Your unpaid ₹49 late-cancel fee … will be added to this booking's bill" (P7-T08, 06 §7), when one will be carried. */
   carriedNote?: string | null;
+  /** P9-T01: the coupon box's texts; null = no coupons for this service (a scrap pickup). */
+  tc: Messages["coupon"] | null;
 };
 
 type Problem = keyof Messages["errors"] | "needSlot";
@@ -45,7 +50,7 @@ export function SlotStep(props: Props) {
   return <SlotForm {...props} />;
 }
 
-function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote }: Props) {
+function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote, tc }: Props) {
   const router = useRouter();
   const offline = useOffline(); // P6-T08: booking needs the network
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
@@ -59,6 +64,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
   const [slot, setSlot] = useState<string | undefined>(slotOpen(draft.slot) ? draft.slot : undefined);
 
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [photoCount, setPhotoCount] = useState(0);
   const [pending, startTransition] = useTransition();
   const sending = useRef(false);
@@ -109,6 +115,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
         for (const issue of draft.issues) form.append("issueTags", issue);
         form.set("issueNote", draft.note);
         form.set("clientRequestId", draft.requestId);
+        if (coupon) form.set("couponCode", coupon.code);
         const photos = await listPhotos(service.slug).catch(() => []);
         photos.forEach((p, i) => form.append("photos", p.blob, `photo-${i + 1}.${p.blob.type === "image/jpeg" ? "jpg" : "webp"}`));
 
@@ -155,7 +162,23 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
           <span className="font-semibold">{feeLabel}</span>
           <span className="text-lg font-bold">{service.fee}</span>
         </div>
+        {coupon && tc ? (
+          <>
+            <div className="flex items-baseline justify-between text-sm text-green-700" data-testid="summary-discount">
+              <span>{fmt(tc.discountRow, { code: coupon.code })}</span>
+              <span className="font-semibold">−{formatINR(coupon.discountPaise, locale)}</span>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="font-semibold">{tc.visitToPay}</span>
+              <span className="text-lg font-bold" data-testid="summary-to-pay">
+                {formatINR(Math.max(0, service.feePaise - coupon.discountPaise), locale)}
+              </span>
+            </div>
+          </>
+        ) : null}
         <p className="text-xs text-ink-muted">{t.feeNote}</p>
+        {tc ? <CouponField categoryId={service.id} applied={coupon} onChange={setCoupon} locale={locale} t={tc} te={te} /> : null}
+        {coupon && tc ? <p className="text-xs text-ink-muted">{tc.recalcNote}</p> : null}
         {carriedNote ? (
           <p className="rounded-md bg-orange-50 p-2 text-sm font-medium text-orange-700" data-testid="carried-fee">
             {carriedNote}

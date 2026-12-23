@@ -101,9 +101,9 @@ describe("exportGstMonth", () => {
     const out = await exportGstMonth(actor, "2026-12");
     expect(data.invoicesForGstExport).toHaveBeenCalledWith(actor, "2026-12", EXPORT_ROW_CAP + 1);
     expect(out.csv.replace(/^﻿/, "").split("\r\n")).toEqual([
-      "invoice_no,invoice_date,booking_code,service,place_of_supply,seller_gstin,inspection_inr,parts_inr,labour_inr,repair_inr,late_cancel_inr,taxable_value_inr,cgst_inr,sgst_inr,igst_inr,total_inr,payment_method,paid_to,refunded_inr",
-      `GC/INV/2026-27/00001,2026-12-01,GC2612-00042,AC repair,${PLACE_OF_SUPPLY},,199.00,1600.00,500.00,0.00,0.00,2299.00,0.00,0.00,0.00,2299.00,razorpay,company,500.00`,
-      `GC/INV/2026-27/00002,2026-12-05,GC2612-00050,AC repair,${PLACE_OF_SUPPLY},10ABCDE1234F1Z5,0.00,0.00,0.00,0.00,49.00,49.00,0.00,0.00,0.00,49.00,razorpay,company,0.00`,
+      "invoice_no,invoice_date,booking_code,service,place_of_supply,seller_gstin,inspection_inr,parts_inr,labour_inr,repair_inr,late_cancel_inr,discount_inr,taxable_value_inr,cgst_inr,sgst_inr,igst_inr,total_inr,payment_method,paid_to,refunded_inr",
+      `GC/INV/2026-27/00001,2026-12-01,GC2612-00042,AC repair,${PLACE_OF_SUPPLY},,199.00,1600.00,500.00,0.00,0.00,0.00,2299.00,0.00,0.00,0.00,2299.00,razorpay,company,500.00`,
+      `GC/INV/2026-27/00002,2026-12-05,GC2612-00050,AC repair,${PLACE_OF_SUPPLY},10ABCDE1234F1Z5,0.00,0.00,0.00,0.00,49.00,0.00,49.00,0.00,0.00,0.00,49.00,razorpay,company,0.00`,
       "",
     ]);
     expect(out).toMatchObject({ filename: "gharcare-gst-2026-12.csv", rows: 2, capped: false });
@@ -116,7 +116,8 @@ describe("exportGstMonth", () => {
     expect(await exportGstMonth(actor, "2026-11")).toMatchObject({ rows: EXPORT_ROW_CAP, capped: true });
   });
 
-  it("linesByKind starts every kind at zero", () => {
-    expect(linesByKind([line("repair", 5)])).toEqual({ inspection: 0, part: 0, labour: 0, repair: 5, late_cancel: 0 });
+  it("linesByKind starts every kind at zero; a coupon's discount is its own column (P9-T01)", () => {
+    expect(linesByKind([line("repair", 5)])).toEqual({ inspection: 0, part: 0, labour: 0, repair: 5, late_cancel: 0, discount: 0 });
+    expect(linesByKind([line("inspection", 19_900), line("discount", 5_000)])).toMatchObject({ inspection: 19_900, discount: 5_000 });
   });
 });

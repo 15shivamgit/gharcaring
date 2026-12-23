@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { timeSlots } from "@/lib/db/schema/enums";
+import { couponCodeInput } from "./coupons";
 
 /*
  * Booking inputs (03-data-model §4, 06-module-booking). Shared by lib/services/bookings.ts and the
@@ -32,6 +33,8 @@ export const createBookingInput = z.object({
     .pipe(z.string().max(ISSUE_NOTE_MAX, "tooLong").nullable()),
   /** Generated once per wizard session; a double tap or retry sends the same value. */
   clientRequestId: uuid.nullish().transform((v) => v?.toLowerCase() ?? null),
+  /** P9-T01 (06 §17): a coupon or referral code from the last step; applied in the booking transaction. */
+  couponCode: couponCodeInput,
 });
 export type CreateBookingInput = z.input<typeof createBookingInput>;
 

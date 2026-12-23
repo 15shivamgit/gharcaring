@@ -4,7 +4,7 @@ import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { formatDateIST, formatDateTimeIST, formatDayIST, todayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
-import type { InvoiceDetails, InvoiceLine } from "./details";
+import { linesTotal, type InvoiceDetails, type InvoiceLine } from "./details";
 
 /*
  * Every piece of text on the invoice PDF, in the reader's language (P7-T07). Pure, so the words
@@ -44,6 +44,7 @@ function lineText(line: InvoiceLine, locale: Locale, m: InvoiceMessages): string
   if (line.kind === "inspection") return m.invoice.inspection;
   if (line.kind === "late_cancel") return m.invoice.lateCancel;
   if (line.kind === "repair") return m.payment.repair;
+  if (line.kind === "discount") return line.text ? fmt(m.invoice.discountCode, { code: line.text }) : m.invoice.discount;
   // buildInvoiceDetails gives every part / labour line a rate-card label or its own text.
   const name = (line.label?.[locale] ?? line.text) as string;
   return `${name} · ${line.kind === "part" ? m.estimate.part : m.estimate.labour}`;
@@ -63,7 +64,7 @@ export function buildInvoiceView(doc: InvoiceDocument, locale: Locale, m: Invoic
   const t = m.invoice;
   const d = doc.details;
   const money = (paise: number) => formatINR(paise, locale);
-  const total = d.lines.reduce((sum, l) => sum + l.amount_paise, 0);
+  const total = linesTotal(d.lines);
   const done = d.completedAt ? new Date(d.completedAt) : null;
   const hasLabour = d.lines.some((l) => l.kind === "labour" || l.kind === "repair");
   const warranty =
@@ -91,7 +92,7 @@ export function buildInvoiceView(doc: InvoiceDocument, locale: Locale, m: Invoic
     table: {
       description: t.description,
       amount: t.amount,
-      rows: d.lines.map((l) => ({ text: lineText(l, locale, m), amount: money(l.amount_paise) })),
+      rows: d.lines.map((l) => ({ text: lineText(l, locale, m), amount: l.kind === "discount" ? `−${money(l.amount_paise)}` : money(l.amount_paise) })),
     },
     total: { label: t.totalPaid, amount: money(total) },
     payment: { label: t.payment, value: fmt(t.paidAt, { method: methodText(d.payment, m), date: formatDateTimeIST(d.payment.paidAt, locale) }) },

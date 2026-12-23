@@ -4,6 +4,8 @@ import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { formatINR } from "@/lib/utils/money";
 import { cn } from "@/lib/utils/cn";
+import { discountFor } from "@/lib/coupons/rules";
+import type { CouponSnapshot } from "@/lib/db/schema/coupons";
 
 /**
  * The repair estimate as both parties see it (P3-T09, 06 §6): lines (rate-card names in the
@@ -13,16 +15,21 @@ import { cn } from "@/lib/utils/cn";
 export function EstimateCard({
   estimate,
   inspectionFeePaise,
+  coupon = null,
   locale,
   t,
 }: {
   estimate: EstimateView;
   inspectionFeePaise: number;
+  /** The booking's coupon (P9-T01, 06 §17): the total shows its discount on fee + repair. */
+  coupon?: CouponSnapshot | null;
   locale: Locale;
   t: Messages["estimate"];
 }) {
   const fee = formatINR(inspectionFeePaise, locale);
   const rejected = estimate.status === "rejected";
+  // A rejected estimate leaves only the fee, so the coupon works on the fee alone (06 §17.1).
+  const discount = discountFor(coupon, rejected ? inspectionFeePaise : estimate.totalPaise + inspectionFeePaise);
   const badge = {
     pending: { label: t.statusPending, className: "bg-amber-100 text-amber-800" },
     approved: { label: t.statusApproved, className: "bg-green-50 text-green-700" },
@@ -80,10 +87,16 @@ export function EstimateCard({
               <dt>{t.inspectionFee}</dt>
               <dd className="font-semibold tabular-nums">{fee}</dd>
             </div>
+            {discount > 0 && coupon ? (
+              <div className="flex items-baseline justify-between text-green-700" data-testid="estimate-discount">
+                <dt>{fmt(t.discount, { code: coupon.code })}</dt>
+                <dd className="font-semibold tabular-nums">−{formatINR(discount, locale)}</dd>
+              </div>
+            ) : null}
             <div className="flex items-baseline justify-between text-base">
               <dt className="font-bold">{t.totalToPay}</dt>
               <dd className="font-bold tabular-nums" data-testid="estimate-total-to-pay">
-                {formatINR(estimate.totalPaise + inspectionFeePaise, locale)}
+                {formatINR(estimate.totalPaise + inspectionFeePaise - discount, locale)}
               </dd>
             </div>
             <p className="text-xs text-ink-muted">{fmt(t.includesFee, { fee })}</p>
@@ -92,7 +105,7 @@ export function EstimateCard({
       </dl>
 
       {rejected ? (
-        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectedDue, { fee })}</p>
+        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectedDue, { fee: formatINR(inspectionFeePaise - discount, locale) })}</p>
       ) : null}
     </section>
   );

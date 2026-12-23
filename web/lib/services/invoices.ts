@@ -85,6 +85,8 @@ export async function issueInvoice(tx: Tx, booking: Booking, payment: PaidPaymen
     approvedEstimatePaise: booking.approvedEstimatePaise,
     estimateItems: estimate?.items ?? null,
     rateCard: category?.rateCard ?? [],
+    discountPaise: booking.discountPaise,
+    couponCode: booking.coupon?.code ?? null,
     payment: { method: payment.method, paidTo: payment.paidTo, amountPaise: payment.amountPaise, paidAt: payment.paidAt },
     warrantyDays: settings.warrantyDays,
   };

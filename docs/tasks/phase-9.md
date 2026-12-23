@@ -28,6 +28,30 @@ Source: `specs/PARKING-LOT.md`
 
 ### [ ] P9-E5 · Referrals & coupons · `M`
 - Referral codes, first-booking discount, coupon engine (flat/percent, limits, expiry), abuse checks (one per phone/device).
+- Owner chose it as the first Phase 9 feature (2026-12-23). Broken into tasks; spec 06 §17, ADR-040.
+
+#### [x] P9-T01 · Coupons · `M`
+**Steps:**
+- Spec first (06 §17.1, 03 `coupons` + booking columns + `discount_credit`, 08, 09 permission `coupon.manage`, ADR-040).
+- Migration; `lib/coupons/rules` (code rules, discount math); `checkCoupon` + apply inside `createBooking`; recompute on estimate approve / reject; release on cancel.
+- Ledger `discount_credit` and commission on paid + discount; invoice "Discount" line.
+- Wizard code field; discount on the customer's booking, receipt, estimate total, partner job page, admin booking; Admin → Coupons list + form.
+
+**Done when:**
+- [x] A customer applies a flat and a percent coupon, the bill and invoice show the discount, the partner's balance equals the no-coupon case; every check of 06 §17.1 fails with its error
+- [x] Unit (100 %), DB and e2e tests; browser-checked on phone and desktop
+
+_Done 2026-12-23: Admin → Coupons (`coupon.manage`: super admin, ops manager), wizard code box, discount on the booking, estimate, receipt, partner job, admin booking, invoice and GST export (`discount_inr`). A percent discount is whole rupees; "Pay online" is hidden below ₹1 due. Owner: run `pnpm db:migrate` (0054) on production, then add coupons in Admin → Coupons._
+
+#### [ ] P9-T02 · Referrals · `M`
+**Steps:**
+- Settings (`referral_*`), `profiles.referral_code`, `referrals`; `/app/refer` page with WhatsApp share; referral code in the wizard field; reward coupon when the referee's booking is paid; monthly cap; release on cancel.
+
+**Done when:**
+- [ ] Friend A's code gives B ₹X off B's first booking; when it's paid A gets a reward coupon that works once; own code, a second referral and a non-first booking are refused; the cap stops rewards
+- [ ] Unit (100 %), DB and e2e tests; browser-checked
+
+**Depends on:** P9-T01
 
 ### [ ] P9-E6 · Mechanic weekly schedule & slot capacity · `M`
 - Mechanics set working days/hours; slots show availability per city based on capacity; dispatch respects schedules (FR-M-16).

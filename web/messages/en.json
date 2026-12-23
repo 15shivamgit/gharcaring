@@ -331,7 +331,8 @@
       "paidByYou": "Paid by you",
       "payoutUpTo": "for jobs up to {date}",
       "adjustment": "Adjustment",
-      "scrapMargin": "GharCare margin on scrap · {code}"
+      "scrapMargin": "GharCare margin on scrap · {code}",
+      "couponCredit": "+{amount} coupon (GharCare pays)"
     },
     "profileTitle": "Profile",
     "onb": {
@@ -3823,7 +3824,73 @@
       "superseded": "Replaced by a revision",
       "customerGot": "Customer gets",
       "margin": "GharCare margin (partner pays)"
-    }
+    },
+    "cpn": {
+      "title": "Coupons",
+      "intro": "Discount codes customers type in the booking wizard. GharCare pays the discount: the partner's share is worked out on the full bill.",
+      "add": "Add coupon",
+      "empty": "No coupons yet. Add the first one.",
+      "colCode": "Code",
+      "colDiscount": "Discount",
+      "colValid": "Valid",
+      "colUses": "Uses",
+      "colStatus": "Status",
+      "active": "Active",
+      "inactive": "Off",
+      "expired": "Expired",
+      "back": "All coupons",
+      "newTitle": "Add coupon",
+      "editTitle": "Edit {code}",
+      "saved": "Saved. Customers get the change on their next booking.",
+      "code": "Code",
+      "codeHint": "4–20 letters or digits, e.g. DIWALI100. Codes starting with REF or RW are kept for referrals.",
+      "codeLocked": "A booking used this code, so it can't be renamed. Turn it off and add a new one instead.",
+      "kindLabel": "Discount",
+      "flat": "Flat ₹ off",
+      "percent": "% off",
+      "amount": "Amount off (₹)",
+      "percentLabel": "Percent off",
+      "maxLabel": "Most it takes off (₹)",
+      "maxHint": "Leave empty for no cap.",
+      "kindHint": "Works on the visit bill (visit fee + approved repair), never more than the bill. A late-cancel fee is not discounted.",
+      "services": "Services",
+      "servicesHint": "Tick none for every repair service. Scrap pickups never take a coupon.",
+      "validFrom": "Valid from",
+      "validUntil": "Valid until (last day)",
+      "maxUses": "Total uses",
+      "limitsHint": "India days. Leave any of these empty for no limit. A cancelled booking gives its use back.",
+      "firstOnly": "First booking only",
+      "firstOnlyHint": "Only for customers with no other booking (cancelled ones don't count).",
+      "note": "Note for staff",
+      "activeLabel": "Active (customers can use it)",
+      "create": "Create coupon",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "checkFields": "Check the marked fields.",
+      "fieldErrors": {
+        "code": "Code: 4–20 letters or digits, not starting with REF or RW.",
+        "amountRupees": "Amount off: a whole number of rupees, up to ₹5,000.",
+        "percent": "Percent off: a whole number from 1 to 100.",
+        "maxRupees": "Most it takes off: a whole number of rupees, up to ₹5,000.",
+        "validUntil": "The last day can't be before the first day.",
+        "maxUses": "Total uses: a whole number, 1 or more.",
+        "categoryIds": "Pick repair services only."
+      },
+      "flatValue": "{amount} off",
+      "percentValue": "{percent}% off",
+      "percentCap": "{percent}% off, up to {max}",
+      "anyTime": "Any time",
+      "fromDate": "From {from}",
+      "untilDate": "Until {until}",
+      "between": "{from} – {until}",
+      "usesOf": "{uses} / {max}",
+      "firstBadge": "First booking",
+      "allServicesShort": "All repair services",
+      "someServices": "{n} services",
+      "recentTitle": "Bookings with this coupon ({uses} not cancelled)",
+      "noRecent": "No bookings yet."
+    },
+    "couponsNav": "Coupons"
   },
   "offline": {
     "title": "You are offline",
@@ -4331,7 +4398,16 @@
     "REVISIT_EXISTS": "A re-visit has already been requested for this repair.",
     "REVISIT_NOT_APPROVED": "Approve or reject this warranty re-visit first.",
     "REVISIT_LABOUR_FREE": "Labour is free on a warranty re-visit — only parts can be charged.",
-    "SCRAP_INVALID": "Check the weights: pick from the buying rates, each once, with a weight up to 2,000 kg (or up to 100 pieces)."
+    "SCRAP_INVALID": "Check the weights: pick from the buying rates, each once, with a weight up to 2,000 kg (or up to 100 pieces).",
+    "COUPON_INVALID": "This code doesn't work. Check it and try again.",
+    "COUPON_EXPIRED": "This code has expired.",
+    "COUPON_SERVICE": "This code isn't valid for this service.",
+    "COUPON_FIRST_BOOKING": "This code is only for your first booking.",
+    "COUPON_USED": "You have already used this code.",
+    "COUPON_LIMIT": "This code has been used up.",
+    "REFERRAL_SELF": "You can't use your own referral code.",
+    "COUPON_CODE_TAKEN": "Another coupon already has this code.",
+    "COUPON_CODE_LOCKED": "This code was used in a booking, so it can't be changed. Make a new coupon instead."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -4562,7 +4638,8 @@
     "statusPending": "Waiting for approval",
     "statusApproved": "Approved",
     "statusRejected": "Not approved",
-    "rejectedDue": "Estimate not approved. Only the {fee} inspection fee is due."
+    "rejectedDue": "Estimate not approved. Only the {fee} inspection fee is due.",
+    "discount": "Discount ({code})"
   },
   "invoice": {
     "title": "Invoice",
@@ -4593,7 +4670,9 @@
     "shareTitle": "GharCare invoice {number}",
     "shareFailed": "Couldn't share the invoice. Download it instead.",
     "adminPdfEn": "English PDF",
-    "adminPdfHi": "हिंदी PDF"
+    "adminPdfHi": "हिंदी PDF",
+    "discount": "Discount",
+    "discountCode": "Discount ({code})"
   },
   "push": {
     "cardTitle": "Get booking updates",
@@ -5197,5 +5276,19 @@
     "pickupCharge": "Pickup charge",
     "pageNote": "Nothing is taken until you accept the partner's offer in the app. Pickup is free.",
     "whatWeTake": "What we pick up"
+  },
+  "coupon": {
+    "haveCode": "Have a coupon or referral code?",
+    "codeLabel": "Coupon or referral code",
+    "apply": "Apply",
+    "applying": "Checking…",
+    "remove": "Remove",
+    "enterCode": "Enter a code.",
+    "applied": "{code} applied — {amount} off the visit fee",
+    "discountRow": "Discount ({code})",
+    "visitToPay": "Visit fee to pay",
+    "recalcNote": "The discount is worked out again on your final bill (visit fee + repair).",
+    "discountPaid": "Discount (paid by GharCare)",
+    "discount": "Discount"
   }
 }

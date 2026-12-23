@@ -32,6 +32,7 @@ import { JobActionBar, type JobActionStatus } from "@/components/partner/job-act
 import { ReviseEstimate } from "@/components/partner/revise-estimate";
 import { CollectPayment } from "@/components/partner/collect-payment";
 import { getPaymentsProvider } from "@/lib/payments/provider";
+import { MIN_ORDER_PAISE } from "@/lib/payments/razorpay";
 import { JourneyTracker } from "@/components/partner/journey-tracker";
 import { RouteCard } from "@/components/partner/route-card";
 import { isLiveStatus } from "@/lib/tracking/live";
@@ -109,7 +110,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
   const payScrap = scrap && job.status === "in_repair" && job.scrapOffer?.status === "accepted" ? job.scrapOffer : null;
   const statusLabel = (scrap && s.status[job.status as keyof typeof s.status]) || t.status[job.status];
   // Online payments on (P7-T02): "Customer pays online" when completing; the unpaid line says they may pay in the app.
-  const online = collect !== null && getPaymentsProvider() !== null;
+  // Not below Razorpay's smallest order (a coupon can leave ₹0 to collect, P9-T01).
+  const online = collect !== null && job.totalDuePaise >= MIN_ORDER_PAISE && getPaymentsProvider() !== null;
   // P5-T04: on the way to a pinned address, the in-app route (Google Maps behind a note) replaces Navigate.
   const routeTo = job.status === "on_the_way" && job.lat != null && job.lng != null && !job.streetHidden ? { lat: job.lat, lng: job.lng } : null;
   const [companyUpi, ownUpi] = collect
@@ -221,6 +223,13 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
           <dt>{scrap ? s.pickupCharge : j.fee}</dt>
           <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : formatINR(job.inspectionFeePaise, locale)}</dd>
         </div>
+        {job.status !== "cancelled" && job.discountPaise > 0 ? (
+          // The customer's coupon (P9-T01, 06 §17.1): GharCare pays it, so the partner's share is unchanged.
+          <div className="flex items-baseline justify-between text-green-700" data-testid="job-discount">
+            <dt>{t.coupon.discountPaid}</dt>
+            <dd className="font-semibold tabular-nums">−{formatINR(job.discountPaise, locale)}</dd>
+          </div>
+        ) : null}
         {showTotal ? (
           <div className="flex items-baseline justify-between">
             <dt className="font-semibold">{j.totalDue}</dt>
@@ -231,7 +240,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         ) : null}
       </dl>
 
-      {job.estimate ? <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} locale={locale} t={t.estimate} /> : null}
+      {job.estimate ? <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} locale={locale} t={t.estimate} /> : null}
       {job.scrapOffer ? <ScrapOfferCard offer={job.scrapOffer} code={job.code} locale={locale} t={s} viewer="partner" /> : null}
 
       {job.photos.length > 0 ? (
