@@ -8,7 +8,8 @@ import { ChevronDown } from "lucide-react";
 import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
-// Tablets (768–1023 px): tighter links, so the row keeps ~25 px to spare even with wider Linux fonts.
+// Tablets (768–1023 px): tighter links, side padding and Login button, so the row keeps room to spare
+// with Linux fonts too (CI measured only -2 px with the links alone; services-directory.spec checks ≥ 8 px).
 const navLink =
   "rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-navy-50 hover:text-navy-700 md:max-lg:px-2";
 
@@ -22,7 +23,7 @@ export async function SiteHeader() {
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
-      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 md:px-6">
+      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 lg:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
           {/* Phones and tablets: no tagline, so the header fits 360 px and the menu fits 768 px (the footer still shows it). */}
@@ -56,7 +57,7 @@ export async function SiteHeader() {
           {/* Phones: in the footer instead, so the header fits 360 px (guides/03 §2.1). */}
           <ColorModeToggle label={t.common.colorMode} className="hidden rounded-full sm:grid" />
           <LanguageToggle current={locale} label={t.language.label} />
-          <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm" className="px-3 sm:px-4">
+          <ButtonLink href={`/${locale}/login`} prefetch={false} variant="ghost" size="sm" className="px-3 sm:px-4 md:max-lg:px-3">
             {t.common.login}
           </ButtonLink>
           {/* Tablets (768–1023 px) show the menu instead: both don't fit, and the page's own button is near. */}
