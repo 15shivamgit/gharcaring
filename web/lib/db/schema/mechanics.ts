@@ -15,7 +15,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicActionTypes, mechanicStatuses } from "./enums";
+import { documentStatuses, documentTypes, employmentTypes, idKinds, mechanicActionTypes, mechanicStatuses, timeSlots } from "./enums";
 import { profiles } from "./profiles";
 import { serviceCategories } from "./catalog";
 import { files } from "./files";
@@ -84,6 +84,22 @@ export const mechanicSkills = mysqlTable(
       .references(() => serviceCategories.id, { onDelete: "restrict" }),
   },
   (t) => [primaryKey({ columns: [t.mechanicId, t.categoryId] }), index("mechanic_skills_category_idx").on(t.categoryId)],
+);
+
+/**
+ * Weekly working slots (P9-T03, 06 §3.1): one row per weekday + slot the technician does NOT work.
+ * No rows = works every slot. `weekday` is 0 = Sunday … 6 = Saturday of the India date.
+ */
+export const mechanicWeeklyOff = mysqlTable(
+  "mechanic_weekly_off",
+  {
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => mechanics.id, { onDelete: "restrict" }),
+    weekday: tinyint("weekday", { unsigned: true }).notNull(),
+    timeSlot: mysqlEnum("time_slot", timeSlots).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mechanicId, t.weekday, t.timeSlot] })],
 );
 
 /**

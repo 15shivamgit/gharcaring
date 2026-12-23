@@ -57,6 +57,29 @@ _Done 2026-12-23: Admin → Coupons (`coupon.manage`: super admin, ops manager),
 
 ### [ ] P9-E6 · Mechanic weekly schedule & slot capacity · `M`
 - Mechanics set working days/hours; slots show availability per city based on capacity; dispatch respects schedules (FR-M-16).
+- Broken into tasks 2026-12-23; spec 06 §3.1.
+
+#### [x] P9-T03 · Weekly working slots · `M`
+**Steps:**
+- Spec first (03 `mechanic_weekly_off` + `setWeeklySchedule`, 06 §3.1 + §4 candidates + staff Assign / Offer, 08 `/partner/profile/schedule`, 09 picker + partner detail).
+- Migration; `lib/mechanics/schedule.ts` (weekday of a date, form ↔ rows, summary); `setWeeklySchedule` + `getOwnWeeklyOff`.
+- Partner Profile → **Working hours** grid (day × slot, Save); dispatch skips an off slot; staff Offer refuses it and staff Assign needs a reason (`MECHANIC_OFF_SCHEDULE`); the picker shows "Off this slot"; admin partner detail shows the working hours.
+
+**Done when:**
+- [x] A technician turns off Sunday and Monday 3–6 PM: a booking in those slots is never offered to them, staff see "Off this slot" and need a reason to assign; other slots work as before; with nothing saved every slot is on
+- [x] Unit (100 %), DB and e2e tests; browser-checked on phone and desktop
+
+_Done 2026-12-23: partner Profile → **Working hours** (`/partner/profile/schedule`, a toggle per day and slot, Day off / Work all day), `mechanic_weekly_off` (migration 0056). Dispatch skips an off slot; staff Offer refuses it and staff Assign needs a reason (`MECHANIC_OFF_SCHEDULE`); the picker shows "Off this slot"; the dispatch queue's picks leave them out; admin partner page shows the working hours. Nothing saved = every slot, so nothing changes for current technicians. Owner: run `pnpm db:migrate` (0056) on production. Also: the perf audit now budgets only scripts loaded by the load event (link prefetches are shown separately, guides/04 §3)._
+
+#### [ ] P9-T04 · Slot capacity per city · `M`
+**Steps:**
+- Setting `slot_capacity_enabled` (default off). Per city, date, slot and service: technicians with the skill in that city who work that slot and are free, minus that service's unassigned bookings in that slot. 0 → the slot shows **Full** in the wizard and reschedule, and `createBooking` / `rescheduleBooking` answer `SLOT_FULL`; staff phone bookings can override.
+
+**Done when:**
+- [ ] With capacity on, a slot fills up and shows Full; turning it off removes the limit
+- [ ] Unit (100 %), DB and e2e tests; browser-checked
+
+**Depends on:** P9-T03
 
 ### ~~P9-E7 · Customer app on Play Store (TWA)~~ → moved before the pilot as **P7-T11** (ADR-029)
 

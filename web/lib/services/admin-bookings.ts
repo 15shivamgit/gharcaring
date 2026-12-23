@@ -12,7 +12,7 @@ import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { awaitingReview } from "@/lib/bookings/warranty";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
-import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
+import { dispatchAfterCommit, isOffSchedule, withdrawOpenOffer } from "./dispatch";
 import { notifyBookingEvent } from "./notify";
 
 /*
@@ -20,8 +20,8 @@ import { notifyBookingEvent } from "./notify";
  * transaction: lock booking → (mechanic) → check → write → booking event + admin audit row.
  *
  *   adminAssign     pending → assigned, or swap the mechanic while assigned ("reassigned").
- *                   Mechanic must be approved; skill and "free in that slot" are checked too,
- *                   and an override reason lets staff skip those two.
+ *                   Mechanic must be approved; skill, "free in that slot" and "works that slot" (P9-T03) are checked too,
+ *                   and an override reason lets staff skip those three.
  *   adminUnassign   assigned → pending (the booking goes back to "finding a technician").
  *   addBookingNote  internal `note` event (customers never see it).
  *
@@ -97,6 +97,7 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
           )
           .limit(1);
         if (clash) throw new AppError("MECHANIC_BUSY");
+        if (await isOffSchedule(tx, mechanicId, booking)) throw new AppError("MECHANIC_OFF_SCHEDULE");
       }
 
       const reassign = booking.status === "assigned";

@@ -1,9 +1,10 @@
 import "server-only";
 import { and, asc, count, desc, eq, inArray, isNull, like, or, type SQL } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { mechanicDocuments, mechanicSkills, mechanics, profiles, serviceCategories, stores, type Mechanic } from "@/lib/db/schema";
+import { mechanicDocuments, mechanicSkills, mechanicWeeklyOff, mechanics, profiles, serviceCategories, stores, type Mechanic } from "@/lib/db/schema";
 import type { DocumentStatus, DocumentType, EmploymentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { applicationMissing, type MissingItem } from "@/lib/mechanics/application";
+import { offKey } from "@/lib/mechanics/schedule";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission } from "@/lib/auth/permissions";
@@ -293,7 +294,23 @@ export type AdminPartnerDetail = MechanicWithSkills & {
   onboardedByName: string | null;
   /** In-house technicians' home store (P3-T15). */
   store: { id: string; name: string } | null;
+  /** Slots they don't work, as `offKey`s (P9-T03); empty = every slot. */
+  weeklyOff: string[];
 };
+
+async function weeklyOffOf(mechanicId: string): Promise<string[]> {
+  const rows = await requireDb()
+    .select({ weekday: mechanicWeeklyOff.weekday, slot: mechanicWeeklyOff.timeSlot })
+    .from(mechanicWeeklyOff)
+    .where(eq(mechanicWeeklyOff.mechanicId, mechanicId));
+  return rows.map((r) => offKey(r.weekday, r.slot));
+}
+
+/** The signed-in technician's own off slots (Profile → Working hours, P9-T03). */
+export async function getOwnWeeklyOff(actor: Actor): Promise<string[]> {
+  if (actor.role !== "mechanic") throw new AppError("FORBIDDEN");
+  return weeklyOffOf(actor.userId);
+}
 
 /** One partner for the staff detail page: profile, skills, documents and who reviewed them. */
 export async function getPartnerForAdmin(actor: Actor, id: string): Promise<AdminPartnerDetail> {
@@ -310,11 +327,12 @@ export async function getPartnerForAdmin(actor: Actor, id: string): Promise<Admi
     const [row] = await requireDb().select({ id: stores.id, name: stores.name }).from(stores).where(eq(stores.id, storeId)).limit(1);
     return row ?? null;
   };
-  const [documents, reviewerName, onboardedByName, store] = await Promise.all([
+  const [documents, reviewerName, onboardedByName, store, weeklyOff] = await Promise.all([
     listMechanicDocuments(actor, id),
     staffName(mechanic.reviewedBy),
     staffName(mechanic.onboardedBy),
     storeOf(mechanic.storeId),
+    weeklyOffOf(id),
   ]);
-  return { ...mechanic, documents, reviewerName, onboardedByName, store };
+  return { ...mechanic, documents, reviewerName, onboardedByName, store, weeklyOff };
 }

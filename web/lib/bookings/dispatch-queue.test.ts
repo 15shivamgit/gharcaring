@@ -21,6 +21,7 @@ function m(id: string, over: Partial<QueueMechanic> & { km?: number | null } = {
     pausedUntil: null,
     skills: new Set(["ac"]),
     busy: new Set(),
+    off: new Set(),
     ...rest,
   };
 }
@@ -37,9 +38,12 @@ describe("nearestMechanics", () => {
       m("online-near", { km: 1 }),
       m("no-skill", { km: 0.1, skills: new Set(["fridge"]) }),
       m("busy", { km: 0.1, busy: new Set([slotKey("2026-12-10", "09_12")]) }),
+      // 2026-12-10 is a Thursday (4): off that morning (P9-T03); off on Friday morning doesn't matter.
+      m("off-thursday-morning", { km: 0.1, off: new Set(["4:09_12"]) }),
+      m("off-friday", { km: 0.5, off: new Set(["5:09_12"]), name: "zz" }),
     ], 10);
-    expect(picks.map((p) => p.id)).toEqual(["online-near", "online-far", "offline-near", "stale-near", "no-location", "no-location-no-city", "no-location-other-city"]);
-    expect(picks[0]).toEqual({ id: "online-near", name: "online-near", inHouse: false, online: true, distanceM: 1000, canOffer: true, pausedUntil: null });
+    expect(picks.map((p) => p.id)).toEqual(["off-friday", "online-near", "online-far", "offline-near", "stale-near", "no-location", "no-location-no-city", "no-location-other-city"]);
+    expect(picks[1]).toEqual({ id: "online-near", name: "online-near", inHouse: false, online: true, distanceM: 1000, canOffer: true, pausedUntil: null });
     expect(picks.find((p) => p.id === "stale-near")).toMatchObject({ online: false, canOffer: false, distanceM: 300 });
     expect(picks.find((p) => p.id === "no-location")).toMatchObject({ distanceM: null, canOffer: false });
   });

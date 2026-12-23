@@ -37,6 +37,7 @@ import {
   bookingOffers,
   mechanicActions,
   mechanicSkills,
+  mechanicWeeklyOff,
   mechanics,
   notifications,
   payments,
@@ -215,6 +216,7 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   await db.delete(staffMembers).where(inArray(staffMembers.userId, ids));
   await db.delete(mechanicActions).where(or(inArray(mechanicActions.mechanicId, ids), inArray(mechanicActions.createdBy, ids)));
   await db.delete(mechanicSkills).where(inArray(mechanicSkills.mechanicId, ids));
+  await db.delete(mechanicWeeklyOff).where(inArray(mechanicWeeklyOff.mechanicId, ids));
   await db.delete(mechanicLocations).where(inArray(mechanicLocations.mechanicId, ids));
   await db.delete(mechanicDocuments).where(inArray(mechanicDocuments.mechanicId, ids));
   await db.delete(mechanics).where(inArray(mechanics.id, ids));

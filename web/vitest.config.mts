@@ -321,6 +321,10 @@ export default defineConfig({
         "components/booking/coupon-field.tsx",
         // Referrals (P9-T02, 06 §17.2): the share link, a reward's state, the Copy button.
         "lib/referrals/*.ts",
+        // Weekly working slots (P9-T03): the rules, the Working hours form and the staff summary.
+        "lib/mechanics/schedule.ts",
+        "components/partner/weekly-schedule-form.tsx",
+        "components/partner/working-hours-summary.tsx",
         "components/referrals/*.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },

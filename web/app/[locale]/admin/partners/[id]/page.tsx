@@ -34,6 +34,7 @@ import { PrivacyRequestsPanel } from "@/components/admin/privacy-requests-panel"
 import { MessageChoicesNote } from "@/components/admin/message-choices-note";
 import { messageChoiceTimes } from "@/lib/data/message-choices";
 import { exportUserDataAction } from "@/lib/actions/admin-exports";
+import { WorkingHoursSummary } from "@/components/partner/working-hours-summary";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -64,7 +65,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     throw error;
   }
   const working = partner.status === "approved" || partner.status === "suspended";
-  const [jobs, audit, reviewList, fieldCanApprove, performance, qualityHistory, complaintCount] = await Promise.all([
+  const [jobs, audit, reviewList, fieldCanApprove, performance, qualityHistory, complaintCount, slotsEnabled] = await Promise.all([
     // Their jobs are bookings: only for staff who may see bookings (AC-T01).
     hasPermission(session.actor, "booking.view") ? listBookingsForAdmin(session.actor, { mechanicId: partner.id, pageSize: JOBS_SHOWN }) : null,
     listAuditForTarget(session.actor, "mechanics", partner.id),
@@ -73,6 +74,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
     working ? getPartnerPerformance(session.actor, partner.id) : null,
     working ? listMechanicActions(session.actor, partner.id) : [],
     countComplaintsFor(session.actor, { mechanicId: partner.id }),
+    getSetting("slots_enabled"),
   ]);
   const q = t.admin.quality;
   const pausedUntil = isPaused(partner.dispatchPausedUntil, new Date()) ? partner.dispatchPausedUntil : null;
@@ -283,6 +285,10 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
               ) : (
                 <p className="text-sm text-ink-muted">{p.noSkills}</p>
               )}
+            </div>
+            <div className="space-y-2 border-t border-border pt-3">
+              <h3 className="text-sm font-semibold">{t.partner.schedule.title}</h3>
+              <WorkingHoursSummary off={partner.weeklyOff} enabled={slotsEnabled} slotLabels={t.slots} locale={locale} t={t.partner.schedule} />
             </div>
           </section>
 

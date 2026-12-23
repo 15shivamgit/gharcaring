@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, eq, exists, gt, inArray, isNotNull, isNull, lt, notExists, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { requireDb } from "@/lib/db/client";
-import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
+import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanicWeeklyOff, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission } from "@/lib/auth/permissions";
@@ -12,6 +12,7 @@ import { lateSlotsToday, minutesLate, nearestMechanics, slotKey, type QueueMecha
 import { STALE_ONLINE_MS } from "@/lib/services/locations";
 import { getSetting } from "./settings";
 import { isPaused } from "@/lib/partners/performance";
+import { offKey } from "@/lib/mechanics/schedule";
 
 /*
  * The dispatch queue (AC-T04, 09 §6.1), for `booking.assign` in the staff member's cities:
@@ -199,7 +200,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
 
 export type DispatchQueue = Awaited<ReturnType<typeof getDispatchQueue>>;
 
-/** Approved technicians in the staff member's cities, with skills, busy slots, location and live offers. */
+/** Approved technicians in the staff member's cities, with skills, busy and off slots, location and live offers. */
 async function queueMechanics(
   actor: Actor,
   queue: readonly { categoryId: string; scheduledDate: string }[],
@@ -210,7 +211,7 @@ async function queueMechanics(
   const scope = cityScope(actor);
   const categoryIds = [...new Set(queue.map((b) => b.categoryId))];
   const dates = [...new Set(queue.map((b) => b.scheduledDate))];
-  const [rows, skills, busy, offers] = await Promise.all([
+  const [rows, skills, busy, offers, weeklyOff] = await Promise.all([
     db
       .select({
         id: mechanics.id,
@@ -239,6 +240,7 @@ async function queueMechanics(
       .selectDistinct({ mechanicId: bookingOffers.mechanicId })
       .from(bookingOffers)
       .where(and(eq(bookingOffers.status, "offered"), gt(bookingOffers.expiresAt, now))),
+    db.select({ mechanicId: mechanicWeeklyOff.mechanicId, weekday: mechanicWeeklyOff.weekday, slot: mechanicWeeklyOff.timeSlot }).from(mechanicWeeklyOff),
   ]);
 
   const group = (pairs: { id: string | null; value: string }[]) => {
@@ -248,6 +250,7 @@ async function queueMechanics(
   };
   const skillsOf = group(skills.map((s) => ({ id: s.mechanicId, value: s.categoryId })));
   const busyOf = group(busy.map((b) => ({ id: b.mechanicId, value: slotKey(b.scheduledDate, b.timeSlot) })));
+  const offOf = group(weeklyOff.map((o) => ({ id: o.mechanicId, value: offKey(o.weekday, o.slot) })));
   const offered = new Set(offers.map((o) => o.mechanicId));
   const freshSince = now.getTime() - STALE_ONLINE_MS;
   const none = new Set<string>();
@@ -264,6 +267,7 @@ async function queueMechanics(
     pausedUntil: isPaused(m.pausedUntil, now) ? m.pausedUntil : null,
     skills: skillsOf.get(m.id) ?? none,
     busy: busyOf.get(m.id) ?? none,
+    off: offOf.get(m.id) ?? none,
   }));
 }
 

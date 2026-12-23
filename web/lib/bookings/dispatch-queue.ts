@@ -3,6 +3,7 @@ import { todayIST } from "@/lib/utils/dates";
 import { distanceKm } from "@/lib/utils/geo";
 import { NOT_STARTED_AFTER_MS } from "./reminders";
 import { slotStart } from "./slots";
+import { isOffIn } from "@/lib/mechanics/schedule";
 
 /*
  * The dispatch queue's pure parts (AC-T04, 09 §6.1): which technicians "Offer to…" suggests for an
@@ -32,6 +33,8 @@ export type QueueMechanic = {
   skills: ReadonlySet<string>;
   /** `slotKey`s of their unfinished assigned bookings. */
   busy: ReadonlySet<string>;
+  /** `offKey`s of the weekly slots they don't work (P9-T03). */
+  off: ReadonlySet<string>;
 };
 
 export type QueueBooking = {
@@ -58,7 +61,7 @@ export type QueuePick = {
 };
 
 /**
- * The nearest eligible technicians (skilled and free in the booking's slot): online with a fresh
+ * The nearest eligible technicians (skilled, free and working in the booking's slot): online with a fresh
  * location nearest first, then the others by distance, then those with no distance (same city
  * first), then by name.
  */
@@ -66,7 +69,7 @@ export function nearestMechanics(booking: QueueBooking, list: readonly QueueMech
   const pin = booking.lat !== null && booking.lng !== null ? { lat: booking.lat, lng: booking.lng } : null;
   const key = slotKey(booking.scheduledDate, booking.timeSlot);
   const rows = list
-    .filter((m) => m.skills.has(booking.categoryId) && !m.busy.has(key))
+    .filter((m) => m.skills.has(booking.categoryId) && !m.busy.has(key) && !isOffIn(m.off, booking.scheduledDate, booking.timeSlot))
     .map((m) => {
       const online = m.online && m.locationFresh && m.location !== null;
       const distanceM = pin && m.location ? Math.round(distanceKm(pin, m.location) * 1000) : null;

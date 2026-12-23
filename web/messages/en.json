@@ -636,7 +636,22 @@
     "reviewsStars": "{n}★",
     "reviewsStarsAria": "{n} stars: {count}",
     "reviewsLatest": "Latest reviews",
-    "reviewsBack": "Profile"
+    "reviewsBack": "Profile",
+    "schedule": {
+      "title": "Working hours",
+      "intro": "Tap a slot to turn it off. New jobs are offered to you only in the slots that are on.",
+      "allOn": "Every day, all slots",
+      "someOff": "{count} slots off each week",
+      "dayOff": "Day off",
+      "workAllDay": "Work all day",
+      "offAllDay": "Off all day",
+      "offLine": "{day}: {slots}",
+      "note": "Jobs you already have stay. Need a break today? Go Offline on Home.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Working hours saved.",
+      "failed": "Couldn't save. Please try again."
+    }
   },
   "admin": {
     "title": "Admin",
@@ -879,7 +894,7 @@
       "busy": "Busy in this slot",
       "sameCity": "Same city",
       "overrideLabel": "Reason to assign anyway",
-      "overrideHint": "This technician doesn't have the skill or already has a job in this slot. Write why you are assigning them anyway.",
+      "overrideHint": "This technician doesn't have the skill, already has a job in this slot, or doesn't work this slot. Write why you are assigning them anyway.",
       "assignConfirm": "Assign",
       "noMechanics": "No approved technicians yet.",
       "pickMechanic": "Pick a technician.",
@@ -965,7 +980,8 @@
         "waived": "Fee waived.",
         "eventAmount": "Amount: {amount}",
         "eventTo": "To booking {code}"
-      }
+      },
+      "offSchedule": "Off this slot"
     },
     "svc": {
       "title": "Services",
@@ -4433,7 +4449,9 @@
     "COUPON_LIMIT": "This code has been used up.",
     "REFERRAL_SELF": "You can't use your own referral code.",
     "COUPON_CODE_TAKEN": "Another coupon already has this code.",
-    "COUPON_CODE_LOCKED": "This code was used in a booking, so it can't be changed. Make a new coupon instead."
+    "COUPON_CODE_LOCKED": "This code was used in a booking, so it can't be changed. Make a new coupon instead.",
+    "MECHANIC_OFF_SCHEDULE": "This technician doesn't work this slot. Write a reason to assign anyway.",
+    "SCHEDULE_EMPTY": "Keep at least one slot on. To stop work for a while, go Offline."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

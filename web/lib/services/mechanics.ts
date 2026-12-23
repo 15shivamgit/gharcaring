@@ -3,7 +3,18 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { files, mechanicActions, mechanicDocuments, mechanicSkills, mechanics, profiles, serviceAreas, serviceCategories, type Mechanic } from "@/lib/db/schema";
+import {
+  files,
+  mechanicActions,
+  mechanicDocuments,
+  mechanicSkills,
+  mechanicWeeklyOff,
+  mechanics,
+  profiles,
+  serviceAreas,
+  serviceCategories,
+  type Mechanic,
+} from "@/lib/db/schema";
 import type { DocumentType, MechanicStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -13,6 +24,7 @@ import { MECHANIC_DOC_MAX_BYTES, MECHANIC_DOC_MIMES } from "@/lib/files/limits";
 import { detectImageMime, EXTENSION } from "@/lib/files/sniff";
 import { removeStoredFile, saveFile } from "@/lib/files/storage";
 import { applicationMissing, isEditable } from "@/lib/mechanics/application";
+import { offKey, readOffSlots, workingSlotCount } from "@/lib/mechanics/schedule";
 import {
   documentTypeInput,
   mechanicProfileInput,
@@ -316,6 +328,29 @@ export async function setOnline(actor: Actor, isOnline: unknown): Promise<boolea
         .set({ isOnline, onlineSince: isOnline ? new Date() : null })
         .where(eq(mechanics.id, actor.userId));
       return isOnline;
+    }),
+  );
+}
+
+/**
+ * Profile → Working hours → Save (P9-T03, 06 §3.1): replaces the slots the technician doesn't work.
+ * `off` = "weekday:slot" values; at least one enabled slot must stay on in the week.
+ */
+export async function setWeeklySchedule(actor: Actor, input: unknown): Promise<string[]> {
+  requireMechanic(actor);
+  const off = readOffSlots((input as { off?: unknown } | null)?.off);
+  if (!off) throw new AppError("VALIDATION", "off must be up to 28 weekday:slot values");
+  const keys = new Set(off.map((o) => offKey(o.weekday, o.slot)));
+  if (workingSlotCount(keys, await getSetting("slots_enabled")) === 0) throw new AppError("SCHEDULE_EMPTY");
+
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const locked = await lockMechanic(tx, actor.userId);
+      if (!locked) throw new AppError("NOT_FOUND");
+      if (locked.status !== "approved") throw new AppError("MECHANIC_NOT_APPROVED", `status ${locked.status}`);
+      await tx.delete(mechanicWeeklyOff).where(eq(mechanicWeeklyOff.mechanicId, actor.userId));
+      if (off.length) await tx.insert(mechanicWeeklyOff).values(off.map((o) => ({ mechanicId: actor.userId, weekday: o.weekday, timeSlot: o.slot })));
+      return [...keys];
     }),
   );
 }

@@ -27,7 +27,10 @@ type Result = {
   observedLcpMs: number;
   cls: number;
   tbtMs: number;
+  /** Script transfer requested up to the load event: the page's own first-load JS. */
   scriptKb: number;
+  /** Script fetched after the load event: link prefetches of the next pages (shown, not budgeted). */
+  prefetchKb: number;
   pageKb: number;
   fonts: number;
 };
@@ -49,6 +52,7 @@ function medianOf(route: Route, runs: Result[]): Result {
     cls: median("cls"),
     tbtMs: median("tbtMs"),
     scriptKb: median("scriptKb"),
+    prefetchKb: median("prefetchKb"),
     pageKb: median("pageKb"),
     fonts: median("fonts"),
   };
@@ -129,13 +133,26 @@ test("key routes are within the performance budget (guides/04)", async ({ browse
         writeFileSync(path.join(OUT_DIR, `${route.name.toLowerCase().replace(/\W+/g, "-")}-${i + 1}.json`), JSON.stringify(lhr));
         expect(lhr.runtimeError, `${route.name}: ${lhr.runtimeError?.message}`).toBeUndefined();
         // A signed-in page that sent us to /login would measure the wrong page.
-        const documents = (lhr.audits["network-requests"]?.details as unknown as { items: { url: string; statusCode: number; resourceType?: string }[] }).items
+        const requests = (
+          lhr.audits["network-requests"]?.details as unknown as {
+            items: { url: string; statusCode: number; resourceType?: string; transferSize?: number; networkRequestTime?: number }[];
+          }
+        ).items;
+        const documents = requests
           .filter((r) => r.resourceType === "Document")
           .map((r) => `${r.statusCode} ${r.url}`);
         expect(new URL(lhr.finalDisplayedUrl).pathname, `${route.name}: ${documents.join(" → ")}`).toBe(route.path);
         const summary = (lhr.audits["resource-summary"]?.details as unknown as { items: { resourceType: string; transferSize: number; requestCount: number }[] }).items;
         const of = (type: string) => summary.find((s) => s.resourceType === type);
-        const metrics = (lhr.audits.metrics?.details as unknown as { items: { observedLargestContentfulPaint?: number }[] } | undefined)?.items[0];
+        const metrics = (lhr.audits.metrics?.details as unknown as { items: { observedLargestContentfulPaint?: number; observedLoad?: number }[] } | undefined)
+          ?.items[0];
+        // First-load JS = scripts requested by the load event. Next.js prefetches the routes that
+        // visible links point to (home, /services…) once the page is idle; those come later and
+        // depend on timing, so they are reported but not held to the page's budget.
+        const loadAt = metrics?.observedLoad ?? Number.POSITIVE_INFINITY;
+        const scripts = requests.filter((r) => r.resourceType === "Script");
+        const bytes = (list: typeof scripts) => list.reduce((n, r) => n + (r.transferSize ?? 0), 0);
+        const prefetched = scripts.filter((r) => (r.networkRequestTime ?? 0) > loadAt);
         runs.push({
           route,
           performance: Math.round((lhr.categories.performance?.score ?? 0) * 100),
@@ -144,7 +161,8 @@ test("key routes are within the performance budget (guides/04)", async ({ browse
           observedLcpMs: Math.round(metrics?.observedLargestContentfulPaint ?? 0),
           cls: Number((lhr.audits["cumulative-layout-shift"]?.numericValue ?? 0).toFixed(3)),
           tbtMs: Math.round(lhr.audits["total-blocking-time"]?.numericValue ?? 0),
-          scriptKb: kb(of("script")?.transferSize ?? 0),
+          scriptKb: kb(bytes(scripts) - bytes(prefetched)),
+          prefetchKb: kb(bytes(prefetched)),
           pageKb: kb(of("total")?.transferSize ?? 0),
           fonts: of("font")?.requestCount ?? 0,
         });
@@ -191,7 +209,7 @@ function table(results: Result[]): string {
       mark(r.observedLcpMs <= b.observedLcpMs, (r.observedLcpMs / 1000).toFixed(2)),
       mark(r.cls <= b.cls, r.cls),
       r.tbtMs,
-      mark(extra <= b.extraJsKb, `${r.scriptKb} (${extra >= 0 ? "+" : ""}${extra})`),
+      mark(extra <= b.extraJsKb, `${r.scriptKb} (${extra >= 0 ? "+" : ""}${extra})`) + (r.prefetchKb ? ` · ${r.prefetchKb} prefetched` : ""),
       mark(r.pageKb <= b.pageKb, r.pageKb),
       mark(r.fonts <= b.fonts, r.fonts),
     ].join(" | ");

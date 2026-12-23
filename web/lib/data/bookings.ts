@@ -9,6 +9,7 @@ import {
   bookings,
   estimates,
   mechanicSkills,
+  mechanicWeeklyOff,
   mechanics,
   payments,
   profiles,
@@ -28,6 +29,7 @@ import { cityScope, hasPermission, seesFullPhones } from "@/lib/auth/permissions
 import { maskPhone } from "@/lib/auth/phone";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { startOfDayIST } from "@/lib/bookings/slots";
+import { weekdayOf } from "@/lib/mechanics/schedule";
 import { MAX_OTP_ATTEMPTS, addressForTechnician, phonesVisible, streetVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import type { AdminBookingSort } from "@/lib/admin/booking-filters";
@@ -765,7 +767,7 @@ export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]>
 
 /**
  * Approved mechanics for the assign picker, flagged with what the service will check: has the
- * booking's skill, and is free in its date/slot. Skilled + free first, then same city, then
+ * booking's skill, is free in its date/slot, and works that slot (P9-T03). Skilled + free first, then same city, then
  * in-house technicians while `dispatch_prefer_in_house` is on (ADR-028, P3-T15), then name.
  */
 export async function listAssignableMechanics(actor: Actor, bookingId: string) {
@@ -778,7 +780,7 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
     .limit(1);
   if (!booking || !hasPermission(actor, "booking.assign", booking.city)) throw new AppError("NOT_FOUND");
 
-  const [rows, skilled, busy, preferInHouse] = await Promise.all([
+  const [rows, skilled, busy, off, preferInHouse] = await Promise.all([
     db
       .select({
         id: mechanics.id,
@@ -803,10 +805,16 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
           ne(bookings.id, bookingId),
         ),
       ),
+    // Who doesn't work this weekday + slot (P9-T03, 06 §3.1).
+    db
+      .select({ id: mechanicWeeklyOff.mechanicId })
+      .from(mechanicWeeklyOff)
+      .where(and(eq(mechanicWeeklyOff.weekday, weekdayOf(booking.scheduledDate)), eq(mechanicWeeklyOff.timeSlot, booking.timeSlot))),
     getSetting("dispatch_prefer_in_house"),
   ]);
   const skilledIds = new Set(skilled.map((r) => r.id));
   const busyIds = new Set(busy.map((r) => r.id).filter(Boolean));
+  const offIds = new Set(off.map((r) => r.id));
   // Masked roles get masked numbers here too (09 §2, P8-T05): the list goes to the browser.
   const phoneOf = seesFullPhones(actor) ? (phone: string) => phone : maskPhone;
   const list = rows.map(({ employmentType, ...m }) => ({
@@ -815,10 +823,11 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
     inHouse: employmentType === "in_house",
     hasSkill: skilledIds.has(m.id),
     busy: busyIds.has(m.id),
+    offSchedule: offIds.has(m.id),
     sameCity: m.baseCity === booking.city,
   }));
   const score = (m: (typeof list)[number]) =>
-    (m.hasSkill && !m.busy ? 0 : m.hasSkill ? 1 : 2) * 4 + (m.sameCity ? 0 : 2) + (preferInHouse && !m.inHouse ? 1 : 0);
+    (m.hasSkill && !m.busy && !m.offSchedule ? 0 : m.hasSkill ? 1 : 2) * 4 + (m.sameCity ? 0 : 2) + (preferInHouse && !m.inHouse ? 1 : 0);
   return list.sort((a, b) => score(a) - score(b) || (a.fullName ?? "").localeCompare(b.fullName ?? ""));
 }
 

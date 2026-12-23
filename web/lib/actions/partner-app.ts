@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { getActiveSession } from "@/lib/auth/session";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { respondOffer } from "@/lib/services/dispatch";
-import { setOnline } from "@/lib/services/mechanics";
+import { setOnline, setWeeklySchedule } from "@/lib/services/mechanics";
 import { acknowledgeWarning } from "@/lib/services/mechanic-quality";
 
 /*
@@ -25,6 +25,23 @@ export async function setOnlineAction(isOnline: unknown): Promise<OnlineResult> 
     console.error("[partner-app] setOnline failed", error instanceof Error ? error.message : error);
     return { ok: false, code: "generic" };
   }
+}
+
+export type ScheduleResult = { ok: true } | { ok: false; code: ErrorCode | "generic" };
+
+/** Profile → Working hours → Save (P9-T03): `off` = the "weekday:slot" values turned off. */
+export async function setWeeklyScheduleAction(off: unknown): Promise<ScheduleResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    await setWeeklySchedule(session.actor, { off });
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, code: error.code };
+    console.error("[partner-app] setWeeklySchedule failed", error instanceof Error ? error.message : error);
+    return { ok: false, code: "generic" };
+  }
+  refresh();
+  return { ok: true };
 }
 
 export type AckResult = { ok: true } | { ok: false; code: ErrorCode | "generic" };

@@ -29,6 +29,9 @@ export const errorCodes = [
   "MECHANIC_NOT_APPROVED",
   "MECHANIC_BUSY",
   "MECHANIC_NO_SKILL",
+  // Weekly working slots (P9-T03)
+  "MECHANIC_OFF_SCHEDULE",
+  "SCHEDULE_EMPTY",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

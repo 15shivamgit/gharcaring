@@ -55,7 +55,7 @@ export function AdminBookingActions({
   const [note, setNote] = useState("");
 
   const picked = mechanics.find((m) => m.id === mechanicId);
-  const needsOverride = Boolean(picked && (!picked.hasSkill || picked.busy));
+  const needsOverride = Boolean(picked && (!picked.hasSkill || picked.busy || picked.offSchedule));
 
   function show(which: Exclude<SheetName, null>) {
     setProblem(null);
@@ -181,6 +181,11 @@ export function AdminBookingActions({
                       {m.sameCity ? <span className="rounded-full bg-green-50 px-2 py-0.5 text-green-700">{t.sameCity}</span> : null}
                       {!m.hasSkill ? <span className="rounded-full bg-orange-50 px-2 py-0.5 text-orange-700">{t.noSkill}</span> : null}
                       {m.busy ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{t.busy}</span> : null}
+                      {m.offSchedule ? (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800" data-testid="pick-off-schedule">
+                          {t.offSchedule}
+                        </span>
+                      ) : null}
                     </span>
                   </span>
                 </label>

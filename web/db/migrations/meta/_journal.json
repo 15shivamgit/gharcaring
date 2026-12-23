@@ -393,6 +393,13 @@
       "when": 1797992931411,
       "tag": "0055_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "5",
+      "when": 1797997202553,
+      "tag": "0056_mechanic_weekly_off",
+      "breakpoints": true
     }
   ]
 }
