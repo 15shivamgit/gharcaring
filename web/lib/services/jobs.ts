@@ -17,6 +17,7 @@ import { distanceKm } from "@/lib/utils/geo";
 import { getPaymentsProvider } from "@/lib/payments/provider";
 import { notifyBookingEvent } from "./notify";
 import { postJobLedger } from "./ledger";
+import { rewardReferral } from "./referrals";
 import { issueInvoice } from "./invoices";
 import { dueWith } from "@/lib/coupons/rules";
 import {
@@ -412,6 +413,7 @@ export async function completeJob(
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await move(tx, booking, "completed", actor, "completed", { completedAt: now, paymentStatus: "paid" }, { paymentId, ...pay });
       await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
+      await rewardReferral(tx, booking, now);
       await issueInvoice(tx, { ...booking, completedAt: now }, { id: paymentId, ...pay, paidAt: now }, now);
       await countCompleted(tx, actor.userId);
       return { id: bookingId, status: "completed" as const, paymentId, ...pay };
@@ -438,6 +440,7 @@ export async function recordPayment(
       const paymentId = await insertPayment(tx, booking, actor, pay, now);
       await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, bookingId));
       await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
+      await rewardReferral(tx, booking, now);
       await issueInvoice(tx, booking, { id: paymentId, ...pay, paidAt: now }, now);
       await tx.insert(bookingEvents).values({
         bookingId,

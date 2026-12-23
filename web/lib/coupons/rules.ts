@@ -22,6 +22,20 @@ export function isReservedCode(code: string): boolean {
   return RESERVED_PREFIXES.some((p) => code.startsWith(p));
 }
 
+/** A–Z and 2–9 without the look-alikes I, O, 0, 1 (32 characters, so a byte maps without bias). */
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A customer's referral code (P9-T02, 06 §17.2): `REF` + 6. */
+export const REFERRAL_CODE_RE = /^REF[A-HJ-NP-Z2-9]{6}$/;
+
+export function isReferralCode(code: string): boolean {
+  return code.startsWith("REF");
+}
+
+/** `prefix` + `length` random characters of CODE_ALPHABET: `REF` + 6 for a customer, `RW` + 8 for a reward coupon. */
+export function randomCode(prefix: string, length: number, bytes: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  return prefix + Array.from(bytes(length), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+}
+
 export function snapshotOf(coupon: Pick<Coupon, "code" | "kind" | "value" | "maxDiscountPaise">): CouponSnapshot {
   return { code: coupon.code, kind: coupon.kind, value: coupon.value, maxPaise: coupon.kind === "percent" ? coupon.maxDiscountPaise : null };
 }

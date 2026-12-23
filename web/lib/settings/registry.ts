@@ -12,7 +12,7 @@ import type { Permission } from "@/lib/auth/permissions";
  * messages/*.json (`admin.set.keys.<key>`), like every UI string.
  */
 
-export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "business", "quality", "sms"] as const;
+export const SETTING_GROUPS = ["flags", "dispatch", "bookings", "contact", "partners", "referrals", "business", "quality", "sms"] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 export type SettingInput = "int" | "number" | "money" | "boolean" | "phone" | "text" | "slots" | "weights" | "localizedText" | "cities";
 
@@ -80,6 +80,15 @@ export const SETTINGS = {
   partner_review_days: { schema: z.number().int().min(1).max(14), default: 2, group: "partners", input: "int" },
   // GharCare's UPI ID for "UPI to GharCare" on the complete sheet (P3-T10); empty = not offered.
   company_upi_id: { schema: z.union([z.literal(""), z.string().regex(UPI_ID)]), default: "", group: "partners", input: "text" },
+  // ── Referrals (P9-T02, 06 §17.2, ADR-040): off until the owner switches it on; amounts are DRAFT. ──
+  referral_enabled: { schema: z.boolean(), default: false, group: "referrals", input: "boolean" },
+  // The new customer's flat discount on their first booking.
+  referral_new_discount_paise: { schema: z.number().int().min(0).max(100_000), default: 5000, group: "referrals", input: "money" },
+  // The friend's one-use reward coupon, once that booking is paid.
+  referral_reward_paise: { schema: z.number().int().min(0).max(100_000), default: 5000, group: "referrals", input: "money" },
+  referral_reward_valid_days: { schema: z.number().int().min(1).max(365), default: 90, group: "referrals", input: "int" },
+  // Rewards per referrer per IST month; more referrals that month are recorded as `capped`.
+  referral_monthly_cap: { schema: z.number().int().min(0).max(100), default: 10, group: "referrals", input: "int" },
   // ── Business & invoices (P7-T07): the seller block, frozen into each new invoice. ──
   business_name: { schema: z.string().trim().min(1).max(120), default: "GharCare", group: "business", input: "text" },
   business_address: { schema: z.string().trim().max(250), default: "", group: "business", input: "text" },

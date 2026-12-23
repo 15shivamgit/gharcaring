@@ -50,6 +50,10 @@ export type ScrapOfferStatus = (typeof scrapOfferStatuses)[number];
 export const couponKinds = ["flat", "percent"] as const;
 export type CouponKind = (typeof couponKinds)[number];
 
+/** referrals.status (P9-T02, 06 §17.2). */
+export const referralStatuses = ["pending", "rewarded", "capped"] as const;
+export type ReferralStatus = (typeof referralStatuses)[number];
+
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [
   "pending",

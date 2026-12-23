@@ -28,6 +28,14 @@ describe("settings registry", () => {
     expect(SETTING_GROUPS).toContain("business");
   });
 
+  it("referrals (P9-T02): off by default with DRAFT amounts; limits enforced", () => {
+    const d = defaultSettings();
+    expect([d.referral_enabled, d.referral_new_discount_paise, d.referral_reward_paise, d.referral_reward_valid_days, d.referral_monthly_cap]).toEqual([false, 5000, 5000, 90, 10]);
+    expect(resolveSetting("referral_reward_valid_days", 0)).toBe(90);
+    expect(resolveSetting("referral_new_discount_paise", 200_000)).toBe(5000);
+    expect(SETTING_GROUPS.indexOf("referrals")).toBe(SETTING_GROUPS.indexOf("partners") + 1);
+  });
+
   it("late-cancel fee collection (P7-T08): paid online by default; a yes/no", () => {
     expect(defaultSettings().late_cancel_fee_next_booking).toBe(false);
     expect(resolveSetting("late_cancel_fee_next_booking", true)).toBe(true);

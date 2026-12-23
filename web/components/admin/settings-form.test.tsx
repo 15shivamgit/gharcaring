@@ -22,7 +22,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("SettingsForm tabs", () => {
   it("one tab per group, Flags first; only the chosen panel shows", () => {
     show();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([s.groups.flags, s.groups.dispatch, s.groups.bookings, s.groups.contact, s.groups.partners, s.groups.business, s.groups.quality, s.groups.sms]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([s.groups.flags, s.groups.dispatch, s.groups.bookings, s.groups.contact, s.groups.partners, s.groups.referrals, s.groups.business, s.groups.quality, s.groups.sms]);
     expect(screen.getByRole("tab", { name: s.groups.flags })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: s.groups.flags })).toBeVisible();
     expect(screen.getByTestId("settings-dispatch").parentElement).not.toBeVisible();

@@ -30,6 +30,8 @@ export const profiles = mysqlTable("profiles", {
   verbalConsentBy: uuidColumn("verbal_consent_by").references((): AnyMySqlColumn => profiles.id, { onDelete: "set null" }),
   // Opted in to booking / job updates on WhatsApp (P8-T01, guides/05 §5.2); null = off.
   whatsappOptInAt: datetime("whatsapp_opt_in_at", { mode: "date", fsp: 3 }),
+  // Refer a friend (P9-T02, 06 §17.2): `REF` + 6, made the first time the customer opens /app/refer.
+  referralCode: asciiVarchar("referral_code", { length: 9 }).unique(),
   // Customers CRM-lite (AC-T05, 09 §6.2). Tags: null = none. A blocked customer can't book.
   tags: json("tags").$type<string[]>(),
   isBlocked: boolean("is_blocked").notNull().default(false),

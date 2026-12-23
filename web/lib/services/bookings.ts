@@ -13,6 +13,7 @@ import {
   bookingOtps,
   bookings,
   profiles,
+  referrals,
   serviceCategories,
   type AddressSnapshot,
 } from "@/lib/db/schema";
@@ -256,6 +257,8 @@ export async function insertBookingTx(
     createdAt: now, // same clock as the daily-limit and idempotency checks
   });
   await tx.insert(bookingOtps).values({ bookingId: id, otp: newOtp() });
+  // A friend's code (P9-T02, 06 §17.2): the referral waits for this booking to be paid.
+  if (applied?.referrerId) await tx.insert(referrals).values({ id: uuidv7(), referrerId: applied.referrerId, refereeId: args.customerId, bookingId: id });
   await tx.insert(bookingEvents).values({
     bookingId: id,
     actorType: args.actor.type,
@@ -350,6 +353,8 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
           cancelledAt: new Date(),
         })
         .where(eq(bookings.id, id));
+      // …and so is a friend's code: the customer may use one again (06 §17.2).
+      await tx.delete(referrals).where(and(eq(referrals.bookingId, id), eq(referrals.status, "pending")));
       await tx.insert(bookingEvents).values({
         bookingId: id,
         actorType: by,

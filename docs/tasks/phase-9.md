@@ -43,15 +43,17 @@ Source: `specs/PARKING-LOT.md`
 
 _Done 2026-12-23: Admin → Coupons (`coupon.manage`: super admin, ops manager), wizard code box, discount on the booking, estimate, receipt, partner job, admin booking, invoice and GST export (`discount_inr`). A percent discount is whole rupees; "Pay online" is hidden below ₹1 due. Owner: run `pnpm db:migrate` (0054) on production, then add coupons in Admin → Coupons._
 
-#### [ ] P9-T02 · Referrals · `M`
+#### [x] P9-T02 · Referrals · `M`
 **Steps:**
 - Settings (`referral_*`), `profiles.referral_code`, `referrals`; `/app/refer` page with WhatsApp share; referral code in the wizard field; reward coupon when the referee's booking is paid; monthly cap; release on cancel.
 
 **Done when:**
-- [ ] Friend A's code gives B ₹X off B's first booking; when it's paid A gets a reward coupon that works once; own code, a second referral and a non-first booking are refused; the cap stops rewards
-- [ ] Unit (100 %), DB and e2e tests; browser-checked
+- [x] Friend A's code gives B ₹X off B's first booking; when it's paid A gets a reward coupon that works once; own code, a second referral and a non-first booking are refused; the cap stops rewards
+- [x] Unit (100 %), DB and e2e tests; browser-checked
 
 **Depends on:** P9-T01
+
+> Done 2026-12-23: Profile → Refer a friend (`/app/refer`, REF code, Copy, WhatsApp share, rewards list); a REF code in the wizard's coupon field gives a flat snapshot and a pending `referrals` row; when the booking is paid the friend gets a one-use RW coupon (past the monthly cap the row is `capped`); a cancel deletes the pending row. Switched OFF by default and the amounts are DRAFT. Owner: run `pnpm db:migrate` on prod (0055), set the real amounts, then switch it on in Admin → Settings → Referrals. Local full `test:db` once timed out in `670-warranty-revisit` (local DB has 650+ old e2e bookings); it passes alone.
 
 ### [ ] P9-E6 · Mechanic weekly schedule & slot capacity · `M`
 - Mechanics set working days/hours; slots show availability per city based on capacity; dispatch respects schedules (FR-M-16).

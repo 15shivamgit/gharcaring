@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { billOf, couponProblem, discountFor, dueWith, isReservedCode, normalizeCode, snapshotOf, type CouponContext } from "./rules";
+import {
+  billOf,
+  couponProblem,
+  discountFor,
+  dueWith,
+  isReferralCode,
+  isReservedCode,
+  normalizeCode,
+  randomCode,
+  REFERRAL_CODE_RE,
+  snapshotOf,
+  type CouponContext,
+} from "./rules";
 
 // P9-T01 (06 §17.1): the coupon maths and the order of the checks.
 
@@ -12,6 +24,15 @@ describe("codes", () => {
     expect(isReservedCode("REFAB12")).toBe(true);
     expect(isReservedCode("RW1234")).toBe(true);
     expect(isReservedCode("DIWALI")).toBe(false);
+  });
+
+  it("referral and reward codes (P9-T02): no look-alikes, the right shape", () => {
+    expect(randomCode("REF", 6, () => new Uint8Array([0, 31, 32, 8, 255, 23]))).toBe("REFA9AJ9Z");
+    for (let i = 0; i < 50; i++) expect(randomCode("REF", 6)).toMatch(REFERRAL_CODE_RE);
+    expect(randomCode("RW", 8)).toMatch(/^RW[A-HJ-NP-Z2-9]{8}$/);
+    expect(isReferralCode("REFABC234")).toBe(true);
+    expect(isReferralCode("DIWALI")).toBe(false);
+    expect(REFERRAL_CODE_RE.test("REFABCDE1")).toBe(false);
   });
 
   it("a snapshot keeps the cap only for a percent coupon", () => {

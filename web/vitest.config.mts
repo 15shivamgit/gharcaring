@@ -319,6 +319,9 @@ export default defineConfig({
         "lib/actions/admin-coupons.ts",
         "components/admin/coupon-form.tsx",
         "components/booking/coupon-field.tsx",
+        // Referrals (P9-T02, 06 §17.2): the share link, a reward's state, the Copy button.
+        "lib/referrals/*.ts",
+        "components/referrals/*.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },
     },

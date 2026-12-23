@@ -3,20 +3,22 @@ import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { requireDb, type Db, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
-import { bookings, coupons, serviceCategories, type Coupon, type CouponSnapshot } from "@/lib/db/schema";
+import { bookings, coupons, profiles, referrals, serviceCategories, type CouponSnapshot } from "@/lib/db/schema";
 import type { ServiceKind } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { todayIST } from "@/lib/utils/dates";
-import { COUPON_CODE_RE, couponProblem, discountFor, normalizeCode, snapshotOf } from "@/lib/coupons/rules";
+import { COUPON_CODE_RE, couponProblem, discountFor, isReferralCode, normalizeCode, REFERRAL_CODE_RE, snapshotOf } from "@/lib/coupons/rules";
 import type { CouponValues } from "@/lib/validation/coupons";
 import { writeAudit } from "./audit";
+import { settingIn } from "./referrals";
 
 /*
  * Coupons (P9-T01, 06 §17.1, ADR-040): staff save them; the customer's wizard checks a code
  * (`checkCoupon`) and `createBooking` applies it again inside the booking transaction
- * (`couponForBooking`, coupon row locked so a use limit can't be passed twice at once).
+ * (`couponForBooking`, coupon row locked so a use limit can't be passed twice at once). A friend's
+ * `REF…` code (P9-T02, 06 §17.2) goes through the same field: a flat discount with no coupon row.
  */
 
 type Db_ = Db | Tx;
@@ -29,13 +31,15 @@ async function countOf(db: Db_, where: ReturnType<typeof and>): Promise<number> 
   return row?.n ?? 0;
 }
 
-/** The coupon for this code, checked for this customer and service; `lock` inside the booking transaction. */
-async function resolveCoupon(
-  db: Db_,
-  args: { customerId: string; code: string; category: CategoryRef; now: Date; lock: boolean },
-): Promise<{ coupon: Coupon; snapshot: CouponSnapshot }> {
+type CodeArgs = { customerId: string; code: string; category: CategoryRef; now: Date; lock: boolean };
+/** What a code puts on a booking: a coupon (`couponId`) or a friend's referral (`referrerId`). */
+export type AppliedCode = { couponId: string | null; snapshot: CouponSnapshot; referrerId: string | null };
+
+/** The coupon or referral for this code, checked for this customer and service; `lock` inside the booking transaction. */
+async function resolveCoupon(db: Db_, args: CodeArgs): Promise<AppliedCode> {
   const code = normalizeCode(args.code);
   if (!COUPON_CODE_RE.test(code)) throw new AppError("COUPON_INVALID");
+  if (isReferralCode(code)) return resolveReferral(db, { ...args, code });
   const query = db.select().from(coupons).where(eq(coupons.code, code)).limit(1);
   const [coupon] = args.lock ? await query.for("update") : await query;
   if (!coupon) throw new AppError("COUPON_INVALID");
@@ -50,7 +54,25 @@ async function resolveCoupon(
     uses: coupon.maxUses === null ? 0 : await countOf(db, and(eq(bookings.couponId, coupon.id), notCancelled)),
   });
   if (problem) throw new AppError(problem);
-  return { coupon, snapshot: snapshotOf(coupon) };
+  return { couponId: coupon.id, snapshot: snapshotOf(coupon), referrerId: null };
+}
+
+/** A friend's code (06 §17.2): referrals on, a real customer, not yours, your first booking, never referred before. */
+async function resolveReferral(db: Db_, args: CodeArgs): Promise<AppliedCode> {
+  if (!REFERRAL_CODE_RE.test(args.code) || !(await settingIn(db, "referral_enabled"))) throw new AppError("COUPON_INVALID");
+  const [friend] = await db
+    .select({ id: profiles.id, role: profiles.role, isBlocked: profiles.isBlocked, deletedAt: profiles.deletedAt })
+    .from(profiles)
+    .where(eq(profiles.referralCode, args.code))
+    .limit(1);
+  if (!friend || friend.role !== "customer" || friend.isBlocked || friend.deletedAt) throw new AppError("COUPON_INVALID");
+  if (friend.id === args.customerId) throw new AppError("REFERRAL_SELF");
+  if (args.category.kind !== "repair") throw new AppError("COUPON_SERVICE");
+  if (await countOf(db, and(eq(bookings.customerId, args.customerId), notCancelled))) throw new AppError("COUPON_FIRST_BOOKING");
+  const [before] = await db.select({ id: referrals.id }).from(referrals).where(eq(referrals.refereeId, args.customerId)).limit(1);
+  if (before) throw new AppError("COUPON_USED");
+  const value = await settingIn(db, "referral_new_discount_paise");
+  return { couponId: null, snapshot: { code: args.code, kind: "flat", value, maxPaise: null }, referrerId: friend.id };
 }
 
 export type CouponCheck = { code: string; discountPaise: number; snapshot: CouponSnapshot };
@@ -74,9 +96,8 @@ export async function checkCoupon(actor: Actor, rawCode: unknown, categoryId: un
 export async function couponForBooking(
   tx: Tx,
   args: { customerId: string; code: string; category: CategoryRef; now: Date },
-): Promise<{ couponId: string; snapshot: CouponSnapshot }> {
-  const { coupon, snapshot } = await resolveCoupon(tx, { ...args, lock: true });
-  return { couponId: coupon.id, snapshot };
+): Promise<AppliedCode> {
+  return resolveCoupon(tx, { ...args, lock: true });
 }
 
 // ── Staff ─────────────────────────────────────────────────────────────────────

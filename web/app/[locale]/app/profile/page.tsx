@@ -8,6 +8,7 @@ import { helpSheetProps } from "@/lib/support/help-props";
 import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { getOwnMessageChoices } from "@/lib/data/message-choices";
+import { getSetting } from "@/lib/data/settings";
 import { MessageChoicesForm } from "@/components/profile/message-choices-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +22,7 @@ export default async function ProfilePage() {
   const session = await requireRole("customer", locale);
   const help = await helpSheetProps(locale);
   const pushKey = vapidPublicKey();
-  const choices = await getOwnMessageChoices(session.actor);
+  const [choices, referrals] = await Promise.all([getOwnMessageChoices(session.actor), getSetting("referral_enabled")]);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
@@ -30,6 +31,7 @@ export default async function ProfilePage() {
         locale={locale}
         path={`/${locale}/app/profile`}
         t={t.profile}
+        referLink={referrals ? { href: `/${locale}/app/refer`, label: t.refer.profileLink } : null}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
         deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
         messageChoices={<MessageChoicesForm partner={false} initial={choices} t={t.choices} />}

@@ -157,6 +157,7 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
           verbalConsentAt: null,
           verbalConsentBy: null,
           whatsappOptInAt: null,
+          referralCode: null, // P9-T02: a deleted account refers no one
           anonymisedAt: now,
         })
         .where(eq(profiles.id, id));

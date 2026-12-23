@@ -418,7 +418,7 @@ Uses are counted from `bookings.coupon_id` (status ≠ cancelled); `createBookin
 | reward_coupon_id | char(36) null → coupons | |
 | created_at / rewarded_at | datetime(3) / datetime(3) null | |
 
-Index `(referrer_id, rewarded_at)` for the monthly cap. `profiles.referral_code` varchar(9) ascii unique null (`REF` + 6).
+Index `(referrer_id, rewarded_at)` for the monthly cap. `profiles.referral_code` varchar(9) ascii unique null (`REF` + 6); cleared when the account is anonymised (P8-T02), and a blocked or deleted customer's code is refused.
 
 ### `payments`
 | Column | Type | Notes |

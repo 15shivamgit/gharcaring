@@ -1489,6 +1489,7 @@
         "bookings": "Bookings & fees",
         "contact": "Contact",
         "partners": "Partners & payments",
+        "referrals": "Referrals",
         "business": "Business",
         "quality": "Quality",
         "sms": "SMS"
@@ -1668,6 +1669,31 @@
           "label": "Grievance officer phone",
           "help": "Shown on the legal pages (token {{grievance.phone}}).",
           "error": "Enter a 10-digit Indian mobile number, or leave empty."
+        },
+        "referral_enabled": {
+          "label": "Refer a friend is on",
+          "help": "On: customers get a REF code to share, and a friend's code works in the booking wizard. Off: the page is hidden and REF codes are refused. Rewards already earned still pay out.",
+          "error": "Choose on or off."
+        },
+        "referral_new_discount_paise": {
+          "label": "New customer's discount (₹)",
+          "help": "Flat ₹ off the first booking of someone who enters a friend's code. DRAFT: set the real amount before switching referrals on.",
+          "error": "Enter ₹0 to ₹1,000."
+        },
+        "referral_reward_paise": {
+          "label": "Friend's reward (₹)",
+          "help": "A one-use coupon for the friend whose code was used, once the new customer's booking is paid. DRAFT.",
+          "error": "Enter ₹0 to ₹1,000."
+        },
+        "referral_reward_valid_days": {
+          "label": "Reward valid for (days)",
+          "help": "How long the friend's reward coupon can be used, in India days.",
+          "error": "Enter a whole number from 1 to 365."
+        },
+        "referral_monthly_cap": {
+          "label": "Rewards per person per month",
+          "help": "Most reward coupons one person can earn in a calendar month (India time). Referrals past it still give the new customer their discount.",
+          "error": "Enter a whole number from 0 to 100."
         }
       },
       "weights": {
@@ -5290,5 +5316,30 @@
     "recalcNote": "The discount is worked out again on your final bill (visit fee + repair).",
     "discountPaid": "Discount (paid by GharCare)",
     "discount": "Discount"
+  },
+  "refer": {
+    "title": "Refer a friend",
+    "profileLink": "Refer a friend",
+    "intro": "Give a friend {friend} off their first GharCare repair. When their booking is paid, you get {you} off a booking of yours.",
+    "codeLabel": "Your code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "share": "Share on WhatsApp",
+    "shareText": "Try GharCare for home appliance repair. Use my code {code} on your first booking and get {amount} off the visit: {url}",
+    "howTitle": "How it works",
+    "step1": "Share your code with a friend who hasn't booked GharCare before.",
+    "step2": "They type it in \"Have a coupon or referral code?\" on their first booking and get {amount} off.",
+    "step3": "Once their booking is paid, you get a {amount} coupon here, valid for {days} days.",
+    "rules": "One code per new customer, not your own. Up to {cap} rewards a month.",
+    "rewardsTitle": "Your rewards",
+    "noRewards": "No rewards yet. They appear here when a friend's first booking is paid.",
+    "rewardOff": "{amount} off",
+    "validTill": "valid till {date}",
+    "states": {
+      "available": "Ready to use",
+      "used": "Used",
+      "expired": "Expired"
+    },
+    "useHint": "To use a reward, type its code in \"Have a coupon or referral code?\" when you book."
   }
 }

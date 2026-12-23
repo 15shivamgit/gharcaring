@@ -8,8 +8,9 @@ import { ChevronDown } from "lucide-react";
 import { getMenus, getTheme } from "@/lib/cms/cached";
 import { MenuAnchor } from "./menu-link";
 
-// Tablets (768–1023 px): tighter links, side padding and Login button, so the row keeps room to spare
-// with Linux fonts too (CI measured only -2 px with the links alone; services-directory.spec checks ≥ 8 px).
+// Tablets (768–1023 px): tighter links and Login button; 16 px side padding up to 1279 px. The row
+// keeps room to spare with Linux fonts too (CI measured -2 px at 768 and 5 px at 1024 before;
+// services-directory.spec checks ≥ 8 px).
 const navLink =
   "rounded-[10px] px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-navy-50 hover:text-navy-700 md:max-lg:px-2";
 
@@ -23,7 +24,7 @@ export async function SiteHeader() {
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
-      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 lg:px-6">
+      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 xl:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
           {/* Phones and tablets: no tagline, so the header fits 360 px and the menu fits 768 px (the footer still shows it). */}

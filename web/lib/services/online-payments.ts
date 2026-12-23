@@ -13,6 +13,7 @@ import { getSetting } from "@/lib/data/settings";
 import { feePayableOnline } from "@/lib/bookings/state";
 import { notifyBookingEvent } from "./notify";
 import { postJobLedger } from "./ledger";
+import { rewardReferral } from "./referrals";
 import { issueInvoice } from "./invoices";
 
 /*
@@ -183,6 +184,7 @@ export async function settleCaptured(
   }
   await tx.update(bookings).set({ paymentStatus: "paid" }).where(eq(bookings.id, booking.id));
   await postJobLedger(tx, booking, { id: row.id, amountPaise: row.amountPaise, paidTo: "company" }, now);
+  await rewardReferral(tx, booking, now);
   await issueInvoice(tx, booking, { id: row.id, amountPaise: row.amountPaise, method: "razorpay", paidTo: "company", paidAt: now }, now);
   const payload = { paymentId: row.id, method: "razorpay", amountPaise: row.amountPaise, paidTo: "company" };
   await tx.insert(bookingEvents).values({ bookingId: booking.id, actorType: by.type, actorId: by.id, event: "payment_recorded", payload });

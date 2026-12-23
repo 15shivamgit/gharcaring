@@ -13,6 +13,7 @@ import {
   bookingPhotos,
   bookings,
   coupons,
+  referrals,
   broadcasts,
   complaints,
   messageTemplates,
@@ -130,6 +131,14 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
     .from(bookings)
     .where(or(inArray(bookings.customerId, ids), inArray(bookings.mechanicId, ids), inArray(bookings.createdBy, ids)));
   const bookingIds = owned.map((b) => b.id);
+  // Referrals (P9-T02) by or of test users, or on their bookings.
+  await db
+    .delete(referrals)
+    .where(
+      bookingIds.length
+        ? or(inArray(referrals.referrerId, ids), inArray(referrals.refereeId, ids), inArray(referrals.bookingId, bookingIds))
+        : or(inArray(referrals.referrerId, ids), inArray(referrals.refereeId, ids)),
+    );
   await db
     .delete(mechanicLedger)
     .where(

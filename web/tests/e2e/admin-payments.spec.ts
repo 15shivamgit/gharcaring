@@ -120,7 +120,7 @@ test("finance finds a payment by booking code or Razorpay id, follows up a faile
   expect(gst.name).toMatch(/^gharcare-gst-\d{4}-\d{2}\.csv$/);
   const gstLines = gst.text.slice(1).split("\r\n");
   expect(gstLines[0]).toBe(
-    "invoice_no,invoice_date,booking_code,service,place_of_supply,seller_gstin,inspection_inr,parts_inr,labour_inr,repair_inr,late_cancel_inr,taxable_value_inr,cgst_inr,sgst_inr,igst_inr,total_inr,payment_method,paid_to,refunded_inr",
+    "invoice_no,invoice_date,booking_code,service,place_of_supply,seller_gstin,inspection_inr,parts_inr,labour_inr,repair_inr,late_cancel_inr,discount_inr,taxable_value_inr,cgst_inr,sgst_inr,igst_inr,total_inr,payment_method,paid_to,refunded_inr",
   );
-  expect(gstLines.find((l) => l.startsWith(`${invoice!.number},`))).toMatch(new RegExp(`^[^,]+,\\d{4}-\\d{2}-\\d{2},${paidCode},AC Repair,10-Bihar,[^,]*,199\\.00,0\\.00,0\\.00,0\\.00,0\\.00,199\\.00,0\\.00,0\\.00,0\\.00,199\\.00,razorpay,company,0\\.00$`, "i"));
+  expect(gstLines.find((l) => l.startsWith(`${invoice!.number},`))).toMatch(new RegExp(`^[^,]+,\\d{4}-\\d{2}-\\d{2},${paidCode},AC Repair,10-Bihar,[^,]*,199\\.00,0\\.00,0\\.00,0\\.00,0\\.00,0\\.00,199\\.00,0\\.00,0\\.00,0\\.00,199\\.00,razorpay,company,0\\.00$`, "i"));
 });

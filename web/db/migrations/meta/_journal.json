@@ -386,6 +386,13 @@
       "when": 1797987205462,
       "tag": "0054_coupons",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "5",
+      "when": 1797992931411,
+      "tag": "0055_referrals",
+      "breakpoints": true
     }
   ]
 }
