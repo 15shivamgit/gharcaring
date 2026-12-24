@@ -73,10 +73,21 @@ _Done 2026-12-24: Settings → SMS & WhatsApp → "WhatsApp job updates to partn
 
 _Done 2026-12-24: Admin → Plans (`plan.manage`: super admin, ops manager; granted in migration 0058) with the list, new/edit form and "GharCare keeps" shown as it is typed; `PLAN_MARGIN` refuses a plan that loses money; every save is audited; no delete (switch off). Customers can't buy plans yet (P9-T08). Owner: run `pnpm db:migrate` (0058) and `pnpm db:seed` on production — it adds the DRAFT "AC Care" and "RO Care" plans, off; set real prices before switching them on._
 
-#### [ ] P9-T08 · Buying a plan · `L`
+#### [x] P9-T08 · Buying a plan · `L`
 - Customer: the plans list, pick an address, Razorpay Checkout for the plan (order, confirm, webhook), My plans with a receipt. Staff: sell by phone (UPI / cash). `customer_plans` with a snapshot. Spec 06 §18.2 first.
 
+**Steps:**
+- Spec first (06 §18.2 detailed; 03 `customer_plans`; 08 `/plans`, `/app/plans…`; 09 `plan.sell` + customer Plans tab).
+- Migration (table, `plan.sell` grants). `lib/plans/dates` (end day). Services `startPlanPurchase` / `confirmPlanPurchase` / `sellPlan`; the webhook finds plan orders.
+- Customer `/app/plans`, buy page with Checkout, receipt; Home card, Profile link. Public `/plans` (cached, `plans` tag) + sitemap. Admin customer **Plans** tab with Sell a plan.
+
+**Done when:**
+- [x] A customer buys a plan online (Checkout or only the webhook) and sees its receipt; staff sell one by UPI / cash; each check of 06 §18.2 fails with its error
+- [x] Unit (100 %), DB and e2e tests; browser-checked on phone and desktop
+
 **Depends on:** P9-T07
+
+_Done 2026-12-25: Care plans at `/app/plans` (Home card, Profile → My plans), buy page with Razorpay Checkout (order note `customer_plan_id`, webhook activates when the phone never hears back), receipt `GCP-…` (not a tax invoice); public `/plans` (cached, tag `plans`, in the sitemap only while a plan is on; reserved slug). Staff with `plan.sell` (super admin, ops manager, ops agent; their cities) sell by UPI / cash on the customer's Plans tab, audited. Activation locks the customer first; a payment that arrives when the home already has that plan is kept as `cancelled` "Refund due" (the owner refunds in Razorpay). Migration 0059. Owner: run `pnpm db:migrate` (0059) on production; plans stay off until real prices are set; refunds through the Razorpay dashboard._
 
 #### [ ] P9-T09 · Booking a plan visit · `M`
 - The wizard's "Use my plan — no visit fee", `bookings.customer_plan_id`, a visit used / given back on cancel, the `plan_visit` ledger credit, staff phone bookings. Spec 06 §18.3 first.

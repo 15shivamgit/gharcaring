@@ -27,13 +27,21 @@ import { PrivacyRequestsPanel } from "@/components/admin/privacy-requests-panel"
 import { MessageChoicesNote } from "@/components/admin/message-choices-note";
 import { messageChoiceTimes } from "@/lib/data/message-choices";
 import { exportUserDataAction } from "@/lib/actions/admin-exports";
+import { listPlansForCustomer } from "@/lib/data/plans";
+import { getActivePlans } from "@/lib/plans/cached";
+import { customerPlanView, planReceiptNo } from "@/lib/plans/purchase";
+import { addressLine, planDay, planName } from "@/lib/plans/view";
+import { todayIST } from "@/lib/utils/dates";
+import { PlanStateChip } from "@/components/plans/plan-state-chip";
+import { SellPlanForm } from "@/components/admin/sell-plan-form";
+import { sellPlanAction } from "@/lib/actions/admin-plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
   return { title: `${t.admin.cu.title} · ${t.admin.title}` };
 }
 
-const TABS = ["overview", "bookings", "addresses", "payments", "notes"] as const;
+const TABS = ["overview", "bookings", "addresses", "payments", "plans", "notes"] as const;
 type Tab = (typeof TABS)[number];
 
 const card = "space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4";
@@ -175,6 +183,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
           {tab === "bookings" && canSeeBookings ? await bookingsPanel() : null}
           {tab === "addresses" ? await addressesPanel() : null}
           {tab === "payments" ? await paymentsPanel() : null}
+          {tab === "plans" ? await plansPanel() : null}
           {tab === "notes" ? await notesPanel() : null}
         </div>
 
@@ -307,6 +316,95 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
           </div>
         )}
       </section>
+    );
+  }
+
+  // AMC plans (P9-T08, 06 §18.2): what they bought, and Sell a plan by phone.
+  async function plansPanel() {
+    const pl = c.pl;
+    const canSell = hasPermission(actor, "plan.sell") && !customer!.isBlocked && !customer!.deletedAt;
+    const [list, onSale, saved] = await Promise.all([
+      listPlansForCustomer(actor, id),
+      canSell ? getActivePlans() : Promise.resolve([]),
+      canSell ? listAddressesForUser(actor, id) : Promise.resolve([]),
+    ]);
+    // Staff sell only for homes in their own cities (the service checks it again).
+    const homes = saved.filter((a) => hasPermission(actor, "plan.sell", a.city));
+    const today = todayIST();
+    return (
+      <>
+        {raw.sold === "1" ? (
+          <p role="status" className="rounded-md bg-green-50 p-3 text-sm font-semibold text-green-700">
+            {pl.sold}
+          </p>
+        ) : null}
+        <section aria-label={c.tabs.plans} className={card}>
+          {list.length === 0 ? (
+            <p className="text-sm text-ink-muted">{pl.empty}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-150 text-left text-sm" data-testid="customer-plans">
+                <thead className="text-xs text-ink-muted">
+                  <tr>
+                    <th className="py-2 pr-4 font-semibold">{pl.colReceipt}</th>
+                    <th className="py-2 pr-4 font-semibold">{pl.colPlan}</th>
+                    <th className="py-2 pr-4 font-semibold">{pl.colHome}</th>
+                    <th className="py-2 pr-4 font-semibold">{pl.colVisits}</th>
+                    <th className="py-2 pr-4 font-semibold">{pl.colValid}</th>
+                    <th className="py-2 text-right font-semibold">{pl.colPaid}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {list.map((r) => {
+                    const view = customerPlanView(r.plan, today);
+                    return (
+                      <tr key={r.plan.id} data-customer-plan={r.plan.id}>
+                        <td className="py-2 pr-4 font-mono text-xs whitespace-nowrap">{planReceiptNo(r.plan.id)}</td>
+                        <td className="py-2 pr-4">
+                          <span className="block font-semibold">{planName(r.plan, locale)}</span>
+                          <PlanStateChip view={view} label={t.plans.states[view]} />
+                        </td>
+                        <td className="py-2 pr-4">{r.addressLabel} · {addressLine({ line: r.addressLine, area: r.addressArea, city: r.addressCity })}</td>
+                        <td className="py-2 pr-4 tabular-nums">{fmt(pl.visitsUsed, { used: r.plan.visitsUsed, visits: r.plan.visits })}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{r.plan.endsOn ? planDay(r.plan.endsOn, locale) : "—"}</td>
+                        <td className="py-2 text-right">
+                          <span className="block tabular-nums">{formatINR(r.plan.pricePaise, locale)}</span>
+                          <span className="block text-xs text-ink-muted">
+                            {t.plans.methods[r.plan.method]}
+                            {r.soldByName ? ` · ${fmt(pl.soldBy, { name: r.soldByName })}` : null}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        {canSell ? (
+          <section aria-labelledby="sell-plan-title" className={card}>
+            <h2 id="sell-plan-title" className="font-semibold">
+              {pl.sellTitle}
+            </h2>
+            {onSale.length === 0 ? (
+              <p className="text-sm text-ink-muted">{pl.noPlans}</p>
+            ) : homes.length === 0 ? (
+              <p className="text-sm text-ink-muted">{saved.length === 0 ? pl.noAddresses : pl.noHomesHere}</p>
+            ) : (
+              <SellPlanForm
+                customerId={id}
+                plans={onSale.map((x) => ({ id: x.id, name: `${planName(x, locale)} · ${formatINR(x.pricePaise, locale)}` }))}
+                addresses={homes.map((a) => ({ id: a.id, name: `${a.label} · ${addressLine({ line: a.line1, area: a.area, city: a.city })}` }))}
+                action={sellPlanAction}
+                done={`${base}?tab=plans&sold=1`}
+                t={pl}
+                te={t.errors}
+              />
+            )}
+          </section>
+        ) : null}
+      </>
     );
   }
 

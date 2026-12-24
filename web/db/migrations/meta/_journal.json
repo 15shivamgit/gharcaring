@@ -414,6 +414,13 @@
       "when": 1798082750961,
       "tag": "0058_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "5",
+      "when": 1798124824384,
+      "tag": "0059_customer_plans",
+      "breakpoints": true
     }
   ]
 }

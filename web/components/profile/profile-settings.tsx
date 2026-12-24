@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, FileText, Gift, LifeBuoy, MapPin, ShieldCheck } from "lucide-react";
+import { CalendarCheck, ChevronRight, FileText, Gift, LifeBuoy, MapPin, ShieldCheck } from "lucide-react";
 import type { Profile } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -22,6 +22,7 @@ export function ProfileSettings({
   t,
   addressesLink,
   referLink,
+  plansLink,
   notifications,
   messageChoices,
   deleteLink,
@@ -32,6 +33,8 @@ export function ProfileSettings({
   addressesLink?: { href: string; label: string };
   /** Customer profile, while referrals are on (P9-T02): "Refer a friend". */
   referLink?: { href: string; label: string } | null;
+  /** Customer profile, while plans are on sale or they have one (P9-T08): "My plans". */
+  plansLink?: { href: string; label: string } | null;
   /** The "Notifications" section for this phone (P6-T02), when push is set up. */
   notifications?: React.ReactNode;
   /** "Messages from GharCare" (P8-T01): the optional message choices. */
@@ -44,6 +47,7 @@ export function ProfileSettings({
 }) {
   const avatarSrc = profile.avatarFileId ? `/api/files/${profile.avatarFileId}` : null;
   const links = [
+    ...(plansLink ? [{ ...plansLink, Icon: CalendarCheck }] : []),
     ...(referLink ? [{ ...referLink, Icon: Gift }] : []),
     ...(addressesLink ? [{ ...addressesLink, Icon: MapPin }] : []),
     { href: `/${locale}/contact`, label: t.help, Icon: LifeBuoy },

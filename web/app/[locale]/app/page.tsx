@@ -21,6 +21,8 @@ import { vapidPublicKey } from "@/lib/push/vapid";
 import { bannerCityFor } from "@/lib/data/banners";
 import { BannerSlot } from "@/components/layout/banner-slot";
 import { PopupSlot } from "@/components/layout/popup-slot";
+import { getActivePlans } from "@/lib/plans/cached";
+import { PlansHomeCard } from "@/components/plans/plans-home-card";
 
 type Props = { t: Messages; locale: Locale };
 
@@ -47,6 +49,9 @@ export default async function CustomerHomePage() {
       </Suspense>
       <Suspense fallback={null}>
         <RatePrompt t={t} locale={locale} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Plans t={t} locale={locale} />
       </Suspense>
       <Suspense
         fallback={
@@ -122,6 +127,14 @@ async function RatePrompt({ t, locale }: Props) {
       notNowLabel={t.reviews.notNow}
     />
   );
+}
+
+/** Care plans (P9-T08), only while one is on sale. */
+async function Plans({ t, locale }: Props) {
+  const plans = await getActivePlans();
+  if (plans.length === 0) return null;
+  const from = Math.min(...plans.map((p) => p.pricePaise));
+  return <PlansHomeCard href={`/${locale}/app/plans`} fromPaise={from} locale={locale} t={t.plans} />;
 }
 
 async function Catalog({ t, locale }: Props) {

@@ -62,10 +62,10 @@ export function createRazorpay(config: RazorpayConfig, { fetchImpl = fetch }: { 
     keyId: config.keyId,
     webhooksOn: config.webhookSecret !== null,
 
-    async createOrder({ bookingId, amountPaise, notes }): Promise<PaymentsResult<Order>> {
+    async createOrder({ bookingId, amountPaise, notes, refKey = "booking_id" }): Promise<PaymentsResult<Order>> {
       if (!UUID.test(bookingId)) return { ok: false, error: "invalid_booking" };
       if (!validAmount(amountPaise)) return { ok: false, error: "invalid_amount" };
-      const result = await post("/orders", { amount: amountPaise, currency: "INR", receipt: bookingId, notes: { ...cleanNotes(notes, 14), booking_id: bookingId } });
+      const result = await post("/orders", { amount: amountPaise, currency: "INR", receipt: bookingId, notes: { ...cleanNotes(notes, 14), [refKey]: bookingId } });
       if (!result.ok) return result;
       const { id, amount, currency } = result.value;
       // The order must be exactly what we asked for.

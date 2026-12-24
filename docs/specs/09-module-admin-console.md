@@ -46,6 +46,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `subscriber.manage` / `subscriber.export` (marketing opt-ins, AC-T23) | ✅ | ✅ | — | — | — | — |
 | `coupon.manage` (coupons, P9-T01, 06 §17) | ✅ | ✅ | — | — | — | — |
 | `plan.manage` (AMC plans, P9-T07, 06 §18) | ✅ | ✅ | — | — | — | — |
+| `plan.sell` (sell a plan by phone, P9-T08, 06 §18.2) | ✅ | ✅ | ✅ | — | — | — |
 | `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
 | `partner.approve` / `partner.suspend` | ✅ | ✅ | — | approve only if `field_can_approve` setting is on | — | — |
 | `quality.reviews_moderate` / `complaint.manage` | ✅ | ✅ | ✅ | — | — | — |
@@ -317,6 +318,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - **Bookings:** the bookings table filtered to them.
     - **Addresses.**
     - **Payments:** recorded cash / UPI payments by booking.
+    - **Plans** (P9-T08, 06 §18.2): their AMC plans (receipt, plan, address, visits used, valid till, paid by) and **Sell a plan** for staff with `plan.sell`.
     - **Notes:** internal, newest first, author and time.
     - Complaints (P8-T03, 06 §15): the header shows "Complaints: N" linking to `/admin/complaints?status=all&customer=<id>` (staff with `complaint.manage`; counted in their cities); the partner page the same with `?status=all&mechanic=<id>`. The admin booking page shows the booking's complaint (status, link). Privacy requests join with AC-T16.
   - **Tags:**

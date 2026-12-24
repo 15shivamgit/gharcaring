@@ -10,10 +10,12 @@ import type { WebhookOutcome } from "@/lib/db/schema/enums";
 import { getPaymentsProvider, type PaymentsProvider } from "@/lib/payments/provider";
 import { flagBooking, settleCaptured, type Settler } from "./online-payments";
 import { applyRefund } from "./refunds";
+import { activatePlanFromWebhook, isPlanOrder } from "./plan-purchases";
 
 /*
  * Razorpay webhooks (P7-T03, 05 §6.3): `payment.captured`, `payment.failed`, `refund.processed`,
  * `refund.failed` (P7-T08, 05 §6.4: matched to our `refunds` row by id or its `gc_refund` note).
+ * An order that is an AMC plan purchase's (P9-T08, 06 §18.2) activates the plan instead.
  * Signature first (raw body, webhook secret), then ONE transaction per event that also writes its
  * `webhook_events` row — unique per event id, so a repeat changes nothing and a crash rolls both
  * back for Razorpay's retry. Unknown events, orders and payments are answered 200 ("ignored") so
@@ -98,7 +100,10 @@ async function orderRow(tx: Tx, orderId: string | null | undefined): Promise<Pay
 
 async function onCaptured(tx: Tx, event: string, p: PaymentEntity, now: Date): Promise<Handled> {
   const found = await orderRow(tx, p.order_id);
-  if (!found) return ignored("unknown_order", null, p.id);
+  if (!found) {
+    const plan = await activatePlanFromWebhook(tx, { id: p.id, orderId: p.order_id, amount: p.amount, currency: p.currency }, now);
+    return plan.found ? { outcome: plan.outcome, note: plan.note, bookingId: null, entityId: p.id } : ignored("unknown_order", null, p.id);
+  }
   const { booking, row } = await lockPair(tx, found.id, found.bookingId);
   if (p.amount !== row.amountPaise || p.currency !== "INR") return ignored("amount_mismatch", booking.id, p.id);
   const raw = safeRaw(event, p);
@@ -137,7 +142,11 @@ async function onCaptured(tx: Tx, event: string, p: PaymentEntity, now: Date): P
 
 async function onFailed(tx: Tx, event: string, p: PaymentEntity): Promise<Handled> {
   const found = await orderRow(tx, p.order_id);
-  if (!found) return ignored("unknown_order", null, p.id);
+  if (!found) {
+    // A failed try on a plan order: the customer can try again; nothing to record.
+    if (await isPlanOrder(tx, p.order_id)) return ignored("plan_payment_failed", null, p.id);
+    return ignored("unknown_order", null, p.id);
+  }
   const { booking, row } = await lockPair(tx, found.id, found.bookingId);
   if (row.status !== "created" && row.status !== "failed") return ignored("already_captured", booking.id, p.id);
   if (row.status === "created") await tx.update(payments).set({ status: "failed", raw: safeRaw(event, p) }).where(eq(payments.id, row.id));

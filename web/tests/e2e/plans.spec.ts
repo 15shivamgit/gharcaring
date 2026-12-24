@@ -62,6 +62,13 @@ test("an ops manager adds and edits a plan", async ({ page }, testInfo) => {
   await expect(row).toContainText("On");
   const [audit] = await queryDb<{ n: number }>("SELECT COUNT(*) AS n FROM admin_audit_log WHERE target_id = ? AND action IN ('plan.create', 'plan.update')", [id]);
   expect(Number(audit!.n)).toBe(2);
+
+  // Off again through the form, so the cached customer lists (tag `plans`) drop it before afterAll deletes it.
+  await page.goto(`/en/admin/plans/${id}`);
+  const off = page.getByTestId("plan-form").filter({ visible: true });
+  await off.getByLabel(/^Offer this plan/).uncheck();
+  await off.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Plan saved." })).toBeVisible();
 });
 
 test("an ops agent has no Plans", async ({ page }, testInfo) => {

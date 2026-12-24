@@ -50,6 +50,12 @@ export type ScrapOfferStatus = (typeof scrapOfferStatuses)[number];
 export const couponKinds = ["flat", "percent"] as const;
 export type CouponKind = (typeof couponKinds)[number];
 
+/** customer_plans.status / method (P9-T08, 06 §18.2): `pending` = the Razorpay order is open. */
+export const customerPlanStatuses = ["pending", "active", "expired", "cancelled"] as const;
+export type CustomerPlanStatus = (typeof customerPlanStatuses)[number];
+export const customerPlanMethods = ["razorpay", "upi", "cash"] as const;
+export type CustomerPlanMethod = (typeof customerPlanMethods)[number];
+
 /** referrals.status (P9-T02, 06 §17.2). */
 export const referralStatuses = ["pending", "rewarded", "capped"] as const;
 export type ReferralStatus = (typeof referralStatuses)[number];

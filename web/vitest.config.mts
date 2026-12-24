@@ -321,7 +321,14 @@ export default defineConfig({
         "components/admin/coupon-form.tsx",
         "components/booking/coupon-field.tsx",
         // P9-T07: AMC plans — rules, form values, validation, the admin action and form.
-        "lib/plans/*.ts",
+        "lib/plans/rules.ts",
+        "lib/plans/form.ts",
+        "lib/plans/purchase.ts",
+        // P9-T08: buying plans — display helpers, the customer's actions, Buy, Sell by phone.
+        "lib/plans/view.ts",
+        "lib/actions/plans.ts",
+        "components/plans/*.tsx",
+        "components/admin/sell-plan-form.tsx",
         "lib/validation/plans.ts",
         "lib/actions/admin-plans.ts",
         "components/admin/plan-form.tsx",

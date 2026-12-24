@@ -4,13 +4,15 @@ import { AppError } from "@/lib/errors";
 
 // P9-T07: the plan form's action validates, saves through the service, refreshes, answers codes.
 
-const cache = vi.hoisted(() => ({ refresh: vi.fn() }));
+const cache = vi.hoisted(() => ({ refresh: vi.fn(), updateTag: vi.fn() }));
+vi.mock("@/lib/plans/cached", () => ({ PLANS_TAG: "plans" }));
 vi.mock("next/cache", () => cache);
 const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/lib/auth/session", () => auth);
-const service = vi.hoisted(() => ({ savePlan: vi.fn() }));
+const service = vi.hoisted(() => ({ savePlan: vi.fn(), sellPlan: vi.fn() }));
 vi.mock("@/lib/services/plans", () => service);
-const { savePlanAction } = await import("./admin-plans");
+vi.mock("@/lib/services/plan-purchases", () => service);
+const { savePlanAction, sellPlanAction } = await import("./admin-plans");
 
 const error = vi.spyOn(console, "error").mockImplementation(() => {});
 const actor = expect.objectContaining({ userId: "u1" });
@@ -29,6 +31,7 @@ describe("savePlanAction", () => {
     await savePlanAction("p1", form);
     expect(service.savePlan).toHaveBeenLastCalledWith(actor, "p1", expect.anything());
     expect(cache.refresh).toHaveBeenCalledTimes(2);
+    expect(cache.updateTag).toHaveBeenCalledWith("plans");
   });
 
   it("bad fields, refusals and crashes", async () => {
@@ -48,5 +51,21 @@ describe("savePlanAction", () => {
     auth.getSession.mockResolvedValue({ actor: { userId: "u2", role: "admin", staff: { role: "finance", cities: [], permissions: ROLE_PERMISSIONS.finance } } });
     expect(await savePlanAction(null, form)).toEqual({ ok: false, code: "FORBIDDEN" });
     expect(service.savePlan).not.toHaveBeenCalled();
+  });
+});
+
+describe("sellPlanAction (P9-T08)", () => {
+  it("sells through the service, refreshes, answers codes", async () => {
+    service.sellPlan.mockResolvedValue({ id: "cp1" });
+    const sale = { planId: "p1", addressId: "a1", method: "cash" };
+    expect(await sellPlanAction("c1", sale)).toEqual({ ok: true, id: "cp1" });
+    expect(service.sellPlan).toHaveBeenCalledWith(actor, "c1", sale);
+    expect(cache.refresh).toHaveBeenCalledOnce();
+    await sellPlanAction(5, sale);
+    expect(service.sellPlan).toHaveBeenLastCalledWith(actor, "", sale);
+    service.sellPlan.mockRejectedValueOnce(new AppError("PLAN_ACTIVE"));
+    expect(await sellPlanAction("c1", sale)).toEqual({ ok: false, code: "PLAN_ACTIVE" });
+    service.sellPlan.mockRejectedValueOnce(new Error("db down"));
+    expect(await sellPlanAction("c1", sale)).toEqual({ ok: false, code: "generic" });
   });
 });

@@ -24,7 +24,7 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
             { href: base, label: t.nav.home, icon: "home", exact: true },
             { href: `${base}/bookings`, label: t.nav.bookings, icon: "bookings" },
             { href: `${base}/notifications`, label: t.nav.alerts, icon: "alerts", badge: t.alerts.unreadCount },
-            { href: `${base}/profile`, label: t.nav.profile, icon: "profile", also: [`${base}/addresses`] },
+            { href: `${base}/profile`, label: t.nav.profile, icon: "profile", also: [`${base}/addresses`, `${base}/plans`] },
           ]}
         />
       </div>

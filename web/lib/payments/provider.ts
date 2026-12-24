@@ -14,6 +14,7 @@ export type Order = { orderId: string; amountPaise: number; currency: "INR" };
 export type RefundStatus = "pending" | "processed" | "failed";
 export type Refund = { refundId: string; amountPaise: number; status: RefundStatus };
 export type Notes = Record<string, string>;
+export type OrderRefKey = "booking_id" | "customer_plan_id";
 
 export interface PaymentsProvider {
   readonly name: "razorpay";
@@ -22,7 +23,11 @@ export interface PaymentsProvider {
   readonly keyId: string;
   /** A webhook secret is set, so webhooks can be checked (P7-T03). */
   readonly webhooksOn: boolean;
-  createOrder(input: { bookingId: string; amountPaise: number; notes?: Notes }): Promise<PaymentsResult<Order>>;
+  /**
+   * An order for a booking — or, with `refKey: "customer_plan_id"`, for an AMC plan purchase
+   * (P9-T08), whose id then goes in `bookingId`. The id is the receipt and a note under `refKey`.
+   */
+  createOrder(input: { bookingId: string; amountPaise: number; notes?: Notes; refKey?: OrderRefKey }): Promise<PaymentsResult<Order>>;
   verifyPayment(input: CheckoutResult): boolean;
   verifyWebhook(rawBody: string | Uint8Array, signature: unknown): boolean;
   refund(input: { paymentId: string; amountPaise: number; notes?: Notes }): Promise<PaymentsResult<Refund>>;

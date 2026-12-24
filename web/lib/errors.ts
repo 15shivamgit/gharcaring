@@ -36,6 +36,7 @@ export const errorCodes = [
   "SLOT_FULL",
   // AMC plans (P9-T07)
   "PLAN_MARGIN",
+  "PLAN_ACTIVE",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

@@ -50,7 +50,7 @@ export const menuAllowsChildren = (key: MenuKey) => key === "header";
 export const isAutoType = (type: MenuItemType) => type === "auto_services" || type === "auto_cities";
 
 /** The app's own pages a site address may lead to (besides home, services and content pages). */
-export const APP_PATHS = ["services", "track", "faq", "contact", "become-a-partner", "login"] as const;
+export const APP_PATHS = ["services", "plans", "track", "faq", "contact", "become-a-partner", "login"] as const;
 
 /** What a menu can link to: content pages that are live (built-in or published) and active services. */
 export type MenuTargets = {

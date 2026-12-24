@@ -9,6 +9,8 @@ import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { getOwnMessageChoices } from "@/lib/data/message-choices";
 import { getSetting } from "@/lib/data/settings";
+import { listOwnPlans } from "@/lib/data/plans";
+import { getActivePlans } from "@/lib/plans/cached";
 import { MessageChoicesForm } from "@/components/profile/message-choices-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +24,12 @@ export default async function ProfilePage() {
   const session = await requireRole("customer", locale);
   const help = await helpSheetProps(locale);
   const pushKey = vapidPublicKey();
-  const [choices, referrals] = await Promise.all([getOwnMessageChoices(session.actor), getSetting("referral_enabled")]);
+  const [choices, referrals, onSale, mine] = await Promise.all([
+    getOwnMessageChoices(session.actor),
+    getSetting("referral_enabled"),
+    getActivePlans(),
+    listOwnPlans(session.actor),
+  ]);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.profile.title}</h1>
@@ -32,6 +39,7 @@ export default async function ProfilePage() {
         path={`/${locale}/app/profile`}
         t={t.profile}
         referLink={referrals ? { href: `/${locale}/app/refer`, label: t.refer.profileLink } : null}
+        plansLink={onSale.length > 0 || mine.length > 0 ? { href: `/${locale}/app/plans`, label: t.plans.profileLink } : null}
         addressesLink={{ href: `/${locale}/app/addresses`, label: t.addresses.profileLink }}
         deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
         messageChoices={<MessageChoicesForm partner={false} initial={choices} t={t.choices} />}

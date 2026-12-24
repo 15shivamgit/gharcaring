@@ -83,6 +83,12 @@ describe("createOrder", () => {
     expect(body).toEqual({ amount: 49_900, currency: "INR", receipt: BOOKING, notes: { code: "GC-1234", booking_id: BOOKING } });
   });
 
+  it("an AMC plan purchase's order carries its id under customer_plan_id (P9-T08)", async () => {
+    const fetchImpl = fake(200, { id: "order_IEIaMR65cu6nz3", amount: 34_900, currency: "INR" });
+    await createRazorpay(config, { fetchImpl }).createOrder({ bookingId: BOOKING, amountPaise: 34_900, refKey: "customer_plan_id" });
+    expect(sent(fetchImpl).body).toEqual({ amount: 34_900, currency: "INR", receipt: BOOKING, notes: { customer_plan_id: BOOKING } });
+  });
+
   it("talks to the configured API base (the e2e fake)", async () => {
     const fetchImpl = fake(200, { id: "order_IEIaMR65cu6nz3", amount: 49_900, currency: "INR" });
     await createRazorpay({ ...config, apiBase: "http://127.0.0.1:3299/v1" }, { fetchImpl }).createOrder({ bookingId: BOOKING, amountPaise: 49_900 });

@@ -3,6 +3,7 @@ import { requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import {
   addresses,
+  customerPlans,
   serviceAreas,
   adminAuditLog,
   privacyRequests,
@@ -222,6 +223,8 @@ export async function deleteTestUsers(ids: string[]): Promise<void> {
   await db.delete(mechanics).where(inArray(mechanics.id, ids));
   await db.update(profiles).set({ avatarFileId: null }).where(inArray(profiles.id, ids));
   await db.delete(files).where(inArray(files.ownerId, ids));
+  // AMC plans bought (P9-T08): before addresses (restrict).
+  await db.delete(customerPlans).where(inArray(customerPlans.customerId, ids));
   await db.delete(addresses).where(inArray(addresses.userId, ids));
   await db.delete(profiles).where(inArray(profiles.id, ids));
   await db.delete(user).where(inArray(user.id, ids)); // cascades session + account

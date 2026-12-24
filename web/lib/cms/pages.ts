@@ -30,7 +30,7 @@ export const PARTNER_TERMS = "partner-terms";
  * Every route under `/{locale}` that isn't a content page: a custom page may not take one of
  * these slugs (pages.test.ts compares the list with the `app/[locale]` folders).
  */
-export const RESERVED_SLUGS = ["admin", "app", "become-a-partner", "dev", "faq", "login", "offline", "partner", "services", "track", "api", "delete-account", "account-deleted"] as const;
+export const RESERVED_SLUGS = ["admin", "app", "become-a-partner", "dev", "faq", "login", "offline", "partner", "services", "plans", "track", "api", "delete-account", "account-deleted"] as const;
 
 export const SEO_TITLE_MAX = 60;
 export const SEO_DESCRIPTION_MAX = 160;

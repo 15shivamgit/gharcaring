@@ -428,6 +428,31 @@ AMC plans staff offer. A sold plan keeps its own snapshot (`customer_plans`, P9-
 | created_by | char(36) null → profiles | |
 | created_at / updated_at | datetime(3) | |
 
+### `customer_plans` (P9-T08, 06 §18.2)
+A plan bought by a customer for one of their addresses, with the plan's terms copied at purchase. `pending` = the Razorpay order is open; `active` once paid (Checkout, webhook, or staff recording UPI / cash); `cancelled` with `paid_at` set = paid, but another plan for that service was already active at that home (refund due, 06 §18.2); `expired` and staff cancelling come in P9-T10 and later.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | The receipt number is `GCP-` + its last 8 characters |
+| customer_id | char(36) → profiles | |
+| plan_id | char(36) → plans (restrict) | |
+| address_id | char(36) → addresses (restrict) | The home the plan is for (soft-deleted addresses keep it) |
+| category_id | char(36) → service_categories (restrict) | Snapshot |
+| name_en / name_hi | varchar(80) | Snapshot |
+| visits / months | tinyint unsigned | Snapshot |
+| price_paise / technician_pay_paise | int unsigned | Snapshot |
+| status | customer_plan_status: pending, active, expired, cancelled | |
+| visits_used | tinyint unsigned, default 0 | P9-T09 |
+| starts_on / ends_on | date null | IST days; set when paid |
+| method | customer_plan_method: razorpay, upi, cash | |
+| razorpay_order_id | varchar(40) null, index | |
+| razorpay_payment_id | varchar(40) null, unique | |
+| reference | varchar(40) null | Staff's UPI reference |
+| sold_by | char(36) null → profiles | Staff who recorded a phone sale |
+| paid_at / created_at | datetime(3) null / datetime(3) | |
+
+Indexes: (customer_id, status), (address_id, category_id, status).
+
 ### `referrals` (P9-T02, 06 §17.2)
 | Column | Type | Notes |
 |---|---|---|
