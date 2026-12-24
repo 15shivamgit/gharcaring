@@ -1710,6 +1710,11 @@
           "label": "Rewards per person per month",
           "help": "Most reward coupons one person can earn in a calendar month (India time). Referrals past it still give the new customer their discount.",
           "error": "Enter a whole number from 0 to 100."
+        },
+        "slot_capacity_enabled": {
+          "label": "Limit bookings to free technicians",
+          "help": "On: a time slot shows Full for a service in a city when no technician with that skill there is free to take it (their working hours and jobs, minus bookings still waiting). Off: no limit. Turn it on only once technicians have their skills and working hours set — a city with none shows every slot Full.",
+          "error": "Choose on or off."
         }
       },
       "weights": {
@@ -4361,7 +4366,9 @@
     "blockedCall": "Call support: {phone}",
     "blockedHome": "Back to home",
     "pausedTitle": "Bookings are paused",
-    "carriedFee": "Your unpaid {fee} late-cancel fee from an earlier booking will be added to this booking's bill."
+    "carriedFee": "Your unpaid {fee} late-cancel fee from an earlier booking will be added to this booking's bill.",
+    "slotBooked": "Full",
+    "dayFull": "This day is full. Pick another day."
   },
   "errors": {
     "AREA_NOT_SERVICEABLE": "We don't serve this area yet. We are expanding soon.",
@@ -4451,7 +4458,8 @@
     "COUPON_CODE_TAKEN": "Another coupon already has this code.",
     "COUPON_CODE_LOCKED": "This code was used in a booking, so it can't be changed. Make a new coupon instead.",
     "MECHANIC_OFF_SCHEDULE": "This technician doesn't work this slot. Write a reason to assign anyway.",
-    "SCHEDULE_EMPTY": "Keep at least one slot on. To stop work for a while, go Offline."
+    "SCHEDULE_EMPTY": "Keep at least one slot on. To stop work for a while, go Offline.",
+    "SLOT_FULL": "That time is full. Please pick another slot."
   },
   "bookings": {
     "tabsLabel": "Booking lists",

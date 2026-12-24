@@ -36,7 +36,11 @@ export function DateSlotPicker({
   onDate: (date: string) => void;
   onSlot: (slot: TimeSlot) => void;
   slotLabels: Record<TimeSlot, string>;
-  t: { dateLabel: string; timeLabel: string; noSlotsDay: string; slotFull: string };
+  /**
+   * `slotBooked`: the label of a Full slot (P9-T04); other unavailable slots say `slotFull`.
+   * `dayFull` replaces `noSlotsDay` when a day has no open slot and at least one is Full.
+   */
+  t: { dateLabel: string; timeLabel: string; noSlotsDay: string; slotFull: string; slotBooked?: string; dayFull?: string };
   name?: string;
 }) {
   const day = days.find((d) => d.date === date);
@@ -69,7 +73,9 @@ export function DateSlotPicker({
 
       <fieldset className="space-y-3">
         <legend className="text-lg font-semibold">{t.timeLabel}</legend>
-        {day && !day.slots.some((s) => s.available) ? <p className="text-sm text-ink-muted">{t.noSlotsDay}</p> : null}
+        {day && !day.slots.some((s) => s.available) ? (
+          <p className="text-sm text-ink-muted">{day.slots.some((s) => s.full) && t.dayFull ? t.dayFull : t.noSlotsDay}</p>
+        ) : null}
         <div className="grid grid-cols-2 gap-3">
           {day?.slots.map((s) => (
             <label
@@ -91,7 +97,11 @@ export function DateSlotPicker({
                 className="sr-only"
               />
               <span className="font-semibold">{slotLabels[s.slot]}</span>
-              {!s.available ? <span className="text-xs">{t.slotFull}</span> : null}
+              {!s.available ? (
+                <span className="text-xs" data-testid={s.full ? "slot-full" : undefined}>
+                  {s.full && t.slotBooked ? t.slotBooked : t.slotFull}
+                </span>
+              ) : null}
             </label>
           ))}
         </div>

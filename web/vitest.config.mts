@@ -325,6 +325,8 @@ export default defineConfig({
         "lib/mechanics/schedule.ts",
         "components/partner/weekly-schedule-form.tsx",
         "components/partner/working-hours-summary.tsx",
+        // Slot capacity per city (P9-T04): the counting.
+        "lib/bookings/capacity.ts",
         "components/referrals/*.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },

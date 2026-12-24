@@ -104,6 +104,8 @@ export const SETTINGS = {
     group: "bookings",
     input: "slots",
   },
+  // P9-T04 (06 §3.2): a slot with no free technician for the service in the city shows Full.
+  slot_capacity_enabled: { schema: z.boolean(), default: false, group: "bookings", input: "boolean" },
   // ── Quality thresholds (AC-T06, 09 §6.3): below them a technician is flagged on the Quality list and in Needs attention. ──
   quality_min_rating: { schema: z.number().min(1).max(5), default: 3.8, group: "quality", input: "number" },
   quality_max_drop_percent: { schema: z.number().int().min(0).max(100), default: 15, group: "quality", input: "int" },

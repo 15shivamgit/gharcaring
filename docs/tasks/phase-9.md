@@ -55,7 +55,7 @@ _Done 2026-12-23: Admin → Coupons (`coupon.manage`: super admin, ops manager),
 
 > Done 2026-12-23: Profile → Refer a friend (`/app/refer`, REF code, Copy, WhatsApp share, rewards list); a REF code in the wizard's coupon field gives a flat snapshot and a pending `referrals` row; when the booking is paid the friend gets a one-use RW coupon (past the monthly cap the row is `capped`); a cancel deletes the pending row. Switched OFF by default and the amounts are DRAFT. Owner: run `pnpm db:migrate` on prod (0055), set the real amounts, then switch it on in Admin → Settings → Referrals. Local full `test:db` once timed out in `670-warranty-revisit` (local DB has 650+ old e2e bookings); it passes alone.
 
-### [ ] P9-E6 · Mechanic weekly schedule & slot capacity · `M`
+### [x] P9-E6 · Mechanic weekly schedule & slot capacity · `M`
 - Mechanics set working days/hours; slots show availability per city based on capacity; dispatch respects schedules (FR-M-16).
 - Broken into tasks 2026-12-23; spec 06 §3.1.
 
@@ -71,15 +71,17 @@ _Done 2026-12-23: Admin → Coupons (`coupon.manage`: super admin, ops manager),
 
 _Done 2026-12-23: partner Profile → **Working hours** (`/partner/profile/schedule`, a toggle per day and slot, Day off / Work all day), `mechanic_weekly_off` (migration 0056). Dispatch skips an off slot; staff Offer refuses it and staff Assign needs a reason (`MECHANIC_OFF_SCHEDULE`); the picker shows "Off this slot"; the dispatch queue's picks leave them out; admin partner page shows the working hours. Nothing saved = every slot, so nothing changes for current technicians. Owner: run `pnpm db:migrate` (0056) on production. Also: the perf audit now budgets only scripts loaded by the load event (link prefetches are shown separately, guides/04 §3)._
 
-#### [ ] P9-T04 · Slot capacity per city · `M`
+#### [x] P9-T04 · Slot capacity per city · `M`
 **Steps:**
-- Setting `slot_capacity_enabled` (default off). Per city, date, slot and service: technicians with the skill in that city who work that slot and are free, minus that service's unassigned bookings in that slot. 0 → the slot shows **Full** in the wizard and reschedule, and `createBooking` / `rescheduleBooking` answer `SLOT_FULL`; staff phone bookings can override.
+- Spec first (06 §3.2, 03 setting + `rescheduleBooking`). Setting `slot_capacity_enabled` (default off). Per city, date, slot and service: technicians with the skill in that city who work that slot and are free, minus that service's unassigned bookings in that slot. 0 → the slot shows **Full** in the wizard and reschedule, and `createBooking` / `rescheduleBooking` answer `SLOT_FULL`; staff phone bookings can override.
 
 **Done when:**
-- [ ] With capacity on, a slot fills up and shows Full; turning it off removes the limit
-- [ ] Unit (100 %), DB and e2e tests; browser-checked
+- [x] With capacity on, a slot fills up and shows Full; turning it off removes the limit
+- [x] Unit (100 %), DB and e2e tests; browser-checked
 
 **Depends on:** P9-T03
+
+_Done 2026-12-24: Admin → Settings → Bookings & fees → **Limit bookings to free technicians** (`slot_capacity_enabled`, off by default). On: wizard step 3 and the reschedule sheet label a slot **Full** (a day with none open says "This day is full"), and `createBooking` / `rescheduleBooking` answer `SLOT_FULL`; staff phone bookings and warranty re-visits are not limited. Counting in `lib/bookings/capacity.ts` + `lib/data/slot-capacity.ts`. No migration. Owner: turn it on only after technicians have set their skills and working hours, otherwise a city shows every slot Full. P9-E6 complete._
 
 ### ~~P9-E7 · Customer app on Play Store (TWA)~~ → moved before the pilot as **P7-T11** (ADR-029)
 

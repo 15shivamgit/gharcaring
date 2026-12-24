@@ -63,7 +63,7 @@ Every transition inserts into `booking_events` and sets the matching timestamp c
 
 - Slots: `09_12`, `12_15`, `15_18` (and `18_20` if enabled in `app_settings.slots_enabled`).
 - Bookable from **today to +14 days**. Same-day slots are bookable only if the slot ends at least 2 h from now.
-- *Phase 9 (P9-T04):* slot capacity per city, based on the technicians who work that slot (§3.1).
+- *Phase 9 (P9-T04):* slot capacity per city, based on the technicians who work that slot (§3.2).
 
 ### 3.1 Technician working slots (P9-T03, FR-M-16)
 - Each technician picks the slots they work on each weekday (partner Profile → **Working hours**). The app saves the slots they *don't* work (`mechanic_weekly_off`), so a technician who never saved anything works every slot and nothing changes for them.
@@ -71,6 +71,15 @@ Every transition inserts into `booking_events` and sets the matching timestamp c
 - **Dispatch** never offers a booking in an off slot (§4 candidates). **Staff Offer** refuses it (`MECHANIC_OFF_SCHEDULE`). **Staff Assign** needs a reason, like a busy or unskilled technician (the reason goes into the event and the audit). The assign picker shows "Off this slot" and lists these after the free ones.
 - A change only affects new offers. Jobs already assigned stay; the technician calls support to hand one back.
 - Being Online is still needed for auto-offers; the schedule only takes slots away.
+
+### 3.2 Slot capacity per city (P9-T04)
+- Setting `slot_capacity_enabled` (default **off**; Admin → Settings → Bookings & fees). Off: no limit, as before.
+- On: a slot is **Full** for a service in a city when `free technicians − waiting bookings ≤ 0`, where
+  - *free technicians* = approved technicians (account not deleted) whose `base_city` is the booking's city, who have that service's skill, work that weekday + slot (§3.1), and have no unfinished booking assigned in that date + slot;
+  - *waiting bookings* = that service's `pending` bookings in that city, date and slot with no technician yet.
+- Being online, the quality pause and other services' waiting bookings are not counted (a technician with two skills counts for both): it is a simple guard against overbooking, not an exact forecast. A city with no technicians for a service shows every slot Full, so switch it on only once technicians have their skills and working hours set.
+- The wizard's step 3 and the customer's reschedule show a Full slot like an unavailable one, labelled **Full**; a day with no open slot and at least one Full says "This day is full. Pick another day." (not "No time left today"). `createBooking` and `rescheduleBooking` check again in their transaction and answer `SLOT_FULL` (a reschedule leaves its own booking out of the count; the same date + slot stays a no-op). Two customers taking the last place at the same moment can both get it; dispatch and staff handle that one extra booking.
+- Not checked: staff phone bookings (`adminCreateBooking`, staff decide) and warranty re-visits (they go to the original technician first, §12).
 
 ## 4. Dispatch (auto-assignment) — Phase 4
 
@@ -193,7 +202,7 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `MECHANIC_OFF_SCHEDULE` / `SCHEDULE_EMPTY` (§3.1), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings. Coupons (§17): `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_SERVICE`, `COUPON_FIRST_BOOKING`, `COUPON_USED`, `COUPON_LIMIT`, `REFERRAL_SELF`.
+`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `SLOT_FULL` (§3.2), `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `MECHANIC_OFF_SCHEDULE` / `SCHEDULE_EMPTY` (§3.1), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings. Coupons (§17): `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_SERVICE`, `COUPON_FIRST_BOOKING`, `COUPON_USED`, `COUPON_LIMIT`, `REFERRAL_SELF`.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 

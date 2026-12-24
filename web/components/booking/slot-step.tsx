@@ -19,6 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/auth/form-message";
 import { DateSlotPicker, firstOpenDate, isSlotOpen, type LabelledDay } from "./date-slot-picker";
+import { markFull } from "@/lib/booking/days";
 import { StepViewed } from "./step-viewed";
 import { CouponField, type AppliedCoupon } from "./coupon-field";
 import { formatINR } from "@/lib/utils/money";
@@ -39,6 +40,8 @@ type Props = {
   carriedNote?: string | null;
   /** P9-T01: the coupon box's texts; null = no coupons for this service (a scrap pickup). */
   tc: Messages["coupon"] | null;
+  /** P9-T04 (06 §3.2): Full "date|slot" keys per lower-cased city; the chosen address picks its list. */
+  fullByCity?: Record<string, string[]>;
 };
 
 type Problem = keyof Messages["errors"] | "needSlot";
@@ -50,11 +53,12 @@ export function SlotStep(props: Props) {
   return <SlotForm {...props} />;
 }
 
-function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote, tc }: Props) {
+function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote, tc, fullByCity }: Props) {
   const router = useRouter();
   const offline = useOffline(); // P6-T08: booking needs the network
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
   const address = addresses.find((a) => a.id === draft.addressId);
+  const days = markFull(allDays, address ? fullByCity?.[address.city.toLowerCase()] : undefined);
   const stepOneDone = draft.issues.length > 0 || draft.note.trim().length >= 3;
 
   const validDate = days.some((d) => d.date === draft.date) ? draft.date : firstOpenDate(days);
@@ -122,7 +126,7 @@ function SlotForm({ service, days, slotLabels, issueLabels, addresses, hrefs, lo
         const result = await confirmBookingAction(form);
         if (!result.ok) {
           sending.current = false;
-          if (result.code === "SLOT_UNAVAILABLE") {
+          if (result.code === "SLOT_UNAVAILABLE" || result.code === "SLOT_FULL") {
             setSlot(undefined);
             router.refresh(); // fresh availability from the server
           }

@@ -25,6 +25,8 @@ import { getAllSettings, getSetting } from "@/lib/data/settings";
 import { isAddressServed } from "@/lib/data/areas";
 import { writeAudit } from "./audit";
 import { slotProblem, startOfDayIST } from "@/lib/bookings/slots";
+import { roomIn } from "@/lib/bookings/capacity";
+import { loadCapacityPool } from "@/lib/data/slot-capacity";
 import { canCancel, canReschedule, cancellationFeeFor, isFinal } from "@/lib/bookings/state";
 import { awaitingReview } from "@/lib/bookings/warranty";
 import {
@@ -46,7 +48,7 @@ import { discountFor } from "@/lib/coupons/rules";
  * calls (dispatch, push, later SMS) happen after commit.
  *
  * Errors (06 §10): VALIDATION, NOT_FOUND (not yours / doesn't exist), FORBIDDEN (wrong role),
- * SLOT_UNAVAILABLE, AREA_NOT_SERVICEABLE, DAILY_LIMIT_REACHED, DUPLICATE_REQUEST,
+ * SLOT_UNAVAILABLE, SLOT_FULL (P9-T04), AREA_NOT_SERVICEABLE, DAILY_LIMIT_REACHED, DUPLICATE_REQUEST,
  * INVALID_TRANSITION (booking already final), NOT_ALLOWED (policy says no in this status).
  */
 
@@ -127,6 +129,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
         createdBy: actor.userId,
         source: "app",
         actor: { type: "customer", id: actor.userId },
+        checkCapacity: true,
         now,
         enabled,
         requirePin: true,
@@ -182,6 +185,8 @@ export async function insertBookingTx(
     requirePin: boolean;
     /** P9-T01 (06 §17): the customer's coupon or referral code; checked again here with the coupon locked. */
     couponCode?: string | null;
+    /** P9-T04 (06 §3.2): the customer's own booking needs room in the slot; staff decide for themselves. */
+    checkCapacity?: boolean;
     beforeInsert?: () => Promise<void>;
   },
 ): Promise<CreatedBooking> {
@@ -203,6 +208,7 @@ export async function insertBookingTx(
 
   // P4-T05 (06 §2): a pinned address by its pin (inside an active circle), one without a pin by its city.
   if (!(await isAddressServed(address, tx))) throw new AppError("AREA_NOT_SERVICEABLE");
+  if (args.checkCapacity) await assertSlotHasRoom(tx, { city: address.city, categoryId: category.id, date: data.scheduledDate, slot: data.timeSlot });
 
   await args.beforeInsert?.();
 
@@ -378,6 +384,13 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
   );
 }
 
+/** SLOT_FULL while `slot_capacity_enabled` and no technician is free for this service, city and slot (P9-T04, 06 §3.2). */
+async function assertSlotHasRoom(tx: Tx, q: { city: string; categoryId: string; date: string; slot: TimeSlot; ignoreBookingId?: string }) {
+  if (!(await getSetting("slot_capacity_enabled"))) return;
+  const pool = await loadCapacityPool(tx, { city: q.city, categoryId: q.categoryId, dates: [q.date], ignoreBookingId: q.ignoreBookingId });
+  if (roomIn(pool, q.date, q.slot) <= 0) throw new AppError("SLOT_FULL");
+}
+
 // ── rescheduleBooking ─────────────────────────────────────────────────────────
 
 export type RescheduledBooking = { id: string; scheduledDate: string; timeSlot: TimeSlot; status: BookingStatus };
@@ -407,6 +420,8 @@ export async function rescheduleBooking(
 
       const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
       if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
+      // P9-T04 (06 §3.2): room in the new slot, leaving this booking itself out of the count.
+      if (booking.city) await assertSlotHasRoom(tx, { city: booking.city, categoryId: booking.categoryId, date: data.scheduledDate, slot: data.timeSlot, ignoreBookingId: id });
 
       // Still looking for a technician: the open offer was for the old slot — start again (06 §4).
       // A re-visit waiting for staff (P8-T13) isn't dispatched yet, so nothing starts.

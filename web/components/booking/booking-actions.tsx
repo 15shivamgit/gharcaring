@@ -39,7 +39,7 @@ export function BookingActions({
   reschedule: { days: LabelledDay[]; date: string; slot: TimeSlot } | null;
   slotLabels: Record<TimeSlot, string>;
   t: Messages["bookings"];
-  tPicker: { dateLabel: string; timeLabel: string; noSlotsDay: string; slotFull: string; needSlot: string };
+  tPicker: { dateLabel: string; timeLabel: string; noSlotsDay: string; slotFull: string; slotBooked?: string; dayFull?: string; needSlot: string };
   te: Messages["errors"];
 }) {
   const router = useRouter();

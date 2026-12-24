@@ -18,7 +18,8 @@ import { isLiveStatus } from "@/lib/tracking/live";
 import { getSetting } from "@/lib/data/settings";
 import { canCancel, canReschedule, cancellationFeeFor, feePayableOnline, isFinal } from "@/lib/bookings/state";
 import { buildTimeline } from "@/lib/bookings/timeline";
-import { labelledBookableDays } from "@/lib/booking/days";
+import { labelledBookableDays, markFull } from "@/lib/booking/days";
+import { fullSlotsByCity } from "@/lib/data/slot-capacity";
 import { isAppError } from "@/lib/errors";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
@@ -109,9 +110,14 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
   const fee = cancellationFeeFor(booking.status, "customer", lateFee, booking.serviceKind);
   const cancel = canCancel(booking.status, "customer") ? { fee: fee > 0 ? formatINR(fee, locale) : null } : null;
+  const rescheduleDays = canReschedule(booking.status) ? labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow }) : [];
+  // P9-T04 (06 §3.2): Full slots in this booking's city, leaving the booking itself out.
+  const full = rescheduleDays.length
+    ? await fullSlotsByCity(session.actor, { cities: [a.city], categoryId: booking.category.id, dates: rescheduleDays.map((d) => d.date), slots: enabled, ignoreBookingId: booking.id })
+    : {};
   const reschedule = canReschedule(booking.status)
     ? {
-        days: labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow }),
+        days: markFull(rescheduleDays, full[a.city.toLowerCase()]),
         date: booking.scheduledDate,
         slot: booking.timeSlot,
       }
