@@ -1,17 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SmsFacts } from "./templates";
 import {
   MSG91_WHATSAPP_URL,
+  isPartnerWhatsAppTemplate,
   isWhatsAppTemplate,
+  partnerWhatsAppTemplateFor,
   readWhatsAppConfig,
   sendWhatsAppTemplate,
   wantsWhatsApp,
   whatsAppBody,
   whatsAppEnvName,
+  whatsAppMaxAgeMs,
   whatsAppReady,
   whatsAppTemplateName,
   whatsAppText,
   whatsAppValues,
+  type WhatsAppFacts,
 } from "./whatsapp-updates";
 
 // P9-T05 (05 §3.3): WhatsApp booking updates through MSG91's template API.
@@ -25,7 +28,7 @@ const ENV = {
   MSG91_WHATSAPP_TEMPLATE_JOB_COMPLETED: "Bad Name",
 };
 
-const FACTS: SmsFacts = {
+const FACTS: WhatsAppFacts = {
   code: "GC-7K2M",
   date: "2026-12-08",
   slot: "12_15",
@@ -34,6 +37,9 @@ const FACTS: SmsFacts = {
   mechanicPhone: "+919811112222",
   otp: "4826",
   totalDuePaise: 125050,
+  service: "AC Repair",
+  area: "Vishnupur",
+  jobLink: "https://gharcare.in/hi/partner/jobs/j1",
 };
 
 const answer = (status: number, body: unknown) => vi.fn<typeof fetch>(async () => new Response(JSON.stringify(body), { status }));
@@ -72,9 +78,27 @@ describe("config", () => {
     vi.unstubAllEnvs();
   });
 
-  it("the five booking updates; not the partner welcome", () => {
+  it("the five booking updates and three partner job updates; not the partner welcome", () => {
     expect(isWhatsAppTemplate("revisit_approved")).toBe(true);
+    expect(isWhatsAppTemplate("partner_job_cancelled")).toBe(true);
     expect(isWhatsAppTemplate("partner_welcome")).toBe(false);
+    expect(isPartnerWhatsAppTemplate("partner_job_assigned")).toBe(true);
+    expect(isPartnerWhatsAppTemplate("on_the_way")).toBe(false);
+  });
+
+  it("which technician notices have a WhatsApp twin (offers stay push only)", () => {
+    expect(partnerWhatsAppTemplateFor("job_assigned")).toBe("partner_job_assigned");
+    expect(partnerWhatsAppTemplateFor("job_rescheduled")).toBe("partner_job_rescheduled");
+    expect(partnerWhatsAppTemplateFor("job_cancelled")).toBe("partner_job_cancelled");
+    expect(partnerWhatsAppTemplateFor("job_removed")).toBe("partner_job_cancelled");
+    expect(partnerWhatsAppTemplateFor("offer_sent")).toBeNull();
+    expect(partnerWhatsAppTemplateFor("job_reminder")).toBeNull();
+  });
+
+  it("too late: on the way after 30 min, partners and the rest after 12 h", () => {
+    expect(whatsAppMaxAgeMs("on_the_way")).toBe(30 * 60_000);
+    expect(whatsAppMaxAgeMs("booking_confirmed")).toBe(12 * 60 * 60_000);
+    expect(whatsAppMaxAgeMs("partner_job_rescheduled")).toBe(12 * 60 * 60_000);
   });
 
   it("goes only to opted-in customers while on and set up", () => {
@@ -98,6 +122,13 @@ describe("values", () => {
     expect(whatsAppValues("on_the_way", FACTS)).toEqual(["राजू शर्मा", "GC-7K2M"]);
     expect(whatsAppValues("job_completed", FACTS)).toEqual(["GC-7K2M", "₹1,250.50"]);
     expect(whatsAppValues("revisit_approved", { ...FACTS, slot: "09_12" })).toEqual(["GC-7K2M", "8 Dec", "9 AM – 12 PM"]);
+  });
+
+  it("partner job updates: code, service, day, slot, area and the job page", () => {
+    expect(whatsAppValues("partner_job_assigned", FACTS)).toEqual(["GC-7K2M", "AC Repair", "8 Dec", "12 – 3 PM", "Vishnupur", "https://gharcare.in/hi/partner/jobs/j1"]);
+    expect(whatsAppValues("partner_job_assigned", { ...FACTS, service: "", area: " " })).toEqual(["GC-7K2M", "Repair", "8 Dec", "12 – 3 PM", "—", FACTS.jobLink]);
+    expect(whatsAppValues("partner_job_rescheduled", { ...FACTS, slot: "15_18" })).toEqual(["GC-7K2M", "8 Dec", "3 – 6 PM", FACTS.jobLink]);
+    expect(whatsAppValues("partner_job_cancelled", { ...FACTS, slot: "18_20" })).toEqual(["GC-7K2M", "8 Dec", "6 – 8 PM"]);
   });
 
   it("null when the booking can't fill them yet", () => {

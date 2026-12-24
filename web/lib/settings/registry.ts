@@ -121,6 +121,8 @@ export const SETTINGS = {
   // WhatsApp booking updates for customers who opted in (P9-T05, 05 §3.3); they replace the status SMS.
   whatsapp_status_updates_enabled: { schema: z.boolean(), default: false, group: "sms", input: "boolean" },
   // What one WhatsApp utility message costs (MSG91 + Meta), for the dashboard. Draft: 15 paise.
+  // WhatsApp job updates for technicians who opted in (P9-T06): assigned by staff, rescheduled, cancelled.
+  whatsapp_partner_updates_enabled: { schema: z.boolean(), default: false, group: "sms", input: "boolean" },
   whatsapp_price_paise: { schema: z.number().int().min(0).max(1000), default: 15, group: "sms", input: "money" },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; group: SettingGroup; input: SettingInput; permission?: Permission }>;
 

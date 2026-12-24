@@ -21,7 +21,8 @@ import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
 
 // P9-T05 (05 §3.3): customers who opted in get their booking updates on WhatsApp. It replaces the
 // status SMS (never both), the push goes as before, and a WhatsApp MSG91 refuses goes as an SMS at
-// once. With the setting off nothing changes. MSG91 is a fake `fetch`.
+// once. With the setting off nothing changes. Technicians who opted in get their job updates on
+// WhatsApp too (P9-T06), besides the push. MSG91 is a fake `fetch`.
 
 const db = requireDb();
 const users: string[] = [];
@@ -29,6 +30,7 @@ const DAY = addDays(todayIST(), 1);
 const MIN = 60_000;
 const OTP = "5937";
 const KEY = "whatsapp_status_updates_enabled";
+const PARTNER_KEY = "whatsapp_partner_updates_enabled";
 
 const ENV = {
   MSG91_AUTH_KEY: "test-key",
@@ -39,12 +41,17 @@ const ENV = {
   MSG91_WHATSAPP_TEMPLATE_BOOKING_CONFIRMED: "gc_confirmed",
   MSG91_WHATSAPP_TEMPLATE_TECHNICIAN_ASSIGNED: "gc_assigned",
   MSG91_WHATSAPP_TEMPLATE_TECHNICIAN_ASSIGNED_HI: "gc_assigned",
+  MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_ASSIGNED: "gc_partner_assigned",
+  MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_ASSIGNED_HI: "gc_partner_assigned",
+  MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_RESCHEDULED: "gc_partner_moved",
+  MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_CANCELLED: "gc_partner_cancelled",
 };
 
 let acId: string;
 let fee: number;
 let c: Actor & { phone: string };
 let m: Actor & { phone: string };
+let m2: Actor & { phone: string };
 let admin: Actor;
 
 type Call = { url: string; body: Record<string, unknown> };
@@ -102,7 +109,8 @@ async function bookingAt(status: BookingStatus, { source = "phone" as BookingSou
   return id;
 }
 
-const notify = (bookingId: string, event: string) => withTxRetry(() => db.transaction((tx) => notifyBookingEvent(tx, { bookingId, event, actor: "admin" })));
+const notify = (bookingId: string, event: string, payload?: Record<string, unknown>) =>
+  withTxRetry(() => db.transaction((tx) => notifyBookingEvent(tx, { bookingId, event, actor: "admin", payload })));
 const rowsOf = (bookingId: string) => db.select().from(smsMessages).where(eq(smsMessages.bookingId, bookingId)).orderBy(smsMessages.createdAt, smsMessages.id);
 const pushOf = async (bookingId: string, type: string) =>
   (await db.select().from(notifications).where(and(eq(notifications.bookingId, bookingId), eq(notifications.userId, c.userId), eq(notifications.type, type))))[0];
@@ -124,8 +132,9 @@ beforeAll(async () => {
   fee = ac.inspectionFeePaise;
   c = await createTestUser("customer");
   m = await createTestMechanic("approved", [acId]);
+  m2 = await createTestMechanic("approved", [acId]);
   admin = await createTestUser("admin");
-  users.push(c.userId, m.userId, admin.userId);
+  users.push(c.userId, m.userId, m2.userId, admin.userId);
   await db.update(profiles).set({ fullName: "राजू शर्मा" }).where(eq(profiles.id, m.userId));
 });
 
@@ -134,13 +143,15 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   calls = [];
   waAnswers.length = 0;
-  await db.update(profiles).set({ preferredLocale: "en", whatsappOptInAt: null }).where(eq(profiles.id, c.userId));
+  for (const id of [c.userId, m.userId, m2.userId]) await db.update(profiles).set({ preferredLocale: "en", whatsappOptInAt: null }).where(eq(profiles.id, id));
   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, c.userId));
   await db.delete(appSettings).where(eq(appSettings.key, KEY));
+  await db.delete(appSettings).where(eq(appSettings.key, PARTNER_KEY));
 });
 
 afterAll(async () => {
   await db.delete(appSettings).where(eq(appSettings.key, KEY));
+  await db.delete(appSettings).where(eq(appSettings.key, PARTNER_KEY));
   await deleteTestUsers(users);
   await closeDb();
 });
@@ -309,6 +320,99 @@ describe("who doesn't get WhatsApp", () => {
     const id = await bookingAt("assigned", { mechanicId: m.userId });
     await notify(id, "assigned");
     expect((await rowsOf(id)).map((r) => r.userId)).toEqual([c.userId]);
+  });
+});
+
+describe("technicians (P9-T06)", () => {
+  const partnerOn = async (...ids: string[]) => {
+    await db.insert(appSettings).values({ key: PARTNER_KEY, value: true }).onDuplicateKeyUpdate({ set: { value: true } });
+    for (const id of ids) await db.update(profiles).set({ whatsappOptInAt: new Date() }).where(eq(profiles.id, id));
+  };
+  const toMechanic = (id: string) => calls.filter((x) => x.url === MSG91_WHATSAPP_URL && templateOf(x).to_and_components[0]!.to[0] === id.slice(1));
+
+  it("a job staff gave them: code, service, day, slot, area, job page — in their language; besides the push", async () => {
+    msg91On();
+    await partnerOn(m.userId);
+    await db.update(profiles).set({ preferredLocale: "hi" }).where(eq(profiles.id, m.userId));
+    const id = await bookingAt("assigned", { mechanicId: m.userId });
+    const { code } = (await db.select({ code: bookings.code }).from(bookings).where(eq(bookings.id, id)))[0]!;
+    await notify(id, "assigned");
+    const [wa] = toMechanic(m.phone);
+    expect(templateOf(wa!)).toMatchObject({ name: "gc_partner_assigned", language: { code: "hi" } });
+    const ac = (await getActiveCategoryBySlug("ac-repair"))!;
+    expect(valuesOf(wa!)).toEqual([code, ac.nameHi, expect.stringMatching(/^\d{1,2} /), "12 – 3 PM", "Ulao", expect.stringMatching(new RegExp(`/hi/partner/jobs/${id}$`))]);
+    const rows = (await rowsOf(id)).filter((r) => r.userId === m.userId);
+    expect(rows.map((r) => [r.channel, r.template, r.status, r.fallbackSms])).toEqual([["whatsapp", "partner_job_assigned", "sent", false]]);
+    expect(await eventsOf(id, "whatsapp_sent")).toContainEqual({ template: "partner_job_assigned", smsId: rows[0]!.id });
+    const [notice] = await db.select().from(notifications).where(and(eq(notifications.bookingId, id), eq(notifications.userId, m.userId), eq(notifications.type, "job_assigned")));
+    expect(notice!.pushAttempts).toBe(1); // the push went too (off in test:db → skipped)
+  });
+
+  it("a new time, a cancelled job, a job given to someone else", async () => {
+    msg91On();
+    await partnerOn(m.userId, m2.userId);
+    const moved = await bookingAt("assigned", { mechanicId: m.userId });
+    await notify(moved, "rescheduled");
+    const cancelled = await bookingAt("cancelled", { mechanicId: m.userId });
+    await notify(cancelled, "cancelled");
+    const taken = await bookingAt("assigned", { mechanicId: m2.userId });
+    await notify(taken, "reassigned", { mechanicId: m2.userId, previousMechanicId: m.userId });
+
+    expect(toMechanic(m.phone).map((x) => templateOf(x).name)).toEqual(["gc_partner_moved", "gc_partner_cancelled", "gc_partner_cancelled"]);
+    expect(valuesOf(toMechanic(m.phone)[0]!)).toEqual([expect.stringMatching(/^W/), expect.any(String), "12 – 3 PM", expect.stringMatching(new RegExp(`/en/partner/jobs/${moved}$`))]);
+    expect(valuesOf(toMechanic(m.phone)[1]!)).toEqual([expect.stringMatching(/^W/), expect.any(String), "12 – 3 PM"]);
+    // The new technician hears of the job given to them.
+    expect(toMechanic(m2.phone).map((x) => templateOf(x).name)).toEqual(["gc_partner_assigned"]);
+  });
+
+  it("offers stay push only; nothing without opt-in, with the setting off, or without the template", async () => {
+    msg91On();
+    await notify(await bookingAt("assigned", { mechanicId: m.userId }), "assigned"); // setting off
+    await partnerOn();
+    await notify(await bookingAt("assigned", { mechanicId: m.userId }), "assigned"); // not opted in
+    await partnerOn(m.userId);
+    await notify(await bookingAt("pending"), "offer_sent", { mechanicId: m.userId });
+    await notify(await bookingAt("assigned", { mechanicId: m.userId }), "slot_reminder");
+    msg91On({ ...ENV, MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_RESCHEDULED: "" });
+    await notify(await bookingAt("assigned", { mechanicId: m.userId }), "rescheduled");
+    expect(toMechanic(m.phone)).toHaveLength(0);
+  });
+
+  it("assigned / rescheduled no longer theirs when it goes: skipped; cancelled still goes", async () => {
+    msg91On();
+    const other = await bookingAt("assigned", { mechanicId: m2.userId });
+    const gone = await bookingAt("cancelled", { mechanicId: m.userId });
+    const ids = await withTxRetry(() =>
+      db.transaction((tx) =>
+        queueSms(tx, [
+          { userId: m.userId, template: "partner_job_assigned", bookingId: other, channel: "whatsapp" },
+          { userId: m.userId, template: "partner_job_rescheduled", bookingId: gone, channel: "whatsapp" },
+          { userId: m.userId, template: "partner_job_cancelled", bookingId: gone, channel: "whatsapp" },
+        ]),
+      ),
+    );
+    await sendSmsMessages(ids);
+    const rows = await db.select().from(smsMessages).where(and(eq(smsMessages.userId, m.userId), eq(smsMessages.channel, "whatsapp")));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(ids.map((x) => [byId.get(x)!.status, byId.get(x)!.error])).toEqual([
+      ["skipped", "not_theirs"],
+      ["skipped", "cancelled"],
+      ["sent", null],
+    ]);
+  });
+
+  it("an unknown template on either channel is skipped", async () => {
+    msg91On();
+    const id = await bookingAt("pending");
+    await db.insert(smsMessages).values([
+      { id: uuidv7(), userId: c.userId, bookingId: id, template: "nope", channel: "whatsapp" },
+      { id: uuidv7(), userId: c.userId, bookingId: id, template: "nope", channel: "sms" },
+    ]);
+    await sendSmsMessages((await rowsOf(id)).map((r) => r.id));
+    expect((await rowsOf(id)).map((r) => [r.status, r.error])).toEqual([
+      ["skipped", "unknown_template"],
+      ["skipped", "unknown_template"],
+    ]);
   });
 });
 

@@ -16,7 +16,7 @@ Source: `specs/PARKING-LOT.md`
 
 **Exit:** a mechanic can navigate in Google Maps while the customer still sees live movement.
 
-### [ ] P9-E2 · WhatsApp notifications · `M`
+### [x] P9-E2 · WhatsApp notifications · `M`
 - WhatsApp OTP came earlier, in P8-T16 (ADR-038).
 - Meta-approved templates (booking confirmed, technician assigned, on the way, invoice) through MSG91 or the Meta Cloud API; only to users who opted in (`profiles.whatsapp_opt_in_at`, P8-T01, guides/05 §5.2); fallback order WhatsApp → push → SMS.
 - Broken into tasks 2026-12-24: MSG91 (already used for SMS and the WhatsApp OTP), spec 05 §3.3.
@@ -39,11 +39,20 @@ Source: `specs/PARKING-LOT.md`
 
 _Done 2026-12-24: migration 0057 (`sms_messages.channel`, `fallback_sms`); `lib/sms/whatsapp-updates.ts`; Settings → **SMS & WhatsApp** → "WhatsApp updates to customers" (off) and the price of one (draft ₹0.15); the dashboard table has a WhatsApp column; the staff timeline shows "WhatsApp sent". Owner: run `pnpm db:migrate` (0057); in MSG91 → WhatsApp create the five **Utility** templates of 05 §3.3 (variables in that order, a Hindi translation if wanted), wait for Meta's approval, set `MSG91_WHATSAPP_TEMPLATE_<KEY>` (+ `_HI`) on the server (the number is the OTP's `MSG91_WHATSAPP_NUMBER`), send one test, then switch the setting on. Delivery reports are not tracked yet._
 
-#### [ ] P9-T06 · WhatsApp job updates for partners · `S`
+#### [x] P9-T06 · WhatsApp job updates for partners · `S`
 **Steps:**
-- Partners who ticked "Also send my job updates on WhatsApp": job assigned by staff, job rescheduled, job cancelled (not offers: they expire in seconds and stay push only). Same outbox and rules as P9-T05; spec 05 §3.3 first.
+- Spec first (05 §3.3 Partners; 03 setting + template values).
+- Partners who ticked "Also send my job updates on WhatsApp": job assigned by staff, job rescheduled, job cancelled or given to another technician (not offers: they expire in seconds and stay push only). In addition to the push; no SMS.
+- Setting `whatsapp_partner_updates_enabled` (default off); three templates `PARTNER_JOB_*` (+ `_HI`); the same outbox. Assigned/rescheduled are skipped when the job is no longer theirs.
+- Staff timeline names the partner templates.
+
+**Done when:**
+- [x] An opted-in technician gets the WhatsApp message for each of the three (MSG91 stubbed), the push still goes, and nothing with the setting off or without opt-in
+- [x] Unit (100 %) and DB tests; browser-checked (settings, timeline)
 
 **Depends on:** P9-T05
+
+_Done 2026-12-24: Settings → SMS & WhatsApp → "WhatsApp job updates to partners" (`whatsapp_partner_updates_enabled`, off). Templates `PARTNER_JOB_ASSIGNED`, `PARTNER_JOB_RESCHEDULED`, `PARTNER_JOB_CANCELLED` (05 §3.3; `job_removed` uses the cancelled one); the staff timeline names them. No migration. Owner: create the three Utility templates in MSG91 (Hindi translation recommended), set `MSG91_WHATSAPP_TEMPLATE_PARTNER_JOB_*` (+ `_HI`), send a test, then switch it on. P9-E2 complete._
 
 ### [ ] P9-E3 · Masked calling · `M`
 - A virtual number bridge (e.g. Exotel) so the customer and mechanic don't see each other's real numbers. Active only during the booking window.

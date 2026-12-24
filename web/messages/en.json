@@ -1602,6 +1602,11 @@
           "help": "The same booking updates on WhatsApp, only for customers who ticked “Also send my booking updates on WhatsApp”. They replace the SMS; if WhatsApp fails, the SMS goes. The app notification still goes. Needs the WhatsApp templates set up in MSG91.",
           "error": "Choose on or off."
         },
+        "whatsapp_partner_updates_enabled": {
+          "label": "WhatsApp job updates to partners",
+          "help": "Also on WhatsApp, besides the app notification, for technicians who ticked “Also send my job updates on WhatsApp”: a job staff gave them, a new time, a cancelled or taken-away job. Job offers stay app only. Needs the partner templates set up in MSG91.",
+          "error": "Choose on or off."
+        },
         "whatsapp_price_paise": {
           "label": "Price of one WhatsApp message (₹)",
           "help": "MSG91’s utility message rate, e.g. 0.15. Used only for the monthly estimate on the dashboard.",
@@ -1768,7 +1773,12 @@
       "month": "Month",
       "count": "SMS",
       "whatsappCount": "WhatsApp",
-      "cost": "About"
+      "cost": "About",
+      "whatsappTemplates": {
+        "partner_job_assigned": "Partner: job given by staff",
+        "partner_job_rescheduled": "Partner: new time",
+        "partner_job_cancelled": "Partner: job cancelled or taken away"
+      }
     },
     "kit": {
       "columns": "Columns",

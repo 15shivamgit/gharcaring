@@ -1,7 +1,8 @@
 import type { Locale } from "@/lib/i18n/config";
+import type { NotificationType } from "@/lib/notifications/catalog";
 import type { TimeSlot } from "@/lib/db/schema/enums";
 import { SMS_TIMEOUT_MS, type SmsResult } from "./msg91";
-import { msg91Mobile, smsAmount, smsDate, smsPhone, type SmsFacts, type SmsTemplate } from "./templates";
+import { msg91Mobile, smsAmount, smsDate, smsMaxAgeMs, smsPhone, type SmsFacts } from "./templates";
 
 /*
  * WhatsApp booking updates (P9-T05, 05 §3.3): the Meta-approved utility templates sent through
@@ -11,12 +12,44 @@ import { msg91Mobile, smsAmount, smsDate, smsPhone, type SmsFacts, type SmsTempl
  *   MSG91_WHATSAPP_TEMPLATE_<KEY>           — the template's name (language MSG91_WHATSAPP_LANGUAGE, default en)
  *   MSG91_WHATSAPP_TEMPLATE_<KEY>_HI        — optional: the template with a Hindi (hi) translation
  * No number → off; no name → that update is off. Never logs the values (they hold the start code).
+ * Partners' job updates (P9-T06) are WhatsApp only: no SMS twin, no fallback.
  */
 
 export const MSG91_WHATSAPP_URL = "https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/";
 
-export const WHATSAPP_TEMPLATES = ["booking_confirmed", "technician_assigned", "on_the_way", "job_completed", "revisit_approved"] as const satisfies readonly SmsTemplate[];
+export const WHATSAPP_TEMPLATES = [
+  "booking_confirmed",
+  "technician_assigned",
+  "on_the_way",
+  "job_completed",
+  "revisit_approved",
+  "partner_job_assigned",
+  "partner_job_rescheduled",
+  "partner_job_cancelled",
+] as const;
 export type WhatsAppTemplate = (typeof WHATSAPP_TEMPLATES)[number];
+export type PartnerWhatsAppTemplate = Extract<WhatsAppTemplate, `partner_${string}`>;
+
+/** The technician notifications that have a WhatsApp twin (P9-T06). Offers stay push only. */
+const PARTNER_BY_NOTICE: Partial<Record<NotificationType, PartnerWhatsAppTemplate>> = {
+  job_assigned: "partner_job_assigned",
+  job_rescheduled: "partner_job_rescheduled",
+  job_cancelled: "partner_job_cancelled",
+  job_removed: "partner_job_cancelled",
+};
+
+export function partnerWhatsAppTemplateFor(type: NotificationType): PartnerWhatsAppTemplate | null {
+  return PARTNER_BY_NOTICE[type] ?? null;
+}
+
+export function isPartnerWhatsAppTemplate(template: WhatsAppTemplate): template is PartnerWhatsAppTemplate {
+  return template.startsWith("partner_");
+}
+
+/** Past this age a queued message is no longer news (customers: as the SMS; partners: 12 h). */
+export function whatsAppMaxAgeMs(template: WhatsAppTemplate): number {
+  return isPartnerWhatsAppTemplate(template) ? 12 * 60 * 60_000 : smsMaxAgeMs(template);
+}
 
 export function isWhatsAppTemplate(value: string): value is WhatsAppTemplate {
   return (WHATSAPP_TEMPLATES as readonly string[]).includes(value);
@@ -87,8 +120,18 @@ export function whatsAppText(value: string, fallback: string): string {
   return (text || fallback).slice(0, VALUE_MAX).trim();
 }
 
+/** The booking's values for a WhatsApp message: the SMS ones, plus what a technician needs. */
+export type WhatsAppFacts = SmsFacts & {
+  /** The service in the reader's language. */
+  service: string;
+  /** The booking's area, or its city. */
+  area: string;
+  /** The technician's job page. */
+  jobLink: string;
+};
+
 /** The body values `{{1}}…` in the order of the suggested texts (05 §3.3), or null when the booking can't fill them. */
-export function whatsAppValues(template: WhatsAppTemplate, f: SmsFacts): string[] | null {
+export function whatsAppValues(template: WhatsAppTemplate, f: WhatsAppFacts): string[] | null {
   switch (template) {
     case "booking_confirmed":
       return [f.code, smsDate(f.date), SLOTS[f.slot], f.link];
@@ -101,6 +144,12 @@ export function whatsAppValues(template: WhatsAppTemplate, f: SmsFacts): string[
     case "job_completed":
       return [f.code, `₹${smsAmount(f.totalDuePaise)}`];
     case "revisit_approved":
+      return [f.code, smsDate(f.date), SLOTS[f.slot]];
+    case "partner_job_assigned":
+      return [f.code, whatsAppText(f.service, "Repair"), smsDate(f.date), SLOTS[f.slot], whatsAppText(f.area, "—"), f.jobLink];
+    case "partner_job_rescheduled":
+      return [f.code, smsDate(f.date), SLOTS[f.slot], f.jobLink];
+    case "partner_job_cancelled":
       return [f.code, smsDate(f.date), SLOTS[f.slot]];
   }
 }

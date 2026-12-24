@@ -5,7 +5,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { afterCommit, withTxRetry } from "@/lib/db/retry";
-import { bookingEvents, bookingOtps, bookings, profiles, smsMessages } from "@/lib/db/schema";
+import { bookingEvents, bookingOtps, bookings, profiles, serviceCategories, smsMessages, type AddressSnapshot } from "@/lib/db/schema";
 import type { BookingStatus, SmsChannel, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -14,7 +14,16 @@ import type { Locale } from "@/lib/i18n/config";
 import { readSmsConfig, smsReady, smsTemplateId } from "@/lib/sms/config";
 import { sendTemplate } from "@/lib/sms/msg91";
 import { bookingSmsVars, isSmsTemplate, msg91Mobile, resendableTemplates, smsMaxAgeMs, type SmsFacts, type SmsTemplate, type SmsVars } from "@/lib/sms/templates";
-import { isWhatsAppTemplate, readWhatsAppConfig, sendWhatsAppTemplate, whatsAppTemplateName, whatsAppValues } from "@/lib/sms/whatsapp-updates";
+import {
+  isWhatsAppTemplate,
+  readWhatsAppConfig,
+  sendWhatsAppTemplate,
+  whatsAppMaxAgeMs,
+  whatsAppTemplateName,
+  whatsAppValues,
+  type WhatsAppFacts,
+  type WhatsAppTemplate,
+} from "@/lib/sms/whatsapp-updates";
 import { writeAudit } from "./audit";
 import { siteUrl } from "./push";
 
@@ -29,7 +38,8 @@ import { siteUrl } from "./push";
 
 export type SmsDraft = {
   userId: string;
-  template: SmsTemplate;
+  /** WhatsApp rows may also carry a partner template (P9-T06). */
+  template: SmsTemplate | WhatsAppTemplate;
   bookingId?: string | null;
   /** Default `sms`. */
   channel?: SmsChannel;
@@ -133,9 +143,13 @@ type Row = {
   scheduledDate: string | null;
   timeSlot: TimeSlot | null;
   totalDuePaise: number | null;
+  mechanicId: string | null;
   mechanicName: string | null;
   mechanicPhone: string | null;
   otp: string | null;
+  serviceEn: string | null;
+  serviceHi: string | null;
+  address: AddressSnapshot | null;
 };
 
 function loadRows(where: SQL | undefined, limit?: number): Promise<Row[]> {
@@ -156,15 +170,20 @@ function loadRows(where: SQL | undefined, limit?: number): Promise<Row[]> {
       scheduledDate: bookings.scheduledDate,
       timeSlot: bookings.timeSlot,
       totalDuePaise: bookings.totalDuePaise,
+      mechanicId: bookings.mechanicId,
       mechanicName: mechanicProfile.fullName,
       mechanicPhone: mechanicProfile.phone,
       otp: bookingOtps.otp,
+      serviceEn: serviceCategories.nameEn,
+      serviceHi: serviceCategories.nameHi,
+      address: bookings.addressSnapshot,
     })
     .from(smsMessages)
     .innerJoin(profiles, eq(profiles.id, smsMessages.userId))
     .leftJoin(bookings, eq(bookings.id, smsMessages.bookingId))
     .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
     .leftJoin(bookingOtps, eq(bookingOtps.bookingId, smsMessages.bookingId))
+    .leftJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
     .where(where)
     .orderBy(smsMessages.createdAt);
   return limit ? q.limit(limit) : q;
@@ -205,9 +224,9 @@ export async function retryPendingSms(deps: Deps & { budgetMs?: number } = {}): 
 }
 
 /** The booking's values for a row, or the reason it can't go. */
-function factsFor(row: Row): SmsFacts | string {
+function factsFor(row: Row, { cancelledOk = false } = {}): SmsFacts | string {
   if (!row.bookingId || !row.code || !row.status || !row.scheduledDate || !row.timeSlot) return "no_booking";
-  if (row.status === "cancelled") return "cancelled";
+  if (row.status === "cancelled" && !cancelledOk) return "cancelled";
   return {
     code: row.code,
     date: row.scheduledDate,
@@ -217,6 +236,22 @@ function factsFor(row: Row): SmsFacts | string {
     mechanicPhone: row.mechanicPhone,
     otp: row.otp,
     totalDuePaise: row.totalDuePaise ?? 0,
+  };
+}
+
+/**
+ * A WhatsApp row's values, or the reason it can't go. A technician's "cancelled" goes for a
+ * cancelled booking; their "assigned" / "rescheduled" only while the job is still theirs.
+ */
+function whatsAppFactsFor(row: Row, template: WhatsAppTemplate): WhatsAppFacts | string {
+  const facts = factsFor(row, { cancelledOk: template === "partner_job_cancelled" });
+  if (typeof facts === "string") return facts;
+  if ((template === "partner_job_assigned" || template === "partner_job_rescheduled") && row.mechanicId !== row.userId) return "not_theirs";
+  return {
+    ...facts,
+    service: (row.locale === "hi" ? row.serviceHi : row.serviceEn) ?? "",
+    area: row.address?.area || row.address?.city || "",
+    jobLink: siteUrl(`/${row.locale}/partner/jobs/${row.bookingId}`),
   };
 }
 
@@ -277,24 +312,23 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
       fallbacks.push(id);
     };
 
-    if (!isSmsTemplate(row.template)) {
-      await finish("skipped", { error: "unknown_template" });
-      continue;
-    }
-    const template = row.template;
-
     if (row.channel === "whatsapp") {
-      const name = isWhatsAppTemplate(template) ? whatsAppTemplateName(whatsApp, template, row.locale) : null;
-      if (!whatsApp || !name || !isWhatsAppTemplate(template)) {
-        await finish("skipped", { error: "not_configured" });
-        if (row.fallbackSms) await fallBack(template);
+      if (!isWhatsAppTemplate(row.template)) {
+        await finish("skipped", { error: "unknown_template" });
         continue;
       }
-      if (now.getTime() - row.createdAt.getTime() > smsMaxAgeMs(template)) {
+      const template = row.template;
+      const name = whatsAppTemplateName(whatsApp, template, row.locale);
+      if (!whatsApp || !name) {
+        await finish("skipped", { error: "not_configured" });
+        if (row.fallbackSms && isSmsTemplate(template)) await fallBack(template);
+        continue;
+      }
+      if (now.getTime() - row.createdAt.getTime() > whatsAppMaxAgeMs(template)) {
         await finish("skipped", { error: "too_late" });
         continue;
       }
-      const facts = factsFor(row);
+      const facts = whatsAppFactsFor(row, template);
       const values = typeof facts === "string" ? facts : (whatsAppValues(template, facts) ?? "no_values");
       if (typeof values === "string") {
         await finish("skipped", { error: values });
@@ -304,7 +338,7 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
       if (!result.ok) {
         console.error(row.fallbackSms ? "[whatsapp] update not delivered, SMS instead" : "[whatsapp] update not delivered, will retry", template, result.error);
         await finish("failed", { error: result.error, final: row.fallbackSms });
-        if (row.fallbackSms) await fallBack(template);
+        if (row.fallbackSms && isSmsTemplate(template)) await fallBack(template);
         continue;
       }
       await finish("sent", { providerRef: result.ref });
@@ -314,6 +348,11 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
       continue;
     }
 
+    if (!isSmsTemplate(row.template)) {
+      await finish("skipped", { error: "unknown_template" });
+      continue;
+    }
+    const template = row.template;
     const templateId = smsTemplateId(config, template, row.locale);
     if (!config || !templateId) {
       await finish("skipped", { error: "not_configured" });

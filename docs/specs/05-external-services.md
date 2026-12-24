@@ -172,7 +172,23 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   - The **WhatsApp updates on/off** switch and the **price of one WhatsApp message** (`whatsapp_price_paise`, default 15 = ₹0.15, a draft; check MSG91's utility rate) are in Settings → SMS & WhatsApp.
   - The dashboard's monthly table gets a WhatsApp column (09 §4).
   - SMS health and the SMS report count `channel = sms` only.
-- **Partners** ("Also send my job updates on WhatsApp"): P9-T06.
+- **Partners (P9-T06):**
+  - **Who:** the technician the notification is for, when they ticked **"Also send my job updates on WhatsApp"** (`whatsapp_opt_in_at`), the setting `whatsapp_partner_updates_enabled` is on (default **off**), and the template is set up.
+  - **What:** it goes in addition to the push, and never replaces or falls back to anything. Partners get no status SMS.
+  - **Not sent for:** job offers (they expire in seconds and stay push only, with the loud alert), reminders, estimates, payments or scrap.
+  - **Templates** (Utility, same env pattern, `_HI` recommended because many partners use Hindi):
+
+    | Template (`MSG91_WHATSAPP_TEMPLATE_…`) | Sent for | Body variables | Suggested English text |
+    |---|---|---|---|
+    | `PARTNER_JOB_ASSIGNED` | `job_assigned` (staff assigned or reassigned the job to them) | code, service, date, slot, area, link | `New GharCare job {{1}}: {{2}} on {{3}}, {{4}} in {{5}}. Open it: {{6}}` |
+    | `PARTNER_JOB_RESCHEDULED` | `job_rescheduled` | code, date, slot, link | `GharCare job {{1}} has moved to {{2}}, {{3}}. Details: {{4}}` |
+    | `PARTNER_JOB_CANCELLED` | `job_cancelled`, `job_removed` | code, date, slot | `GharCare job {{1}} on {{2}}, {{3}} is no longer yours (cancelled or given to another technician). Please don't go.` |
+
+  - **Values:**
+    - `service` is in the technician's app language.
+    - `area` is the booking's area, or its city when there is none.
+    - `link` is their job page (`/{locale}/partner/jobs/{id}`).
+  - **Checked again when sending:** an "assigned" or "rescheduled" message is skipped if the booking was cancelled or is no longer theirs (`not_theirs`). "Cancelled" always goes. Each is skipped after 12 h.
 
 ## 4. Maps — Ola Maps (primary) + Google Maps (fallback)
 
