@@ -481,3 +481,22 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
 - **Alternatives considered:** the partner bears the discount (rejected: partners would refuse coupon jobs); wallet / credit balance for rewards (rejected for v1: a reward coupon reuses the coupon engine and needs no new money account or refund rules).
 - **Consequences:** ✅ one discount engine for campaigns and referrals; partner payouts unchanged; invoices show the discount line. ❌ GharCare's take on a discounted job can go below zero (a large coupon on a small bill) — the owner sets caps; no device fingerprinting, so a person with two phone numbers can still refer themselves once per number.
 
+## ADR-041 — AMC plans: paid once, visit fee waived, the customer books each visit, a fixed technician pay (P9-E4)
+- **Status:** Accepted (2026-12-24, owner's answers to the four P9-E4 questions; plan prices are DRAFT)
+- **Context:** Recurring revenue from care packs ("AC service twice a year"). Each choice — how it is paid, what a visit covers, who books it, what the technician earns — changes the whole flow.
+- **Decision:**
+  - **Paid once for the plan's length** (Razorpay Checkout, or staff record UPI / cash), with a renewal reminder. No auto-debit subscription.
+  - **A plan visit has no visit fee.** Repairs found on it are quoted and paid as usual.
+  - **The customer books each visit** after a reminder. No booking is created automatically.
+  - **GharCare pays the partner a fixed amount per plan visit** (set on the plan), as a ledger credit when the visit completes. Commission is taken on the repair part only.
+  - A plan is for **one service at one address**.
+- **Alternatives considered:**
+  - Razorpay Subscriptions: rejected for now (mandates, failed debits, more setup).
+  - A percent off repairs, or a fixed free service: rejected (harder to explain and to price).
+  - Auto-created bookings: rejected (technicians arriving at times nobody chose).
+  - No pay for the visit: rejected (partners would refuse plan visits).
+- **Consequences:**
+  - ✅ It reuses Checkout, the wizard, the ledger and the reminder cron, and partners know what a plan visit pays.
+  - ❌ Unused visits are GharCare's gain, but a plan whose technician pay is too high loses money (the admin form shows the margin and refuses a negative one).
+  - ❌ A refund of a plan is handled by staff in Razorpay's dashboard in v1.
+

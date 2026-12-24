@@ -410,6 +410,24 @@ Index `(booking_id, created_at)`. The decline reason goes in the `scrap_offer_de
 
 Uses are counted from `bookings.coupon_id` (status ≠ cancelled); `createBooking` locks the coupon row while it counts.
 
+### `plans` (P9-T07, 06 §18.1, ADR-041)
+AMC plans staff offer. A sold plan keeps its own snapshot (`customer_plans`, P9-T08), so editing a plan never changes what a buyer paid for.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | |
+| name_en / name_hi | varchar(80) | |
+| summary_en / summary_hi | varchar(300) | |
+| category_id | char(36) → service_categories | One repair service |
+| visits | tinyint unsigned | 1–12, no visit fee each |
+| months | tinyint unsigned | 3–24 from the day paid |
+| price_paise | int unsigned | ₹1–₹50,000 |
+| technician_pay_paise | int unsigned | Per visit, ₹0–₹5,000; `visits × technician_pay_paise ≤ price_paise` |
+| active | boolean, default false | |
+| sort_order | smallint unsigned, default 0 | |
+| created_by | char(36) null → profiles | |
+| created_at / updated_at | datetime(3) | |
+
 ### `referrals` (P9-T02, 06 §17.2)
 | Column | Type | Notes |
 |---|---|---|

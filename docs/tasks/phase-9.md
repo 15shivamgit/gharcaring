@@ -59,6 +59,34 @@ _Done 2026-12-24: Settings → SMS & WhatsApp → "WhatsApp job updates to partn
 
 ### [ ] P9-E4 · AMC / subscription plans · `L`
 - Plans (e.g. "AC care: 2 services/year"), purchase via Razorpay subscriptions or one-time payment, auto-created bookings and reminders, plan management in admin.
+- Broken into tasks 2026-12-24 after the owner's choices (ADR-041): paid once, visit fee waived, the customer books each visit after a reminder, a fixed technician pay per visit. Spec 06 §18.
+
+#### [x] P9-T07 · Plans in Admin · `M`
+**Steps:**
+- Spec first (06 §18.1; 03 `plans`; 09 Admin → Plans; permission `plan.manage`).
+- `plans` table + migration. `savePlan` service (validation, `PLAN_MARGIN`, audit). Admin → Plans list (with margin) and new/edit form. Nav entry.
+- Seed two DRAFT plans, switched off.
+
+**Done when:**
+- [x] Staff with `plan.manage` create and edit plans; others can't see the page; a negative margin is refused
+- [x] Unit (100 %), DB and e2e tests; browser-checked
+
+_Done 2026-12-24: Admin → Plans (`plan.manage`: super admin, ops manager; granted in migration 0058) with the list, new/edit form and "GharCare keeps" shown as it is typed; `PLAN_MARGIN` refuses a plan that loses money; every save is audited; no delete (switch off). Customers can't buy plans yet (P9-T08). Owner: run `pnpm db:migrate` (0058) and `pnpm db:seed` on production — it adds the DRAFT "AC Care" and "RO Care" plans, off; set real prices before switching them on._
+
+#### [ ] P9-T08 · Buying a plan · `L`
+- Customer: the plans list, pick an address, Razorpay Checkout for the plan (order, confirm, webhook), My plans with a receipt. Staff: sell by phone (UPI / cash). `customer_plans` with a snapshot. Spec 06 §18.2 first.
+
+**Depends on:** P9-T07
+
+#### [ ] P9-T09 · Booking a plan visit · `M`
+- The wizard's "Use my plan — no visit fee", `bookings.customer_plan_id`, a visit used / given back on cancel, the `plan_visit` ledger credit, staff phone bookings. Spec 06 §18.3 first.
+
+**Depends on:** P9-T08
+
+#### [ ] P9-T10 · Plan reminders, renewal and expiry · `S`
+- Cron `plan-reminders`: visit due, renew 15 days before the end, expire after it. Admin → Plans totals. Spec 06 §18.4 first.
+
+**Depends on:** P9-T09
 
 ### [ ] P9-E5 · Referrals & coupons · `M`
 - Referral codes, first-booking discount, coupon engine (flat/percent, limits, expiry), abuse checks (one per phone/device).

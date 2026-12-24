@@ -51,7 +51,7 @@ async function main(url: string) {
     const db = drizzle(pool, { schema, mode: "default" });
     const added = await seedCatalog(db);
     console.log(
-      `Seed done — added ${added.categories} categories, ${added.areas} areas, ${added.settings} settings (existing rows kept).`,
+      `Seed done — added ${added.categories} categories, ${added.areas} areas, ${added.settings} settings, ${added.plans} plans (existing rows kept).`,
     );
     if (demo) console.log(`Demo users added: ${await seedDemoUsers(db)} (log in with 99999000xx + OTP 123456).`);
     for (const assignment of assignments) {

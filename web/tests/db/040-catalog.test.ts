@@ -69,7 +69,7 @@ describe("seed", () => {
   });
 
   it("running it again adds nothing", async () => {
-    expect(await seedCatalog(db)).toEqual({ categories: 0, areas: 0, settings: 0 });
+    expect(await seedCatalog(db)).toEqual({ categories: 0, areas: 0, settings: 0, plans: 0 });
   });
 });
 

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/db/schema";
-import { appSettings, serviceAreas, serviceCategories } from "@/lib/db/schema";
+import { appSettings, plans, serviceAreas, serviceCategories } from "@/lib/db/schema";
 import { uuidv7 } from "@/lib/db/ids";
 import { categoryInput, type CategoryInput } from "@/lib/validation/catalog";
 import { SETTINGS } from "@/lib/settings/registry";
@@ -333,13 +333,44 @@ export const SEED_AREAS = [
   { city: "Darbhanga", centerLat: 26.1542, centerLng: 85.8918, radiusKm: 12, isActive: false },
 ];
 
+/**
+ * ⚠ DRAFT AMC plans (P9-T07, 06 §18.1), switched off: the owner sets the real prices and
+ * technician pay in Admin → Plans before turning them on. Matched by English name.
+ */
+export const SEED_PLANS = [
+  {
+    slug: "ac-repair",
+    nameEn: "AC Care",
+    nameHi: "AC केयर",
+    summaryEn: "2 AC services in a year. No visit fee on either; any repair is quoted as usual.",
+    summaryHi: "साल में 2 बार AC सर्विस। किसी पर विज़िट फ़ीस नहीं; कोई रिपेयर हो तो एस्टिमेट हमेशा की तरह।",
+    visits: 2,
+    months: 12,
+    pricePaise: r(349),
+    technicianPayPaise: r(150),
+    sortOrder: 10,
+  },
+  {
+    slug: "ro-service",
+    nameEn: "RO Care",
+    nameHi: "RO केयर",
+    summaryEn: "4 RO services in a year, one every 3 months. No visit fee; filters and parts are quoted as usual.",
+    summaryHi: "साल में 4 बार RO सर्विस, हर 3 महीने में। विज़िट फ़ीस नहीं; फ़िल्टर और पार्ट का एस्टिमेट हमेशा की तरह।",
+    visits: 4,
+    months: 12,
+    pricePaise: r(349),
+    technicianPayPaise: r(75),
+    sortOrder: 20,
+  },
+];
+
 type SeedDb = MySql2Database<typeof schema>;
 
-export type SeedResult = { categories: number; areas: number; settings: number };
+export type SeedResult = { categories: number; areas: number; settings: number; plans: number };
 
 /** Inserts missing categories (by slug), areas (by city) and settings (by key). */
 export async function seedCatalog(db: SeedDb): Promise<SeedResult> {
-  const result: SeedResult = { categories: 0, areas: 0, settings: 0 };
+  const result: SeedResult = { categories: 0, areas: 0, settings: 0, plans: 0 };
 
   for (const input of SEED_CATEGORIES) {
     const data = categoryInput.parse(input); // the seed obeys the same rules as the admin
@@ -369,6 +400,15 @@ export async function seedCatalog(db: SeedDb): Promise<SeedResult> {
     if (existing) continue;
     await db.insert(appSettings).values({ key, value: def.default });
     result.settings++;
+  }
+
+  for (const { slug, ...plan } of SEED_PLANS) {
+    const [existing] = await db.select({ id: plans.id }).from(plans).where(eq(plans.nameEn, plan.nameEn)).limit(1);
+    if (existing) continue;
+    const [category] = await db.select({ id: serviceCategories.id }).from(serviceCategories).where(eq(serviceCategories.slug, slug)).limit(1);
+    if (!category) continue;
+    await db.insert(plans).values({ ...plan, id: uuidv7(), categoryId: category.id, active: false });
+    result.plans++;
   }
 
   return result;

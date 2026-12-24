@@ -34,6 +34,8 @@ export const errorCodes = [
   "SCHEDULE_EMPTY",
   // Slot capacity (P9-T04)
   "SLOT_FULL",
+  // AMC plans (P9-T07)
+  "PLAN_MARGIN",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

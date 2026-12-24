@@ -320,6 +320,11 @@ export default defineConfig({
         "lib/actions/admin-coupons.ts",
         "components/admin/coupon-form.tsx",
         "components/booking/coupon-field.tsx",
+        // P9-T07: AMC plans — rules, form values, validation, the admin action and form.
+        "lib/plans/*.ts",
+        "lib/validation/plans.ts",
+        "lib/actions/admin-plans.ts",
+        "components/admin/plan-form.tsx",
         // Referrals (P9-T02, 06 §17.2): the share link, a reward's state, the Copy button.
         "lib/referrals/*.ts",
         // Weekly working slots (P9-T03): the rules, the Working hours form and the staff summary.

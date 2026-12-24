@@ -455,3 +455,45 @@ Off until `referral_enabled` is on. Settings (Admin → Settings → Referrals, 
 - **Reward:** in the transaction that makes the referee's booking **paid** (cash / UPI completion, payment after a rejected estimate, captured online payment), if its bill was more than ₹0: the friend gets a coupon `RW…` (flat `referral_reward_paise`, `owner_id` = friend, one use, valid `referral_reward_valid_days` IST days, any repair service) → `rewarded`. If the friend already has `referral_monthly_cap` rewards this IST month → `capped`, no coupon. A cancelled referee booking deletes its `referrals` row.
 - Not done in v1 (PARKING-LOT): device checks, a referral link that fills the code in, a notification when a reward arrives.
 
+## 18. AMC plans — P9-E4 (ADR-041)
+
+An AMC plan is a yearly care pack for one service, e.g. "AC Care: 2 services a year". The customer pays **once, up front**. Each visit the plan includes has **no visit fee**; a repair found on the visit is quoted and paid as usual. Visits are **not** booked automatically: when one is due, GharCare reminds the customer and they book it themselves. GharCare pays the technician a **fixed amount per plan visit**.
+
+### 18.1 Plans (P9-T07)
+Staff with `plan.manage` (super admin, ops manager) create plans in **Admin → Plans**:
+
+| Field | Rule |
+|---|---|
+| name (en, hi) | 3–80 characters each |
+| summary (en, hi) | Up to 300 characters each; what the customer gets ("2 AC services in a year; no visit fee; repairs quoted as usual") |
+| service | One repair service (`kind = repair`; not scrap or waste pickup) |
+| visits | 1–12 visits with no visit fee |
+| months | 3–24, the plan's length from the day it is paid |
+| price | ₹1–₹50,000 (paise), what the customer pays once |
+| technician pay | ₹0–₹5,000 per visit, credited to the partner when the visit is completed (§18.3) |
+| active | Off (the default) = not offered; plans already sold keep working |
+| sort order | 0–999, lower first |
+
+- The list shows each plan with its service, visits, months, price, technician pay and the **margin**. The margin is `price − visits × technician pay`, shown as "about ₹X before payment fees". The plan's price and its pay to technicians can't make that margin negative (`PLAN_MARGIN`).
+- Every save is audit-logged (`plan.create` / `plan.update`).
+- A plan with sales can be edited and switched off but not deleted. Buyers keep the terms they paid for: a sold plan keeps a snapshot (§18.2).
+- **Seed (DRAFT, off):** "AC Care" (AC repair, 2 visits, 12 months, ₹349, technician ₹150 per visit) and "RO Care" (RO service, 4 visits, 12 months, ₹349, technician ₹75 per visit). The owner sets the real prices before switching them on.
+
+### 18.2 Buying a plan (P9-T08) — outline, detailed when the task starts
+- Shown in the customer app (Home and Profile → **My plans**) and on a public `/plans` page while a plan is active.
+- The customer picks one of their addresses (the plan is for that home) and pays with Razorpay Checkout. The order is for the plan, not a booking.
+- Staff can also sell a plan by phone, recording UPI or cash from the customer page.
+- A paid plan (`customer_plans`) keeps a snapshot of the plan (name, service, visits, months, price, technician pay). It runs from the day paid to the same day `months` later, with a receipt.
+
+### 18.3 Plan visits (P9-T09) — outline
+- In the booking wizard, for that service at that address, a customer with an active plan and visits left sees **"Use my plan — no visit fee"**. The booking keeps `customer_plan_id`, `inspection_fee_paise = 0`, and uses one visit. No coupon can be added.
+- Cancelling the booking gives the visit back.
+- On completion the partner's ledger gets `plan_visit +technician pay`. Commission is taken only on the repair part.
+- Staff phone bookings can use the plan too.
+
+### 18.4 Reminders, renewal and expiry (P9-T10) — outline
+- A daily cron reminds the customer when a visit is due. Visits are spread evenly: due every `months / visits` months from the start.
+- A second reminder goes 15 days before the plan ends ("Renew").
+- The cron marks a plan `expired` after its end date; visits not used by then lapse.
+- Admin → Plans shows the number sold, active plans and revenue.
+
