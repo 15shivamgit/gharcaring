@@ -39,6 +39,7 @@ import { readVapidKeys, type VapidKeys } from "@/lib/push/vapid";
 import { resolveSetting } from "@/lib/settings/registry";
 import { smsReady } from "@/lib/sms/config";
 import { smsTemplateFor, wantsSms, type SmsTemplate } from "@/lib/sms/templates";
+import { isWhatsAppTemplate, wantsWhatsApp, whatsAppReady, type WhatsAppTemplate } from "@/lib/sms/whatsapp-updates";
 import { siteUrl } from "./push";
 import { queueSms, type SmsDraft } from "./sms";
 
@@ -210,17 +211,31 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
   };
   const drafts: NotificationDraft[] = notices.flatMap((n) => to(n.to).map((userId) => ({ userId, type: n.type, params, bookingId: b.id })));
 
-  // Status SMS instead of the push for customers push can't reach (P6-T10, 05 §3.1).
+  // Status SMS instead of the push for customers push can't reach (P6-T10, 05 §3.1). A customer
+  // who opted in to WhatsApp gets that instead of the SMS, with the SMS as its fallback (P9-T05, 05 §3.3).
   const sms: SmsDraft[] = [];
   for (const draft of drafts) {
     const template = draft.userId === b.customerId ? smsTemplateFor(draft.type) : null;
-    if (!template || !(await customerWantsSms(tx, b.customerId, b.source, template))) continue;
-    draft.push = false;
-    sms.push({ userId: b.customerId, template, bookingId: b.id });
+    if (!template) continue;
+    const bySms = await customerWantsSms(tx, b.customerId, b.source, template);
+    if (bySms) draft.push = false;
+    if (isWhatsAppTemplate(template) && (await customerWantsWhatsApp(tx, b.customerId, template))) {
+      sms.push({ userId: b.customerId, template, bookingId: b.id, channel: "whatsapp", fallbackSms: bySms });
+    } else if (bySms) {
+      sms.push({ userId: b.customerId, template, bookingId: b.id });
+    }
   }
   const ids = await queueNotifications(tx, drafts, e.now);
   await queueSms(tx, sms, e.now);
   return ids;
+}
+
+async function customerWantsWhatsApp(tx: Tx, customerId: string, template: WhatsAppTemplate): Promise<boolean> {
+  if (!whatsAppReady(template)) return false;
+  const [setting] = await tx.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, "whatsapp_status_updates_enabled")).limit(1);
+  if (!resolveSetting("whatsapp_status_updates_enabled", setting?.value)) return false;
+  const [profile] = await tx.select({ optIn: profiles.whatsappOptInAt }).from(profiles).where(eq(profiles.id, customerId)).limit(1);
+  return wantsWhatsApp({ enabled: true, optedIn: profile?.optIn != null, ready: true });
 }
 
 async function customerWantsSms(tx: Tx, customerId: string, source: BookingSource, template: SmsTemplate): Promise<boolean> {

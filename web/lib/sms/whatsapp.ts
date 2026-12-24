@@ -2,6 +2,7 @@ import "server-only";
 import { APIError } from "better-auth/api";
 import { SMS_TIMEOUT_MS } from "./msg91";
 import { msg91Mobile } from "./templates";
+import { MSG91_WHATSAPP_URL } from "./whatsapp-updates";
 
 /*
  * The sign-in code on WhatsApp (P8-T16, 05 §3.2, ADR-038): MSG91's "Send WhatsApp Template" with the
@@ -10,7 +11,7 @@ import { msg91Mobile } from "./templates";
  * request time. Any failure answers 503 like the SMS; the code and the number are never logged.
  */
 
-export const MSG91_WHATSAPP_URL = "https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/";
+export { MSG91_WHATSAPP_URL };
 
 type Env = Record<string, string | undefined>;
 export type WhatsAppOtpConfig = { authKey: string; number: string; template: string; language: string; button: boolean };

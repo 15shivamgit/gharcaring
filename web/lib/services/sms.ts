@@ -6,14 +6,15 @@ import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { afterCommit, withTxRetry } from "@/lib/db/retry";
 import { bookingEvents, bookingOtps, bookings, profiles, smsMessages } from "@/lib/db/schema";
-import type { BookingStatus, TimeSlot } from "@/lib/db/schema/enums";
+import type { BookingStatus, SmsChannel, TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { Locale } from "@/lib/i18n/config";
 import { readSmsConfig, smsReady, smsTemplateId } from "@/lib/sms/config";
 import { sendTemplate } from "@/lib/sms/msg91";
-import { bookingSmsVars, isSmsTemplate, msg91Mobile, resendableTemplates, smsMaxAgeMs, type SmsTemplate, type SmsVars } from "@/lib/sms/templates";
+import { bookingSmsVars, isSmsTemplate, msg91Mobile, resendableTemplates, smsMaxAgeMs, type SmsFacts, type SmsTemplate, type SmsVars } from "@/lib/sms/templates";
+import { isWhatsAppTemplate, readWhatsAppConfig, sendWhatsAppTemplate, whatsAppTemplateName, whatsAppValues } from "@/lib/sms/whatsapp-updates";
 import { writeAudit } from "./audit";
 import { siteUrl } from "./push";
 
@@ -22,9 +23,19 @@ import { siteUrl } from "./push";
  * `notifications` for push: rows go in inside the transaction that writes the event, the SMS goes
  * after commit, and the cron `send-pending-push` retries what failed or never went. Each sent SMS
  * also writes the staff-only booking event `sms_sent` (template, row id; never the text).
+ * WhatsApp booking updates (P9-T05, 05 §3.3) ride the same outbox with `channel = whatsapp`; one
+ * MSG91 refuses goes as an SMS at once when `fallback_sms` is set, and is not tried again.
  */
 
-export type SmsDraft = { userId: string; template: SmsTemplate; bookingId?: string | null };
+export type SmsDraft = {
+  userId: string;
+  template: SmsTemplate;
+  bookingId?: string | null;
+  /** Default `sms`. */
+  channel?: SmsChannel;
+  /** WhatsApp only: the SMS goes if MSG91 refuses it. */
+  fallbackSms?: boolean;
+};
 export type SmsOutcome = { sent: number; failed: number; skipped: number };
 type Env = Record<string, string | undefined>;
 type Deps = { env?: Env; fetchImpl?: typeof fetch; now?: Date };
@@ -43,7 +54,15 @@ const MAX_AGE_MS = 12 * 60 * 60_000;
 /** Inserts the rows inside the caller's transaction; the SMS goes once it has committed. */
 export async function queueSms(tx: Tx, drafts: SmsDraft[], now = new Date()): Promise<string[]> {
   if (drafts.length === 0) return [];
-  const rows = drafts.map((d) => ({ id: uuidv7(), userId: d.userId, bookingId: d.bookingId ?? null, template: d.template, createdAt: now }));
+  const rows = drafts.map((d) => ({
+    id: uuidv7(),
+    userId: d.userId,
+    bookingId: d.bookingId ?? null,
+    template: d.template,
+    channel: d.channel ?? ("sms" as const),
+    fallbackSms: d.channel === "whatsapp" && d.fallbackSms === true,
+    createdAt: now,
+  }));
   await tx.insert(smsMessages).values(rows);
   const ids = rows.map((r) => r.id);
   afterCommit(() => sendSoon(ids));
@@ -84,7 +103,7 @@ export async function resendBookingSms(actor: Actor, bookingId: string, template
       const [recent] = await tx
         .select({ id: smsMessages.id })
         .from(smsMessages)
-        .where(and(eq(smsMessages.bookingId, bookingId), eq(smsMessages.template, template), gte(smsMessages.createdAt, new Date(now.getTime() - SMS_RESEND_GAP_MS))))
+        .where(and(eq(smsMessages.bookingId, bookingId), eq(smsMessages.template, template), eq(smsMessages.channel, "sms"), gte(smsMessages.createdAt, new Date(now.getTime() - SMS_RESEND_GAP_MS))))
         .limit(1);
       if (recent) throw new AppError("SMS_RECENTLY_SENT");
       const [id] = await queueSms(tx, [{ userId: b.customerId, template, bookingId }], now);
@@ -100,7 +119,10 @@ const mechanicProfile = alias(profiles, "sms_mechanic");
 
 type Row = {
   id: string;
+  userId: string;
   template: string;
+  channel: SmsChannel;
+  fallbackSms: boolean;
   attempts: number;
   createdAt: Date;
   bookingId: string | null;
@@ -120,7 +142,10 @@ function loadRows(where: SQL | undefined, limit?: number): Promise<Row[]> {
   const q = requireDb()
     .select({
       id: smsMessages.id,
+      userId: smsMessages.userId,
       template: smsMessages.template,
+      channel: smsMessages.channel,
+      fallbackSms: smsMessages.fallbackSms,
       attempts: smsMessages.attempts,
       createdAt: smsMessages.createdAt,
       bookingId: smsMessages.bookingId,
@@ -179,12 +204,11 @@ export async function retryPendingSms(deps: Deps & { budgetMs?: number } = {}): 
   return deliver(rows, { ...deps, now }, deps.budgetMs ?? RETRY_BUDGET_MS);
 }
 
-/** The variables for a row, or the reason it can't go. */
-function varsFor(row: Row, template: SmsTemplate): SmsVars | string {
-  if (template === "partner_welcome") return { link: siteUrl(`/${row.locale}/partner`) };
+/** The booking's values for a row, or the reason it can't go. */
+function factsFor(row: Row): SmsFacts | string {
   if (!row.bookingId || !row.code || !row.status || !row.scheduledDate || !row.timeSlot) return "no_booking";
   if (row.status === "cancelled") return "cancelled";
-  const vars = bookingSmsVars(template, {
+  return {
     code: row.code,
     date: row.scheduledDate,
     slot: row.timeSlot,
@@ -193,19 +217,30 @@ function varsFor(row: Row, template: SmsTemplate): SmsVars | string {
     mechanicPhone: row.mechanicPhone,
     otp: row.otp,
     totalDuePaise: row.totalDuePaise ?? 0,
-  });
-  return vars ?? "no_values";
+  };
+}
+
+/** The variables for a row, or the reason it can't go. */
+function varsFor(row: Row, template: SmsTemplate): SmsVars | string {
+  if (template === "partner_welcome") return { link: siteUrl(`/${row.locale}/partner`) };
+  const facts = factsFor(row);
+  if (typeof facts === "string") return facts;
+  return bookingSmsVars(template, facts) ?? "no_values";
 }
 
 /**
  * Claims each row's try (attempts + 1, only if nobody tried it in the last 2 min, so the inline
  * send and the cron never send it twice), then sends it.
  * sent: MSG91 took it · failed: retry later · skipped: SMS off, template off, too late, cancelled.
+ * A WhatsApp row with `fallback_sms` that can't go (refused, or switched off meanwhile) gets its SMS
+ * at once instead (same template and age), and is not tried again.
  */
 async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, budgetMs = Infinity): Promise<SmsOutcome> {
   const db = requireDb();
   const out: SmsOutcome = { sent: 0, failed: 0, skipped: 0 };
   const config = readSmsConfig(env);
+  const whatsApp = readWhatsAppConfig(env);
+  const fallbacks: string[] = [];
   const started = Date.now();
   for (const row of rows) {
     if (Date.now() - started >= budgetMs) break;
@@ -222,12 +257,24 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
       );
     if (claim.affectedRows !== 1) continue;
 
-    const finish = async (status: "sent" | "failed" | "skipped", fields: { error?: string | null; providerRef?: string | null } = {}) => {
+    const finish = async (status: "sent" | "failed" | "skipped", fields: { error?: string | null; providerRef?: string | null; final?: boolean } = {}) => {
       await db
         .update(smsMessages)
-        .set({ status, error: fields.error ?? null, providerRef: fields.providerRef ?? null, ...(status === "sent" ? { sentAt: now } : {}) })
+        .set({
+          status,
+          error: fields.error ?? null,
+          providerRef: fields.providerRef ?? null,
+          ...(status === "sent" ? { sentAt: now } : {}),
+          ...(fields.final ? { attempts: MAX_SMS_ATTEMPTS } : {}),
+        })
         .where(eq(smsMessages.id, row.id));
       out[status]++;
+    };
+    /** The WhatsApp row's SMS instead, sent after this loop. */
+    const fallBack = async (template: SmsTemplate) => {
+      const id = uuidv7();
+      await db.insert(smsMessages).values({ id, userId: row.userId, bookingId: row.bookingId, template, channel: "sms", createdAt: row.createdAt });
+      fallbacks.push(id);
     };
 
     if (!isSmsTemplate(row.template)) {
@@ -235,6 +282,38 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
       continue;
     }
     const template = row.template;
+
+    if (row.channel === "whatsapp") {
+      const name = isWhatsAppTemplate(template) ? whatsAppTemplateName(whatsApp, template, row.locale) : null;
+      if (!whatsApp || !name || !isWhatsAppTemplate(template)) {
+        await finish("skipped", { error: "not_configured" });
+        if (row.fallbackSms) await fallBack(template);
+        continue;
+      }
+      if (now.getTime() - row.createdAt.getTime() > smsMaxAgeMs(template)) {
+        await finish("skipped", { error: "too_late" });
+        continue;
+      }
+      const facts = factsFor(row);
+      const values = typeof facts === "string" ? facts : (whatsAppValues(template, facts) ?? "no_values");
+      if (typeof values === "string") {
+        await finish("skipped", { error: values });
+        continue;
+      }
+      const result = await sendWhatsAppTemplate(whatsApp, name, row.phone, values, { fetchImpl });
+      if (!result.ok) {
+        console.error(row.fallbackSms ? "[whatsapp] update not delivered, SMS instead" : "[whatsapp] update not delivered, will retry", template, result.error);
+        await finish("failed", { error: result.error, final: row.fallbackSms });
+        if (row.fallbackSms) await fallBack(template);
+        continue;
+      }
+      await finish("sent", { providerRef: result.ref });
+      if (row.bookingId) {
+        await db.insert(bookingEvents).values({ bookingId: row.bookingId, actorType: "system", event: "whatsapp_sent", payload: { template, smsId: row.id } });
+      }
+      continue;
+    }
+
     const templateId = smsTemplateId(config, template, row.locale);
     if (!config || !templateId) {
       await finish("skipped", { error: "not_configured" });
@@ -260,6 +339,12 @@ async function deliver(rows: Row[], { env, fetchImpl, now = new Date() }: Deps, 
     if (row.bookingId) {
       await db.insert(bookingEvents).values({ bookingId: row.bookingId, actorType: "system", event: "sms_sent", payload: { template, smsId: row.id } });
     }
+  }
+  if (fallbacks.length) {
+    const more = await deliver(await loadRows(inArray(smsMessages.id, fallbacks)), { env, fetchImpl, now });
+    out.sent += more.sent;
+    out.failed += more.failed;
+    out.skipped += more.skipped;
   }
   return out;
 }

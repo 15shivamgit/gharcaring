@@ -65,7 +65,7 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
   if (p.overrideReason) out.push(fmt(b.override, { reason: p.overrideReason }));
   if (p.reason) out.push(fmt(b.reason, { reason: p.reason }));
   if (e.event === "cancelled" && p.feePaise) out.push(`${b.cancellationFee}: ${formatINR(p.feePaise, locale)}`);
-  if (e.event === "sms_sent" && p.template && isSmsTemplate(p.template)) out.push(t.admin.sms.templates[p.template]);
+  if ((e.event === "sms_sent" || e.event === "whatsapp_sent") && p.template && isSmsTemplate(p.template)) out.push(t.admin.sms.templates[p.template]);
   if (AMOUNT_EVENTS.has(e.event) && typeof p.amountPaise === "number") out.push(fmt(b.pay.eventAmount, { amount: formatINR(p.amountPaise, locale) }));
   if (e.event === "fee_carried" && p.toCode) out.push(fmt(b.pay.eventTo, { code: p.toCode }));
   // Warranty re-visits (P8-T13): which booking it is about.

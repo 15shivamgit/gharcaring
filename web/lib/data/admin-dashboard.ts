@@ -108,7 +108,7 @@ export async function getAdminDashboard(actor: Actor, { now = new Date(), city =
       })
       .from(bookingEvents)
       .innerJoin(bookings, eq(bookings.id, bookingEvents.bookingId))
-      .where(and(notInArray(bookingEvents.event, ["slot_reminder", "sms_sent"]), inCities))
+      .where(and(notInArray(bookingEvents.event, ["slot_reminder", "sms_sent", "whatsapp_sent"]), inCities))
       .orderBy(desc(bookingEvents.id))
       .limit(LIST_LIMIT),
     hasPermission(actor, "partner.view")

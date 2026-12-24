@@ -37,9 +37,9 @@ export async function readIntegrationsHealth(now = new Date()): Promise<Integrat
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60_000);
   const [runs, [smsLast], [smsFailed], [smsPending], [hook], [size], [maps], smsEnabled] = await Promise.all([
     db.select().from(cronRuns),
-    db.select({ at: max(smsMessages.sentAt) }).from(smsMessages).where(eq(smsMessages.status, "sent")),
-    db.select({ n: count() }).from(smsMessages).where(and(eq(smsMessages.status, "failed"), gte(smsMessages.createdAt, dayAgo))),
-    db.select({ at: min(smsMessages.createdAt) }).from(smsMessages).where(eq(smsMessages.status, "pending")),
+    db.select({ at: max(smsMessages.sentAt) }).from(smsMessages).where(and(eq(smsMessages.status, "sent"), eq(smsMessages.channel, "sms"))),
+    db.select({ n: count() }).from(smsMessages).where(and(eq(smsMessages.status, "failed"), eq(smsMessages.channel, "sms"), gte(smsMessages.createdAt, dayAgo))),
+    db.select({ at: min(smsMessages.createdAt) }).from(smsMessages).where(and(eq(smsMessages.status, "pending"), eq(smsMessages.channel, "sms"))),
     db.select({ at: max(webhookEvents.receivedAt) }).from(webhookEvents).where(eq(webhookEvents.provider, "razorpay")),
     db.execute(sql`SELECT COALESCE(SUM(data_length + index_length), 0) AS bytes FROM information_schema.tables WHERE table_schema = DATABASE()`).then(
       ([rows]) => rows as unknown as { bytes: number | string }[],

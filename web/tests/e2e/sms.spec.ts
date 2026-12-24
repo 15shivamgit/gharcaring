@@ -30,11 +30,11 @@ test("staff: the SMS in the timeline, the resend panel, the monthly count, the s
 
   // Dashboard: this month's count is what MySQL says.
   const [count] = await queryDb<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM sms_messages WHERE status = 'sent' AND DATE_FORMAT(DATE_ADD(sent_at, INTERVAL 330 MINUTE), '%Y-%m') = ?",
+    "SELECT COUNT(*) AS n FROM sms_messages WHERE status = 'sent' AND channel = 'sms' AND DATE_FORMAT(DATE_ADD(sent_at, INTERVAL 330 MINUTE), '%Y-%m') = ?",
     [monthIST()],
   );
   const usage = page.getByTestId("sms-usage");
-  await expect(usage.getByRole("heading", { name: "SMS sent" })).toBeVisible();
+  await expect(usage.getByRole("heading", { name: "SMS & WhatsApp sent" })).toBeVisible();
   await expect(usage.locator(`tr[data-month="${monthIST()}"] td`).nth(1)).toHaveText(String(count!.n));
   await expect(usage.locator("tbody tr")).toHaveCount(6);
 

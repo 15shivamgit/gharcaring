@@ -19,6 +19,31 @@ Source: `specs/PARKING-LOT.md`
 ### [ ] P9-E2 · WhatsApp notifications · `M`
 - WhatsApp OTP came earlier, in P8-T16 (ADR-038).
 - Meta-approved templates (booking confirmed, technician assigned, on the way, invoice) through MSG91 or the Meta Cloud API; only to users who opted in (`profiles.whatsapp_opt_in_at`, P8-T01, guides/05 §5.2); fallback order WhatsApp → push → SMS.
+- Broken into tasks 2026-12-24: MSG91 (already used for SMS and the WhatsApp OTP), spec 05 §3.3.
+
+#### [x] P9-T05 · WhatsApp booking updates for customers · `M`
+**Steps:**
+- Spec first (05 §3.3; 03 `sms_messages.channel` / `fallback_sms` + two settings; 09 §4 dashboard column).
+- Migration: `sms_messages.channel` (`sms` | `whatsapp`) and `fallback_sms`.
+- Settings `whatsapp_status_updates_enabled` (default off) and `whatsapp_price_paise` (draft 15). The Settings → SMS tab becomes "SMS & WhatsApp".
+- `lib/sms/whatsapp-updates.ts`: config from `MSG91_WHATSAPP_TEMPLATE_<KEY>` (+ `_HI`), the ordered body values, and the send.
+- `notifyBookingEvent`: an opted-in customer gets a WhatsApp row for the five updates; it replaces the SMS (`fallback_sms` = they would have got it); push unchanged.
+- Sending: the same claim and retry; a refused WhatsApp with `fallback_sms` sends the SMS at once; the booking event `whatsapp_sent`.
+- Dashboard WhatsApp column; SMS health and the SMS report count SMS only.
+
+**Done when:**
+- [x] An opted-in customer gets the WhatsApp update (MSG91 stubbed) and no SMS; when MSG91 refuses it, the SMS goes instead; with the setting off, nothing changes
+- [x] Unit (100 %) and DB tests; browser-checked (settings, dashboard, staff timeline)
+
+**Depends on:** P8-T01, P8-T16
+
+_Done 2026-12-24: migration 0057 (`sms_messages.channel`, `fallback_sms`); `lib/sms/whatsapp-updates.ts`; Settings → **SMS & WhatsApp** → "WhatsApp updates to customers" (off) and the price of one (draft ₹0.15); the dashboard table has a WhatsApp column; the staff timeline shows "WhatsApp sent". Owner: run `pnpm db:migrate` (0057); in MSG91 → WhatsApp create the five **Utility** templates of 05 §3.3 (variables in that order, a Hindi translation if wanted), wait for Meta's approval, set `MSG91_WHATSAPP_TEMPLATE_<KEY>` (+ `_HI`) on the server (the number is the OTP's `MSG91_WHATSAPP_NUMBER`), send one test, then switch the setting on. Delivery reports are not tracked yet._
+
+#### [ ] P9-T06 · WhatsApp job updates for partners · `S`
+**Steps:**
+- Partners who ticked "Also send my job updates on WhatsApp": job assigned by staff, job rescheduled, job cancelled (not offers: they expire in seconds and stay push only). Same outbox and rules as P9-T05; spec 05 §3.3 first.
+
+**Depends on:** P9-T05
 
 ### [ ] P9-E3 · Masked calling · `M`
 - A virtual number bridge (e.g. Exotel) so the customer and mechanic don't see each other's real numbers. Active only during the booking window.

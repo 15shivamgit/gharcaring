@@ -133,6 +133,10 @@ export type PushStatus = (typeof pushStatuses)[number];
 export const smsStatuses = ["pending", "sent", "failed", "skipped"] as const;
 export type SmsStatus = (typeof smsStatuses)[number];
 
+/** `sms_messages.channel` (P9-T05, 05 §3.3): the status SMS, or the WhatsApp booking update. */
+export const smsChannels = ["sms", "whatsapp"] as const;
+export type SmsChannel = (typeof smsChannels)[number];
+
 /** `staff_members.staff_role` (AC-T01, ADR-021): what a staff member may do (09 §2 matrix). */
 export const staffRoles = ["super_admin", "ops_manager", "ops_agent", "field_agent", "finance", "content_editor"] as const;
 export type StaffRole = (typeof staffRoles)[number];

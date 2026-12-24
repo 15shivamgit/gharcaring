@@ -135,6 +135,45 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   - **SMS sent per month** with the estimated cost on the dashboard (09 §4).
 - **Cost:** about 4 SMS per phone booking (confirmed, assigned + code, on the way, done) ≈ ₹1 at ~₹0.25 each. MSG91's bill is exact.
 
+### 3.3 WhatsApp booking updates (P9-T05, P9-E2)
+
+- **Who gets one:** the booking's customer, for the same five updates as the status SMS (`booking_confirmed`, `technician_assigned`, `on_the_way`, `job_completed`, `revisit_approved`; not `partner_welcome`), when all of these hold:
+  - they ticked **"Also send my booking updates on WhatsApp"** (`profiles.whatsapp_opt_in_at` set, guides/05 §5.2);
+  - the setting `whatsapp_status_updates_enabled` is on (default **off**; Settings → SMS & WhatsApp);
+  - the WhatsApp number and that update's template are set up on the server.
+- **Order (the epic's "WhatsApp → push → SMS"):**
+  - The in-app notification and the push go exactly as before. The box says "Also", so WhatsApp never replaces the push.
+  - WhatsApp **replaces the status SMS**: a customer who would get the SMS (§3.1) gets the WhatsApp message instead, never both.
+  - **SMS is the fallback.** If MSG91 refuses the WhatsApp message or doesn't answer, the SMS goes at once (when the customer would have got it). The same happens if the template was removed before sending. The WhatsApp row stays `failed` and is not tried again. A customer who gets push gets no fallback SMS; their failed WhatsApp is retried like an SMS (3 tries).
+  - "Sent" means MSG91 took it. Delivery reports (read, or not on WhatsApp) are not tracked yet.
+- **Templates** (owner creates them in MSG91 → WhatsApp as **Utility** templates, waits for Meta's approval, adds a Hindi translation if wanted). The body variables go in this order:
+
+  | Template (`MSG91_WHATSAPP_TEMPLATE_…`) | Body variables `{{1}}…` | Suggested English text |
+  |---|---|---|
+  | `BOOKING_CONFIRMED` | code, date ("8 Dec"), slot ("12–3 PM"), link | `Your GharCare booking {{1}} is confirmed for {{2}}, {{3}}. Track it here: {{4}}` |
+  | `TECHNICIAN_ASSIGNED` | name, phone (10 digits), code, start code | `{{1}} ({{2}}) will service your GharCare booking {{3}}. Share the start code {{4}} only when the technician arrives.` |
+  | `ON_THE_WAY` | name, code | `{{1}} is on the way for your GharCare booking {{2}}.` |
+  | `JOB_COMPLETED` | code, amount ("₹1,250") | `Your GharCare booking {{1}} is done. Amount: {{2}}. Thank you!` |
+  | `REVISIT_APPROVED` | code, date, slot | `Your free GharCare re-visit {{1}} is approved for {{2}}, {{3}}. We will send the technician's details.` |
+
+  Unlike DLT SMS, values may be Unicode (a name in Hindi stays as it is, "₹", "–"). A value has no line breaks and is cut to 60 characters.
+- **Env (server only, read at request time):**
+  - `MSG91_AUTH_KEY` and `MSG91_WHATSAPP_NUMBER` (shared with the WhatsApp OTP, §3.2).
+  - `MSG91_WHATSAPP_TEMPLATE_<KEY>`: the template's name. `MSG91_WHATSAPP_LANGUAGE` is its language code (default `en`).
+  - Optional `MSG91_WHATSAPP_TEMPLATE_<KEY>_HI`: the template name with a Hindi (`hi`) translation, for customers who use the app in Hindi. It is often the same name. Without it they get the English one.
+  - No number means WhatsApp updates are off; no template name means that update is off.
+- **API (`lib/sms/whatsapp-updates.ts`):** the same "Send WhatsApp Template" request as the OTP (§3.2). The components are `body_1…body_n` (`{ type: "text", value }`). Success is a 2xx with `status: "success"` and no `hasError`. `request_id`, if present, is kept as `provider_ref`. Timeout 10 s; the values are never logged. Confirm the body with one test send.
+- **Outbox (`lib/services/sms.ts`):**
+  - The same `sms_messages` table with `channel = whatsapp` and `fallback_sms` (whether the SMS goes if WhatsApp fails).
+  - It uses the same claim, retry cron, too-late and cancelled rules as the SMS.
+  - Each sent one writes the staff-only booking event `whatsapp_sent` (payload `template`, `smsId`).
+  - Staff **Send SMS again** stays SMS only.
+- **Staff:**
+  - The **WhatsApp updates on/off** switch and the **price of one WhatsApp message** (`whatsapp_price_paise`, default 15 = ₹0.15, a draft; check MSG91's utility rate) are in Settings → SMS & WhatsApp.
+  - The dashboard's monthly table gets a WhatsApp column (09 §4).
+  - SMS health and the SMS report count `channel = sms` only.
+- **Partners** ("Also send my job updates on WhatsApp"): P9-T06.
+
 ## 4. Maps — Ola Maps (primary) + Google Maps (fallback)
 
 ### Ola Maps

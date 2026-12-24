@@ -67,6 +67,7 @@ export const INTERNAL_EVENTS: readonly string[] = [
   "not_started_alert",
   "reviewed",
   "sms_sent",
+  "whatsapp_sent", // P9-T05
   "payment_failed",
 ];
 

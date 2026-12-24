@@ -118,6 +118,10 @@ export const SETTINGS = {
   sms_status_updates_enabled: { schema: z.boolean(), default: true, group: "sms", input: "boolean" },
   // What one SMS costs (MSG91 quote), for the dashboard's monthly estimate. 25 paise = ₹0.25.
   sms_price_paise: { schema: z.number().int().min(0).max(1000), default: 25, group: "sms", input: "money" },
+  // WhatsApp booking updates for customers who opted in (P9-T05, 05 §3.3); they replace the status SMS.
+  whatsapp_status_updates_enabled: { schema: z.boolean(), default: false, group: "sms", input: "boolean" },
+  // What one WhatsApp utility message costs (MSG91 + Meta), for the dashboard. Draft: 15 paise.
+  whatsapp_price_paise: { schema: z.number().int().min(0).max(1000), default: 15, group: "sms", input: "money" },
 } as const satisfies Record<string, { schema: z.ZodType; default: unknown; group: SettingGroup; input: SettingInput; permission?: Permission }>;
 
 export type SettingKey = keyof typeof SETTINGS;

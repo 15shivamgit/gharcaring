@@ -173,7 +173,7 @@ export async function getOpsReport(actor: Actor, f: ReportFilters): Promise<OpsR
       .select({ status: smsMessages.status, template: smsMessages.template, n: count() })
       .from(smsMessages)
       .leftJoin(bookings, eq(bookings.id, smsMessages.bookingId))
-      .where(and(gte(smsMessages.createdAt, start), lt(smsMessages.createdAt, end), smsCities ? and(isNotNull(smsMessages.bookingId), smsCities) : undefined))
+      .where(and(eq(smsMessages.channel, "sms"), gte(smsMessages.createdAt, start), lt(smsMessages.createdAt, end), smsCities ? and(isNotNull(smsMessages.bookingId), smsCities) : undefined))
       .groupBy(smsMessages.status, smsMessages.template),
     db
       .select({ event: analyticsEvents.event, city: pinCity, outcome, day: eventDay, n: count() })

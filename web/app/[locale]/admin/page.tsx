@@ -176,7 +176,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
           <h2 id="sms-usage-title" className="font-semibold">
             {t.admin.sms.usageTitle}
           </h2>
-          <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale) })}</p>
+          <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale), whatsappPrice: formatINR(sms.whatsappPricePaise, locale) })}</p>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-ink-muted">
@@ -185,6 +185,9 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
                 </th>
                 <th scope="col" className="py-1 text-right font-medium">
                   {t.admin.sms.count}
+                </th>
+                <th scope="col" className="py-1 text-right font-medium">
+                  {t.admin.sms.whatsappCount}
                 </th>
                 <th scope="col" className="py-1 text-right font-medium">
                   {t.admin.sms.cost}
@@ -196,6 +199,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
                 <tr key={m.month} data-month={m.month}>
                   <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
                   <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
+                  <td className="py-1.5 text-right tabular-nums">{m.whatsapp}</td>
                   <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
                 </tr>
               ))}

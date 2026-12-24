@@ -1,6 +1,6 @@
-import { datetime, index, json, mysqlEnum, mysqlTable, tinyint, varchar } from "drizzle-orm/mysql-core";
+import { boolean, datetime, index, json, mysqlEnum, mysqlTable, tinyint, varchar } from "drizzle-orm/mysql-core";
 import { asciiVarchar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { pushApps, pushStatuses, smsStatuses } from "./enums";
+import { pushApps, pushStatuses, smsChannels, smsStatuses } from "./enums";
 import { profiles } from "./profiles";
 import { bookings } from "./bookings";
 
@@ -82,6 +82,10 @@ export const smsMessages = mysqlTable(
       .references(() => profiles.id, { onDelete: "restrict" }),
     bookingId: uuidColumn("booking_id").references(() => bookings.id, { onDelete: "restrict" }),
     template: asciiVarchar("template", { length: 40 }).notNull(),
+    // P9-T05 (05 §3.3): a WhatsApp booking update rides the same outbox.
+    channel: mysqlEnum("channel", smsChannels).notNull().default("sms"),
+    // WhatsApp rows: the SMS goes instead if MSG91 refuses this one (the customer would have got it).
+    fallbackSms: boolean("fallback_sms").notNull().default(false),
     status: mysqlEnum("status", smsStatuses).notNull().default("pending"),
     attempts: tinyint("attempts", { unsigned: true }).notNull().default(0),
     triedAt: dt("tried_at"),

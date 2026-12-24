@@ -727,6 +727,7 @@
         "status": "Status: {status}",
         "other": "Updated",
         "sms_sent": "SMS sent",
+        "whatsapp_sent": "WhatsApp sent",
         "payment_recorded": "Payment received",
         "flagged": "Flagged for review",
         "payment_failed": "Online payment failed",
@@ -1508,7 +1509,7 @@
         "referrals": "Referrals",
         "business": "Business",
         "quality": "Quality",
-        "sms": "SMS"
+        "sms": "SMS & WhatsApp"
       },
       "keys": {
         "offer_timeout_seconds": {
@@ -1594,6 +1595,16 @@
         "sms_price_paise": {
           "label": "Price of one SMS (₹)",
           "help": "From your MSG91 plan, e.g. 0.25. Used only for the monthly estimate on the dashboard.",
+          "error": "Enter ₹0 to ₹10."
+        },
+        "whatsapp_status_updates_enabled": {
+          "label": "WhatsApp updates to customers",
+          "help": "The same booking updates on WhatsApp, only for customers who ticked “Also send my booking updates on WhatsApp”. They replace the SMS; if WhatsApp fails, the SMS goes. The app notification still goes. Needs the WhatsApp templates set up in MSG91.",
+          "error": "Choose on or off."
+        },
+        "whatsapp_price_paise": {
+          "label": "Price of one WhatsApp message (₹)",
+          "help": "MSG91’s utility message rate, e.g. 0.15. Used only for the monthly estimate on the dashboard.",
           "error": "Enter ₹0 to ₹10."
         },
         "field_can_approve": {
@@ -1752,10 +1763,11 @@
         "partner_welcome": "Partner welcome",
         "revisit_approved": "Free re-visit approved"
       },
-      "usageTitle": "SMS sent",
-      "usageHint": "Status SMS and partner welcomes, by month (India time). Cost is an estimate at {price} per SMS; MSG91's bill is exact (long or Hindi messages use more than one credit).",
+      "usageTitle": "SMS & WhatsApp sent",
+      "usageHint": "Status SMS, partner welcomes and WhatsApp updates, by month (India time). Cost is an estimate at {price} per SMS and {whatsappPrice} per WhatsApp message; MSG91's bill is exact (long or Hindi SMS use more than one credit).",
       "month": "Month",
       "count": "SMS",
+      "whatsappCount": "WhatsApp",
       "cost": "About"
     },
     "kit": {
