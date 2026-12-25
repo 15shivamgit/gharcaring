@@ -123,7 +123,7 @@ _Done 2026-12-25: step 3 of the wizard offers "Use my plan — no visit fee" for
 
 _Done 2026-12-25: cron `plan-reminders` (`/api/cron/plan-reminders`, daily 04:30 UTC = 10:00 IST) runs `runPlanReminders`: (1) an active plan past `ends_on` → `expired`, with `plan_ended` only while the plan is on sale and the home hasn't bought it again; (2) `plan_ending` once, 0–15 days before the last day ("{left} of {visits} visits left"); (3) `plan_visit_due` for the latest due visit (`starts_on + max(7, floor(k × L / visits))`) while it isn't booked, each visit once (`visit_reminders_sent`). Each plan in its own transaction (profile then plan locked, re-read), plans with nothing due skipped without one, pages of 200, 60 s. Blocked / deleted customers get nothing (reminder waits, plan still expires). Push topic = the customer plan, so two plans don't replace each other; a tap opens the plan's receipt. The ended receipt shows **Buy again** while the plan is on sale; Admin → Plans shows Sold, Active now, Revenue (before payment fees), Refund due and per-plan columns. Migration 0061 (`visit_reminders_sent`, `end_reminded_at`). Owner: run `pnpm db:migrate` (0061) on production and add the Hostinger cron `/api/cron/plan-reminders` (daily 04:30 UTC, with the cron secret). P9-E4 complete._
 
-### [ ] P9-E5 · Referrals & coupons · `M`
+### [x] P9-E5 · Referrals & coupons · `M`
 - Referral codes, first-booking discount, coupon engine (flat/percent, limits, expiry), abuse checks (one per phone/device).
 - Owner chose it as the first Phase 9 feature (2026-12-23). Broken into tasks; spec 06 §17, ADR-040.
 
