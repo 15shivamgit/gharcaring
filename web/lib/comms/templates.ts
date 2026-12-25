@@ -20,7 +20,7 @@ export function placeholders(text: string): string[] {
 /** Every booking notification is filled from its booking (notifyBookingEvent in lib/services/notify.ts). */
 export const BOOKING_VARIABLES = ["code", "service", "when", "slot", "area", "name", "amount"] as const;
 /** The notifications that aren't about a booking: only their own values. */
-const NOT_BOOKING: readonly NotificationType[] = ["set_offline", "quality_warning", "dispatch_paused", "broadcast_customer", "broadcast_partner"];
+const NOT_BOOKING: readonly NotificationType[] = ["set_offline", "quality_warning", "dispatch_paused", "broadcast_customer", "broadcast_partner", "plan_visit_due", "plan_ending", "plan_ended"];
 
 /** The variables a type may use: those its built-in text uses (either language), and a booking's own. */
 export function allowedVariables(type: NotificationType, en: Texts, hi: Texts): string[] {
@@ -55,6 +55,13 @@ export const SAMPLE_PARAMS: NotificationParams = {
   reason: "Please reach customers within the time slot.",
   until_en: "13 Dec, 4:00 pm",
   until_hi: "13 दिस॰, 4:00 pm",
+  // Care plan reminders (P9-T10)
+  plan_en: "AC Care",
+  plan_hi: "एसी केयर",
+  left: 1,
+  visits: 2,
+  ends_en: "24 Dec 2027",
+  ends_hi: "24 दिस॰ 2027",
 };
 
 /** The draft as the reader would see it in `locale`, filled with the sample values. */

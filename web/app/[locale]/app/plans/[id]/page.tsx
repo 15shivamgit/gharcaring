@@ -6,6 +6,7 @@ import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import { requireRole } from "@/lib/auth/guards";
 import { getOwnPlan } from "@/lib/data/plans";
+import { getActivePlans } from "@/lib/plans/cached";
 import { isAppError } from "@/lib/errors";
 import { customerPlanView, planReceiptNo, visitsLeft } from "@/lib/plans/purchase";
 import { addressLine, planDay, planName } from "@/lib/plans/view";
@@ -34,6 +35,8 @@ export default async function PlanReceiptPage({ params, searchParams }: PageProp
   const { plan } = row;
   const p = t.plans;
   const view = customerPlanView(plan, todayIST());
+  // P9-T10 (06 §18.4): an ended plan is renewed by buying it again, while it is on sale.
+  const buyAgain = view === "ended" && (await getActivePlans()).some((a) => a.id === plan.planId);
   const receiptNo = planReceiptNo(plan.id);
   const lines: [string, string][] = [
     [p.receiptNo, receiptNo],
@@ -93,6 +96,14 @@ export default async function PlanReceiptPage({ params, searchParams }: PageProp
             ))}
           </dl>
           {view === "active" ? <p className="text-sm">{p.howToUse}</p> : null}
+          {buyAgain ? (
+            <div className="space-y-3" data-testid="plan-ended">
+              <p className="text-sm">{p.endedBody}</p>
+              <ButtonLink href={`/${locale}/app/plans/buy/${plan.planId}`} variant="cta" prefetch={false} data-testid="plan-buy-again">
+                {p.buyAgain}
+              </ButtonLink>
+            </div>
+          ) : null}
           {/* P9-T09 (06 §18.3): while a visit is left. */}
           {view === "active" && visitsLeft(plan) > 0 ? (
             <BookPlanVisit href={`/${locale}/app/book/${row.serviceSlug}`} service={row.serviceSlug} addressId={plan.addressId} label={p.bookVisit} />

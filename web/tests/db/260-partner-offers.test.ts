@@ -84,10 +84,11 @@ describe("getOpenOfferForMechanic", () => {
     const offer = await getOpenOfferForMechanic(a, { now: new Date(t0.getTime() + 10_000) });
     expect(offer).not.toBeNull();
     expect(Object.keys(offer!).sort()).toEqual(
-      ["area", "bookingId", "category", "city", "distanceM", "id", "inspectionFeePaise", "remainingMs", "scheduledDate", "timeSlot", "today", "totalMs"].sort(),
+      ["area", "bookingId", "category", "city", "distanceM", "id", "inspectionFeePaise", "plan", "remainingMs", "scheduledDate", "timeSlot", "today", "totalMs"].sort(),
     );
     expect(offer).toMatchObject({
       bookingId: id,
+      plan: null,
       area: "Barauni",
       city: "Begusarai",
       scheduledDate: booking!.scheduledDate,

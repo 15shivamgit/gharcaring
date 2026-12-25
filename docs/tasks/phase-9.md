@@ -57,7 +57,7 @@ _Done 2026-12-24: Settings → SMS & WhatsApp → "WhatsApp job updates to partn
 ### [ ] P9-E3 · Masked calling · `M`
 - A virtual number bridge (e.g. Exotel) so the customer and mechanic don't see each other's real numbers. Active only during the booking window.
 
-### [ ] P9-E4 · AMC / subscription plans · `L`
+### [x] P9-E4 · AMC / subscription plans · `L`
 - Plans (e.g. "AC care: 2 services/year"), purchase via Razorpay subscriptions or one-time payment, auto-created bookings and reminders, plan management in admin.
 - Broken into tasks 2026-12-24 after the owner's choices (ADR-041): paid once, visit fee waived, the customer books each visit after a reminder, a fixed technician pay per visit. Spec 06 §18.
 
@@ -106,10 +106,22 @@ _Done 2026-12-25: Care plans at `/app/plans` (Home card, Profile → My plans), 
 
 _Done 2026-12-25: step 3 of the wizard offers "Use my plan — no visit fee" for the chosen home (on by default; hides the coupon, keeps the days up to the plan's last day); the plan receipt has **Book a visit**; staff phone booking has a "Use plan" checkbox. `bookings.customer_plan_id` (migration 0060, FK restrict, index; ledger enum `plan_visit`). A visit is used at booking with the plan row locked after the customer and their bookings (`PLAN_NOT_USABLE` / `PLAN_NO_VISITS` / `PLAN_AFTER_END` / `PLAN_WITH_COUPON`) and given back on a cancel before the start code (late fee still applies on the way). An unpaid late-cancel fee still rides on a plan visit. The technician sees the plan banner and pay (partners only, not once cancelled); **Finish visit — nothing to repair** (`finishPlanVisit`, inspecting → completed, cash / UPI) closes a visit with no repair. The ledger credits `plan_visit` (the purchase's technician pay, no commission) on every finished partner visit; the invoice's inspection line names the plan receipt; earnings, offer, estimate, admin booking (badge, timeline, amounts, cancel note) and the bookings CSV (`plan_receipt`) show it. Owner: run `pnpm db:migrate` (0060) on production._
 
-#### [ ] P9-T10 · Plan reminders, renewal and expiry · `S`
+#### [x] P9-T10 · Plan reminders, renewal and expiry · `S`
 - Cron `plan-reminders`: visit due, renew 15 days before the end, expire after it. Admin → Plans totals. Spec 06 §18.4 first.
+- Owner (2026-12-25): renew = buy the plan again once it has ended; reminders by in-app notification + push only.
+
+**Steps:**
+- Spec first (06 §18.4 detailed + §13 row; 03 columns + cron row; 08 receipt / Admin → Plans; guides/07 cron list).
+- Migration 0061 (`visit_reminders_sent`, `end_reminded_at`). `lib/plans/reminders.ts` (due visit, ending window — pure). Notification types `plan_visit_due` / `plan_ending` / `plan_ended` (page = the plan's receipt), texts en + hi, template sample values.
+- `runPlanReminders` (expire → ending → due; locked, re-read, paged, 60 s) + route `/api/cron/plan-reminders` + `CRON_JOBS`. Receipt **Buy again**; Admin → Plans totals.
+
+**Done when:**
+- [x] The cron expires an ended plan (and tells the customer while it is on sale), sends "ends soon" once 15 days before, and reminds each due visit once only while it isn't booked; a second run sends nothing; an ended plan's receipt offers Buy again; Admin → Plans shows sold, active, revenue and refund due
+- [x] Unit (100 %), DB and e2e tests; browser-checked
 
 **Depends on:** P9-T09
+
+_Done 2026-12-25: cron `plan-reminders` (`/api/cron/plan-reminders`, daily 04:30 UTC = 10:00 IST) runs `runPlanReminders`: (1) an active plan past `ends_on` → `expired`, with `plan_ended` only while the plan is on sale and the home hasn't bought it again; (2) `plan_ending` once, 0–15 days before the last day ("{left} of {visits} visits left"); (3) `plan_visit_due` for the latest due visit (`starts_on + max(7, floor(k × L / visits))`) while it isn't booked, each visit once (`visit_reminders_sent`). Each plan in its own transaction (profile then plan locked, re-read), plans with nothing due skipped without one, pages of 200, 60 s. Blocked / deleted customers get nothing (reminder waits, plan still expires). Push topic = the customer plan, so two plans don't replace each other; a tap opens the plan's receipt. The ended receipt shows **Buy again** while the plan is on sale; Admin → Plans shows Sold, Active now, Revenue (before payment fees), Refund due and per-plan columns. Migration 0061 (`visit_reminders_sent`, `end_reminded_at`). Owner: run `pnpm db:migrate` (0061) on production and add the Hostinger cron `/api/cron/plan-reminders` (daily 04:30 UTC, with the cron secret). P9-E4 complete._
 
 ### [ ] P9-E5 · Referrals & coupons · `M`
 - Referral codes, first-booking discount, coupon engine (flat/percent, limits, expiry), abuse checks (one per phone/device).

@@ -2298,6 +2298,9 @@
         "revisit_waiting": "Re-visit to review",
         "scrap_offer": "Scrap offer",
         "scrap_paid": "Scrap paid",
+        "plan_visit_due": "Plan visit due",
+        "plan_ending": "Plan ends soon",
+        "plan_ended": "Plan ended",
         "scrap_accepted": "Scrap offer accepted",
         "scrap_declined": "Scrap offer declined"
       },
@@ -4012,6 +4015,15 @@
       "intro": "Yearly care packs: the customer pays once, each included visit has no visit fee, repairs are quoted as usual, and the technician gets a fixed amount per visit.",
       "add": "New plan",
       "empty": "No plans yet.",
+      "totalSold": "Sold",
+      "totalActive": "Active now",
+      "totalRevenue": "Revenue",
+      "revenueNote": "before payment fees",
+      "refundDue": "Refund due: {count}",
+      "refundDueHint": "Paid but not started — refund them in the Razorpay dashboard.",
+      "colSold": "Sold",
+      "colActive": "Active",
+      "colRevenue": "Revenue",
       "colPlan": "Plan",
       "colService": "Service",
       "colVisits": "Visits",
@@ -5063,6 +5075,18 @@
       "title": "You got {amount} for your scrap",
       "body": "Your {service} pickup is done. The pickup slip is in the app — tap to rate {name}."
     },
+    "plan_visit_due": {
+      "title": "Time for your {service} visit",
+      "body": "Your {plan} plan has {left} of {visits} visits left, with no visit fee. Book the next one in the app."
+    },
+    "plan_ending": {
+      "title": "{plan} ends on {ends}",
+      "body": "Visits left on it: {left} of {visits}. Any visit you book has no visit fee until then."
+    },
+    "plan_ended": {
+      "title": "{plan} has ended",
+      "body": "Your {service} plan ended on {ends}. Buy it again in the app to keep getting visits with no visit fee."
+    },
     "scrap_accepted": {
       "title": "Accepted — pay {amount}",
       "body": "The customer accepted your scrap offer for booking {code}. Pay them and mark it paid."
@@ -5569,6 +5593,8 @@
     "tryAgain": "Try again",
     "howToUse": "Book a visit here, or from Home as usual: choose \"Use my plan\" and the visit fee is ₹0.",
     "bookVisit": "Book a visit",
+    "buyAgain": "Buy again",
+    "endedBody": "This plan has ended. Buy it again to keep getting visits with no visit fee.",
     "publicEyebrow": "Care plans · Bihar",
     "publicTitle": "Care plans for your home",
     "publicIntro": "Pay once a year and get regular service visits with no visit fee. Repairs, if any, are quoted before work starts.",

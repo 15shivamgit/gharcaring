@@ -33,6 +33,10 @@ export const NOTIFICATION_TYPES = [
   // scrap pickup (P8-T18, 06 §16)
   "scrap_offer",
   "scrap_paid",
+  // care plans (P9-T10, 06 §18.4): cron plan-reminders, no booking
+  "plan_visit_due",
+  "plan_ending",
+  "plan_ended",
   // technician
   "offer_sent",
   "job_assigned",
@@ -68,7 +72,7 @@ type Spec = {
   /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
   ttl: "offer" | "short" | "long";
   /** A page other than the booking / job itself: the technician's home or job list, the customer's rate page. */
-  page?: "home" | "jobs" | "review" | "link" | "health";
+  page?: "home" | "jobs" | "review" | "link" | "health" | "plan";
 };
 
 const SPECS: Record<NotificationType, Spec> = {
@@ -93,6 +97,10 @@ const SPECS: Record<NotificationType, Spec> = {
   // Scrap pickup (P8-T18, 06 §16): the offer to accept, then what was paid; open the booking.
   scrap_offer: { audience: "customer", ttl: "long" },
   scrap_paid: { audience: "customer", ttl: "long" },
+  // Care plans (P9-T10, 06 §18.4): open the plan's receipt.
+  plan_visit_due: { audience: "customer", ttl: "long", page: "plan" },
+  plan_ending: { audience: "customer", ttl: "long", page: "plan" },
+  plan_ended: { audience: "customer", ttl: "long", page: "plan" },
   scrap_accepted: { audience: "mechanic", ttl: "long" },
   scrap_declined: { audience: "mechanic", ttl: "long" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
@@ -152,12 +160,14 @@ export function noticeAudience(type: NotificationType): "customer" | "mechanic" 
 
 /** A broadcast link: a path on our site (`/app/book/ac-repair`), never another site. */
 export const SITE_PATH = /^\/(?!\/)[A-Za-z0-9/_\-.?=&]*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The page a tap opens (a path; the sender makes it absolute). A broadcast opens its link, in the reader's language. */
 export function noticePath(type: NotificationType, bookingId: string | null, locale: Locale, params: NotificationParams = {}): string {
   const { audience, page } = SPECS[type];
   if (page === "link" && typeof params.link === "string" && SITE_PATH.test(params.link)) return `/${locale}${params.link}`;
   if (audience === "customer") {
+    if (page === "plan") return typeof params.customerPlanId === "string" && UUID.test(params.customerPlanId) ? `/${locale}/app/plans/${params.customerPlanId}` : `/${locale}/app/plans`;
     if (!bookingId) return `/${locale}/app`;
     return page === "review" ? `/${locale}/app/bookings/${bookingId}/review` : `/${locale}/app/bookings/${bookingId}`;
   }
@@ -170,10 +180,14 @@ export function noticePath(type: NotificationType, bookingId: string | null, loc
 
 /**
  * The push `Topic` and the on-screen `tag`: the booking (32 hex characters), so the latest message
- * about a booking replaces an older one; the type when there is no booking.
+ * about a booking replaces an older one; for a care plan its customer plan, so two plans' reminders
+ * don't replace each other; else the type.
  */
-export function noticeTopic(type: NotificationType, bookingId: string | null): string {
-  return bookingId ? bookingId.replaceAll("-", "") : type;
+export function noticeTopic(type: NotificationType, bookingId: string | null, params: NotificationParams = {}): string {
+  if (bookingId) return bookingId.replaceAll("-", "");
+  const plan = params.customerPlanId;
+  if (SPECS[type].page === "plan" && typeof plan === "string" && UUID.test(plan)) return plan.replaceAll("-", "");
+  return type;
 }
 
 export type NoticeText = { title: string; body: string };

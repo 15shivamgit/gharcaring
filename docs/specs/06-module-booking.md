@@ -284,6 +284,7 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `unassigned_alert` (cron, 03 §7) | — | — | every admin: `booking_needs_staff` |
 | `otp_failed` that locks the code (5th wrong try) | — | — | every admin: `otp_locked` |
 | set offline by `stale-online-mechanics` (no booking event) | — | `set_offline` "You were set offline — open the app to go online again" | — |
+| — (cron `plan-reminders`, P9-T10, §18.4; no booking) | `plan_visit_due` "Time for your {service} visit", `plan_ending` "{plan} ends on {ends}", `plan_ended` "{plan} has ended" (a tap opens the plan's receipt) | — | — |
 
 - No notification: offer rejected / expired / withdrawn, the other dispatch events, notes, photos, `otp_verified` (the customer is there), `estimate_revised` (a new estimate follows) and `payment_recorded` by the technician (they recorded it themselves).
 - A tap opens:
@@ -501,7 +502,7 @@ Errors: `FORBIDDEN`, `NOT_FOUND` (plan off or missing, not their address or purc
 ### 18.3 Plan visits (P9-T09)
 A plan visit is an ordinary repair booking that uses one of the plan's visits: no visit fee, the same lifecycle (dispatch, start OTP, estimate), repairs quoted and paid as usual. Owner's choices (2026-12-25): a late cancel gives the visit back and the usual late-cancel fee applies; a visit with nothing to repair is closed with **Finish visit — nothing to repair**.
 
-**Usable plan** (`planUseProblem`, `lib/plans/purchase.ts`; the wizard and caller lookup read `lib/data/plan-visits.ts`): `status = active` (not pending, cancelled / refund due or expired), `ends_on ≥ today` (IST; no expiry cron until P9-T10), `visits_used < visits`, for that service (`category_id`) at that address (`address_id`), and the visit's day on or before `ends_on`.
+**Usable plan** (`planUseProblem`, `lib/plans/purchase.ts`; the wizard and caller lookup read `lib/data/plan-visits.ts`): `status = active` (not pending, cancelled / refund due or expired), `ends_on ≥ today` (IST; the P9-T10 cron marks it `expired` the next day), `visits_used < visits`, for that service (`category_id`) at that address (`address_id`), and the visit's day on or before `ends_on`.
 
 **Customer — booking wizard, step 3** (`/app/book/[service]/slot`): when the chosen address has a usable plan for the service, a choice **"Use my plan — no visit fee"** (on by default) shows the plan name and "N of M visits left · valid till 24 Dec 2027". While it is on, the fee row says "Visit fee ₹0 · covered by your plan", the coupon box is hidden (a plan visit takes no coupon or friend's code) and days after the plan's last day can't be picked; switching it off is an ordinary booking with the visit fee and the coupon box. A carried late-cancel fee (§7) is still added and shown. The plan receipt (`/app/plans/[id]`) has **Book a visit** (the service's wizard) while the plan is usable.
 
@@ -523,9 +524,20 @@ A plan visit is an ordinary repair booking that uses one of the plan's visits: n
 
 Errors: `PLAN_NOT_USABLE`, `PLAN_NO_VISITS`, `PLAN_AFTER_END`, `PLAN_WITH_COUPON` (and the usual booking errors).
 
-### 18.4 Reminders, renewal and expiry (P9-T10) — outline
-- A daily cron reminds the customer when a visit is due. Visits are spread evenly: due every `months / visits` months from the start.
-- A second reminder goes 15 days before the plan ends ("Renew").
-- The cron marks a plan `expired` after its end date; visits not used by then lapse.
-- Admin → Plans shows the number sold, active plans and revenue.
+### 18.4 Reminders, renewal and expiry (P9-T10)
+Owner's choices (2026-12-25): a plan is renewed by **buying it again once it has ended** (while it is active the home's `PLAN_ACTIVE` check refuses a second one, §18.2; a plan past its `ends_on` no longer counts, so this works the day after it ends, before the cron has run); the reminders go as **in-app notification + push only** (no SMS or WhatsApp).
+
+**Cron `plan-reminders`** (`/api/cron/plan-reminders`, daily at 04:30 UTC = 10:00 IST, 03 §7) runs `runPlanReminders`. "Today" is the IST day. It runs three steps, in this order; each plan is handled in its own transaction with its row locked and its condition read again (two runs at once send one message), in pages of 200 for up to 60 s per run (the rest go on the next run). Safe to run twice. Answers `{ expired, ending, due }`.
+
+1. **Expire.** An `active` plan whose `ends_on` is before today becomes `expired`; visits not used lapse. A plan visit already booked (its day is on or before `ends_on`, §18.3) goes ahead as booked; cancelling it later still gives the (lapsed) visit back, which changes nothing. The customer gets `plan_ended` "{plan} has ended" — only while that plan is still on sale (plan on and its service on) and the home doesn't already have that service's plan again (bought after `ends_on`, before the cron ran), since the message asks them to buy it again; otherwise the plan expires silently.
+2. **Ending soon.** An `active` plan with `ends_on` 0–15 days from today and no `end_reminded_at` gets `plan_ending` "{plan} ends on {ends}" ("{left} of {visits} visits left; a visit booked until then has no visit fee" — no call to buy again, which `plan_ended` makes when the plan is on sale); `end_reminded_at` = now.
+3. **Visit due.** Visits are spread evenly over the plan: with `L` = the days from `starts_on` to `ends_on`, visit `k` (0, 1, … `visits − 1`) is due on `starts_on + floor(k × L / visits)` days, and its reminder goes on that day — but never before `starts_on + 7` (the first visit: a week after buying, if none is booked yet). For an `active` plan, take the latest visit `k` whose reminder day has come; if `visit_reminders_sent ≤ k`: when `visits_used ≤ k` (that visit isn't booked or used yet) the customer gets `plan_visit_due` "Time for your {service} visit" (visits left, no visit fee, book in the app); either way `visit_reminders_sent` = `k + 1`. Plans with nothing due today are passed over without a transaction (read first, checked again under the lock), so a run spends its 60 s on the plans that are due. So each visit is reminded at most once, and a customer who ignored one gets only the latest. No visit reminder within the last 15 days (step 2 says the same). Example: AC Care, 2 visits, 1 Jan 2027 – 1 Jan 2028 → visit 1 reminder 8 Jan 2027 if none booked, visit 2 reminder 2 Jul 2027 if fewer than 2 used, ending reminder 17 Dec 2027, `expired` on 2 Jan 2028.
+
+Messages go only to customers who are not deleted or blocked: the plan still expires, and a reminder for them is skipped without being marked (a visit already booked is still marked). The three types are customer notifications without a booking (06 §13): long TTL, the topic (push `Topic` and on-screen tag) is the customer plan's id without dashes, so the latest message about a plan replaces an older one but two plans don't replace each other; a tap opens the plan's receipt `/{locale}/app/plans/{customerPlanId}`. Params: `plan_en` / `plan_hi` (snapshot names), `service_en` / `service_hi`, `left`, `visits`, `ends_en` / `ends_hi` (the last day with the year), `customerPlanId`. Staff can edit their texts in Admin → Communication like the others.
+
+**Customer.** The receipt of an ended plan (`expired`, or active past `ends_on`) says it has ended and shows **Buy again** (→ `/app/plans/buy/[planId]`) while that plan is on sale (the cached list of plans on sale); otherwise only the Ended chip.
+
+**Admin → Plans totals** (`plan.manage`): above the list, **Sold** (purchases paid and started: `active` or `expired`), **Active now** (`active`, `ends_on ≥ today`), **Revenue** (the price of the sold ones, "before payment fees") and, only when there are any, **Refund due N** (orange; paid but not started, §18.2 — the owner refunds in Razorpay); each plan row also shows its own sold, active and revenue.
+
+**Not in P9-T10:** staff cancelling or extending a plan, refunds in the app, plan money in Admin → Payments / GST export / dashboard, auto-renewal.
 

@@ -326,6 +326,8 @@ export default defineConfig({
         "lib/plans/purchase.ts",
         // P9-T08: buying plans — display helpers, the customer's actions, Buy, Sell by phone.
         "lib/plans/view.ts",
+        // P9-T10: plan reminders — expiry, "ends soon", the due visit.
+        "lib/plans/reminders.ts",
         "lib/actions/plans.ts",
         "components/plans/*.tsx",
         "components/admin/sell-plan-form.tsx",

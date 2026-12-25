@@ -44,6 +44,12 @@ const FULL = {
   title_hi: "रविवार को ट्रेनिंग",
   body_en: "Come at 10 am.",
   body_hi: "सुबह 10 बजे आएँ।",
+  plan_en: "AC Care",
+  plan_hi: "एसी केयर",
+  left: 1,
+  visits: 2,
+  ends_en: "24 Dec 2027",
+  ends_hi: "24 दिस॰ 2027",
 };
 
 describe("notification texts", () => {
@@ -146,6 +152,23 @@ describe("push settings per type", () => {
     expect(noticePath("broadcast_customer", null, "en", { link: "https://evil.example" })).toBe("/en/app");
     expect(noticePath("broadcast_partner", null, "en")).toBe("/en/partner");
     expect(noticePath("booking_created", BOOKING, "en", { link: "/app" })).toBe(`/en/app/bookings/${BOOKING}`);
+  });
+
+  it("care plan reminders (P9-T10) open the plan's receipt; a bad id opens the plans list", () => {
+    expect(noticePath("plan_visit_due", null, "hi", { customerPlanId: BOOKING })).toBe(`/hi/app/plans/${BOOKING}`);
+    expect(noticePath("plan_ended", null, "en", { customerPlanId: "../x" })).toBe("/en/app/plans");
+    expect(noticePath("plan_ending", null, "en")).toBe("/en/app/plans");
+    expect(noticeTtlSeconds("plan_ending", {})).toBe(LONG_TTL_S);
+    expect(noticeAudience("plan_ended")).toBe("customer");
+    expect(noticeTopic("plan_visit_due", null)).toBe("plan_visit_due");
+    expect(noticeTopic("plan_visit_due", null, { customerPlanId: BOOKING })).toBe("0193a5e27c4b7d3e9f00123456789abc");
+    expect(noticeTopic("plan_ended", null, { customerPlanId: "../x" })).toBe("plan_ended");
+    expect(noticeTopic("set_offline", null, { customerPlanId: BOOKING })).toBe("set_offline");
+    expect(noticeText("plan_ending", FULL, "en", en)).toEqual({
+      title: "AC Care ends on 24 Dec 2027",
+      body: "Visits left on it: 1 of 2. Any visit you book has no visit fee until then.",
+    });
+    expect(noticeText("plan_visit_due", FULL, "hi", hi).title).toBe("एसी रिपेयर विज़िट का समय");
   });
 
   it("a broadcast's text is its own, in the reader's language", () => {

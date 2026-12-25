@@ -70,6 +70,9 @@ export const customerPlans = mysqlTable(
     // IST days, set when paid; the plan is valid through ends_on.
     startsOn: date("starts_on", { mode: "string" }),
     endsOn: date("ends_on", { mode: "string" }),
+    // Cron plan-reminders (P9-T10, 06 §18.4): visit reminders handled so far (k + 1), and "ends soon".
+    visitRemindersSent: tinyint("visit_reminders_sent", { unsigned: true }).notNull().default(0),
+    endRemindedAt: datetime("end_reminded_at", { mode: "date", fsp: 3 }),
     method: mysqlEnum("method", customerPlanMethods).notNull(),
     razorpayOrderId: asciiVarchar("razorpay_order_id", { length: 40 }),
     razorpayPaymentId: asciiVarchar("razorpay_payment_id", { length: 40 }).unique(),

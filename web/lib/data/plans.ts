@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ne, or, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import { isUuid } from "@/lib/db/ids";
 import { addresses, customerPlans, plans, profiles, serviceCategories } from "@/lib/db/schema";
@@ -7,6 +7,8 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireCustomerInScope } from "@/lib/data/admin-customers";
+import type { PlanTotals } from "@/lib/plans/view";
+import { todayIST } from "@/lib/utils/dates";
 
 /* Admin → Plans reads (P9-T07, 06 §18.1): every plan with its service, in the order customers see them. */
 
@@ -24,6 +26,28 @@ export async function listPlansForAdmin(actor: Actor) {
 }
 
 export type AdminPlanRow = Awaited<ReturnType<typeof listPlansForAdmin>>[number];
+
+/**
+ * Admin → Plans totals per plan (P9-T10, 06 §18.4): sold = paid and started (active or expired),
+ * active now (not past its last day), revenue = the sold ones' price, refund due = paid, not started.
+ */
+export async function planTotalsForAdmin(actor: Actor, today: string = todayIST()): Promise<Record<string, PlanTotals>> {
+  requirePlans(actor);
+  const sold = sql`${customerPlans.status} IN ('active', 'expired')`;
+  const rows = await requireDb()
+    .select({
+      planId: customerPlans.planId,
+      sold: sql<string>`SUM(${sold})`,
+      active: sql<string>`SUM(${customerPlans.status} = 'active' AND ${customerPlans.endsOn} >= ${today})`,
+      revenue: sql<string>`SUM(CASE WHEN ${sold} THEN ${customerPlans.pricePaise} ELSE 0 END)`,
+      refundDue: sql<string>`SUM(${customerPlans.status} = 'cancelled' AND ${customerPlans.paidAt} IS NOT NULL)`,
+    })
+    .from(customerPlans)
+    .groupBy(customerPlans.planId);
+  return Object.fromEntries(
+    rows.map((r) => [r.planId, { sold: Number(r.sold), active: Number(r.active), revenuePaise: Number(r.revenue), refundDue: Number(r.refundDue) }]),
+  );
+}
 
 export async function getPlanForAdmin(actor: Actor, id: string) {
   requirePlans(actor);

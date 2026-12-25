@@ -430,7 +430,7 @@ AMC plans staff offer. A sold plan keeps its own snapshot (`customer_plans`, P9-
 | created_at / updated_at | datetime(3) | |
 
 ### `customer_plans` (P9-T08, 06 §18.2)
-A plan bought by a customer for one of their addresses, with the plan's terms copied at purchase. `pending` = the Razorpay order is open; `active` once paid (Checkout, webhook, or staff recording UPI / cash); `cancelled` with `paid_at` set = paid, but another plan for that service was already active at that home (refund due, 06 §18.2); `expired` and staff cancelling come in P9-T10 and later.
+A plan bought by a customer for one of their addresses, with the plan's terms copied at purchase. `pending` = the Razorpay order is open; `active` once paid (Checkout, webhook, or staff recording UPI / cash); `cancelled` with `paid_at` set = paid, but another plan for that service was already active at that home (refund due, 06 §18.2); `expired` once its `ends_on` has passed (cron `plan-reminders`, P9-T10, 06 §18.4); staff cancelling comes later.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -445,6 +445,8 @@ A plan bought by a customer for one of their addresses, with the plan's terms co
 | status | customer_plan_status: pending, active, expired, cancelled | |
 | visits_used | tinyint unsigned, default 0 | +1 when a plan visit is booked (row locked), −1 when it is cancelled before the start OTP (never below 0) (P9-T09, 06 §18.3) |
 | starts_on / ends_on | date null | IST days; set when paid |
+| visit_reminders_sent | tinyint unsigned, default 0 | Visit reminders handled so far: `k + 1` after visit `k`'s reminder day (sent or not needed) (P9-T10, 06 §18.4) |
+| end_reminded_at | datetime(3) null | When "ends soon" was sent (P9-T10) |
 | method | customer_plan_method: razorpay, upi, cash | |
 | razorpay_order_id | varchar(40) null, index | |
 | razorpay_payment_id | varchar(40) null, unique | |
@@ -838,6 +840,7 @@ Every route runs its work through `runCronJob(job, fn)` (`lib/cron/run.ts`, AC-T
 | `purge_location_data` | `/api/cron/purge-location-data` | daily | `purgeLiveLocations` (P5-T01): delete any `booking_live_location` / `booking_routes` row whose booking is no longer `on_the_way`/`arrived`. Answers `{ purged }`. Later, before any data is a year old: null the distance-from-pin values in `booking_events` older than 1 year (guides/05 §6) |
 | `ops_watch` | `/api/cron/ops-watch` | 15 min | `watchOps` (P8-T08): reads Integrations health; red lines → `ops_alert` to active staff with `settings.edit`, unless the latest `ops_alert` named the same lines less than 6 h ago. Answers `{ red, notified }` |
 | `anonymise_deleted_users` | `/api/cron/anonymise-deleted-users` | daily | `anonymiseDeletedUsers` (P8-T02, guides/05 §5.1): profiles with `deleted_at` older than 30 days and no `anonymised_at`, 50 per run, one transaction each; files removed after commit. Answers `{ anonymised }`; safe to run twice |
+| `plan_reminders` | `/api/cron/plan-reminders` | daily 04:30 UTC (10:00 IST) | `runPlanReminders` (P9-T10, 06 §18.4): `active` plans past `ends_on` → `expired` (`plan_ended` while the plan is on sale); "ends soon" 15 days before (`plan_ending`, `end_reminded_at`); the latest due visit reminded once (`plan_visit_due`, `visit_reminders_sent`). One transaction per plan, row locked; pages of 200 for up to 60 s. Answers `{ expired, ending, due }` |
 | `report_rollup` | `/api/cron/report-rollup` | 15 min | `rollupFunnel` (P8-T14, 09 §6.7): rebuilds `funnel_daily` for today and yesterday (IST) and up to 30 older days within 180 without a `report_rollups` row, newest first (empty days are marked too). Answers `{ days, rows }` |
 | `db_backup` | `/api/cron/db-backup` | weekly (Sat 21:30 UTC) | `writeBackup` (P8-T09, guides/07 §7): every table in one consistent snapshot as `gharcare-<UTC time>.sql.gz` in `BACKUP_DIR` (503 `NO_BACKUP_DIR` when production has none); backups older than 4 weeks deleted, the newest always kept. Answers `{ file, bytes, tables, rows, pruned }` (name only, no path); a second run in the same second fails instead of overwriting |
 

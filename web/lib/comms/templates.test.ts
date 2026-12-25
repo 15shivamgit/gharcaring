@@ -23,6 +23,9 @@ describe("template variables", () => {
     expect(allowedVariables("set_offline", en.notifications, hi.notifications)).toEqual([]);
     expect(allowedVariables("quality_warning", en.notifications, hi.notifications)).toEqual(["reason"]);
     expect(allowedVariables("dispatch_paused", en.notifications, hi.notifications)).toEqual(["until"]);
+    // P9-T10: care plan reminders have no booking.
+    expect(allowedVariables("plan_ending", en.notifications, hi.notifications).sort()).toEqual(["ends", "left", "plan", "visits"]);
+    expect(allowedVariables("plan_visit_due", en.notifications, hi.notifications)).not.toContain("code");
   });
 
   it("names unknown variables once, and lists the used ones", () => {
@@ -41,5 +44,11 @@ describe("preview", () => {
     const inHindi = previewText("journey_started", draft, "hi", hi);
     expect(inHindi.title).toBe("Suresh Paswan आ रहे हैं");
     expect(inHindi.body).toContain(SAMPLE_PARAMS.service_hi);
+  });
+
+  it("a plan reminder's preview has a plan, visits and an end day (P9-T10)", () => {
+    const plan = { titleEn: en.notifications.plan_ending.title, titleHi: hi.notifications.plan_ending.title, bodyEn: en.notifications.plan_visit_due.body, bodyHi: hi.notifications.plan_visit_due.body };
+    expect(previewText("plan_ending", plan, "en", en)).toEqual({ title: "AC Care ends on 24 Dec 2027", body: "Your AC Care plan has 1 of 2 visits left, with no visit fee. Book the next one in the app." });
+    expect(previewText("plan_ending", plan, "hi", hi).title).toBe("एसी केयर 24 दिस॰ 2027 को ख़त्म होगा");
   });
 });

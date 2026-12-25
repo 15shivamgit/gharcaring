@@ -411,7 +411,7 @@ async function deliver(rows: Row[], { keys = readVapidKeys(), fetchImpl, now = n
       }
       // The staff-edited text when there is one (AC-T08).
       const text = noticeText(type, row.params, row.locale, messages[row.locale], overrides.get(type));
-      const topic = noticeTopic(type, row.bookingId);
+      const topic = noticeTopic(type, row.bookingId, row.params);
       const message = pushMessage({ ...text, navigate: siteUrl(noticePath(type, row.bookingId, row.locale, row.params)), lang: row.locale, tag: topic });
       const results = await Promise.all(
         targets.map(async (target): Promise<PushResult> => {
