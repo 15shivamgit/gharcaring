@@ -18,6 +18,16 @@ export function formatDateIST(value: DateInput, locale: Locale = "en"): string {
   }).format(toDate(value));
 }
 
+/** e.g. "December 2026" / "दिसंबर 2026" (in India time: 31 Dec 20:00 UTC is already January). */
+export function formatMonthIST(value: DateInput, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    timeZone: APP_TIME_ZONE,
+    month: "long",
+    year: "numeric",
+    numberingSystem: "latn",
+  }).format(toDate(value));
+}
+
 /** e.g. "2 Dec 2026, 4:30 pm" */
 export function formatDateTimeIST(value: DateInput, locale: Locale = "en"): string {
   return new Intl.DateTimeFormat(intlLocale[locale], {

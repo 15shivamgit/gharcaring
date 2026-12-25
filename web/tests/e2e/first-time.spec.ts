@@ -40,7 +40,7 @@ test("first-time customer: login → role → profile → address, then a return
   // Profile tab → saved addresses → first address.
   await page.getByRole("navigation", { name: "App navigation" }).getByRole("link", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/en\/app\/profile$/);
-  await expect(field("Full name")).toHaveValue("Sunita Kumari");
+  await expect(page.getByTestId("profile-card").getByRole("heading", { level: 2 })).toHaveText("Sunita Kumari");
   await page.getByRole("link", { name: "Saved addresses" }).click();
   await expect(page.getByRole("heading", { name: "Add your first address" })).toBeVisible();
   await page.getByRole("link", { name: "Add address" }).click();

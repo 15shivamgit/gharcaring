@@ -15,13 +15,16 @@ export function MessageChoicesForm({ partner, initial, t }: { partner: boolean; 
   const hydrated = useHydrated();
   return (
     <section className="space-y-3" data-testid="profile-message-choices">
-      <form action={action} className="space-y-3">
-        <MessageChoiceFields partner={partner} initial={initial} t={t} showOptional={false} large />
-        <Button type="submit" variant="primary" disabled={!hydrated || pending} aria-busy={pending} data-testid="message-choices-save">
-          {pending ? t.saving : t.save}
-        </Button>
-        {state.status === "saved" ? <FormMessage tone="success">{t.saved}</FormMessage> : null}
-        {state.status === "error" ? <FormMessage tone="error">{t.failed}</FormMessage> : null}
+      <form action={action}>
+        <MessageChoiceFields partner={partner} initial={initial} t={t} showOptional={false} large>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="primary" size="sm" disabled={!hydrated || pending} aria-busy={pending} data-testid="message-choices-save">
+              {pending ? t.saving : t.save}
+            </Button>
+            {state.status === "saved" ? <FormMessage tone="success">{t.saved}</FormMessage> : null}
+            {state.status === "error" ? <FormMessage tone="error">{t.failed}</FormMessage> : null}
+          </div>
+        </MessageChoiceFields>
       </form>
     </section>
   );

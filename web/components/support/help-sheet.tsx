@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CircleHelp, LifeBuoy, MessageCircle, Phone } from "lucide-react";
+import { ChevronRight, CircleHelp, LifeBuoy, MessageCircle, Phone } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -19,22 +19,42 @@ export function HelpSheet({
   faqHref,
   t,
   className,
+  rowHint,
 }: {
   call: { href: string; label: string } | null;
   whatsappHref: string | null;
   faqHref: string;
   t: Messages["help"];
   className?: string;
+  /** Opens from a full-width list row with this line under the label (the profile), not a button. */
+  rowHint?: string;
 }) {
   const [open, setOpen] = useState(false);
   const link = "flex items-center gap-3 rounded-md border border-border p-3 text-sm font-semibold hover:bg-navy-50";
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={className}>
-        <LifeBuoy aria-hidden="true" />
-        {t.button}
-      </Button>
+      {rowHint ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={cn("flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-ink hover:bg-navy-50", className)}
+        >
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-navy-50 text-navy-700">
+            <LifeBuoy className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t.button}</span>
+            <span className="block text-sm text-ink-muted">{rowHint}</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-ink-subtle" />
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className={className}>
+          <LifeBuoy aria-hidden="true" />
+          {t.button}
+        </Button>
+      )}
       <Sheet open={open} onClose={() => setOpen(false)} title={t.title} closeLabel={t.close}>
         <p className="text-sm text-ink-muted">{call || whatsappHref ? t.body : t.noNumber}</p>
         <ul className="space-y-2">

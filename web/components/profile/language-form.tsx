@@ -12,7 +12,7 @@ const NAMES: Record<Locale, string> = { en: "English", hi: "हिंदी" };
  */
 export function LanguageForm({ current, path, t }: { current: Locale; path: string; t: Messages["profile"] }) {
   return (
-    <form action={setLanguageAction} className="grid grid-cols-2 gap-2">
+    <form action={setLanguageAction} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1">
       <input type="hidden" name="path" value={path} />
       {locales.map((loc) => {
         const active = loc === current;
@@ -25,8 +25,8 @@ export function LanguageForm({ current, path, t }: { current: Locale; path: stri
             lang={loc}
             aria-pressed={active}
             className={cn(
-              "flex h-12 items-center justify-center gap-2 rounded-[10px] border-2 font-semibold transition-colors",
-              active ? "border-navy-700 bg-navy-50 text-navy-700" : "border-border bg-surface text-ink hover:bg-navy-50",
+              "flex h-11 items-center justify-center gap-2 rounded-full font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700",
+              active ? "bg-navy-700 text-on-strong shadow-(--shadow-card)" : "text-ink-muted hover:bg-navy-100 hover:text-ink",
             )}
           >
             {active ? <Check aria-hidden="true" className="size-5" /> : null}

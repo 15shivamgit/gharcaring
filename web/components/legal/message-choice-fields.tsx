@@ -12,22 +12,43 @@ export function MessageChoiceFields({
   t,
   showOptional = true,
   large = false,
+  children,
 }: {
   partner: boolean;
   initial: MessageChoices;
   t: Messages["choices"];
   /** "Optional. You can change these any time in Profile." (not on the profile itself). */
   showOptional?: boolean;
-  /** A section heading's size (the profile). */
+  /** The profile: a section heading, and the boxes, note and `children` (Save) in one card. */
   large?: boolean;
+  children?: React.ReactNode;
 }) {
   const boxes = [
     ...(partner ? [] : [{ name: "marketing" as const, label: t.marketing }]),
     { name: "whatsapp" as const, label: partner ? t.whatsappPartner : t.whatsappCustomer },
   ];
+  if (large) {
+    return (
+      <fieldset className="min-w-0" data-testid="message-choices">
+        <legend className="mb-2 text-lg font-bold text-ink">{t.title}</legend>
+        <div className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+          <div className="divide-y divide-border">
+            {boxes.map((box) => (
+              <label key={box.name} className="flex min-h-12 cursor-pointer items-start gap-3 py-3 first:pt-0 last:pb-0">
+                <input name={box.name} type="checkbox" defaultChecked={initial[box.name]} className="mt-0.5 size-5 shrink-0 accent-navy-700" />
+                <span className="text-ink">{box.label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-ink-muted">{partner ? t.notePartner : t.noteCustomer}</p>
+          {children}
+        </div>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="min-w-0 space-y-2" data-testid="message-choices">
-      <legend className={large ? "mb-2 text-lg font-bold text-ink" : "mb-2 font-semibold text-ink"}>{t.title}</legend>
+      <legend className="mb-2 font-semibold text-ink">{t.title}</legend>
       {showOptional ? <p className="text-sm text-ink-muted">{t.optional}</p> : null}
       {boxes.map((box) => (
         <label key={box.name} className="flex cursor-pointer items-start gap-3 rounded-[10px] border-2 border-border bg-surface p-3">

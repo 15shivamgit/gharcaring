@@ -19,7 +19,9 @@ type Status =
 
 /**
  * Profile photo (P1-T06, FR-A-04): pick → centre-crop + compress in the browser → preview →
- * save. Only the small result is uploaded; the server re-checks type and size.
+ * save. Only the small result is uploaded; the server re-checks type and size. The photo itself
+ * is the button (a camera badge on its corner); Save / Cancel and the note show under it while a
+ * new photo waits to be saved.
  */
 export function AvatarPicker({ src, name, t }: { src: string | null; name: string; t: Strings }) {
   const id = useId();
@@ -71,20 +73,35 @@ export function AvatarPicker({ src, name, t }: { src: string | null; name: strin
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <div className="relative size-24 overflow-hidden rounded-full border-2 border-border bg-navy-50">
-        {shown ? (
-          <Image
-            src={shown}
-            alt={preview ? t.preview : t.photoAlt}
-            width={96}
-            height={96}
-            unoptimized
-            className="size-full object-cover"
-          />
-        ) : (
-          <span aria-hidden="true" className="grid size-full place-items-center text-3xl font-bold text-navy-700">
-            {initials(name)}
-          </span>
+      <div className="relative">
+        <div className="size-24 overflow-hidden rounded-full bg-navy-100 ring-4 ring-surface">
+          {shown ? (
+            <Image
+              src={shown}
+              alt={preview ? t.preview : t.photoAlt}
+              width={96}
+              height={96}
+              unoptimized
+              className="size-full object-cover"
+            />
+          ) : (
+            <span aria-hidden="true" className="grid size-full place-items-center font-heading text-3xl font-bold text-navy-700">
+              {initials(name)}
+            </span>
+          )}
+        </div>
+        {preview ? null : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+            aria-busy={busy}
+            className="absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-2 border-surface bg-orange-500 text-on-accent shadow-(--shadow-card) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-700 disabled:opacity-60"
+            data-testid="avatar-button"
+          >
+            <Camera aria-hidden="true" className="size-5" />
+            <span className="sr-only">{src ? t.changePhoto : t.addPhoto}</span>
+          </button>
         )}
       </div>
 
@@ -100,22 +117,24 @@ export function AvatarPicker({ src, name, t }: { src: string | null; name: strin
       />
 
       {preview ? (
-        <div className="flex gap-2">
-          <Button variant="cta" onClick={save} disabled={uploading} aria-busy={uploading}>
-            {uploading ? t.uploading : t.savePhoto}
-          </Button>
-          <Button variant="outline" onClick={() => setPreview(null)} disabled={uploading}>
-            {t.cancel}
-          </Button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="cta" size="sm" onClick={save} disabled={uploading} aria-busy={uploading}>
+              {uploading ? t.uploading : t.savePhoto}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setPreview(null)} disabled={uploading}>
+              {t.cancel}
+            </Button>
+          </div>
+          <p className="max-w-xs text-sm text-ink-muted">{t.photoHelp}</p>
         </div>
-      ) : (
-        <Button variant="light" size="sm" onClick={() => inputRef.current?.click()} disabled={busy} aria-busy={busy}>
-          <Camera aria-hidden="true" />
-          {status.kind === "preparing" ? t.preparingPhoto : src ? t.changePhoto : t.addPhoto}
-        </Button>
-      )}
+      ) : null}
 
-      <p className="max-w-xs text-sm text-ink-muted">{t.photoHelp}</p>
+      {status.kind === "preparing" ? (
+        <p role="status" className="text-sm text-ink-muted">
+          {t.preparingPhoto}
+        </p>
+      ) : null}
       {status.kind === "saved" ? <FormMessage tone="success">{t.photoSaved}</FormMessage> : null}
       {status.kind === "error" ? <FormMessage tone="error">{t.photoErrors[status.message]}</FormMessage> : null}
     </div>

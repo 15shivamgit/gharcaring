@@ -38,8 +38,15 @@ test.describe("profile (P1-T06)", () => {
     await page.goto("/en/app/profile");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile");
     await expect(page.getByTestId("profile-phone")).toHaveText(`+91 ${phone.slice(0, 5)} ${phone.slice(5)}`);
+    const card = page.getByTestId("profile-card");
+    await expect(card.getByRole("heading", { level: 2 })).toHaveText("Ravi Kumar");
+    await expect(card.getByText(/^Member since \w+ \d{4}$/)).toBeVisible();
+    await expect(card.getByRole("button", { name: "Add photo" })).toBeVisible();
 
+    // The name form opens from "Edit name".
     const name = page.getByLabel("Full name");
+    await expect(name).toBeHidden();
+    await card.getByText("Edit name").click();
     await expect(name).toHaveValue("Ravi Kumar");
     await name.fill("R");
     await page.getByRole("button", { name: "Save name" }).click();
@@ -47,6 +54,7 @@ test.describe("profile (P1-T06)", () => {
     await name.fill("Ravi Kumar Singh");
     await page.getByRole("button", { name: "Save name" }).click();
     await expect(page.getByText("Name saved.")).toBeVisible();
+    await expect(card.getByRole("heading", { level: 2 })).toHaveText("Ravi Kumar Singh");
     await page.reload();
     await expect(page.getByLabel("Full name")).toHaveValue("Ravi Kumar Singh");
 
@@ -56,6 +64,7 @@ test.describe("profile (P1-T06)", () => {
     await expect(page.getByRole("img", { name: "New photo preview" })).toBeVisible();
     await page.getByRole("button", { name: "Save photo" }).click();
     await expect(page.getByText("Photo updated.")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Change photo" })).toBeVisible();
 
     const avatar = page.getByRole("img", { name: "Your profile photo" });
     await expect(avatar).toBeVisible();

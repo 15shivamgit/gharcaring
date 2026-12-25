@@ -4259,6 +4259,8 @@
     "title": "Profile",
     "detailsTitle": "Your details",
     "photoAlt": "Your profile photo",
+    "memberSince": "Member since {date}",
+    "editName": "Edit name",
     "addPhoto": "Add photo",
     "changePhoto": "Change photo",
     "photoHelp": "We crop it to a square and make it small, so it uploads fast.",
@@ -4283,8 +4285,10 @@
     "languageTitle": "Language",
     "languageHelp": "Saved to your account, so you get it on any phone you log in from.",
     "selected": "Selected",
-    "moreTitle": "More",
+    "accountTitle": "Your account",
+    "helpTitle": "Help & legal",
     "help": "Help & support",
+    "contact": "Contact us",
     "privacy": "Privacy Policy",
     "terms": "Terms of Service",
     "partnerTerms": "Partner terms",
@@ -4381,6 +4385,8 @@
   "addresses": {
     "title": "My addresses",
     "profileLink": "Saved addresses",
+    "profileHintNone": "Add your home for faster booking",
+    "profileHintSome": "{count} saved",
     "add": "Add address",
     "emptyTitle": "Add your first address",
     "emptyBody": "Save your home or office once, and booking a technician takes seconds.",
@@ -4739,7 +4745,6 @@
     "bookingMessage": "Namaste GharCare! I need help with my booking {code}.",
     "close": "Close",
     "fab": "Chat with us on WhatsApp",
-    "profileTitle": "Need help?",
     "profileBody": "Call or WhatsApp our team, or read the common questions."
   },
   "faq": {
@@ -5517,6 +5522,7 @@
   "refer": {
     "title": "Refer a friend",
     "profileLink": "Refer a friend",
+    "profileHint": "Share your code with friends",
     "intro": "Give a friend {friend} off their first GharCare repair. When their booking is paid, you get {you} off a booking of yours.",
     "codeLabel": "Your code",
     "copy": "Copy",
@@ -5560,6 +5566,7 @@
     "homeCardTitle": "Care plans",
     "homeCardBody": "Yearly visits with no visit fee, from {amount}.",
     "profileLink": "My plans",
+    "profileHint": "Yearly care for your appliances",
     "back": "Care plans",
     "whichHome": "Which home is it for?",
     "whichHomeHint": "The plan's visits are for this address only.",
