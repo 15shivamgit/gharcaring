@@ -99,7 +99,7 @@ test("the kit on the bookings list: chips, columns, sort, saved view, export, sh
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^gharcare-bookings-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = await readFile((await file.path())!, "utf8");
-  expect(csv.replace(/^﻿/, "").split("\r\n")[0]).toBe("code,created_ist,scheduled_date,time_slot,status,service,city,customer_name,customer_phone,technician,source,amount_inr");
+  expect(csv.replace(/^﻿/, "").split("\r\n")[0]).toBe("code,created_ist,scheduled_date,time_slot,status,service,city,customer_name,customer_phone,technician,source,amount_inr,plan_receipt");
   expect(csv).not.toMatch(/,(assigned|cancelled|completed),/);
   await expect(page.getByRole("status").filter({ hasText: /exported/ })).toBeVisible();
 

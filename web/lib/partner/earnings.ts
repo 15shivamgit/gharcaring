@@ -5,8 +5,9 @@ import { todayIST } from "@/lib/utils/dates";
 /*
  * The partner's earnings screen maths (P7-T05, 08 §1.4.1). Pure: the ledger rows come from
  * lib/data/ledger.ts. A job is one payment's `job_earning` (+ amount), `discount_credit` (+ a coupon's
- * discount, which GharCare pays — P9-T01) and `commission` (−) entries; the partner's share is
- * amount + discount − commission whoever holds the money. Days, weeks (Mon–Sun) and
+ * discount, which GharCare pays — P9-T01), `plan_visit` (+ a plan visit's technician pay, which
+ * GharCare pays — P9-T09) and `commission` (−) entries; the partner's share is
+ * amount + discount + plan pay − commission whoever holds the money. Days, weeks (Mon–Sun) and
  * months are India time.
  */
 
@@ -32,10 +33,13 @@ export function earliestNeeded(now: Date): Date {
   return istInstant(first, 0);
 }
 
+export const JOB_ENTRY_TYPES = ["job_earning", "commission", "discount_credit", "plan_visit"] as const;
+export type JobEntryType = (typeof JOB_ENTRY_TYPES)[number];
+
 /** One ledger entry of a job, with what the screen shows about its payment and booking. */
 export type JobEntryRow = {
   paymentId: string;
-  entryType: "job_earning" | "commission" | "discount_credit";
+  entryType: JobEntryType;
   amountPaise: number;
   createdAt: Date;
   bookingId: string;
@@ -55,6 +59,8 @@ export type EarningsJob = {
   amountPaise: number;
   /** A coupon's discount, paid to the partner by GharCare (0 without one). */
   discountPaise: number;
+  /** A plan visit's technician pay, paid by GharCare (0 for other jobs). */
+  planPaise: number;
   commissionPaise: number;
   sharePaise: number;
   method: PaymentMethod;
@@ -63,23 +69,27 @@ export type EarningsJob = {
 
 /**
  * Entries → one job per payment, newest first. A payment with only a commission entry is skipped;
- * one fully paid by a coupon (no `job_earning`, a `discount_credit`) is a job paid ₹0.
+ * one fully paid by a coupon (no `job_earning`, a `discount_credit`) or a plan visit with nothing to
+ * repair (only `plan_visit`) is a job paid ₹0.
  */
 export function jobsFromEntries(rows: readonly JobEntryRow[]): EarningsJob[] {
-  const byPayment = new Map<string, { row?: JobEntryRow; amount: number; discount: number; commission: number }>();
+  const byPayment = new Map<string, { row?: JobEntryRow; amount: number; discount: number; plan: number; commission: number }>();
   for (const row of rows) {
-    const job = byPayment.get(row.paymentId) ?? { amount: 0, discount: 0, commission: 0 };
+    const job = byPayment.get(row.paymentId) ?? { amount: 0, discount: 0, plan: 0, commission: 0 };
     if (row.entryType === "job_earning") {
       job.amount += row.amountPaise;
       job.row = row;
     } else if (row.entryType === "discount_credit") {
       job.discount += row.amountPaise;
       job.row ??= row;
+    } else if (row.entryType === "plan_visit") {
+      job.plan += row.amountPaise;
+      job.row ??= row;
     } else job.commission += -row.amountPaise;
     byPayment.set(row.paymentId, job);
   }
   const jobs: EarningsJob[] = [];
-  for (const { row, amount, discount, commission } of byPayment.values()) {
+  for (const { row, amount, discount, plan, commission } of byPayment.values()) {
     if (!row) continue;
     jobs.push({
       paymentId: row.paymentId,
@@ -89,8 +99,9 @@ export function jobsFromEntries(rows: readonly JobEntryRow[]): EarningsJob[] {
       paidAt: row.createdAt,
       amountPaise: amount,
       discountPaise: discount,
+      planPaise: plan,
       commissionPaise: commission,
-      sharePaise: amount + discount - commission,
+      sharePaise: amount + discount + plan - commission,
       method: row.method,
       paidTo: row.paidTo,
     });

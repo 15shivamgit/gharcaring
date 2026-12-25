@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import type { z } from "zod";
-import { and, count, eq, gt, gte, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
@@ -12,6 +12,7 @@ import {
   bookingEvents,
   bookingOtps,
   bookings,
+  customerPlans,
   profiles,
   referrals,
   serviceCategories,
@@ -41,6 +42,8 @@ import { dispatchAfterCommit, withdrawOpenOffer } from "./dispatch";
 import { notifyBookingEvent } from "./notify";
 import { couponForBooking } from "./coupons";
 import { discountFor } from "@/lib/coupons/rules";
+import { planReceiptNo, planUseProblem, planVisitReturns } from "@/lib/plans/purchase";
+import { todayIST } from "@/lib/utils/dates";
 
 /*
  * Booking writes (06-module-booking §2, §3, §7; 03-data-model §4). Each function is one
@@ -134,6 +137,7 @@ export async function createBooking(actor: Actor, input: CreateBookingInput, { n
         enabled,
         requirePin: true,
         couponCode: data.couponCode,
+          customerPlanId: data.customerPlanId,
         beforeInsert: async () => {
           const [today] = await tx
             .select({ n: count() })
@@ -187,6 +191,8 @@ export async function insertBookingTx(
     couponCode?: string | null;
     /** P9-T04 (06 §3.2): the customer's own booking needs room in the slot; staff decide for themselves. */
     checkCapacity?: boolean;
+    /** P9-T09 (06 §18.3): the customer's plan pays for this visit (no visit fee, no coupon); row locked last. */
+    customerPlanId?: string | null;
     beforeInsert?: () => Promise<void>;
   },
 ): Promise<CreatedBooking> {
@@ -216,7 +222,9 @@ export async function insertBookingTx(
   // never on a scrap pickup, which has no bill (P8-T18, 06 §16); they wait for the next repair.
   const scrap = category.kind === "scrap";
   const owed = !scrap && (await getSetting("late_cancel_fee_next_booking")) ? await owedLateFees(tx, args.customerId, { lock: true }) : [];
-  const fee = scrap ? 0 : category.fee;
+  // P9-T09 (06 §18.3): a plan visit — the plan row locked after the customer and their bookings.
+  const plan = args.customerPlanId ? await lockUsablePlan(tx, { ...args, customerPlanId: args.customerPlanId, addressId: address.id, categoryId: category.id, scrap, day: data.scheduledDate }) : null;
+  const fee = scrap || plan ? 0 : category.fee;
   const carriedPaise = owed.reduce((sum, b) => sum + b.feePaise, 0);
   // The discount is on the visit's own bill, never on a carried fee (06 §17.1); recomputed at the estimate.
   const applied = args.couponCode
@@ -255,6 +263,7 @@ export async function insertBookingTx(
     couponId: applied?.couponId ?? null,
     coupon: applied?.snapshot ?? null,
     discountPaise,
+    customerPlanId: plan?.id ?? null,
     totalDuePaise: fee + carriedPaise - discountPaise,
     clientRequestId: data.clientRequestId,
     source: args.source,
@@ -276,6 +285,7 @@ export async function insertBookingTx(
       ...(args.source === "app" ? {} : { source: args.source }),
       ...(carriedPaise > 0 ? { carriedFeePaise: carriedPaise } : {}),
       ...(applied ? { coupon: applied.snapshot.code, discountPaise } : {}),
+      ...(plan ? { customerPlanId: plan.id, plan: planReceiptNo(plan.id) } : {}),
     },
   });
   if (owed.length > 0) {
@@ -295,6 +305,24 @@ export async function insertBookingTx(
   }
   await notifyBookingEvent(tx, { bookingId: id, event: "created", actor: args.actor.type, now });
   return { id, code, duplicate: false };
+}
+
+/**
+ * The plan that pays for a visit (P9-T09, 06 §18.3), locked: this customer's, for this address and
+ * service, usable on the visit's day (`planUseProblem`); a coupon or friend's code can't come with
+ * it. Uses one visit (`visits_used` + 1); `cancelBooking` gives it back.
+ */
+async function lockUsablePlan(
+  tx: Tx,
+  q: { customerPlanId: string; customerId: string; addressId: string; categoryId: string; scrap: boolean; day: string; couponCode?: string | null; now: Date },
+): Promise<{ id: string }> {
+  if (q.couponCode) throw new AppError("PLAN_WITH_COUPON");
+  const [cp] = await tx.select().from(customerPlans).where(eq(customerPlans.id, q.customerPlanId)).for("update");
+  if (!cp || q.scrap || cp.customerId !== q.customerId || cp.addressId !== q.addressId || cp.categoryId !== q.categoryId) throw new AppError("PLAN_NOT_USABLE");
+  const problem = planUseProblem(cp, { today: todayIST(q.now), day: q.day });
+  if (problem) throw new AppError(problem);
+  await tx.update(customerPlans).set({ visitsUsed: sql`${customerPlans.visitsUsed} + 1` }).where(eq(customerPlans.id, cp.id));
+  return { id: cp.id };
 }
 
 /**
@@ -361,6 +389,14 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
         .where(eq(bookings.id, id));
       // …and so is a friend's code: the customer may use one again (06 §17.2).
       await tx.delete(referrals).where(and(eq(referrals.bookingId, id), eq(referrals.status, "pending")));
+      // A plan visit not started yet goes back to the plan (P9-T09, 06 §18.3; lock order booking → plan).
+      const planBack = planVisitReturns(booking);
+      if (planBack) {
+        await tx
+          .update(customerPlans)
+          .set({ visitsUsed: sql`${customerPlans.visitsUsed} - 1` })
+          .where(and(eq(customerPlans.id, booking.customerPlanId!), gt(customerPlans.visitsUsed, 0)));
+      }
       await tx.insert(bookingEvents).values({
         bookingId: id,
         actorType: by,
@@ -368,7 +404,7 @@ export async function cancelBooking(actor: Actor, id: string, reason?: string | 
         fromStatus: booking.status,
         toStatus: "cancelled",
         event: "cancelled",
-        payload: { reason: why, feePaise: fee, ...(carried > 0 ? { carriedFeePaise: carried } : {}) },
+        payload: { reason: why, feePaise: fee, ...(carried > 0 ? { carriedFeePaise: carried } : {}), ...(planBack ? { planVisitReturned: true } : {}) },
       });
       await notifyBookingEvent(tx, { bookingId: id, event: "cancelled", actor: by });
       if (by === "admin") {
@@ -420,6 +456,11 @@ export async function rescheduleBooking(
 
       const problem = slotProblem(data.scheduledDate, data.timeSlot, { now, enabled });
       if (problem) throw new AppError("SLOT_UNAVAILABLE", problem);
+      // P9-T09 (06 §18.3): a plan visit stays within the plan's last day.
+      if (booking.customerPlanId) {
+        const [cp] = await tx.select({ endsOn: customerPlans.endsOn }).from(customerPlans).where(eq(customerPlans.id, booking.customerPlanId)).limit(1);
+        if (!cp?.endsOn || data.scheduledDate > cp.endsOn) throw new AppError("PLAN_AFTER_END");
+      }
       // P9-T04 (06 §3.2): room in the new slot, leaving this booking itself out of the count.
       if (booking.city) await assertSlotHasRoom(tx, { city: booking.city, categoryId: booking.categoryId, date: data.scheduledDate, slot: data.timeSlot, ignoreBookingId: id });
 

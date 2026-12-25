@@ -119,7 +119,8 @@ export const refundStatuses = ["requested", "pending", "processed", "failed"] as
 export type RefundStatus = (typeof refundStatuses)[number];
 
 /** `mechanic_ledger.entry_type` (P7-T04, 03 §mechanic_ledger): signed; balance > 0 = GharCare owes the partner. */
-export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment", "scrap_margin", "discount_credit"] as const;
+// `plan_visit` (P9-T09, 06 §18.3): GharCare pays the partner the plan's technician pay for a plan visit.
+export const ledgerEntryTypes = ["job_earning", "commission", "collected", "payout", "adjustment", "scrap_margin", "discount_credit", "plan_visit"] as const;
 export type LedgerEntryType = (typeof ledgerEntryTypes)[number];
 
 // Store opening hours (P3-T15): the days a store is shut.

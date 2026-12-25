@@ -7,6 +7,7 @@ import {
   bookingOtps,
   bookingPhotos,
   bookings,
+  customerPlans,
   estimates,
   mechanicSkills,
   mechanicWeeklyOff,
@@ -28,6 +29,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission, seesFullPhones } from "@/lib/auth/permissions";
 import { maskPhone } from "@/lib/auth/phone";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
+import { planReceiptNo } from "@/lib/plans/purchase";
 import { startOfDayIST } from "@/lib/bookings/slots";
 import { weekdayOf } from "@/lib/mechanics/schedule";
 import { MAX_OTP_ATTEMPTS, addressForTechnician, phonesVisible, streetVisible } from "@/lib/bookings/job-rules";
@@ -114,6 +116,8 @@ const partyColumns = {
   // P9-T01 (06 §17): the coupon's rule and the current discount (both parties see the bill).
   coupon: bookings.coupon,
   discountPaise: bookings.discountPaise,
+  // P9-T09 (06 §18.3): a plan visit (no visit fee); its receipt is GCP-… of this id.
+  customerPlanId: bookings.customerPlanId,
   isWarrantyRevisit: bookings.isWarrantyRevisit,
   assignedAt: bookings.assignedAt,
   journeyStartedAt: bookings.journeyStartedAt,
@@ -329,10 +333,12 @@ export type BookingListItem = Awaited<ReturnType<typeof listOwnBookings>>["items
  */
 export async function getBookingForCustomer(actor: Actor, id: string, { now = new Date() }: { now?: Date } = {}) {
   const [row] = await requireDb()
-    .select({ ...partyColumns, mechanicPhone: mechanicProfile.phone, lat: bookings.lat, lng: bookings.lng })
+    .select({ ...partyColumns, mechanicPhone: mechanicProfile.phone, lat: bookings.lat, lng: bookings.lng, planEndsOn: customerPlans.endsOn })
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
     .leftJoin(mechanicProfile, eq(mechanicProfile.id, bookings.mechanicId))
+    // P9-T09: a plan visit can't be moved past the plan's last day.
+    .leftJoin(customerPlans, eq(customerPlans.id, bookings.customerPlanId))
     .where(and(eq(bookings.id, id), eq(bookings.customerId, actor.userId)))
     .limit(1);
   if (!row) throw new AppError("NOT_FOUND");
@@ -573,8 +579,28 @@ export async function getBookingForMechanic(actor: Actor, id: string, { now = ne
     scrapOffer,
     events: events as PublicBookingEvent[],
     photos,
+    plan: await planVisitFor(actor.userId, row.customerPlanId, row.status === "cancelled"),
   };
 }
+
+/**
+ * A plan visit as the technician sees it (P9-T09, 06 §18.3): the receipt, and what GharCare pays
+ * them for it — the purchase's snapshot, for partners only (in-house technicians get no ledger
+ * entries, ADR-028) and never on a cancelled visit (the ledger pays it only on a finished one). Null
+ * for an ordinary job.
+ */
+export async function planVisitFor(mechanicId: string, customerPlanId: string | null, cancelled = false) {
+  if (!customerPlanId) return null;
+  const [row] = await requireDb()
+    .select({ pay: customerPlans.technicianPayPaise, employmentType: mechanics.employmentType })
+    .from(customerPlans)
+    .leftJoin(mechanics, eq(mechanics.id, mechanicId))
+    .where(eq(customerPlans.id, customerPlanId))
+    .limit(1);
+  return { receiptNo: planReceiptNo(customerPlanId), payPaise: !cancelled && row?.employmentType === "partner" ? row.pay : null };
+}
+
+export type PlanVisitForMechanic = NonNullable<Awaited<ReturnType<typeof planVisitFor>>>;
 
 export type MechanicBookingDetail = Awaited<ReturnType<typeof getBookingForMechanic>>;
 
@@ -590,6 +616,7 @@ export async function getEstimateBuilder(actor: Actor, id: string) {
       status: bookings.status,
       inspectionFeePaise: bookings.inspectionFeePaise,
       isWarrantyRevisit: bookings.isWarrantyRevisit, // P8-T13: labour lines must stay ₹0
+      customerPlanId: bookings.customerPlanId, // P9-T09: "No visit fee (plan)"
       category: { id: serviceCategories.id, nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi, icon: serviceCategories.icon },
       rateCard: serviceCategories.rateCard,
     })
@@ -717,6 +744,7 @@ function adminBookingRows(condition: SQL | undefined, filters: AdminBookingFilte
       customerPhone: profiles.phone,
       mechanicId: bookings.mechanicId,
       mechanicName: mechanicProfile.fullName,
+      customerPlanId: bookings.customerPlanId, // P9-T09: the CSV's plan_receipt
     })
     .from(bookings)
     .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
@@ -875,7 +903,18 @@ export async function getBookingForAdmin(actor: Actor, id: string) {
     /** P8-T18: every weighing of a scrap pickup, newest first, with GharCare's margin. */
     scrapOffers:
       row.booking.serviceKind === "scrap" ? await requireDb().select().from(scrapOffers).where(eq(scrapOffers.bookingId, id)).orderBy(desc(scrapOffers.id)) : [],
+    /** P9-T09: the plan this visit uses — its receipt, name and the technician's pay per visit. */
+    plan: row.booking.customerPlanId ? await planOfVisit(row.booking.customerPlanId) : null,
   };
+}
+
+async function planOfVisit(customerPlanId: string) {
+  const [cp] = await requireDb()
+    .select({ nameEn: customerPlans.nameEn, nameHi: customerPlans.nameHi, technicianPayPaise: customerPlans.technicianPayPaise })
+    .from(customerPlans)
+    .where(eq(customerPlans.id, customerPlanId))
+    .limit(1);
+  return { receiptNo: planReceiptNo(customerPlanId), nameEn: cp?.nameEn ?? "", nameHi: cp?.nameHi ?? "", technicianPayPaise: cp?.technicianPayPaise ?? 0 };
 }
 
 async function namesFor(events: BookingEvent[]): Promise<Record<string, string | null>> {

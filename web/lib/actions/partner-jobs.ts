@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { getActiveSession } from "@/lib/auth/session";
 import type { Actor } from "@/lib/auth/actor";
 import { isAppError, type ErrorCode } from "@/lib/errors";
-import { completeJob, markArrived, recordPayment, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
+import { completeJob, finishPlanVisit, markArrived, recordPayment, reviseEstimate, startJourney, submitEstimate, verifyStartOtp } from "@/lib/services/jobs";
 import { payScrapOffer, submitScrapOffer } from "@/lib/services/scrap";
 
 /*
@@ -68,7 +68,8 @@ export async function reviseEstimateAction(bookingId: unknown): Promise<JobActio
 
 /**
  * The collect sheet's "Received ₹X" (P3-T10): `in_repair` → completes the job; `completed` and
- * unpaid → records the inspection fee. The service checks the amount against what is due.
+ * unpaid → records the inspection fee; `finish` → a plan visit with nothing to repair (P9-T09).
+ * The service checks the amount against what is due.
  */
 export async function collectPaymentAction(
   bookingId: unknown,
@@ -78,7 +79,7 @@ export async function collectPaymentAction(
   paidTo: unknown,
 ): Promise<JobActionResult> {
   const id = str(bookingId);
-  return mode === "record"
-    ? run("recordPayment", (actor) => recordPayment(actor, id, method, amountPaise, paidTo))
-    : run("completeJob", (actor) => completeJob(actor, id, method, amountPaise, paidTo));
+  if (mode === "record") return run("recordPayment", (actor) => recordPayment(actor, id, method, amountPaise, paidTo));
+  if (mode === "finish") return run("finishPlanVisit", (actor) => finishPlanVisit(actor, id, method, amountPaise, paidTo));
+  return run("completeJob", (actor) => completeJob(actor, id, method, amountPaise, paidTo));
 }

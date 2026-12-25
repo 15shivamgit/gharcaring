@@ -33,3 +33,28 @@ export function customerPlanView(cp: { status: CustomerPlanStatus; endsOn: strin
 }
 
 export const visitsLeft = (cp: { visits: number; visitsUsed: number }) => Math.max(0, cp.visits - cp.visitsUsed);
+
+/* ——— Plan visits (P9-T09, 06 §18.3) ——— */
+
+export type PlanUseProblem = "PLAN_NOT_USABLE" | "PLAN_NO_VISITS" | "PLAN_AFTER_END";
+
+/**
+ * Why this purchase can't pay for a visit on `day` (null = it can): active and not past its last
+ * day (IST; no expiry cron yet), a visit left, and the visit's day on or before the last day.
+ * The service and the wizard share it; the caller checks the customer, address and service.
+ */
+export function planUseProblem(
+  cp: { status: CustomerPlanStatus; endsOn: string | null; visits: number; visitsUsed: number },
+  { today, day }: { today: string; day?: string | null },
+): PlanUseProblem | null {
+  if (cp.status !== "active" || cp.endsOn === null || cp.endsOn < today) return "PLAN_NOT_USABLE";
+  if (cp.visitsUsed >= cp.visits) return "PLAN_NO_VISITS";
+  if (day && day > cp.endsOn) return "PLAN_AFTER_END";
+  return null;
+}
+
+/** Cancelling gives the plan visit back while the visit hasn't started (no start OTP yet). */
+export const planVisitReturns = (b: { customerPlanId: string | null; startedAt: Date | null }) => b.customerPlanId !== null && b.startedAt === null;
+
+/** The days a plan visit can be on: up to the plan's last day (the wizard and reschedule pickers). */
+export const daysUpTo = <T extends { date: string }>(days: readonly T[], endsOn: string | null): T[] => (endsOn ? days.filter((d) => d.date <= endsOn) : [...days]);

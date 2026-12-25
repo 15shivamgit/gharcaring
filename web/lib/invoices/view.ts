@@ -41,7 +41,8 @@ export type InvoiceView = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function lineText(line: InvoiceLine, locale: Locale, m: InvoiceMessages): string {
-  if (line.kind === "inspection") return m.invoice.inspection;
+  // P9-T09: a plan visit's visit-fee line carries the plan's receipt number.
+  if (line.kind === "inspection") return line.text ? fmt(m.invoice.inspectionPlan, { receipt: line.text }) : m.invoice.inspection;
   if (line.kind === "late_cancel") return m.invoice.lateCancel;
   if (line.kind === "repair") return m.payment.repair;
   if (line.kind === "discount") return line.text ? fmt(m.invoice.discountCode, { code: line.text }) : m.invoice.discount;

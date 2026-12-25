@@ -16,6 +16,7 @@ export function EstimateCard({
   estimate,
   inspectionFeePaise,
   coupon = null,
+  plan = false,
   locale,
   t,
 }: {
@@ -23,6 +24,8 @@ export function EstimateCard({
   inspectionFeePaise: number;
   /** The booking's coupon (P9-T01, 06 §17): the total shows its discount on fee + repair. */
   coupon?: CouponSnapshot | null;
+  /** A plan visit (P9-T09, 06 §18.3): no visit fee, said in plan words. */
+  plan?: boolean;
   locale: Locale;
   t: Messages["estimate"];
 }) {
@@ -84,7 +87,7 @@ export function EstimateCard({
         {rejected ? null : (
           <>
             <div className="flex items-baseline justify-between">
-              <dt>{t.inspectionFee}</dt>
+              <dt>{plan ? t.planFee : t.inspectionFee}</dt>
               <dd className="font-semibold tabular-nums">{fee}</dd>
             </div>
             {discount > 0 && coupon ? (
@@ -99,13 +102,15 @@ export function EstimateCard({
                 {formatINR(estimate.totalPaise + inspectionFeePaise - discount, locale)}
               </dd>
             </div>
-            <p className="text-xs text-ink-muted">{fmt(t.includesFee, { fee })}</p>
+            <p className="text-xs text-ink-muted">{plan ? t.planIncludes : fmt(t.includesFee, { fee })}</p>
           </>
         )}
       </dl>
 
       {rejected ? (
-        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">{fmt(t.rejectedDue, { fee: formatINR(inspectionFeePaise - discount, locale) })}</p>
+        <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
+          {plan ? t.planRejected : fmt(t.rejectedDue, { fee: formatINR(inspectionFeePaise - discount, locale) })}
+        </p>
       ) : null}
     </section>
   );

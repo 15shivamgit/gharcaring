@@ -114,7 +114,9 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
   const online = collect !== null && job.totalDuePaise >= MIN_ORDER_PAISE && getPaymentsProvider() !== null;
   // P5-T04: on the way to a pinned address, the in-app route (Google Maps behind a note) replaces Navigate.
   const routeTo = job.status === "on_the_way" && job.lat != null && job.lng != null && !job.streetHidden ? { lat: job.lat, lng: job.lng } : null;
-  const [companyUpi, ownUpi] = collect
+  // P9-T09 (06 §18.3): a plan visit with nothing to repair is finished from `inspecting`.
+  const finishVisit = !scrap && job.plan !== null && job.status === "inspecting";
+  const [companyUpi, ownUpi] = collect || finishVisit
     ? await Promise.all([getSetting("company_upi_id"), getOwnMechanic(session.actor).then((m) => m.upiId)])
     : ["", null];
 
@@ -147,6 +149,12 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
       {job.isWarrantyRevisit ? (
         <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-revisit">
           {j.revisit}
+        </p>
+      ) : null}
+      {/* P9-T09 (06 §18.3): no visit fee to collect; GharCare pays a partner the plan's visit pay (not once cancelled). */}
+      {job.plan && job.status !== "cancelled" ? (
+        <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-plan">
+          {job.plan.payPaise !== null ? fmt(j.planVisitPay, { amount: formatINR(job.plan.payPaise, locale), receipt: job.plan.receiptNo }) : fmt(j.planVisit, { receipt: job.plan.receiptNo })}
         </p>
       ) : null}
 
@@ -221,8 +229,14 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </div>
         <div className="flex items-baseline justify-between border-t border-border pt-3">
           <dt>{scrap ? s.pickupCharge : j.fee}</dt>
-          <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : formatINR(job.inspectionFeePaise, locale)}</dd>
+          <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : job.plan ? j.planNoFee : formatINR(job.inspectionFeePaise, locale)}</dd>
         </div>
+        {job.plan?.payPaise ? (
+          <div className="flex items-baseline justify-between text-green-700" data-testid="job-plan-pay">
+            <dt>{j.planPayRow}</dt>
+            <dd className="font-semibold tabular-nums">+{formatINR(job.plan.payPaise, locale)}</dd>
+          </div>
+        ) : null}
         {job.status !== "cancelled" && job.discountPaise > 0 ? (
           // The customer's coupon (P9-T01, 06 §17.1): GharCare pays it, so the partner's share is unchanged.
           <div className="flex items-baseline justify-between text-green-700" data-testid="job-discount">
@@ -240,7 +254,9 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         ) : null}
       </dl>
 
-      {job.estimate ? <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} locale={locale} t={t.estimate} /> : null}
+      {job.estimate ? (
+        <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} plan={job.plan !== null} locale={locale} t={t.estimate} />
+      ) : null}
       {job.scrapOffer ? <ScrapOfferCard offer={job.scrapOffer} code={job.code} locale={locale} t={s} viewer="partner" /> : null}
 
       {job.photos.length > 0 ? (
@@ -315,10 +331,25 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               {s.weighButton}
             </ButtonLink>
           ) : job.status === "inspecting" ? (
-            <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
-              <ClipboardList aria-hidden="true" />
-              {j.sendEstimate}
-            </ButtonLink>
+            <>
+              <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
+                <ClipboardList aria-hidden="true" />
+                {j.sendEstimate}
+              </ButtonLink>
+              {finishVisit ? (
+                <CollectPayment
+                  bookingId={job.id}
+                  mode="finish"
+                  amountPaise={job.totalDuePaise}
+                  amount={formatINR(job.totalDuePaise, locale)}
+                  companyUpi={companyUpi || null}
+                  ownUpi={ownUpi}
+                  inHouse={session.inHouse}
+                  t={t.partner.collect}
+                  te={t.errors}
+                />
+              ) : null}
+            </>
           ) : scrap ? (
             <ReviseEstimate bookingId={job.id} locale={locale} t={{ ...j, revise: s.revise, reviseTitle: s.reviseTitle, reviseBody: s.reviseBody }} te={t.errors} next="weigh" />
           ) : (

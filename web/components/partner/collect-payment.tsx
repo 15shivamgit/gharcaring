@@ -44,8 +44,8 @@ export function CollectPayment({
   te,
 }: {
   bookingId: string;
-  /** `complete` = in_repair → completed; `record` = the fee after a rejected estimate. */
-  mode: "complete" | "record";
+  /** `complete` = in_repair → completed; `record` = the fee after a rejected estimate; `finish` = a plan visit with nothing to repair (P9-T09). */
+  mode: "complete" | "record" | "finish";
   amountPaise: number;
   /** `amountPaise` formatted, e.g. "₹4,099". */
   amount: string;
@@ -107,9 +107,16 @@ export function CollectPayment({
 
   return (
     <>
-      <Button variant="cta" size="lg" block disabled={!hydrated || noNetwork} onClick={() => setOpen(true)} data-testid="job-action">
+      <Button
+        variant={mode === "finish" ? "outline" : "cta"}
+        size="lg"
+        block
+        disabled={!hydrated || noNetwork}
+        onClick={() => setOpen(true)}
+        data-testid={mode === "finish" ? "job-finish-visit" : "job-action"}
+      >
         <CheckCircle2 aria-hidden="true" />
-        {mode === "complete" ? t.completeJob : t.recordPayment}
+        {mode === "complete" ? t.completeJob : mode === "finish" ? t.finishVisit : t.recordPayment}
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={t.title} closeLabel={t.close}>
         <div className="rounded-md bg-navy-50 p-4 text-center">

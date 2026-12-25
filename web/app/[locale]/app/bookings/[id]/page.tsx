@@ -51,6 +51,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { helpSheetProps } from "@/lib/support/help-props";
 import { mapsEnabled } from "@/lib/maps";
 import { StaticMap } from "@/components/map/static-map";
+import { daysUpTo, planReceiptNo, planVisitReturns } from "@/lib/plans/purchase";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -109,7 +110,9 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
   const statusLabel = (scrap && t.scrap.status[booking.status as keyof typeof t.scrap.status]) || t.status[booking.status];
 
   const fee = cancellationFeeFor(booking.status, "customer", lateFee, booking.serviceKind);
-  const cancel = canCancel(booking.status, "customer") ? { fee: fee > 0 ? formatINR(fee, locale) : null } : null;
+  // P9-T09 (06 §18.3): a plan visit — no visit fee; cancelling before the start gives the visit back.
+  const planReceipt = booking.customerPlanId ? planReceiptNo(booking.customerPlanId) : null;
+  const cancel = canCancel(booking.status, "customer") ? { fee: fee > 0 ? formatINR(fee, locale) : null, planBack: planVisitReturns(booking) } : null;
   const rescheduleDays = canReschedule(booking.status) ? labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow }) : [];
   // P9-T04 (06 §3.2): Full slots in this booking's city, leaving the booking itself out.
   const full = rescheduleDays.length
@@ -117,7 +120,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     : {};
   const reschedule = canReschedule(booking.status)
     ? {
-        days: markFull(rescheduleDays, full[a.city.toLowerCase()]),
+        // A plan visit can't move past the plan's last day (06 §18.3).
+        days: daysUpTo(markFull(rescheduleDays, full[a.city.toLowerCase()]), booking.customerPlanId ? booking.planEndsOn : null),
         date: booking.scheduledDate,
         slot: booking.timeSlot,
       }
@@ -269,6 +273,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             estimate={booking.estimate}
             inspectionFeePaise={booking.inspectionFeePaise}
             coupon={booking.coupon}
+            plan={planReceipt !== null}
             locale={locale}
             t={t.estimate}
           />
@@ -276,7 +281,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             <EstimateResponse
               estimateId={booking.estimate.id}
               fee={formatINR(booking.inspectionFeePaise, locale)}
-              t={tb.estimate}
+              t={planReceipt ? { ...tb.estimate, rejectBody: tb.estimate.planRejectBody } : tb.estimate}
               te={t.errors}
             />
           ) : null}
@@ -308,6 +313,7 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
           cancellationFeePaise={booking.cancellationFeePaise}
           cancelled={booking.status === "cancelled"}
           discount={booking.discountPaise > 0 && booking.coupon ? { code: booking.coupon.code, paise: booking.discountPaise } : null}
+          plan={planReceipt}
           refunds={booking.refunds}
           bookingId={booking.id}
           invoiceNumber={booking.invoiceNumber}
@@ -364,7 +370,18 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         </div>
         <div className="flex items-baseline justify-between border-t border-border pt-3">
           <dt className="font-semibold">{scrap ? t.scrap.pickupCharge : t.book.detailFee}</dt>
-          <dd className="text-base font-bold">{scrap ? t.scrap.freePickup : formatINR(booking.inspectionFeePaise, locale)}</dd>
+          <dd className="text-right text-base font-bold">
+            {scrap ? t.scrap.freePickup : formatINR(booking.inspectionFeePaise, locale)}
+            {planReceipt ? (
+              <Link
+                href={`/${locale}/app/plans/${booking.customerPlanId}`}
+                className="block text-sm font-semibold text-green-700 hover:underline"
+                data-testid="plan-line"
+              >
+                {fmt(t.book.planDetail, { receipt: planReceipt })}
+              </Link>
+            ) : null}
+          </dd>
         </div>
         {booking.status !== "cancelled" && booking.cancellationFeePaise > 0 ? (
           // A late-cancel fee carried over from an earlier booking (P7-T08, 06 §7).

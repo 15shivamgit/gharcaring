@@ -33,8 +33,8 @@ export function BookingActions({
   te,
 }: {
   bookingId: string;
-  /** null = can't cancel now. `fee` = formatted late-cancel fee, or null when free. */
-  cancel: { fee: string | null } | null;
+  /** null = can't cancel now. `fee` = formatted late-cancel fee, or null when free; `planBack` = a plan visit is given back (P9-T09). */
+  cancel: { fee: string | null; planBack?: boolean } | null;
   /** null = can't reschedule now. */
   reschedule: { days: LabelledDay[]; date: string; slot: TimeSlot } | null;
   slotLabels: Record<TimeSlot, string>;
@@ -138,6 +138,11 @@ export function BookingActions({
           <p className={cn("rounded-md p-3 text-sm font-medium", cancel.fee ? "bg-orange-50 text-orange-700" : "bg-green-50 text-green-700")}>
             {cancel.fee ? fmt(t.cancelFee, { fee: cancel.fee }) : t.cancelFree}
           </p>
+          {cancel.planBack ? (
+            <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="cancel-plan-back">
+              {t.cancelPlanBack}
+            </p>
+          ) : null}
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">{t.cancelReason}</legend>
             {(Object.keys(CANCEL_REASONS) as CancelReasonKey[]).map((key) => (

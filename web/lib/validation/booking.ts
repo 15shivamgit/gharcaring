@@ -35,6 +35,8 @@ export const createBookingInput = z.object({
   clientRequestId: uuid.nullish().transform((v) => v?.toLowerCase() ?? null),
   /** P9-T01 (06 §17): a coupon or referral code from the last step; applied in the booking transaction. */
   couponCode: couponCodeInput,
+  /** P9-T09 (06 §18.3): the customer's plan to pay for this visit (an id only; checked in the booking transaction). */
+  customerPlanId: uuid.nullish().transform((v) => v?.toLowerCase() ?? null),
 });
 export type CreateBookingInput = z.input<typeof createBookingInput>;
 

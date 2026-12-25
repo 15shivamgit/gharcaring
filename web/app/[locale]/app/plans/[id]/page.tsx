@@ -13,6 +13,7 @@ import { formatDateTimeIST, todayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
 import { ButtonLink } from "@/components/shared/button-link";
 import { PlanStateChip } from "@/components/plans/plan-state-chip";
+import { BookPlanVisit } from "@/components/plans/book-plan-visit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -92,6 +93,10 @@ export default async function PlanReceiptPage({ params, searchParams }: PageProp
             ))}
           </dl>
           {view === "active" ? <p className="text-sm">{p.howToUse}</p> : null}
+          {/* P9-T09 (06 §18.3): while a visit is left. */}
+          {view === "active" && visitsLeft(plan) > 0 ? (
+            <BookPlanVisit href={`/${locale}/app/book/${row.serviceSlug}`} service={row.serviceSlug} addressId={plan.addressId} label={p.bookVisit} />
+          ) : null}
           <p className="text-xs text-ink-muted">{p.notTaxInvoice}</p>
         </>
       )}

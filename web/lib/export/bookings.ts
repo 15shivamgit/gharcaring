@@ -6,6 +6,7 @@ import { maskPhone } from "@/lib/auth/phone";
 import { listBookingsForExport, type AdminBookingFilters } from "@/lib/data/bookings";
 import { writeAudit } from "@/lib/services/audit";
 import { APP_TIME_ZONE, todayIST } from "@/lib/utils/dates";
+import { planReceiptNo } from "@/lib/plans/purchase";
 import { toCsv } from "./csv";
 
 /*
@@ -29,6 +30,8 @@ const HEADERS = [
   "technician",
   "source",
   "amount_inr",
+  // P9-T09: a plan visit's receipt GCP-… (appended last, so existing formulas keep working).
+  "plan_receipt",
 ] as const;
 
 const createdIST = new Intl.DateTimeFormat("sv-SE", { timeZone: APP_TIME_ZONE, dateStyle: "short", timeStyle: "short" });
@@ -56,6 +59,7 @@ export async function exportBookings(actor: Actor, filters: AdminBookingFilters)
       r.mechanicName,
       r.source,
       (r.totalDuePaise / 100).toFixed(2),
+      r.customerPlanId ? planReceiptNo(r.customerPlanId) : "",
     ]),
   );
 

@@ -453,3 +453,34 @@ export async function recordPayment(
     }),
   );
 }
+
+/**
+ * A plan visit with nothing to repair (P9-T09, 06 §18.3): the technician closes it from
+ * `inspecting` — what is due (₹0, or a carried late-cancel fee) collected as cash or UPI, the
+ * booking completed and paid, the ledger (with the `plan_visit` pay) and the invoice written.
+ */
+export async function finishPlanVisit(
+  actor: Actor,
+  bookingId: string,
+  method: unknown,
+  amountPaise: unknown,
+  paidTo?: unknown,
+  { now = new Date() }: Clock = {},
+): Promise<CollectedPayment> {
+  requireRole(actor, "mechanic");
+  const pay = await parseCollected(method, amountPaise, paidTo);
+  return withTxRetry(() =>
+    requireDb().transaction(async (tx) => {
+      const booking = await lockJob(tx, actor, bookingId, "inspecting");
+      requireKind(booking, "repair");
+      if (!booking.customerPlanId) throw new AppError("INVALID_TRANSITION", "not a plan visit");
+      const paymentId = await insertPayment(tx, booking, actor, pay, now);
+      await move(tx, booking, "completed", actor, "completed", { completedAt: now, paymentStatus: "paid" }, { paymentId, ...pay, planVisit: true });
+      await postJobLedger(tx, booking, { id: paymentId, amountPaise: pay.amountPaise, paidTo: pay.paidTo }, now);
+      await rewardReferral(tx, booking, now);
+      await issueInvoice(tx, { ...booking, completedAt: now }, { id: paymentId, ...pay, paidAt: now }, now);
+      await countCompleted(tx, actor.userId);
+      return { id: bookingId, status: "completed" as const, paymentId, ...pay };
+    }),
+  );
+}

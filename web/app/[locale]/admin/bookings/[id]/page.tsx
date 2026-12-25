@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone, RotateCcw } from "lucide-react";
+import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone, RotateCcw, ShieldCheck } from "lucide-react";
+import { planVisitReturns } from "@/lib/plans/purchase";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
@@ -49,6 +50,10 @@ type Payload = {
   toCode?: string;
   revisitCode?: string;
   parentCode?: string;
+  /** P9-T09: `created` with a plan (its receipt), `cancelled` giving the visit back, `completed` by Finish visit. */
+  plan?: string;
+  planVisitReturned?: boolean;
+  planVisit?: boolean;
 };
 
 /** Events about money that carry an amount (P7-T08). */
@@ -73,6 +78,10 @@ function eventDetail(e: BookingEvent, names: Record<string, string | null>, t: M
   // Warranty re-visits (P8-T13): which booking it is about.
   if (e.event === "revisit_requested" && p.revisitCode) out.push(p.revisitCode);
   if (e.event === "revisit_requested" && p.parentCode) out.push(fmt(t.admin.rv.ofBooking, { code: p.parentCode }));
+  // Plan visits (P9-T09, 06 §18.3).
+  if (e.event === "created" && p.plan) out.push(fmt(b.planEvent, { receipt: p.plan }));
+  if (e.event === "cancelled" && p.planVisitReturned) out.push(b.planReturned);
+  if (e.event === "completed" && p.planVisit) out.push(b.planFinished);
   return out;
 }
 
@@ -133,6 +142,16 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
             <RotateCcw aria-hidden="true" className="size-4" />
             {rv.badge}
           </span>
+        ) : null}
+        {booking.plan ? (
+          <Link
+            href={`/${locale}/admin/customers/${booking.customer.id}?tab=plans`}
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-green-50 px-3 text-sm font-semibold text-green-700 hover:underline"
+            data-testid="admin-plan-badge"
+          >
+            <ShieldCheck aria-hidden="true" className="size-4" />
+            {fmt(b.planBadge, { receipt: booking.plan.receiptNo })}
+          </Link>
         ) : null}
         {complaint ? (
           <Link
@@ -240,7 +259,15 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
           ) : null}
           {/* Every role with booking.cancel also has booking.assign (09 §2), so the desk covers both. */}
           {desk ? (
-            <AdminBookingActions bookingId={booking.id} currentMechanicId={booking.mechanicId} mechanics={mechanics} can={can} t={b} te={t.errors} />
+            <AdminBookingActions
+              bookingId={booking.id}
+              currentMechanicId={booking.mechanicId}
+              mechanics={mechanics}
+              can={can}
+              cancelNote={booking.customerPlanId ? (planVisitReturns(booking) ? b.cancelPlanBack : b.cancelPlanKept) : null}
+              t={b}
+              te={t.errors}
+            />
           ) : null}
           {desk ? (
             <BookingSms
@@ -300,6 +327,15 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                 <span>{b.fee}</span>
                 <span className="tabular-nums">{formatINR(booking.inspectionFeePaise, locale)}</span>
               </dd>
+              {booking.plan ? (
+                <dd className="text-green-700" data-testid="admin-plan-line">
+                  {fmt(b.planLine, {
+                    name: locale === "hi" ? booking.plan.nameHi : booking.plan.nameEn,
+                    receipt: booking.plan.receiptNo,
+                    pay: formatINR(booking.plan.technicianPayPaise, locale),
+                  })}
+                </dd>
+              ) : null}
               {booking.cancellationFeePaise > 0 ? (
                 <dd className="flex justify-between">
                   <span>{b.cancellationFee}</span>

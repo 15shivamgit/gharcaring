@@ -150,10 +150,10 @@ describe("bookings export", () => {
     expect(result.capped).toBe(false);
     expect(result.filename).toMatch(/^gharcare-bookings-\d{4}-\d{2}-\d{2}\.csv$/);
     const lines = result.csv.replace(/^﻿/, "").trim().split("\r\n");
-    expect(lines[0]).toBe("code,created_ist,scheduled_date,time_slot,status,service,city,customer_name,customer_phone,technician,source,amount_inr");
+    expect(lines[0]).toBe("code,created_ist,scheduled_date,time_slot,status,service,city,customer_name,customer_phone,technician,source,amount_inr,plan_receipt");
     expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual([late.code, early.code]);
     expect(lines[1]).toContain(`,'${customer.phone},`); // a leading + is guarded against formulas
-    expect(lines[1]).toMatch(/,50.00$/);
+    expect(lines[1]).toMatch(/,50.00,$/); // no plan: plan_receipt empty
 
     const audit = await lastAudit(finance.userId, "booking.export");
     expect(audit?.targetTable).toBe("bookings");

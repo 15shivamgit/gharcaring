@@ -44,6 +44,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 | on_the_way | arrived | `markArrived` | mechanic | Records the distance to the pin when the phone sends its position. If > 300 m: allowed, but the booking gets the flag `location_mismatch` and a staff-only `flagged` event (the app shows a warning first) |
 | arrived | inspecting | `verifyStartOtp` | mechanic | OTP matches; ≤ 5 attempts (then admin must help); sets `started_at`; location sharing stops and the `booking_live_location` row is deleted |
 | inspecting | estimate_sent | `submitEstimate` | mechanic | 1–20 items; each amount 0–₹50,000 (`ESTIMATE_INVALID`); total computed server-side; above the rate-card max → flag `estimate_out_of_range` (§6) |
+| inspecting | completed | `finishPlanVisit` | mechanic | A plan visit only (P9-T09, §18.3; else `INVALID_TRANSITION`): "Finish visit — nothing to repair"; what is due (₹0 or a carried fee) as `cash` / `upi_direct` like `completeJob`; `payment_status` → `paid`, event `completed` with `planVisit: true` |
 | estimate_sent | in_repair | `respondEstimate(approve)` | customer | Sets `approved_estimate_paise`, `total_due = fee + estimate` |
 | estimate_sent | completed | `respondEstimate(reject)` | customer | `total_due = inspection fee`; the visit counts as completed; the mechanic still collects the fee and records it with `recordPayment` |
 | estimate_sent | inspecting | `reviseEstimate` | mechanic | Old estimate → `rejected` with no `responded_at` (superseded); the mechanic then sends a new one with `submitEstimate` |
@@ -57,7 +58,7 @@ Function names are TypeScript camelCase (the earlier SQL function names map one-
 
 Every transition inserts into `booking_events` and sets the matching timestamp column **in the same transaction**, together with the recipients' `notifications` rows (§13). After commit the push goes out; a cron retry catches any that failed (`02-architecture.md §6.4`).
 
-**Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). Razorpay webhooks (P7-T03, 05 §6.3) add `payment_recorded` (actor `system`), `refunded` (refund id, amount) and the staff-only `payment_failed` (Razorpay's error code and reason). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair or reject).
+**Job services** (`lib/services/jobs.ts`, P3-T07) share these answers: a caller with the wrong role → `FORBIDDEN`; a job that isn't assigned to this mechanic (or a booking/estimate that isn't this customer's) → `NOT_FOUND`; any status other than the "From" column → `INVALID_TRANSITION`. Events: `journey_started`, `arrived`, `otp_failed`, `otp_verified`, `estimate_submitted`, `estimate_revised`, `estimate_approved`, `estimate_rejected`, `completed`, `payment_recorded`, and the staff-only `flagged` (`payload.flag`). Razorpay webhooks (P7-T03, 05 §6.3) add `payment_recorded` (actor `system`), `refunded` (refund id, amount) and the staff-only `payment_failed` (Razorpay's error code and reason). A booking that reaches `completed` with a mechanic adds 1 to their `jobs_completed` (approve-and-repair, reject, or a finished plan visit).
 
 ## 3. Time slots
 
@@ -169,6 +170,7 @@ The in-house bonus uses salaried capacity first; partners fill the gaps. Until d
 | Before mechanic starts journey (`pending`, `assigned`) | Customer | Free |
 | After `on_the_way` / `arrived` | Customer | `late_cancel_fee_paise` (default ₹49) — shown in the confirm dialog |
 | After OTP (`inspecting` onward) | Customer | Can't cancel. Rejecting the estimate = pay the inspection fee |
+| A plan visit (§18.3) | Customer / Admin | As above; cancelled before the start OTP gives the plan visit back (a late cancel still pays the late fee) |
 | Any time | Mechanic | Can only "drop" while `assigned`. The booking goes back to `pending`; drops lower the mechanic's reliability |
 | Any time | Admin | Any non-final state, with a reason |
 
@@ -181,7 +183,7 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 
 ## 8. Pricing & money
 
-- `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`. Minus `discount_paise` when the booking has a coupon (§17).
+- `total_due_paise = inspection_fee_paise + (approved_estimate_paise or 0) + cancellation_fee_paise`. Minus `discount_paise` when the booking has a coupon (§17). A plan visit has `inspection_fee_paise = 0` and the partner gets the plan's technician pay as a `plan_visit` ledger credit (§18.3).
 - A **cancelled** booking owes only its `cancellation_fee_paise` (nothing else was delivered), so `cancelBooking` sets `total_due_paise = cancellation_fee_paise`. Any charge for work done before a staff cancel is an admin adjustment (Phase 7).
 - Commission (Phase 7): `commission = round(total_due × commission_percent / 100)`. Mechanic earning = total − commission. Both are written to `mechanic_ledger` (03 §`mechanic_ledger`) in the transaction that makes the booking **paid** — at completion for cash / UPI, when the payment is captured for online (GharCare never owes a share of money it hasn't received) — for partners only. When the technician kept the money (cash, UPI to their own account) a `collected` entry takes it back, so the balance shows the commission they owe. In-house technicians are salaried (ADR-028): no ledger entries; they collect cash or UPI to GharCare, never UPI to themselves (P3-T15).
 - GST handling and invoice numbering: Phase 7 (business must confirm GST registration status).
@@ -202,7 +204,7 @@ In v1 the late-cancel fee was recorded only. **P7-T08 collects it**, by the sett
 
 ## 10. Error codes (returned by service functions, translated in UI)
 
-`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `SLOT_FULL` (§3.2), `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `MECHANIC_OFF_SCHEDULE` / `SCHEDULE_EMPTY` (§3.1), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings. Coupons (§17): `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_SERVICE`, `COUPON_FIRST_BOOKING`, `COUPON_USED`, `COUPON_LIMIT`, `REFERRAL_SELF`.
+`AREA_NOT_SERVICEABLE`, `LOCATION_REQUIRED` (P4-T04: the customer's address has no pin), `SLOT_UNAVAILABLE`, `SLOT_FULL` (§3.2), `DAILY_LIMIT_REACHED`, `INVALID_TRANSITION`, `NOT_ALLOWED`, `OFFER_NO_LONGER_AVAILABLE`, `MECHANIC_NOT_APPROVED`, `MECHANIC_BUSY`, `MECHANIC_NO_SKILL`, `MECHANIC_UNAVAILABLE` (staff offer, AC-T04), `MECHANIC_OFF_SCHEDULE` / `SCHEDULE_EMPTY` (§3.1), `BOOKINGS_PAUSED` / `NEW_CUSTOMERS_PAUSED` (AC-T07), `OTP_INVALID`, `OTP_LOCKED`, `ESTIMATE_INVALID`, `PAYMENT_MISMATCH`, `PAYMENTS_OFF` / `PAYMENT_PROVIDER_ERROR` / `PAYMENT_INVALID` / `ALREADY_PAID` (Pay online, P7-T02), `REFUND_TOO_MUCH` / `REFUND_UNSURE` (P7-T08), `DUPLICATE_REQUEST`, `ALREADY_REVIEWED`, `REVIEW_WINDOW_CLOSED` (§14), `WARRANTY_EXPIRED`, `WARRANTY_ALREADY_REQUESTED`, `COMPLAINT_EXISTS` / `COMPLAINT_WINDOW_CLOSED` (§15), and for assisted booking (§11): `NAME_REQUIRED`, `CONSENT_REQUIRED`, `NOT_A_CUSTOMER`, `ASSISTED_LIMIT_REACHED`. `CUSTOMER_BLOCKED`: staff blocked this customer (09 §6.2), for the app and for phone bookings. Coupons (§17): `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_SERVICE`, `COUPON_FIRST_BOOKING`, `COUPON_USED`, `COUPON_LIMIT`, `REFERRAL_SELF`. Plan visits (§18.3): `PLAN_NOT_USABLE`, `PLAN_NO_VISITS`, `PLAN_AFTER_END`, `PLAN_WITH_COUPON`.
 
 ## 11. Assisted (phone / WhatsApp) booking — FR-D-13, ADR-019
 
@@ -269,7 +271,7 @@ Text: `notifications.<type>.title` / `.body` in `messages/*.json`, filled from t
 | `arrived` | `technician_arrived` "Technician has arrived — share your start code" | — | — |
 | `estimate_submitted` | `estimate_ready` "Estimate ₹X — please review" | — | — |
 | `estimate_approved` | — | `estimate_approved` "Customer approved ₹X" | — |
-| `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect the inspection fee ₹X" | — |
+| `estimate_rejected` (the visit ends) | — | `estimate_rejected` "Customer rejected — collect what is due ₹X" (the fee, or a plan visit's carried fee — P9-T09) | — |
 | `completed` (the technician records the payment) | `job_completed` "Job done — how was it?", the body also says the invoice is ready (P7-T07; a tap opens the rate page, which leads back to the booking and its invoice) | — | — |
 | `completed` with "Customer pays online" (P7-T02) | `payment_due` "Job done — pay ₹X" (a tap opens the booking) | — | — |
 | `payment_recorded` by the customer or the Razorpay webhook (paid online, P7-T02/T03) | — | `payment_received` "Paid online: ₹X" (not for a cancelled booking's late-cancel fee, P7-T08) | — |
@@ -496,11 +498,30 @@ Staff with `plan.manage` (super admin, ops manager) create plans in **Admin → 
 
 Errors: `FORBIDDEN`, `NOT_FOUND` (plan off or missing, not their address or purchase, a deleted customer, an address outside the staff member's cities), `CUSTOMER_BLOCKED`, `AREA_NOT_SERVICEABLE`, `PLAN_ACTIVE`, `PAYMENTS_OFF`, `PAYMENT_PROVIDER_ERROR`, `PAYMENT_MISMATCH` (the price changed while the order was made: "check the page again"), `PAYMENT_INVALID`, `VALIDATION`. The buy page shows plan wording for `PAYMENT_MISMATCH`, `PAYMENT_INVALID` and `CUSTOMER_BLOCKED` (the general texts talk about bookings). `/plans` is a reserved page slug and a menu target.
 
-### 18.3 Plan visits (P9-T09) — outline
-- In the booking wizard, for that service at that address, a customer with an active plan and visits left sees **"Use my plan — no visit fee"**. The booking keeps `customer_plan_id`, `inspection_fee_paise = 0`, and uses one visit. No coupon can be added.
-- Cancelling the booking gives the visit back.
-- On completion the partner's ledger gets `plan_visit +technician pay`. Commission is taken only on the repair part.
-- Staff phone bookings can use the plan too.
+### 18.3 Plan visits (P9-T09)
+A plan visit is an ordinary repair booking that uses one of the plan's visits: no visit fee, the same lifecycle (dispatch, start OTP, estimate), repairs quoted and paid as usual. Owner's choices (2026-12-25): a late cancel gives the visit back and the usual late-cancel fee applies; a visit with nothing to repair is closed with **Finish visit — nothing to repair**.
+
+**Usable plan** (`planUseProblem`, `lib/plans/purchase.ts`; the wizard and caller lookup read `lib/data/plan-visits.ts`): `status = active` (not pending, cancelled / refund due or expired), `ends_on ≥ today` (IST; no expiry cron until P9-T10), `visits_used < visits`, for that service (`category_id`) at that address (`address_id`), and the visit's day on or before `ends_on`.
+
+**Customer — booking wizard, step 3** (`/app/book/[service]/slot`): when the chosen address has a usable plan for the service, a choice **"Use my plan — no visit fee"** (on by default) shows the plan name and "N of M visits left · valid till 24 Dec 2027". While it is on, the fee row says "Visit fee ₹0 · covered by your plan", the coupon box is hidden (a plan visit takes no coupon or friend's code) and days after the plan's last day can't be picked; switching it off is an ordinary booking with the visit fee and the coupon box. A carried late-cancel fee (§7) is still added and shown. The plan receipt (`/app/plans/[id]`) has **Book a visit** (the service's wizard) while the plan is usable.
+
+**Staff — phone booking** (`/admin/bookings/new`, `booking.create_assisted`): the caller lookup also returns the caller's usable plans at their saved addresses in the staff member's cities. When the picked saved address and service have one, a **"Use plan: no visit fee (N visits left)"** checkbox is offered (off by default; staff ask the customer); a new address can't use a plan.
+
+**Creating it** (`insertBookingTx`, both paths, `customerPlanId` from the browser = an id only): after the address, service, area, slot-capacity, daily-limit and carried-fee checks, the plan row is locked (`FOR UPDATE`; lock order profile → bookings → customer_plans) and checked: it is this customer's, for this address and service, `active`, not ended — else `PLAN_NOT_USABLE`; a visit is left — else `PLAN_NO_VISITS`; the visit's day is on or before `ends_on` — else `PLAN_AFTER_END`; no coupon or referral code was sent with it — else `PLAN_WITH_COUPON`; scrap pickups never use a plan (`PLAN_NOT_USABLE`). Then the booking gets `customer_plan_id`, `inspection_fee_paise = 0`, `total_due_paise = carried fee`, and `visits_used + 1` in the same transaction; the `created` event payload has `{ customerPlanId, plan: "GCP-…" }`. A double tap (same `client_request_id`) returns the first booking and uses one visit. Slot capacity and the daily limit apply as for any app booking; staff bookings skip capacity, as today.
+
+**Rescheduling** (customer, §2): a plan visit can't move past the plan's last day (`PLAN_AFTER_END`); the picker leaves those days out.
+
+**Cancelling** (`cancelBooking`, §7): a plan visit cancelled before the start OTP (`started_at` empty: customer at any allowed status, staff before the visit started) gives the visit back (`visits_used − 1`, never below 0) and the `cancelled` event says `planVisitReturned: true`; the customer's late cancel (on the way / arrived) still charges the late-cancel fee. A staff cancel after the start OTP keeps the visit used. The customer's cancel sheet and the staff cancel dialog say which will happen (the same rule, `planVisitReturns`).
+
+**Finishing a visit with nothing to repair** (partner, `finishPlanVisit`): on a plan visit in `inspecting` the job page offers **Finish visit — nothing to repair** instead of only an estimate. It opens the usual collect sheet for what is due (₹0, or a carried late-cancel fee — cash or UPI, never online), records the payment and completes the booking (`inspecting → completed`, event `completed` with `{ planVisit: true }`), posts the ledger, issues the invoice and tells the customer as for any completed job. Not a plan visit, or not `inspecting` → `INVALID_TRANSITION`. A visit with a repair goes through the estimate as usual; a rejected estimate completes with only the carried fee (usually ₹0) due and the partner records it (§6).
+
+**Money** (§8): the visit fee is 0, so the bill is the approved repair plus any carried fee. When the booking becomes paid (cash / UPI at completion or Finish visit, the ₹0 record after a rejected estimate, or the online capture) the partner ledger gets `plan_visit + technician pay` (the purchase's snapshot `customer_plans.technician_pay_paise`, note = receipt `GCP-…`) next to the usual entries — even when nothing was paid; no commission on it. Commission stays on `paid + discount` (the repair part, plus any carried fee, as for every booking). In-house technicians get no entries (ADR-028); a cancelled plan visit whose late fee is paid gets no `plan_visit`. The partner sees the pay before accepting: the offer card and the job page say "Plan visit · GharCare pays you ₹150", the estimate builder says "No visit fee (plan)", earnings list "+₹150 plan visit (GharCare pays)".
+
+**What each screen shows:** customer booking detail — fee row "Visit fee ₹0 · covered by your plan GCP-…" (link to the plan), estimate card and reject sheet in plan wording ("nothing else is due"), the receipt and invoice's visit-fee line "Visit fee (plan GCP-…) ₹0"; admin booking — a **Plan visit** badge (link to the customer's Plans tab), the plan line in the amounts, the plan on the `created` event and "visit given back" on `cancelled`; the bookings CSV gets a `plan_receipt` column (appended last).
+
+**Not in P9-T09:** reminders when a visit is due, renewal and expiry (§18.4); staff changing a plan's visits by hand; a first-booking coupon or friend's code still counts a plan visit as a booking (§17); warranty re-visits of a plan visit's repair are free as usual and never use a visit (`requestWarrantyRevisit` copies no plan).
+
+Errors: `PLAN_NOT_USABLE`, `PLAN_NO_VISITS`, `PLAN_AFTER_END`, `PLAN_WITH_COUPON` (and the usual booking errors).
 
 ### 18.4 Reminders, renewal and expiry (P9-T10) — outline
 - A daily cron reminds the customer when a visit is due. Visits are spread evenly: due every `months / visits` months from the start.

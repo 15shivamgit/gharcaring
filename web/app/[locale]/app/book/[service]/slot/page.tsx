@@ -7,6 +7,7 @@ import { listOwnAddresses } from "@/lib/data/addresses";
 import { owedLateFeeOf } from "@/lib/data/refunds";
 import { getSetting } from "@/lib/data/settings";
 import { fullSlotsByCity } from "@/lib/data/slot-capacity";
+import { usablePlansForService } from "@/lib/data/plan-visits";
 import { getCatalogService } from "@/lib/catalog/cached";
 import { localized } from "@/lib/catalog/model";
 import { labelledBookableDays } from "@/lib/booking/days";
@@ -37,12 +38,16 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
   const owed = carryToNext && service.kind !== "scrap" ? await owedLateFeeOf(session.actor) : null;
   const days = labelledBookableDays(enabled, { locale, today: t.book.today, tomorrow: t.book.tomorrow });
   // P9-T04 (06 §3.2): Full slots for each city the customer has an address in (empty while the setting is off).
-  const fullByCity = await fullSlotsByCity(session.actor, {
-    cities: addresses.map((a) => a.city),
-    categoryId: service.id,
-    dates: days.map((d) => d.date),
-    slots: enabled,
-  });
+  const [fullByCity, planByAddress] = await Promise.all([
+    fullSlotsByCity(session.actor, {
+      cities: addresses.map((a) => a.city),
+      categoryId: service.id,
+      dates: days.map((d) => d.date),
+      slots: enabled,
+    }),
+    // P9-T09 (06 §18.3): a usable plan at the chosen home makes the visit fee ₹0 (repairs only).
+    service.kind === "repair" ? usablePlansForService(session.actor, service.id) : {},
+  ]);
 
   const base = `/${locale}/app/book/${service.slug}`;
   const name = localized(service.name, locale);
@@ -54,6 +59,7 @@ export default async function BookSlotPage({ params }: PageProps<"/[locale]/app/
         service={{ id: service.id, slug: service.slug, name, fee: feeLabel(service, locale, t.scrap.freePickup), feePaise: service.kind === "scrap" ? 0 : service.inspectionFeePaise }}
         days={days}
         fullByCity={fullByCity}
+        planByAddress={planByAddress}
         slotLabels={t.slots}
         issueLabels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
         addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault }) => ({ id, label, line1, area, city, pincode, isDefault }))}

@@ -74,6 +74,7 @@ const bought = {
   plan: customerPlans,
   serviceEn: serviceCategories.nameEn,
   serviceHi: serviceCategories.nameHi,
+  serviceSlug: serviceCategories.slug, // P9-T09: the receipt's "Book a visit"
   addressLabel: addresses.label,
   addressLine: addresses.line1,
   addressArea: addresses.area,

@@ -8,6 +8,7 @@ import { appSettings, bookings, estimates, invoices, payments, serviceCategories
 import type { PaymentMethod, PaymentPayee } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import { buildInvoiceDetails, financialYearOf, formatInvoiceNumber } from "@/lib/invoices/details";
+import { planReceiptNo } from "@/lib/plans/purchase";
 import { resolveSetting, type SettingKey } from "@/lib/settings/registry";
 
 /*
@@ -87,6 +88,7 @@ export async function issueInvoice(tx: Tx, booking: Booking, payment: PaidPaymen
     rateCard: category?.rateCard ?? [],
     discountPaise: booking.discountPaise,
     couponCode: booking.coupon?.code ?? null,
+    planReceipt: booking.customerPlanId ? planReceiptNo(booking.customerPlanId) : null,
     payment: { method: payment.method, paidTo: payment.paidTo, amountPaise: payment.amountPaise, paidAt: payment.paidAt },
     warrantyDays: settings.warrantyDays,
   };

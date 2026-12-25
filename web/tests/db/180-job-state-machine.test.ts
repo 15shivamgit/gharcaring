@@ -178,8 +178,9 @@ describe("transition matrix (06 §2)", () => {
 
   it("each job action is an edge of the state machine, and every edge has a service", () => {
     for (const a of ACTIONS) if (a.from !== a.to) expect(TRANSITIONS[a.from]).toContain(a.to);
-    // Edges owned elsewhere: createBooking/adminAssign/adminUnassign/cancelBooking (060, 110 tests).
-    const elsewhere = new Set(["pending>assigned", "assigned>pending", ...bookingStatuses.map((s) => `${s}>cancelled`)]);
+    // Edges owned elsewhere: createBooking/adminAssign/adminUnassign/cancelBooking (060, 110 tests);
+    // finishPlanVisit, plan visits only (780).
+    const elsewhere = new Set(["pending>assigned", "assigned>pending", "inspecting>completed", ...bookingStatuses.map((s) => `${s}>cancelled`)]);
     const here = new Set(ACTIONS.map((a) => `${a.from}>${a.to}`));
     for (const [from, tos] of Object.entries(TRANSITIONS)) {
       for (const to of tos) expect(here.has(`${from}>${to}`) || elsewhere.has(`${from}>${to}`), `${from} → ${to}`).toBe(true);

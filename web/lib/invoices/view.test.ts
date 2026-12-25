@@ -33,6 +33,12 @@ function invoice(over: Partial<InvoiceSource> = {}, doc: Partial<InvoiceDocument
 }
 
 describe("buildInvoiceView", () => {
+  it("a plan visit's visit-fee line names the plan (P9-T09)", () => {
+    const over = { inspectionFeePaise: 0, planReceipt: "GCP-2E3F4A5B", payment: { method: "cash" as const, paidTo: "mechanic" as const, amountPaise: 200_000, paidAt: new Date("2026-12-10T08:05:00Z") } };
+    expect(buildInvoiceView(invoice(over), "en", EN).table.rows[0]).toEqual({ text: "Visit fee (plan GCP-2E3F4A5B)", amount: "₹0" });
+    expect(buildInvoiceView(invoice(over), "hi", HI).table.rows[0]).toEqual({ text: "विज़िट फ़ीस (प्लान GCP-2E3F4A5B)", amount: "₹0" });
+  });
+
   it("English: seller, meta, billed to, lines, total, payment and the labour warranty", () => {
     const v = buildInvoiceView(invoice(), "en", EN);
     expect(v.lang).toBe("en-IN");

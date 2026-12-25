@@ -89,10 +89,22 @@ _Done 2026-12-24: Admin → Plans (`plan.manage`: super admin, ops manager; gran
 
 _Done 2026-12-25: Care plans at `/app/plans` (Home card, Profile → My plans), buy page with Razorpay Checkout (order note `customer_plan_id`, webhook activates when the phone never hears back), receipt `GCP-…` (not a tax invoice); public `/plans` (cached, tag `plans`, in the sitemap only while a plan is on; reserved slug). Staff with `plan.sell` (super admin, ops manager, ops agent; their cities) sell by UPI / cash on the customer's Plans tab, audited. Activation locks the customer first; a payment that arrives when the home already has that plan is kept as `cancelled` "Refund due" (the owner refunds in Razorpay). Migration 0059. Owner: run `pnpm db:migrate` (0059) on production; plans stay off until real prices are set; refunds through the Razorpay dashboard._
 
-#### [ ] P9-T09 · Booking a plan visit · `M`
+#### [x] P9-T09 · Booking a plan visit · `M`
 - The wizard's "Use my plan — no visit fee", `bookings.customer_plan_id`, a visit used / given back on cancel, the `plan_visit` ledger credit, staff phone bookings. Spec 06 §18.3 first.
+- Owner (2026-12-25): a late cancel gives the visit back and the late fee applies; a visit with nothing to repair closes with **Finish visit — nothing to repair**.
+
+**Steps:**
+- Spec first (06 §18.3 detailed, §7/§8/§10; 03 `bookings.customer_plan_id`, `plan_visit`, services; 08 + 09 rows).
+- Migration 0060 (column + index, ledger enum). `usablePlan` / `planVisitReturns` rules. `insertBookingTx` (lock, checks, visit +1), `cancelBooking` (visit back), `rescheduleBooking` (end day), `finishPlanVisit`, `postJobLedger` `plan_visit`, earnings, invoice text.
+- Wizard step 3 choice, staff phone booking checkbox, plan receipt **Book a visit**; the plan visit shown on the customer, partner (offer, job, estimate builder, earnings) and admin screens; bookings CSV column.
+
+**Done when:**
+- [x] A customer books a plan visit (₹0 visit fee, no coupon), cancelling gives it back, a ₹0 visit is finished with nothing to repair and the partner gets the plan pay; staff book one by phone; each check of 06 §18.3 fails with its error
+- [x] Unit (100 %), DB and e2e tests; browser-checked on phone and desktop
 
 **Depends on:** P9-T08
+
+_Done 2026-12-25: step 3 of the wizard offers "Use my plan — no visit fee" for the chosen home (on by default; hides the coupon, keeps the days up to the plan's last day); the plan receipt has **Book a visit**; staff phone booking has a "Use plan" checkbox. `bookings.customer_plan_id` (migration 0060, FK restrict, index; ledger enum `plan_visit`). A visit is used at booking with the plan row locked after the customer and their bookings (`PLAN_NOT_USABLE` / `PLAN_NO_VISITS` / `PLAN_AFTER_END` / `PLAN_WITH_COUPON`) and given back on a cancel before the start code (late fee still applies on the way). An unpaid late-cancel fee still rides on a plan visit. The technician sees the plan banner and pay (partners only, not once cancelled); **Finish visit — nothing to repair** (`finishPlanVisit`, inspecting → completed, cash / UPI) closes a visit with no repair. The ledger credits `plan_visit` (the purchase's technician pay, no commission) on every finished partner visit; the invoice's inspection line names the plan receipt; earnings, offer, estimate, admin booking (badge, timeline, amounts, cancel note) and the bookings CSV (`plan_receipt`) show it. Owner: run `pnpm db:migrate` (0060) on production._
 
 #### [ ] P9-T10 · Plan reminders, renewal and expiry · `S`
 - Cron `plan-reminders`: visit due, renew 15 days before the end, expire after it. Admin → Plans totals. Spec 06 §18.4 first.

@@ -58,6 +58,9 @@ describe("buildInvoiceDetails", () => {
     expect(d.payment).toEqual({ method: "cash", paidTo: "mechanic", paidAt: "2026-12-10T08:05:00.000Z" });
     expect(d.completedAt).toBe("2026-12-10T08:00:00.000Z");
     expect(invoiceDetails.parse(d)).toEqual(d);
+    // P9-T09: a plan visit's ₹0 visit-fee line names the plan's receipt.
+    const plan = buildInvoiceDetails(source({ inspectionFeePaise: 0, planReceipt: "GCP-2E3F4A5B", payment: { method: "cash", paidTo: "mechanic", amountPaise: 0, paidAt: new Date() } }));
+    expect(plan.lines).toEqual([{ kind: "inspection", label: null, text: "GCP-2E3F4A5B", amount_paise: 0 }]);
   });
 
   it("estimate lines take rate-card names in both languages, custom ones keep their text; a late-cancel fee is its own line", () => {

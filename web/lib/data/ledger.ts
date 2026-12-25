@@ -13,9 +13,11 @@ import {
   lastDays,
   totalsOf,
   EARNINGS_PERIODS,
+  JOB_ENTRY_TYPES,
   type DayBar,
   type EarningsJob,
   type EarningsPeriod,
+  type JobEntryType,
   type PeriodTotals,
 } from "@/lib/partner/earnings";
 
@@ -142,7 +144,7 @@ export async function getMyEarnings(actor: Actor, { period, now = new Date() }: 
         and(
           mine,
           isNotNull(mechanicLedger.paymentId),
-          inArray(mechanicLedger.entryType, ["job_earning", "commission", "discount_credit"]),
+          inArray(mechanicLedger.entryType, JOB_ENTRY_TYPES),
           gte(mechanicLedger.createdAt, earliestNeeded(now)),
         ),
       ),
@@ -168,7 +170,7 @@ export async function getMyEarnings(actor: Actor, { period, now = new Date() }: 
       .limit(SETTLEMENTS_SHOWN),
   ]);
 
-  const jobs = jobsFromEntries(entries.map((e) => ({ ...e, paymentId: e.paymentId!, entryType: e.entryType as "job_earning" | "commission" | "discount_credit" })));
+  const jobs = jobsFromEntries(entries.map((e) => ({ ...e, paymentId: e.paymentId!, entryType: e.entryType as JobEntryType })));
   const totals = Object.fromEntries(EARNINGS_PERIODS.map((p) => [p, totalsOf(jobsInPeriod(jobs, p, now))])) as Record<EarningsPeriod, PeriodTotals>;
   return {
     balancePaise: toPaise(total?.balance),

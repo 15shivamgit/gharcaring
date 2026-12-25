@@ -1,0 +1,4 @@
+ALTER TABLE `mechanic_ledger` MODIFY COLUMN `entry_type` enum('job_earning','commission','collected','payout','adjustment','scrap_margin','discount_credit','plan_visit') NOT NULL;--> statement-breakpoint
+ALTER TABLE `bookings` ADD `customer_plan_id` char(36) CHARACTER SET ascii COLLATE ascii_bin;--> statement-breakpoint
+ALTER TABLE `bookings` ADD CONSTRAINT `bookings_customer_plan_id_customer_plans_id_fk` FOREIGN KEY (`customer_plan_id`) REFERENCES `customer_plans`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX `bookings_customer_plan_idx` ON `bookings` (`customer_plan_id`,`status`);

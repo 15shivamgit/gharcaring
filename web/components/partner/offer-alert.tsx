@@ -239,7 +239,13 @@ export function OfferAlert({ initialOnline, locale, t }: { initialOnline: boolea
             </p>
             <p className="flex items-start gap-2">
               <IndianRupee aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
-              <span>{fmt(o.fee, { amount: formatINR(offer.inspectionFeePaise, locale) })}</span>
+              <span data-testid="offer-fee">
+                {offer.plan
+                  ? offer.plan.payPaise !== null
+                    ? fmt(o.planPay, { amount: formatINR(offer.plan.payPaise, locale) })
+                    : o.planFee
+                  : fmt(o.fee, { amount: formatINR(offer.inspectionFeePaise, locale) })}
+              </span>
             </p>
           </div>
 

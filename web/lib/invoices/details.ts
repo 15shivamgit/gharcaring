@@ -96,6 +96,8 @@ export type InvoiceSource = {
   /** A coupon's discount on the bill and its code (P9-T01); 0 / null without one. */
   discountPaise?: number;
   couponCode?: string | null;
+  /** A plan visit's receipt number GCP-… (P9-T09): the ₹0 visit-fee line names the plan. */
+  planReceipt?: string | null;
   payment: { method: InvoiceDetails["payment"]["method"]; paidTo: InvoiceDetails["payment"]["paidTo"]; amountPaise: number; paidAt: Date };
   warrantyDays: number;
 };
@@ -108,7 +110,7 @@ export type InvoiceSource = {
  */
 export function buildInvoiceDetails(src: InvoiceSource): InvoiceDetails {
   const byKey = new Map(src.rateCard.map((r) => [r.key, r]));
-  const lines: InvoiceLine[] = src.cancelled ? [] : [{ kind: "inspection", label: null, text: null, amount_paise: src.inspectionFeePaise }];
+  const lines: InvoiceLine[] = src.cancelled ? [] : [{ kind: "inspection", label: null, text: src.planReceipt ?? null, amount_paise: src.inspectionFeePaise }];
   // Nothing was delivered on a cancelled booking (06 §8): no repair lines.
   const items = src.cancelled ? [] : (src.estimateItems ?? []);
   const approved = src.cancelled ? 0 : (src.approvedEstimatePaise ?? 0);

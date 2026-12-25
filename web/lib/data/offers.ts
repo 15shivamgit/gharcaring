@@ -6,6 +6,7 @@ import type { TimeSlot } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { todayIST } from "@/lib/utils/dates";
+import { planVisitFor, type PlanVisitForMechanic } from "@/lib/data/bookings";
 
 /*
  * The job offer a mechanic sees (P4-T08, 03 §3a): their own live offer only, with just enough to
@@ -23,6 +24,8 @@ export type OfferView = {
   scheduledDate: string;
   timeSlot: TimeSlot;
   inspectionFeePaise: number;
+  /** P9-T09: a plan visit — no visit fee; what GharCare pays a partner for it. */
+  plan: PlanVisitForMechanic | null;
   /** Time left, from the server's clock (the phone's clock may be wrong). */
   remainingMs: number;
   /** The whole answer time (offer_timeout_seconds when it was made), for the ring. */
@@ -43,6 +46,7 @@ export async function getOpenOfferForMechanic(actor: Actor, { now = new Date() }
       scheduledDate: bookings.scheduledDate,
       timeSlot: bookings.timeSlot,
       inspectionFeePaise: bookings.inspectionFeePaise,
+      customerPlanId: bookings.customerPlanId,
       area: sql<string | null>`JSON_UNQUOTE(JSON_EXTRACT(${bookings.addressSnapshot}, '$.area'))`,
       city: bookings.city,
       category: {
@@ -66,9 +70,10 @@ export async function getOpenOfferForMechanic(actor: Actor, { now = new Date() }
     .orderBy(bookingOffers.expiresAt)
     .limit(1);
   if (!row) return null;
-  const { offeredAt, expiresAt, area, city, ...offer } = row;
+  const { offeredAt, expiresAt, area, city, customerPlanId, ...offer } = row;
   return {
     ...offer,
+    plan: await planVisitFor(actor.userId, customerPlanId),
     area: area ?? "",
     city: city ?? "",
     remainingMs: expiresAt.getTime() - now.getTime(),

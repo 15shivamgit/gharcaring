@@ -56,6 +56,8 @@ test.afterAll(async ({ browser }) => {
     }
   }
   const marks = ids.map(() => "?").join(", ");
+  // P9-T09: bookings may point at the purchases (ON DELETE restrict): unlink them first.
+  await queryDb(`UPDATE bookings b JOIN customer_plans cp ON cp.id = b.customer_plan_id SET b.customer_plan_id = NULL WHERE cp.plan_id IN (${marks})`, ids);
   await queryDb(`DELETE FROM customer_plans WHERE plan_id IN (${marks})`, ids);
   await queryDb(`DELETE FROM admin_audit_log WHERE target_id IN (${marks})`, ids);
   await queryDb(`DELETE FROM plans WHERE id IN (${marks})`, ids);

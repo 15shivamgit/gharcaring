@@ -8,6 +8,7 @@ import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { cityScope, hasPermission } from "@/lib/auth/permissions";
 import { tagsOf } from "@/lib/validation/customer";
+import { usablePlansAt, type UsablePlan } from "@/lib/data/plan-visits";
 import type { AdminCustomerSort } from "@/lib/admin/customer-filters";
 
 /*
@@ -32,6 +33,8 @@ export type CallerLookup =
       addresses: Address[];
       bookingCount: number;
       recent: { id: string; code: string; status: BookingStatus; scheduledDate: string; timeSlot: TimeSlot; categoryEn: string; categoryHi: string }[];
+      /** P9-T09 (06 §18.3): usable plans at those saved addresses ("Use plan" in the form). */
+      plans: UsablePlan[];
     };
 
 export async function findCallerByPhone(actor: Actor, phone: string): Promise<CallerLookup> {
@@ -96,6 +99,7 @@ export async function findCallerByPhone(actor: Actor, phone: string): Promise<Ca
     addresses: saved,
     bookingCount: Number(total?.n ?? 0),
     recent,
+    plans: customer ? await usablePlansAt(row.id, saved.map((a) => a.id)) : [],
   };
 }
 

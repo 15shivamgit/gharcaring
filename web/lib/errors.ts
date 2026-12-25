@@ -37,6 +37,11 @@ export const errorCodes = [
   // AMC plans (P9-T07)
   "PLAN_MARGIN",
   "PLAN_ACTIVE",
+  // Plan visits (P9-T09, 06 §18.3)
+  "PLAN_NOT_USABLE",
+  "PLAN_NO_VISITS",
+  "PLAN_AFTER_END",
+  "PLAN_WITH_COUPON",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

@@ -22,6 +22,8 @@ import { DateSlotPicker, firstOpenDate, isSlotOpen, type LabelledDay } from "./d
 import { markFull } from "@/lib/booking/days";
 import { StepViewed } from "./step-viewed";
 import { CouponField, type AppliedCoupon } from "./coupon-field";
+import { PlanVisitChoice, type PlanChoice } from "@/components/plans/plan-visit-choice";
+import { daysUpTo } from "@/lib/plans/purchase";
 import { formatINR } from "@/lib/utils/money";
 import { fmt } from "@/lib/i18n/format";
 
@@ -42,6 +44,8 @@ type Props = {
   tc: Messages["coupon"] | null;
   /** P9-T04 (06 §3.2): Full "date|slot" keys per lower-cased city; the chosen address picks its list. */
   fullByCity?: Record<string, string[]>;
+  /** P9-T09 (06 §18.3): the usable plan for this service at each address (by id). */
+  planByAddress?: Record<string, PlanChoice>;
 };
 
 type Problem = keyof Messages["errors"] | "needSlot";
@@ -53,12 +57,19 @@ export function SlotStep(props: Props) {
   return <SlotForm {...props} />;
 }
 
-function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote, tc, fullByCity }: Props) {
+function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, hrefs, locale, t, te, feeLabel, carriedNote, tc, fullByCity, planByAddress }: Props) {
   const router = useRouter();
   const offline = useOffline(); // P6-T08: booking needs the network
   const [draft, setDraft] = useState<BookingDraft>(() => loadDraft(service.slug));
   const address = addresses.find((a) => a.id === draft.addressId);
-  const days = markFull(allDays, address ? fullByCity?.[address.city.toLowerCase()] : undefined);
+  const openDays = markFull(allDays, address ? fullByCity?.[address.city.toLowerCase()] : undefined);
+  // P9-T09: a plan visit can't be after the plan's last day; no open day left = no plan choice.
+  const plan = address ? planByAddress?.[address.id] : undefined;
+  const planDays = plan ? daysUpTo(openDays, plan.endsOn) : [];
+  const planOffered = plan !== undefined && firstOpenDate(planDays) !== undefined;
+  const [usePlan, setUsePlan] = useState(true);
+  const onPlan = planOffered && usePlan;
+  const days = onPlan ? planDays : openDays;
   const stepOneDone = draft.issues.length > 0 || draft.note.trim().length >= 3;
 
   const validDate = days.some((d) => d.date === draft.date) ? draft.date : firstOpenDate(days);
@@ -98,6 +109,19 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
     setDraft(updateDraft(service.slug, { date: next, slot: keep ? slot : undefined }));
   }
 
+  function togglePlan(next: boolean) {
+    setUsePlan(next);
+    setProblem(null);
+    if (!next) return;
+    setCoupon(null); // a plan visit takes no coupon (06 §18.3)
+    if (!isSlotOpen(planDays, date, slot)) {
+      const first = planDays.some((d) => d.date === date) ? date : (firstOpenDate(planDays) ?? date);
+      setDate(first);
+      setSlot(undefined);
+      setDraft(updateDraft(service.slug, { date: first, slot: undefined }));
+    }
+  }
+
   function pickSlot(next: string) {
     setSlot(next);
     setProblem(null);
@@ -119,7 +143,8 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
         for (const issue of draft.issues) form.append("issueTags", issue);
         form.set("issueNote", draft.note);
         form.set("clientRequestId", draft.requestId);
-        if (coupon) form.set("couponCode", coupon.code);
+        if (onPlan) form.set("customerPlanId", plan!.customerPlanId);
+        else if (coupon) form.set("couponCode", coupon.code);
         const photos = await listPhotos(service.slug).catch(() => []);
         photos.forEach((p, i) => form.append("photos", p.blob, `photo-${i + 1}.${p.blob.type === "image/jpeg" ? "jpg" : "webp"}`));
 
@@ -133,7 +158,7 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
           setProblem(result.code in te ? (result.code as keyof Messages["errors"]) : "generic");
           return;
         }
-        trackConfirmed(service.slug, address!.city, { photos: result.photosSaved });
+        trackConfirmed(service.slug, address!.city, { photos: result.photosSaved, ...(onPlan ? { method: "plan" } : {}) });
         clearDraft(service.slug);
         await clearPhotos(service.slug).catch(() => {});
         router.replace(`${hrefs.detail}/${result.id}?booked=1${result.photosFailed ? "&photos=failed" : ""}`);
@@ -162,11 +187,19 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
           <Row label={t.summaryAddress} value={addressSummary(address, locale)} edit={{ href: hrefs.stepTwo, label: t.edit }} />
           <Row label={t.summaryWhen} value={slot ? `${day?.label ?? date} · ${slotLabels[slot as TimeSlot]}` : "—"} />
         </dl>
+        {planOffered ? <PlanVisitChoice plan={plan!} checked={usePlan} onChange={togglePlan} locale={locale} t={t} /> : null}
         <div className="flex items-baseline justify-between border-t border-border pt-3">
           <span className="font-semibold">{feeLabel}</span>
-          <span className="text-lg font-bold">{service.fee}</span>
+          <span className="text-lg font-bold" data-testid="summary-fee">
+            {onPlan ? formatINR(0, locale) : service.fee}
+          </span>
         </div>
-        {coupon && tc ? (
+        {onPlan ? (
+          <p className="-mt-2 text-right text-sm font-semibold text-green-700" data-testid="summary-plan">
+            {t.planCovered}
+          </p>
+        ) : null}
+        {coupon && tc && !onPlan ? (
           <>
             <div className="flex items-baseline justify-between text-sm text-green-700" data-testid="summary-discount">
               <span>{fmt(tc.discountRow, { code: coupon.code })}</span>
@@ -180,9 +213,9 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
             </div>
           </>
         ) : null}
-        <p className="text-xs text-ink-muted">{t.feeNote}</p>
-        {tc ? <CouponField categoryId={service.id} applied={coupon} onChange={setCoupon} locale={locale} t={tc} te={te} /> : null}
-        {coupon && tc ? <p className="text-xs text-ink-muted">{tc.recalcNote}</p> : null}
+        <p className="text-xs text-ink-muted">{onPlan ? t.planFeeNote : t.feeNote}</p>
+        {tc && !onPlan ? <CouponField categoryId={service.id} applied={coupon} onChange={setCoupon} locale={locale} t={tc} te={te} /> : null}
+        {coupon && tc && !onPlan ? <p className="text-xs text-ink-muted">{tc.recalcNote}</p> : null}
         {carriedNote ? (
           <p className="rounded-md bg-orange-50 p-2 text-sm font-medium text-orange-700" data-testid="carried-fee">
             {carriedNote}

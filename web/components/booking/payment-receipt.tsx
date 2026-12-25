@@ -21,6 +21,7 @@ export function PaymentReceipt({
   approvedEstimatePaise,
   cancellationFeePaise,
   discount = null,
+  plan = null,
   cancelled = false,
   refunds = null,
   bookingId,
@@ -36,6 +37,8 @@ export function PaymentReceipt({
   cancellationFeePaise: number;
   /** A coupon's discount on this bill (P9-T01): shown as a minus line. */
   discount?: { code: string; paise: number } | null;
+  /** A plan visit's receipt number GCP-… (P9-T09): the visit-fee line says the plan covers it. */
+  plan?: string | null;
   /** A cancelled booking's late-cancel fee was paid: that is the only line (P7-T08). */
   cancelled?: boolean;
   /** Money given back / on its way back (P7-T08). */
@@ -51,7 +54,7 @@ export function PaymentReceipt({
   const how =
     payment.method === "cash" ? t.viaCash : payment.method === "razorpay" ? t.viaOnline : payment.paidTo === "company" ? t.viaUpiCompany : t.viaUpiTechnician;
   const lines: [string, number][] = [
-    ...(cancelled ? [] : [[t.inspectionFee, inspectionFeePaise] as [string, number]]),
+    ...(cancelled ? [] : [[plan ? fmt(ti.inspectionPlan, { receipt: plan }) : t.inspectionFee, inspectionFeePaise] as [string, number]]),
     ...(approvedEstimatePaise && !cancelled ? [[t.repair, approvedEstimatePaise] as [string, number]] : []),
     ...(cancellationFeePaise > 0 ? [[t.lateCancelFee, cancellationFeePaise] as [string, number]] : []),
     // A negative amount: the coupon's discount (P9-T01).

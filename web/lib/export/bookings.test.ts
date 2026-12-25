@@ -25,6 +25,7 @@ const row = (i: number) => ({
   mechanicName: null,
   source: "app",
   totalDuePaise: 49_950,
+  customerPlanId: null as string | null,
 });
 
 beforeEach(() => vi.clearAllMocks());
@@ -42,6 +43,12 @@ describe("exportBookings", () => {
     data.listBookingsForExport.mockResolvedValue([row(1)]);
     const { csv, capped } = await exportBookings(actor("ops_agent"), {});
     expect(capped).toBe(false);
-    expect(csv.split("\r\n")[1]).toBe("GC1,2026-12-08 10:00,2026-12-09,09_12,pending,AC repair,Patna,,98•••••210,,app,499.50");
+    expect(csv.split("\r\n")[1]).toBe("GC1,2026-12-08 10:00,2026-12-09,09_12,pending,AC repair,Patna,,98•••••210,,app,499.50,");
+  });
+
+  it("a plan visit's receipt in the last column (P9-T09)", async () => {
+    data.listBookingsForExport.mockResolvedValue([{ ...row(2), totalDuePaise: 0, customerPlanId: "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" }]);
+    const { csv } = await exportBookings(actor("finance"), {});
+    expect(csv.split("\r\n")[1]).toMatch(/,app,0\.00,GCP-2E3F4A5B$/);
   });
 });

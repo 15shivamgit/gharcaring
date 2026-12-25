@@ -318,7 +318,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - **Bookings:** the bookings table filtered to them.
     - **Addresses.**
     - **Payments:** recorded cash / UPI payments by booking.
-    - **Plans** (P9-T08, 06 §18.2): their AMC plans (receipt, plan, address, visits used, valid till, paid by) and **Sell a plan** for staff with `plan.sell`.
+    - **Plans** (P9-T08, 06 §18.2): their AMC plans (receipt, plan, address, visits used, valid till, paid by) and **Sell a plan** for staff with `plan.sell`. P9-T09: the phone booking (`booking.create_assisted`) offers **Use plan** for a saved address with a usable plan (06 §18.3).
     - **Notes:** internal, newest first, author and time.
     - Complaints (P8-T03, 06 §15): the header shows "Complaints: N" linking to `/admin/complaints?status=all&customer=<id>` (staff with `complaint.manage`; counted in their cities); the partner page the same with `?status=all&mechanic=<id>`. The admin booking page shows the booking's complaint (status, link). Privacy requests join with AC-T16.
   - **Tags:**

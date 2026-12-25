@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/auth/form-message";
 import { DateSlotPicker, firstOpenDate, type LabelledDay } from "@/components/booking/date-slot-picker";
 import { cn } from "@/lib/utils/cn";
+import { visitsLeft } from "@/lib/plans/purchase";
+import { planDay, planName } from "@/lib/plans/view";
 
 /*
  * Staff books for a caller (P2-T14, 06 §11): number → customer card → address → service +
@@ -80,6 +82,8 @@ export function AssistedBookingForm({
   const [date, setDate] = useState(() => firstOpenDate(days) ?? days[0]?.date ?? "");
   const [slot, setSlot] = useState<TimeSlot | undefined>(undefined);
   const [source, setSource] = useState<Source>("phone");
+  // P9-T09 (06 §18.3): the plan staff ticked (off by default; another home or service = not ticked).
+  const [planFor, setPlanFor] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<(Extract<AssistedBookingResult, { ok: true }> & { phone: string }) | null>(null);
@@ -89,6 +93,8 @@ export function AssistedBookingForm({
   const sending = useRef(false);
 
   const service = services.find((s) => s.id === serviceId);
+  const plan = caller?.found && addressId !== "new" ? caller.plans.find((p) => p.addressId === addressId && p.categoryId === serviceId) : undefined;
+  const usePlan = plan !== undefined && planFor === plan.customerPlanId;
   const needsName = caller !== null && (!caller.found || !caller.fullName);
   const needsConsent = caller !== null && (!caller.found || !caller.hasConsent);
   const bookable = caller !== null && (!caller.found || caller.bookable);
@@ -105,6 +111,7 @@ export function AssistedBookingForm({
     setNote("");
     setSlot(undefined);
     setSource("phone");
+    setPlanFor(null);
     setProblem(null);
     setTried(false);
     requestId.current = crypto.randomUUID();
@@ -167,6 +174,7 @@ export function AssistedBookingForm({
           source,
           clientRequestId: requestId.current,
           leadId,
+          customerPlanId: usePlan ? plan.customerPlanId : null,
         });
         if (!result.ok) {
           setProblem(result.code in te ? (result.code as keyof Messages["errors"]) : "generic");
@@ -379,6 +387,20 @@ export function AssistedBookingForm({
                 ))}
               </select>
             </label>
+            {plan ? (
+              <label className="flex cursor-pointer items-start gap-3 rounded-md border border-green-700 bg-green-50 p-3 text-sm" data-testid="nb-plan">
+                <input
+                  type="checkbox"
+                  checked={usePlan}
+                  onChange={(e) => setPlanFor(e.target.checked ? plan.customerPlanId : null)}
+                  className="mt-0.5 size-4 shrink-0 accent-green-700"
+                />
+                <span>
+                  <span className="block font-semibold text-green-700">{fmt(t.usePlan, { left: visitsLeft(plan) })}</span>
+                  <span className="block text-ink-muted">{fmt(t.planOf, { name: planName(plan, locale), date: planDay(plan.endsOn, locale) })}</span>
+                </span>
+              </label>
+            ) : null}
             {service ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t.issues}</p>

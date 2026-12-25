@@ -267,6 +267,8 @@
       "distanceM": "{value} m away",
       "distanceKm": "{value} km away",
       "fee": "Inspection {amount} + repair",
+      "planPay": "Plan visit · GharCare pays you {amount} + repair",
+      "planFee": "Plan visit · no visit fee + repair",
       "accept": "Accept",
       "reject": "Reject",
       "accepting": "Accepting…",
@@ -332,7 +334,8 @@
       "payoutUpTo": "for jobs up to {date}",
       "adjustment": "Adjustment",
       "scrapMargin": "GharCare margin on scrap · {code}",
-      "couponCredit": "+{amount} coupon (GharCare pays)"
+      "couponCredit": "+{amount} coupon (GharCare pays)",
+      "planPay": "+{amount} plan visit (GharCare pays)"
     },
     "profileTitle": "Profile",
     "onb": {
@@ -570,7 +573,11 @@
       "reviseBody": "The estimate you sent will be taken back, and the customer can't approve it until you send the new one.",
       "reviseConfirm": "Yes, change it",
       "reviseCancel": "Keep it",
-      "revisit": "Warranty re-visit — no inspection fee and labour is free. Charge only for parts the customer approves."
+      "revisit": "Warranty re-visit — no inspection fee and labour is free. Charge only for parts the customer approves.",
+      "planVisitPay": "Plan visit ({receipt}): no visit fee to collect. GharCare pays you {amount} for this visit. Quote any repair as usual.",
+      "planVisit": "Plan visit ({receipt}): no visit fee to collect. Quote any repair as usual.",
+      "planNoFee": "₹0 (plan)",
+      "planPayRow": "Plan visit pay (GharCare pays)"
     },
     "estimate": {
       "title": "Send estimate",
@@ -592,6 +599,7 @@
       "noteHint": "What is wrong and what you will fix",
       "repairTotal": "Repair total",
       "withFee": "With {fee} inspection fee",
+      "withPlan": "No visit fee (plan)",
       "send": "Send to customer",
       "sending": "Sending…",
       "nameMissing": "Give every item a name.",
@@ -600,6 +608,7 @@
     "collect": {
       "completeJob": "Complete job",
       "recordPayment": "Record payment",
+      "finishVisit": "Finish visit — nothing to repair",
       "title": "Collect payment",
       "amountLabel": "Amount to collect",
       "howPaid": "How did the customer pay?",
@@ -905,6 +914,13 @@
       "unassignConfirm": "Unassign",
       "cancelTitle": "Cancel this booking?",
       "cancelBody": "A cancellation by staff is free for the customer.",
+      "cancelPlanBack": "The plan visit goes back to the customer's plan.",
+      "cancelPlanKept": "The visit has started, so the plan visit stays used.",
+      "planBadge": "Plan visit · {receipt}",
+      "planLine": "{name} ({receipt}): no visit fee · technician pay {pay}",
+      "planEvent": "Plan visit {receipt}",
+      "planReturned": "Plan visit given back",
+      "planFinished": "Finished: nothing to repair (plan visit)",
       "reasonRequired": "Reason (required)",
       "reasonNeeded": "Please write a reason.",
       "cancelConfirm": "Cancel booking",
@@ -1113,6 +1129,8 @@
       "stepService": "3. Service and problem",
       "service": "Service",
       "pickService": "Choose a service",
+      "usePlan": "Use plan: no visit fee (visits left: {left})",
+      "planOf": "{name} · valid till {date}. Ask the customer first.",
       "issues": "Problem",
       "note": "Note for the technician (optional)",
       "stepWhen": "4. Date and time",
@@ -3991,7 +4009,7 @@
     },
     "pln": {
       "title": "AMC plans",
-      "intro": "Yearly care packs: the customer pays once, each included visit has no visit fee, repairs are quoted as usual, and the technician gets a fixed amount per visit. Customers can't buy them in the app yet.",
+      "intro": "Yearly care packs: the customer pays once, each included visit has no visit fee, repairs are quoted as usual, and the technician gets a fixed amount per visit.",
       "add": "New plan",
       "empty": "No plans yet.",
       "colPlan": "Plan",
@@ -4479,6 +4497,11 @@
     "blockedHome": "Back to home",
     "pausedTitle": "Bookings are paused",
     "carriedFee": "Your unpaid {fee} late-cancel fee from an earlier booking will be added to this booking's bill.",
+    "planUse": "Use my plan — no visit fee",
+    "planLeft": "{name} · {left} of {visits} visits left · valid till {date}",
+    "planCovered": "Covered by your plan",
+    "planFeeNote": "No visit fee with your plan. Repair cost is extra, only after you approve the estimate.",
+    "planDetail": "Covered by your plan {receipt}",
     "slotBooked": "Full",
     "dayFull": "This day is full. Pick another day."
   },
@@ -4573,7 +4596,11 @@
     "SCHEDULE_EMPTY": "Keep at least one slot on. To stop work for a while, go Offline.",
     "SLOT_FULL": "That time is full. Please pick another slot.",
     "PLAN_MARGIN": "Technician pay for all the visits can't be more than the plan's price.",
-    "PLAN_ACTIVE": "This home already has an active plan for this service."
+    "PLAN_ACTIVE": "This home already has an active plan for this service.",
+    "PLAN_NOT_USABLE": "This plan can't be used for this booking. Book without it, or call support.",
+    "PLAN_NO_VISITS": "All of this plan's visits are used. Book without the plan.",
+    "PLAN_AFTER_END": "This day is after your plan ends. Pick an earlier day, or book without the plan.",
+    "PLAN_WITH_COUPON": "A plan visit can't take a coupon or a friend's code."
   },
   "bookings": {
     "tabsLabel": "Booking lists",
@@ -4631,6 +4658,7 @@
     "cancelTitle": "Cancel this booking?",
     "cancelFree": "Cancelling is free right now.",
     "cancelFee": "The technician is already on the way, so a cancellation fee of {fee} applies.",
+    "cancelPlanBack": "This visit goes back to your plan.",
     "cancelReason": "Why are you cancelling? (optional)",
     "cancelReasons": {
       "changed_plans": "Changed my plans",
@@ -4656,6 +4684,7 @@
       "reject": "Don't repair",
       "rejectTitle": "Skip the repair?",
       "rejectBody": "The technician will not repair the appliance. You pay only the {fee} inspection fee.",
+      "planRejectBody": "The technician will not repair the appliance. Your plan covers the visit, so no visit fee is due.",
       "reason": "Why? (optional)",
       "reasonHint": "For example: too expensive, will repair later",
       "rejectConfirm": "Yes, don't repair",
@@ -4805,6 +4834,9 @@
     "statusApproved": "Approved",
     "statusRejected": "Not approved",
     "rejectedDue": "Estimate not approved. Only the {fee} inspection fee is due.",
+    "planFee": "Visit fee (plan)",
+    "planIncludes": "No visit fee: your plan covers the visit.",
+    "planRejected": "Estimate not approved. Your plan covers the visit, so no visit fee is due.",
     "discount": "Discount ({code})"
   },
   "invoice": {
@@ -4822,6 +4854,7 @@
     "total": "Total",
     "totalPaid": "Total paid",
     "inspection": "Inspection fee",
+    "inspectionPlan": "Visit fee (plan {receipt})",
     "lateCancel": "Late-cancel fee (an earlier booking)",
     "payment": "Payment",
     "paidAt": "{method} · {date}",
@@ -4936,7 +4969,7 @@
     },
     "estimate_rejected": {
       "title": "Estimate rejected",
-      "body": "The customer rejected the estimate for {code}. Collect the inspection fee of {amount}."
+      "body": "The customer rejected the estimate for {code}. Collect what is due: {amount}."
     },
     "job_cancelled": {
       "title": "Job cancelled",
@@ -5534,7 +5567,8 @@
     "notTaxInvoice": "This is a receipt, not a tax invoice.",
     "pendingBody": "This payment isn't finished. If money left your account, the plan shows as active here within a few minutes.",
     "tryAgain": "Try again",
-    "howToUse": "When a visit is due we remind you; book it from Home as usual and the visit fee is ₹0.",
+    "howToUse": "Book a visit here, or from Home as usual: choose \"Use my plan\" and the visit fee is ₹0.",
+    "bookVisit": "Book a visit",
     "publicEyebrow": "Care plans · Bihar",
     "publicTitle": "Care plans for your home",
     "publicIntro": "Pay once a year and get regular service visits with no visit fee. Repairs, if any, are quoted before work starts.",

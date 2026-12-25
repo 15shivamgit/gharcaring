@@ -41,6 +41,7 @@ import { mechanics } from "./mechanics";
 import { serviceCategories } from "./catalog";
 import { files } from "./files";
 import { coupons, type CouponSnapshot } from "./coupons";
+import { customerPlans } from "./plans";
 
 /*
  * Bookings and their child tables (03-data-model §3, 06-module-booking.md).
@@ -94,6 +95,8 @@ export const bookings = mysqlTable(
     couponId: uuidColumn("coupon_id").references(() => coupons.id, { onDelete: "restrict" }),
     coupon: json("coupon").$type<CouponSnapshot>(),
     discountPaise: int("discount_paise", { unsigned: true }).notNull().default(0),
+    // A plan visit (P9-T09, 06 §18.3): the customer's plan whose visit this uses; no visit fee, no coupon.
+    customerPlanId: uuidColumn("customer_plan_id").references(() => customerPlans.id, { onDelete: "restrict" }),
     paymentStatus: mysqlEnum("payment_status", paymentStatuses).notNull().default("unpaid"),
     cancelledBy: mysqlEnum("cancelled_by", actorTypes),
     cancelReason: text("cancel_reason"),
@@ -136,6 +139,7 @@ export const bookings = mysqlTable(
     index("bookings_lat_lng_idx").on(t.lat, t.lng),
     uniqueIndex("bookings_customer_request_uq").on(t.customerId, t.clientRequestId),
     index("bookings_coupon_idx").on(t.couponId, t.status),
+    index("bookings_customer_plan_idx").on(t.customerPlanId, t.status),
   ],
 );
 

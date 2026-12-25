@@ -59,6 +59,7 @@ export default async function EstimateBuilderPage({ params }: PageProps<"/[local
         bookingId={job.id}
         rateCard={job.rateCard}
         feePaise={job.inspectionFeePaise}
+        plan={job.customerPlanId !== null}
         previous={job.previous}
         locale={locale}
         t={e}

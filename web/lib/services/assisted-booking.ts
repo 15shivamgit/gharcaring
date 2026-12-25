@@ -106,12 +106,14 @@ export async function adminCreateBooking(actor: Actor, input: AdminCreateBooking
         enabled,
         // Staff are on the phone with the customer: a booking without a pin is flagged, not refused.
         requirePin: false,
+        // P9-T09 (06 §18.3): a saved address's plan, when staff tick "Use plan" (a new address has none).
+        customerPlanId: data.customerPlanId,
       });
       await writeAudit(tx, actor, {
         action: "booking.create",
         targetTable: "bookings",
         targetId: booking.id,
-        payload: { source: data.source, customerId, newCustomer, newAddress: Boolean(newAddress) },
+        payload: { source: data.source, customerId, newCustomer, newAddress: Boolean(newAddress), ...(data.customerPlanId ? { customerPlanId: data.customerPlanId } : {}) },
       });
       await convertLeadTx(tx, actor, data.leadId, { bookingId: booking.id });
       return { ...booking, customerId, newCustomer };

@@ -34,6 +34,7 @@ export function AdminBookingActions({
   currentMechanicId,
   mechanics,
   can,
+  cancelNote = null,
   t,
   te,
 }: {
@@ -41,6 +42,8 @@ export function AdminBookingActions({
   currentMechanicId: string | null;
   mechanics: AssignableMechanic[];
   can: { assign: boolean; unassign: boolean; cancel: boolean };
+  /** P9-T09: a plan visit — whether cancelling gives the visit back (06 §18.3). */
+  cancelNote?: string | null;
   t: Messages["admin"]["bk"];
   te: Messages["errors"];
 }) {
@@ -243,7 +246,7 @@ export function AdminBookingActions({
           onClose={() => setOpen(null)}
           onConfirm={(why) => submit(() => adminCancelAction(bookingId, why), "doneCancelled")}
           title={t.cancelTitle}
-          body={t.cancelBody}
+          body={cancelNote ? `${t.cancelBody} ${cancelNote}` : t.cancelBody}
           reasonLabel={t.reasonRequired}
           reasonNeeded={t.reasonNeeded}
           confirmLabel={t.cancelConfirm}

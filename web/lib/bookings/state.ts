@@ -23,7 +23,8 @@ export const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   assigned: ["pending", "on_the_way", "cancelled"],
   on_the_way: ["arrived", "cancelled"],
   arrived: ["inspecting", "cancelled"],
-  inspecting: ["estimate_sent", "cancelled"],
+  // inspecting → completed: only a plan visit with nothing to repair (finishPlanVisit, P9-T09, 06 §18.3).
+  inspecting: ["estimate_sent", "completed", "cancelled"],
   estimate_sent: ["in_repair", "completed", "inspecting", "cancelled"],
   in_repair: ["completed", "cancelled"],
   completed: [],

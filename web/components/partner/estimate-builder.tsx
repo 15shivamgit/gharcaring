@@ -41,6 +41,7 @@ export function EstimateBuilder({
   bookingId,
   rateCard,
   feePaise,
+  plan = false,
   previous,
   locale,
   t,
@@ -50,6 +51,8 @@ export function EstimateBuilder({
   bookingId: string;
   rateCard: RateCardItem[];
   feePaise: number;
+  /** A plan visit (P9-T09): "No visit fee (plan)" instead of "With ₹0 inspection fee". */
+  plan?: boolean;
   /** The last estimate's lines and note, to start from after a revision. */
   previous: { items: EstimateItem[]; note: string | null } | null;
   locale: Locale;
@@ -304,7 +307,7 @@ export function EstimateBuilder({
             </dd>
           </div>
           <div className="flex items-baseline justify-between">
-            <dt className="text-ink-muted">{fmt(t.withFee, { fee: formatINR(feePaise, locale) })}</dt>
+            <dt className="text-ink-muted">{plan ? t.withPlan : fmt(t.withFee, { fee: formatINR(feePaise, locale) })}</dt>
             <dd className="font-bold tabular-nums" data-testid="builder-with-fee">
               {formatINR(totalPaise + feePaise, locale)}
             </dd>

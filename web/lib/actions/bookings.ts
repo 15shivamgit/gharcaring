@@ -42,6 +42,7 @@ export async function confirmBookingAction(formData: FormData): Promise<ConfirmB
       issueNote: text("issueNote"),
       clientRequestId: text("clientRequestId") || null,
       couponCode: text("couponCode") || null,
+      customerPlanId: text("customerPlanId") || null,
     });
   } catch (error) {
     if (isAppError(error)) return { ok: false, code: error.code };
