@@ -43,7 +43,7 @@ export default async function AddressesPage() {
           }
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.map((address) => (
             <li key={address.id}>
               <AddressCard address={address} locale={locale} t={t.addresses} />

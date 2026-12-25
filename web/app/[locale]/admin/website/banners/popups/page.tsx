@@ -21,7 +21,7 @@ export default async function AdminPopupsPage() {
   const [popups, media, values] = await Promise.all([listPopupsForAdmin(actor), listMediaOptions(actor), readTokenValues()]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.popups.heading}</h1>
         <p className="text-sm text-ink-muted">{t.admin.popups.intro}</p>

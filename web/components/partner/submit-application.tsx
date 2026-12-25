@@ -45,7 +45,7 @@ export function SubmitApplication({
 
   return (
     <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0">
-      <div className="mx-auto max-w-xl space-y-2 md:max-w-2xl">
+      <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
         {missingText ? <FormMessage tone="error">{missingText}</FormMessage> : null}
         {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
         <Button variant="cta" block className="h-14 text-lg" onClick={submit} disabled={!hydrated || submitting || Boolean(missingText)} aria-busy={submitting}>

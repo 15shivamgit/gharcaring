@@ -89,7 +89,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <div className="flex flex-wrap gap-2">
@@ -175,7 +175,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<"/[l
       </form>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="partners-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="partners-empty">
           {q ? fmt(p.emptySearch, { q }) : p.empty[status]}
         </p>
       ) : (

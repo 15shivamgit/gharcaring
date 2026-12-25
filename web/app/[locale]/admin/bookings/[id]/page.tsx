@@ -122,7 +122,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
   const actorLabel = (e: BookingEvent) => (e.actorId && booking.names[e.actorId]) || d.actors[e.actorType];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />
       <Link href={`/${locale}/admin/bookings`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
@@ -165,7 +165,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
         ) : null}
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <section aria-labelledby="admin-timeline" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="admin-timeline" className="font-semibold">

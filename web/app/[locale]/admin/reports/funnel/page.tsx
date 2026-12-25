@@ -58,7 +58,7 @@ export default async function FunnelReportPage({ searchParams }: PageProps<"/[lo
       </p>
 
       {report.totals.viewed === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="funnel-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="funnel-empty">
           {r.funnelEmpty}
         </p>
       ) : (
@@ -66,14 +66,14 @@ export default async function FunnelReportPage({ searchParams }: PageProps<"/[lo
           <ReportCard id="funnel-steps" title={r.funnelTitle} testId="funnel-steps">
             <FunnelTable steps={steps} r={r} />
           </ReportCard>
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:grid-cols-3">
             <ReportCard id="funnel-by-service" title={r.byService} testId="funnel-by-service">
               <GroupTable rows={report.byService} nameOf={(k) => serviceName.get(k) ?? k} r={r} testId="funnel-services" />
             </ReportCard>
             <ReportCard id="funnel-by-source" title={r.bySource} testId="funnel-by-source">
               <GroupTable rows={report.bySource} nameOf={(k) => k || r.noSource} r={r} testId="funnel-sources" />
             </ReportCard>
-            <ReportCard id="funnel-by-locale" title={r.byLocale} testId="funnel-by-locale">
+            <ReportCard id="funnel-by-locale" title={r.byLocale} testId="funnel-by-locale" className="lg:col-span-2 2xl:col-span-1">
               <GroupTable rows={report.byLocale} nameOf={(k) => (k === "en" || k === "hi" ? t.admin.cu.languages[k] : k || r.noSource)} r={r} testId="funnel-locales" />
             </ReportCard>
           </div>

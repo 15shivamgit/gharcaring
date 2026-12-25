@@ -138,14 +138,16 @@ export function EstimateBuilder({
   }
 
   return (
-    <div className="space-y-6">
+    // Wide screens: quick picks on the left, the items, note and total on the right. Phones: one list (the right
+    // column is `contents`), so the total bar sticks over the whole form.
+    <div className={cn("flex flex-col gap-6", rateCard.length > 0 ? "lg:grid lg:grid-cols-2 lg:items-start" : "lg:max-w-3xl")}>
       {rateCard.length > 0 ? (
         <section aria-labelledby="quick-title" className="space-y-2">
           <h2 id="quick-title" className="font-semibold">
             {t.quickTitle}
           </h2>
           <p className="text-sm text-ink-muted">{t.quickHint}</p>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {rateCard.map((r) => (
               <li key={r.key}>
                 <button
@@ -169,155 +171,157 @@ export function EstimateBuilder({
         </section>
       ) : null}
 
-      <section aria-labelledby="lines-title" className="space-y-3">
-        <h2 id="lines-title" className="font-semibold">
-          {t.itemsTitle}
-        </h2>
-        {rows.length === 0 ? (
-          <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-sm text-ink-muted">{t.empty}</p>
-        ) : (
-          <ul className="space-y-3">
-            {rows.map((r) => {
-              const paise = paiseOf(r.rupees);
-              const above = r.max !== null && paise !== null && paise > r.max;
-              const shownName = r.name.trim() || t.unnamed; // for screen-reader labels
-              return (
-                <li key={r.uid} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="estimate-row">
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      {r.key ? (
-                        <>
-                          <p className="font-semibold">{r.name}</p>
-                          <p className="text-xs text-ink-muted">
-                            {r.kind === "part" ? tEstimate.part : tEstimate.labour}
-                            {r.min !== null && r.max !== null ? ` · ${fmt(t.usualRange, { range: range(r.min, r.max, locale) })}` : null}
-                          </p>
-                        </>
-                      ) : (
-                        <div className="space-y-2">
-                          <input
-                            id={`${r.uid}-name`}
-                            value={r.name}
-                            onChange={(e) => update(r.uid, { name: e.target.value })}
-                            maxLength={ESTIMATE_ITEM_NAME_MAX}
-                            placeholder={t.customName}
-                            aria-label={t.customName}
-                            aria-invalid={(checked && nameBad(r)) || undefined}
-                            className={cn(
-                              "h-11 w-full rounded-md border bg-surface px-3 text-base focus:border-navy-700",
-                              checked && nameBad(r) ? "border-red-600" : "border-border",
-                            )}
-                          />
-                          <fieldset className="flex gap-2">
-                            <legend className="sr-only">{fmt(t.kindFor, { name: shownName })}</legend>
-                            {(["part", "labour"] as const).map((k) => (
-                              <label
-                                key={k}
-                                className={cn(
-                                  "flex h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-navy-700",
-                                  r.kind === k ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border text-ink-muted",
-                                )}
-                              >
-                                <input type="radio" name={`${r.uid}-kind`} value={k} checked={r.kind === k} onChange={() => update(r.uid, { kind: k })} className="sr-only" />
-                                {k === "part" ? tEstimate.part : tEstimate.labour}
-                              </label>
-                            ))}
-                          </fieldset>
-                        </div>
-                      )}
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <section aria-labelledby="lines-title" className="space-y-3">
+          <h2 id="lines-title" className="font-semibold">
+            {t.itemsTitle}
+          </h2>
+          {rows.length === 0 ? (
+            <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-5 text-center text-sm text-ink-muted">{t.empty}</p>
+          ) : (
+            <ul className="space-y-3">
+              {rows.map((r) => {
+                const paise = paiseOf(r.rupees);
+                const above = r.max !== null && paise !== null && paise > r.max;
+                const shownName = r.name.trim() || t.unnamed; // for screen-reader labels
+                return (
+                  <li key={r.uid} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="estimate-row">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        {r.key ? (
+                          <>
+                            <p className="font-semibold">{r.name}</p>
+                            <p className="text-xs text-ink-muted">
+                              {r.kind === "part" ? tEstimate.part : tEstimate.labour}
+                              {r.min !== null && r.max !== null ? ` · ${fmt(t.usualRange, { range: range(r.min, r.max, locale) })}` : null}
+                            </p>
+                          </>
+                        ) : (
+                          <div className="space-y-2">
+                            <input
+                              id={`${r.uid}-name`}
+                              value={r.name}
+                              onChange={(e) => update(r.uid, { name: e.target.value })}
+                              maxLength={ESTIMATE_ITEM_NAME_MAX}
+                              placeholder={t.customName}
+                              aria-label={t.customName}
+                              aria-invalid={(checked && nameBad(r)) || undefined}
+                              className={cn(
+                                "h-11 w-full rounded-md border bg-surface px-3 text-base focus:border-navy-700",
+                                checked && nameBad(r) ? "border-red-600" : "border-border",
+                              )}
+                            />
+                            <fieldset className="flex gap-2">
+                              <legend className="sr-only">{fmt(t.kindFor, { name: shownName })}</legend>
+                              {(["part", "labour"] as const).map((k) => (
+                                <label
+                                  key={k}
+                                  className={cn(
+                                    "flex h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-medium has-focus-visible:ring-2 has-focus-visible:ring-navy-700",
+                                    r.kind === k ? "border-navy-700 bg-navy-700 text-on-strong" : "border-border text-ink-muted",
+                                  )}
+                                >
+                                  <input type="radio" name={`${r.uid}-kind`} value={k} checked={r.kind === k} onChange={() => update(r.uid, { kind: k })} className="sr-only" />
+                                  {k === "part" ? tEstimate.part : tEstimate.labour}
+                                </label>
+                              ))}
+                            </fieldset>
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRows(rows.filter((x) => x.uid !== r.uid))}
+                        aria-label={fmt(t.remove, { name: shownName })}
+                        className="-m-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 aria-hidden="true" className="size-5" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setRows(rows.filter((x) => x.uid !== r.uid))}
-                      aria-label={fmt(t.remove, { name: shownName })}
-                      className="-m-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 aria-hidden="true" className="size-5" />
-                    </button>
-                  </div>
 
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={`${r.uid}-price`} className="sr-only">
-                      {fmt(t.priceFor, { name: shownName })}
-                    </label>
-                    <span aria-hidden="true" className="text-lg font-semibold text-ink-muted">
-                      ₹
-                    </span>
-                    <input
-                      id={`${r.uid}-price`}
-                      value={r.rupees}
-                      onChange={(e) => update(r.uid, { rupees: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 6) })}
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      placeholder="0"
-                      aria-invalid={(checked && priceBad(r)) || undefined}
-                      aria-describedby={above ? `${r.uid}-above` : undefined}
-                      className={cn(
-                        "h-12 w-full rounded-md border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700",
-                        checked && priceBad(r) ? "border-red-600" : "border-border",
-                      )}
-                      data-testid="estimate-price"
-                    />
-                  </div>
-                  {above ? (
-                    <p id={`${r.uid}-above`} className="flex items-start gap-2 rounded-md bg-amber-100 p-2.5 text-sm font-medium text-amber-800" data-testid="above-warning">
-                      <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                      {t.aboveWarning}
-                    </p>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Button
-          variant="outline"
-          block
-          disabled={full}
-          onClick={() => add({ kind: "part", name: "", rupees: "", key: null, min: null, max: null })}
-          data-testid="add-custom"
-        >
-          <Plus aria-hidden="true" />
-          {t.customAdd}
-        </Button>
-        {full ? <p className="text-sm text-ink-muted">{fmt(t.tooMany, { n: ESTIMATE_MAX_ITEMS })}</p> : null}
-      </section>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor={`${r.uid}-price`} className="sr-only">
+                        {fmt(t.priceFor, { name: shownName })}
+                      </label>
+                      <span aria-hidden="true" className="text-lg font-semibold text-ink-muted">
+                        ₹
+                      </span>
+                      <input
+                        id={`${r.uid}-price`}
+                        value={r.rupees}
+                        onChange={(e) => update(r.uid, { rupees: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 6) })}
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="0"
+                        aria-invalid={(checked && priceBad(r)) || undefined}
+                        aria-describedby={above ? `${r.uid}-above` : undefined}
+                        className={cn(
+                          "h-12 w-full rounded-md border bg-surface px-3 text-lg font-semibold tabular-nums focus:border-navy-700",
+                          checked && priceBad(r) ? "border-red-600" : "border-border",
+                        )}
+                        data-testid="estimate-price"
+                      />
+                    </div>
+                    {above ? (
+                      <p id={`${r.uid}-above`} className="flex items-start gap-2 rounded-md bg-amber-100 p-2.5 text-sm font-medium text-amber-800" data-testid="above-warning">
+                        <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                        {t.aboveWarning}
+                      </p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button
+            variant="outline"
+            block
+            disabled={full}
+            onClick={() => add({ kind: "part", name: "", rupees: "", key: null, min: null, max: null })}
+            data-testid="add-custom"
+          >
+            <Plus aria-hidden="true" />
+            {t.customAdd}
+          </Button>
+          {full ? <p className="text-sm text-ink-muted">{fmt(t.tooMany, { n: ESTIMATE_MAX_ITEMS })}</p> : null}
+        </section>
 
-      <div className="space-y-1.5">
-        <label htmlFor="estimate-note" className="text-sm font-semibold">
-          {t.note}
-        </label>
-        <textarea
-          id="estimate-note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={ESTIMATE_NOTE_MAX}
-          rows={3}
-          placeholder={t.noteHint}
-          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
-        />
-      </div>
+        <div className="space-y-1.5">
+          <label htmlFor="estimate-note" className="text-sm font-semibold">
+            {t.note}
+          </label>
+          <textarea
+            id="estimate-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={ESTIMATE_NOTE_MAX}
+            rows={3}
+            placeholder={t.noteHint}
+            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
+          />
+        </div>
 
-      <div className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
-        <dl className="space-y-0.5 text-sm">
-          <div className="flex items-baseline justify-between">
-            <dt>{t.repairTotal}</dt>
-            <dd className="font-semibold tabular-nums" data-testid="builder-total">
-              {formatINR(totalPaise, locale)}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <dt className="text-ink-muted">{plan ? t.withPlan : fmt(t.withFee, { fee: formatINR(feePaise, locale) })}</dt>
-            <dd className="font-bold tabular-nums" data-testid="builder-with-fee">
-              {formatINR(totalPaise + feePaise, locale)}
-            </dd>
-          </div>
-        </dl>
-        {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-        <Button variant="cta" size="lg" block disabled={!hydrated || pending || noNetwork} onClick={send}>
-          {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-          {pending ? t.sending : t.send}
-        </Button>
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
+          <dl className="space-y-0.5 text-sm">
+            <div className="flex items-baseline justify-between">
+              <dt>{t.repairTotal}</dt>
+              <dd className="font-semibold tabular-nums" data-testid="builder-total">
+                {formatINR(totalPaise, locale)}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <dt className="text-ink-muted">{plan ? t.withPlan : fmt(t.withFee, { fee: formatINR(feePaise, locale) })}</dt>
+              <dd className="font-bold tabular-nums" data-testid="builder-with-fee">
+                {formatINR(totalPaise + feePaise, locale)}
+              </dd>
+            </div>
+          </dl>
+          {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+          <Button variant="cta" size="lg" block disabled={!hydrated || pending || noNetwork} onClick={send}>
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
+            {pending ? t.sending : t.send}
+          </Button>
+        </div>
       </div>
     </div>
   );

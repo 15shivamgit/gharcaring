@@ -24,7 +24,7 @@ export default async function NewBroadcastPage() {
   const back = `/${locale}/admin/communication/broadcasts`;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <Link href={back} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {c.tabs.broadcasts}

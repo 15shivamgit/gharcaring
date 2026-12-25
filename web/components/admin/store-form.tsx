@@ -95,8 +95,8 @@ export function StoreForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create}>
-      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={!hydrated || pending} className="grid grid-cols-1 min-w-0 gap-5 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-2 lg:items-start lg:gap-x-8">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2 lg:gap-x-8">
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.name}</span>
             <input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={120} placeholder={t.namePlaceholder} className={inputClass} aria-invalid={bad("name")} />
@@ -125,15 +125,15 @@ export function StoreForm({
           <span className="block text-xs font-normal text-ink-muted">{t.phoneHint}</span>
         </label>
 
-        <fieldset className="space-y-3">
+        <fieldset className="min-w-0 space-y-3">
           <legend className="text-sm font-semibold">{t.hoursTitle}</legend>
           <div className="flex flex-wrap gap-4">
             <label className="block space-y-1 text-sm font-medium">
-              <span>{t.opens}</span>
+              <span className="block">{t.opens}</span>
               <input type="time" value={form.open} onChange={(e) => set("open", e.target.value)} className={cn(inputClass, "w-36")} aria-invalid={bad("openingHours.open")} />
             </label>
             <label className="block space-y-1 text-sm font-medium">
-              <span>{t.closes}</span>
+              <span className="block">{t.closes}</span>
               <input type="time" value={form.close} onChange={(e) => set("close", e.target.value)} className={cn(inputClass, "w-36")} aria-invalid={bad("openingHours.close")} />
             </label>
           </div>
@@ -160,22 +160,22 @@ export function StoreForm({
           </div>
         </fieldset>
 
-        <fieldset className="space-y-2">
+        <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-semibold">{t.locationTitle}</legend>
           <p className="text-xs text-ink-muted">{t.locationHint}</p>
           <div className="flex flex-wrap gap-4">
             <label className="block space-y-1 text-sm font-medium">
-              <span>{t.lat}</span>
+              <span className="block">{t.lat}</span>
               <input value={form.lat} onChange={(e) => set("lat", e.target.value)} inputMode="decimal" placeholder="25.4182" className={cn(inputClass, "w-44 tabular-nums")} aria-invalid={bad("lat")} />
             </label>
             <label className="block space-y-1 text-sm font-medium">
-              <span>{t.lng}</span>
+              <span className="block">{t.lng}</span>
               <input value={form.lng} onChange={(e) => set("lng", e.target.value)} inputMode="decimal" placeholder="86.1272" className={cn(inputClass, "w-44 tabular-nums")} aria-invalid={bad("lng")} />
             </label>
           </div>
         </fieldset>
 
-        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold lg:col-span-2">
           <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-5 accent-navy-700" />
           {t.activeLabel}
         </label>

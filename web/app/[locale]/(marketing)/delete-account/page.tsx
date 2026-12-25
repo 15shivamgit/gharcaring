@@ -17,13 +17,13 @@ export default async function DeleteAccountInfoPage() {
   const a = t.account;
   const login = (next: string) => `/${locale}/login?next=${encodeURIComponent(`/${locale}${next}`)}`;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-10 md:px-6">
-      <header className="space-y-2">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-2 lg:gap-x-8">
+      <header className="space-y-2 lg:col-span-2">
         <h1 className="text-3xl font-bold text-ink">{a.webTitle}</h1>
-        <p className="text-lg text-ink-muted">{a.webIntro}</p>
+        <p className="max-w-3xl text-lg text-ink-muted">{a.webIntro}</p>
       </header>
 
-      <section aria-labelledby="delete-steps" className="space-y-3">
+      <section aria-labelledby="delete-steps" className="space-y-3 lg:col-span-2">
         <h2 id="delete-steps" className="text-xl font-semibold">
           {a.webStepsTitle}
         </h2>
@@ -66,7 +66,7 @@ export default async function DeleteAccountInfoPage() {
         <p className="text-ink">{a.webKept}</p>
       </section>
 
-      <p className="text-ink">
+      <p className="text-ink lg:col-span-2">
         {a.webHelp}{" "}
         <Link href={`/${locale}/contact`} prefetch={false} className="font-semibold text-navy-700 underline underline-offset-2">
           {a.webHelpLink}

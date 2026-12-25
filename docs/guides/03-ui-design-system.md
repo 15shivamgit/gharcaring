@@ -137,8 +137,9 @@ shadcn/ui CSS variables (`--primary`, `--accent`, `--destructive`…) map to the
 ## 5. Layout & spacing
 
 - 4 px grid. Common gaps: 8, 12, 16, 24, 32.
-- Mobile page padding 16 px. Max content width 1120 px (marketing), 640 px (app forms), full width (admin tables).
-- **Customer and partner apps:** sticky top bar (56 px) + bottom nav (64 px, 4 items, icon + label) + sticky bottom CTA when a screen has a primary action.
+- Mobile page padding 16 px, 24 px from 768 px. **No narrow centred columns** (owner, 2026-12-25: no empty bands left and right): the website, the customer app and the partner app share one content width, `max-w-7xl` (1280 px); admin pages fill the area next to the sidebar. Wide screens get more columns (card grids, a main + side column on detail pages, two-column form fields), not a narrower page; only reading text keeps a line length (`max-w-prose`/`max-w-3xl` on the text itself, left-aligned).
+- Spacing between blocks 16–24 px (`space-y-4`/`6`), card padding 16–20 px (24 px for hero cards from 768 px); no padded card inside a padded card.
+- **Customer and partner apps:** sticky top bar (56 px; 64 px from 768 px, where it also holds the tabs as a segmented group — icons only until 1024 px) + bottom nav on phones (64 px, icon + label) + sticky bottom CTA when a screen has a primary action.
 - **Admin:** left sidebar (240 px) on ≥ 1024 px; drawer on mobile.
 - Safe areas: `env(safe-area-inset-bottom)` padding on the bottom nav and CTA (iOS home indicator).
 

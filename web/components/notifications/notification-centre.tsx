@@ -37,7 +37,7 @@ export async function NotificationCentre({ actor, locale, t, emptyBody }: { acto
             <h2 id={`day-${group.day}`} className="text-sm font-semibold text-ink-muted">
               {group.label}
             </h2>
-            <ul className="space-y-2">
+            <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               {group.items.map((n) => {
                 const { title, body } = noticeText(n.type, n.params, locale, t, overrides.get(n.type));
                 return (

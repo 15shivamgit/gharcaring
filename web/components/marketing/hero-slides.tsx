@@ -72,7 +72,7 @@ export function HeroSlides({ slides, heading, t }: { slides: SlideView[]; headin
             hidden={i !== index}
             data-testid="hero-slide"
             data-slide={s.id}
-            className="grid items-center gap-6 px-6 py-8 sm:grid-cols-[1fr_auto] md:px-12 md:py-12"
+            className="grid grid-cols-1 items-center gap-6 px-6 py-8 sm:grid-cols-[1fr_auto] md:px-10 md:py-10"
           >
             <picture className="sm:order-last">
               {s.mobile ? <source media={`(max-width: ${SLIDE_MOBILE_MAX_PX}px)`} srcSet={`/api/files/${s.mobile.id}`} width={s.mobile.width} height={s.mobile.height} /> : null}
@@ -104,7 +104,7 @@ export function HeroSlides({ slides, heading, t }: { slides: SlideView[]; headin
         ))}
       </div>
       {many ? (
-        <div className="flex items-center justify-center gap-3 px-6 pb-6 md:justify-start md:px-12">
+        <div className="flex items-center justify-center gap-3 px-6 pb-6 md:justify-start md:px-10">
           <button type="button" className={control} aria-label={t.previous} onClick={() => go(index - 1)}>
             <ChevronLeft aria-hidden="true" className="size-5" />
           </button>

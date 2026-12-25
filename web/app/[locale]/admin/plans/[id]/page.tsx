@@ -30,7 +30,7 @@ export default async function AdminPlanEditPage({ params, searchParams }: PagePr
   const p = t.admin.pln;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/plans`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {p.back}

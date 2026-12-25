@@ -36,30 +36,35 @@ export default async function BuyPlanPage({ params }: PageProps<"/[locale]/app/p
         {p.back}
       </Link>
       <h1 className="text-2xl font-bold">{fmt(p.buyPageTitle, { name: planName(plan, locale) })}</h1>
-      <PlanCard plan={plan} locale={locale} t={p} action={null} />
-      {addresses.length === 0 ? (
-        <EmptyState
-          icon={MapPin}
-          title={p.whichHome}
-          body={p.noAddress}
-          action={
-            <ButtonLink href={`/${locale}/app/addresses/new?next=${encodeURIComponent(here)}`} variant="cta" prefetch={false}>
-              <Plus aria-hidden="true" />
-              {p.addAddress}
-            </ButtonLink>
-          }
-        />
-      ) : (
-        <BuyPlan
-          planId={plan.id}
-          planName={planName(plan, locale)}
-          amount={formatINR(plan.pricePaise, locale)}
-          addresses={addresses.map((a) => ({ id: a.id, label: a.label, line: addressLine({ line: a.line1, area: a.area, city: a.city }) }))}
-          locale={locale}
-          t={p}
-          te={t.errors}
-        />
-      )}
+      {/* From lg: the plan on the left, choosing the home and paying on the right. */}
+      <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+        <div>
+          <PlanCard plan={plan} locale={locale} t={p} action={null} />
+        </div>
+        {addresses.length === 0 ? (
+          <EmptyState
+            icon={MapPin}
+            title={p.whichHome}
+            body={p.noAddress}
+            action={
+              <ButtonLink href={`/${locale}/app/addresses/new?next=${encodeURIComponent(here)}`} variant="cta" prefetch={false}>
+                <Plus aria-hidden="true" />
+                {p.addAddress}
+              </ButtonLink>
+            }
+          />
+        ) : (
+          <BuyPlan
+            planId={plan.id}
+            planName={planName(plan, locale)}
+            amount={formatINR(plan.pricePaise, locale)}
+            addresses={addresses.map((a) => ({ id: a.id, label: a.label, line: addressLine({ line: a.line1, area: a.area, city: a.city }) }))}
+            locale={locale}
+            t={p}
+            te={t.errors}
+          />
+        )}
+      </div>
     </div>
   );
 }

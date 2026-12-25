@@ -38,7 +38,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/[locale
       <RememberBookings owner={session.actor.userId} bookings={items.map((b) => snapshotOf(b))} complete={tab === "active" && !cursor && !nextCursor} />
       <h1 className="text-2xl font-bold">{t.app.bookingsTitle}</h1>
 
-      <nav aria-label={tb.tabsLabel} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1">
+      <nav aria-label={tb.tabsLabel} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1 sm:max-w-sm">
         {(["active", "past"] as const).map((which) => (
           <Link
             key={which}
@@ -70,7 +70,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/[locale
           />
         )
       ) : (
-        <ul className="space-y-3" data-testid="booking-list">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="booking-list">
           {items.map((b) => (
             <li key={b.id}>
               <BookingCard booking={b} href={`${base}/${b.id}`} locale={locale} t={t} />

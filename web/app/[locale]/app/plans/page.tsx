@@ -40,12 +40,12 @@ export default async function CustomerPlansPage() {
           <h2 id="my-plans" className="text-lg font-semibold">
             {p.mineTitle}
           </h2>
-          <ul className="space-y-3" data-testid="my-plans">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="my-plans">
             {mine.map(({ plan, serviceEn, serviceHi, addressLabel }) => {
               const view = customerPlanView(plan, today);
               return (
                 <li key={plan.id}>
-                  <Link href={`${base}/${plan.id}`} className="flex items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 hover:border-navy-700" data-my-plan={plan.id}>
+                  <Link href={`${base}/${plan.id}`} className="flex h-full items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 hover:border-navy-700" data-my-plan={plan.id}>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{planName(plan, locale)}</span>
@@ -74,7 +74,7 @@ export default async function CustomerPlansPage() {
           <h2 id="plans-on-sale" className="text-lg font-semibold">
             {p.buyTitle}
           </h2>
-          <ul className="grid gap-3 md:grid-cols-2" data-testid="plans-on-sale">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="plans-on-sale">
             {onSale.map((plan) => (
               <li key={plan.id}>
                 <PlanCard

@@ -145,225 +145,233 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </span>
       </header>
 
-      {/* P8-T13 (06 §12): no inspection fee, labour free, only approved parts are charged. */}
-      {job.isWarrantyRevisit ? (
-        <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-revisit">
-          {j.revisit}
-        </p>
-      ) : null}
-      {/* P9-T09 (06 §18.3): no visit fee to collect; GharCare pays a partner the plan's visit pay (not once cancelled). */}
-      {job.plan && job.status !== "cancelled" ? (
-        <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-plan">
-          {job.plan.payPaise !== null ? fmt(j.planVisitPay, { amount: formatINR(job.plan.payPaise, locale), receipt: job.plan.receiptNo }) : fmt(j.planVisit, { receipt: job.plan.receiptNo })}
-        </p>
-      ) : null}
-
-      {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
-      {routeTo ? <RouteCard bookingId={job.id} home={routeTo} navigateHref={navigateHref(job)} locale={locale} t={t.partner.route} /> : null}
-
-      <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
-          <User className="size-5" />
-        </span>
-        <div className="min-w-32 flex-1">
-          <p className="text-xs text-ink-muted">{j.customer}</p>
-          <p className="truncate font-semibold" data-testid="job-customer">
-            {customerName}
-          </p>
-          {!job.customer.phone ? <p className="text-xs text-ink-muted">{j.phoneHidden}</p> : null}
-        </div>
-        {job.customer.phone ? (
-          <a
-            href={telHref(job.customer.phone)}
-            aria-label={fmt(j.callLabel, { name: customerName })}
-            title={formatPhoneDisplay(job.customer.phone)}
-            className={buttonVariants({ variant: "success", size: "sm" })}
-            data-testid="call-customer"
-          >
-            <Phone aria-hidden="true" />
-            {j.call}
-          </a>
-        ) : null}
-      </section>
-
-      <section aria-labelledby="job-address" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <div className="flex gap-2">
-          <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
-          <div className="min-w-0 text-sm">
-            <h2 id="job-address" className="text-xs font-normal text-ink-muted">
-              {j.address}
-            </h2>
-            <p className="font-medium" data-testid="job-address-text">
-              {[a.line1, a.area].filter(Boolean).join(", ")}, {a.city} {a.pincode}
+      {/* Wide screens: the job (who, where, what) on the left, estimate, photos and progress on the right.
+          Phones: the two columns are `contents`, so everything stays one list and the action bar sticks over all of it. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-6">
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          {/* P8-T13 (06 §12): no inspection fee, labour free, only approved parts are charged. */}
+          {job.isWarrantyRevisit ? (
+            <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-revisit">
+              {j.revisit}
             </p>
-            {a.landmark ? <p className="text-ink-muted">{fmt(j.landmark, { landmark: a.landmark })}</p> : null}
-            {job.streetHidden ? (
-              <p className="text-ink-muted" data-testid="street-hidden">
-                {j.streetHidden}
+          ) : null}
+          {/* P9-T09 (06 §18.3): no visit fee to collect; GharCare pays a partner the plan's visit pay (not once cancelled). */}
+          {job.plan && job.status !== "cancelled" ? (
+            <p className="rounded-md bg-green-50 p-3 text-sm font-medium text-green-700" data-testid="job-plan">
+              {job.plan.payPaise !== null ? fmt(j.planVisitPay, { amount: formatINR(job.plan.payPaise, locale), receipt: job.plan.receiptNo }) : fmt(j.planVisit, { receipt: job.plan.receiptNo })}
+            </p>
+          ) : null}
+
+          {isLiveStatus(job.status) ? <JourneyTracker bookingId={job.id} t={t.partner.journey} /> : null}
+          {routeTo ? <RouteCard bookingId={job.id} home={routeTo} navigateHref={navigateHref(job)} locale={locale} t={t.partner.route} /> : null}
+
+          <section aria-label={j.customer} className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-navy-50 text-navy-700">
+              <User className="size-5" />
+            </span>
+            <div className="min-w-32 flex-1">
+              <p className="text-xs text-ink-muted">{j.customer}</p>
+              <p className="truncate font-semibold" data-testid="job-customer">
+                {customerName}
               </p>
+              {!job.customer.phone ? <p className="text-xs text-ink-muted">{j.phoneHidden}</p> : null}
+            </div>
+            {job.customer.phone ? (
+              <a
+                href={telHref(job.customer.phone)}
+                aria-label={fmt(j.callLabel, { name: customerName })}
+                title={formatPhoneDisplay(job.customer.phone)}
+                className={buttonVariants({ variant: "success", size: "sm" })}
+                data-testid="call-customer"
+              >
+                <Phone aria-hidden="true" />
+                {j.call}
+              </a>
             ) : null}
-          </div>
+          </section>
+
+          <section aria-labelledby="job-address" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <div className="flex gap-2">
+              <MapPin aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+              <div className="min-w-0 text-sm">
+                <h2 id="job-address" className="text-xs font-normal text-ink-muted">
+                  {j.address}
+                </h2>
+                <p className="font-medium" data-testid="job-address-text">
+                  {[a.line1, a.area].filter(Boolean).join(", ")}, {a.city} {a.pincode}
+                </p>
+                {a.landmark ? <p className="text-ink-muted">{fmt(j.landmark, { landmark: a.landmark })}</p> : null}
+                {job.streetHidden ? (
+                  <p className="text-ink-muted" data-testid="street-hidden">
+                    {j.streetHidden}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            {/* P4-T09: the pin on a small map (lat / lng are null once the street is hidden, Q19). */}
+            {job.lat != null && job.lng != null && mapsEnabled() ? <StaticMap pin={{ lat: job.lat, lng: job.lng }} alt={t.map.previewAlt} failed={t.map.previewFailed} /> : null}
+            {job.streetHidden || routeTo ? null : (
+              <a
+                href={navigateHref(job)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm", block: true })}
+                data-testid="navigate"
+              >
+                <Navigation aria-hidden="true" />
+                {j.navigate}
+              </a>
+            )}
+          </section>
+
+          <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
+            <div>
+              <dt className="text-ink-muted">{j.problem}</dt>
+              <dd className="font-medium" data-testid="job-problem">
+                {[...job.issueTags, job.issueNote].filter(Boolean).join(" · ") || j.noProblem}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between border-t border-border pt-3">
+              <dt>{scrap ? s.pickupCharge : j.fee}</dt>
+              <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : job.plan ? j.planNoFee : formatINR(job.inspectionFeePaise, locale)}</dd>
+            </div>
+            {job.plan?.payPaise ? (
+              <div className="flex items-baseline justify-between text-green-700" data-testid="job-plan-pay">
+                <dt>{j.planPayRow}</dt>
+                <dd className="font-semibold tabular-nums">+{formatINR(job.plan.payPaise, locale)}</dd>
+              </div>
+            ) : null}
+            {job.status !== "cancelled" && job.discountPaise > 0 ? (
+              // The customer's coupon (P9-T01, 06 §17.1): GharCare pays it, so the partner's share is unchanged.
+              <div className="flex items-baseline justify-between text-green-700" data-testid="job-discount">
+                <dt>{t.coupon.discountPaid}</dt>
+                <dd className="font-semibold tabular-nums">−{formatINR(job.discountPaise, locale)}</dd>
+              </div>
+            ) : null}
+            {showTotal ? (
+              <div className="flex items-baseline justify-between">
+                <dt className="font-semibold">{j.totalDue}</dt>
+                <dd className="text-base font-bold tabular-nums" data-testid="job-total">
+                  {formatINR(job.totalDuePaise, locale)}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         </div>
-        {/* P4-T09: the pin on a small map (lat / lng are null once the street is hidden, Q19). */}
-        {job.lat != null && job.lng != null && mapsEnabled() ? <StaticMap pin={{ lat: job.lat, lng: job.lng }} alt={t.map.previewAlt} failed={t.map.previewFailed} /> : null}
-        {job.streetHidden || routeTo ? null : (
-          <a
-            href={navigateHref(job)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm", block: true })}
-            data-testid="navigate"
-          >
-            <Navigation aria-hidden="true" />
-            {j.navigate}
-          </a>
-        )}
-      </section>
 
-      <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
-        <div>
-          <dt className="text-ink-muted">{j.problem}</dt>
-          <dd className="font-medium" data-testid="job-problem">
-            {[...job.issueTags, job.issueNote].filter(Boolean).join(" · ") || j.noProblem}
-          </dd>
-        </div>
-        <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <dt>{scrap ? s.pickupCharge : j.fee}</dt>
-          <dd className="font-semibold tabular-nums">{scrap ? s.freeFee : job.plan ? j.planNoFee : formatINR(job.inspectionFeePaise, locale)}</dd>
-        </div>
-        {job.plan?.payPaise ? (
-          <div className="flex items-baseline justify-between text-green-700" data-testid="job-plan-pay">
-            <dt>{j.planPayRow}</dt>
-            <dd className="font-semibold tabular-nums">+{formatINR(job.plan.payPaise, locale)}</dd>
-          </div>
-        ) : null}
-        {job.status !== "cancelled" && job.discountPaise > 0 ? (
-          // The customer's coupon (P9-T01, 06 §17.1): GharCare pays it, so the partner's share is unchanged.
-          <div className="flex items-baseline justify-between text-green-700" data-testid="job-discount">
-            <dt>{t.coupon.discountPaid}</dt>
-            <dd className="font-semibold tabular-nums">−{formatINR(job.discountPaise, locale)}</dd>
-          </div>
-        ) : null}
-        {showTotal ? (
-          <div className="flex items-baseline justify-between">
-            <dt className="font-semibold">{j.totalDue}</dt>
-            <dd className="text-base font-bold tabular-nums" data-testid="job-total">
-              {formatINR(job.totalDuePaise, locale)}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
+          {job.estimate ? (
+            <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} plan={job.plan !== null} locale={locale} t={t.estimate} />
+          ) : null}
+          {job.scrapOffer ? <ScrapOfferCard offer={job.scrapOffer} code={job.code} locale={locale} t={s} viewer="partner" /> : null}
 
-      {job.estimate ? (
-        <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} plan={job.plan !== null} locale={locale} t={t.estimate} />
-      ) : null}
-      {job.scrapOffer ? <ScrapOfferCard offer={job.scrapOffer} code={job.code} locale={locale} t={s} viewer="partner" /> : null}
+          {job.photos.length > 0 ? (
+            <section className="space-y-2">
+              <h2 className="font-semibold">{j.photos}</h2>
+              <ul className="grid grid-cols-3 gap-3">
+                {job.photos.map((p, i) => (
+                  <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
+                    {/* Private, session-checked file route: not optimisable by next/image. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/api/files/${p.fileId}`} alt={fmt(j.photoAlt, { n: i + 1 })} loading="lazy" className="size-full object-cover" data-testid="job-photo" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      {job.photos.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{j.photos}</h2>
-          <ul className="grid grid-cols-3 gap-3">
-            {job.photos.map((p, i) => (
-              <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
-                {/* Private, session-checked file route: not optimisable by next/image. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/files/${p.fileId}`} alt={fmt(j.photoAlt, { n: i + 1 })} loading="lazy" className="size-full object-cover" data-testid="job-photo" />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <BookingTimeline
-        items={buildTimeline(job, job.events)}
-        locale={locale}
-        t={{ ...t.bookings, timelineTitle: j.timelineTitle, timeline: scrap ? { ...j.timeline, ...s.timeline } : j.timeline }}
-        slotLabels={t.slots}
-      />
-
-      {ACTION_STATUSES.includes(job.status) ? (
-        <JobActionBar
-          bookingId={job.id}
-          status={job.status as JobActionStatus}
-          opensAt={opensAt.toISOString()}
-          startOpen={new Date() >= opensAt}
-          startsLabel={startsLabel}
-          pin={job.lat != null && job.lng != null ? { lat: job.lat, lng: job.lng } : null}
-          triesLeft={job.startCodeTriesLeft}
-          support={support.phone ? { href: telHref(support.phone), label: formatPhoneDisplay(support.phone) } : null}
-          locale={locale}
-          t={j}
-          te={t.errors}
-        />
-      ) : payScrap ? (
-        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
-          <p className="text-center text-sm font-medium" data-testid="job-status-line">
-            {statusLine(job, locale, j, false, s)}
-          </p>
-          <PayScrap bookingId={job.id} amountPaise={payScrap.totalPaise} amount={formatINR(payScrap.totalPaise, locale)} t={s} te={t.errors} />
-        </div>
-      ) : collect ? (
-        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
-          <p className="text-center text-sm font-medium" data-testid="job-status-line">
-            {statusLine(job, locale, j, online)}
-          </p>
-          <CollectPayment
-            bookingId={job.id}
-            mode={collect}
-            amountPaise={job.totalDuePaise}
-            amount={formatINR(job.totalDuePaise, locale)}
-            companyUpi={companyUpi || null}
-            ownUpi={ownUpi}
-            inHouse={session.inHouse}
-            online={online && collect === "complete"}
-            t={t.partner.collect}
-            te={t.errors}
+          <BookingTimeline
+            items={buildTimeline(job, job.events)}
+            locale={locale}
+            t={{ ...t.bookings, timelineTitle: j.timelineTitle, timeline: scrap ? { ...j.timeline, ...s.timeline } : j.timeline }}
+            slotLabels={t.slots}
           />
-        </div>
-      ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
-        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
-          <p className="text-center text-sm font-medium" data-testid="job-status-line">
-            {statusLine(job, locale, j, false, s)}
-          </p>
-          {job.status === "inspecting" && scrap ? (
-            <ButtonLink href={`/${locale}/partner/jobs/${job.id}/weigh`} variant="cta" size="lg" block data-testid="job-action">
-              <Scale aria-hidden="true" />
-              {s.weighButton}
-            </ButtonLink>
-          ) : job.status === "inspecting" ? (
-            <>
-              <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
-                <ClipboardList aria-hidden="true" />
-                {j.sendEstimate}
-              </ButtonLink>
-              {finishVisit ? (
-                <CollectPayment
-                  bookingId={job.id}
-                  mode="finish"
-                  amountPaise={job.totalDuePaise}
-                  amount={formatINR(job.totalDuePaise, locale)}
-                  companyUpi={companyUpi || null}
-                  ownUpi={ownUpi}
-                  inHouse={session.inHouse}
-                  t={t.partner.collect}
-                  te={t.errors}
-                />
-              ) : null}
-            </>
-          ) : scrap ? (
-            <ReviseEstimate bookingId={job.id} locale={locale} t={{ ...j, revise: s.revise, reviseTitle: s.reviseTitle, reviseBody: s.reviseBody }} te={t.errors} next="weigh" />
+
+          {ACTION_STATUSES.includes(job.status) ? (
+            <JobActionBar
+              bookingId={job.id}
+              status={job.status as JobActionStatus}
+              opensAt={opensAt.toISOString()}
+              startOpen={new Date() >= opensAt}
+              startsLabel={startsLabel}
+              pin={job.lat != null && job.lng != null ? { lat: job.lat, lng: job.lng } : null}
+              triesLeft={job.startCodeTriesLeft}
+              support={support.phone ? { href: telHref(support.phone), label: formatPhoneDisplay(support.phone) } : null}
+              locale={locale}
+              t={j}
+              te={t.errors}
+            />
+          ) : payScrap ? (
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+              <p className="text-center text-sm font-medium" data-testid="job-status-line">
+                {statusLine(job, locale, j, false, s)}
+              </p>
+              <PayScrap bookingId={job.id} amountPaise={payScrap.totalPaise} amount={formatINR(payScrap.totalPaise, locale)} t={s} te={t.errors} />
+            </div>
+          ) : collect ? (
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+              <p className="text-center text-sm font-medium" data-testid="job-status-line">
+                {statusLine(job, locale, j, online)}
+              </p>
+              <CollectPayment
+                bookingId={job.id}
+                mode={collect}
+                amountPaise={job.totalDuePaise}
+                amount={formatINR(job.totalDuePaise, locale)}
+                companyUpi={companyUpi || null}
+                ownUpi={ownUpi}
+                inHouse={session.inHouse}
+                online={online && collect === "complete"}
+                t={t.partner.collect}
+                te={t.errors}
+              />
+            </div>
+          ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+              <p className="text-center text-sm font-medium" data-testid="job-status-line">
+                {statusLine(job, locale, j, false, s)}
+              </p>
+              {job.status === "inspecting" && scrap ? (
+                <ButtonLink href={`/${locale}/partner/jobs/${job.id}/weigh`} variant="cta" size="lg" block data-testid="job-action">
+                  <Scale aria-hidden="true" />
+                  {s.weighButton}
+                </ButtonLink>
+              ) : job.status === "inspecting" ? (
+                <>
+                  <ButtonLink href={`/${locale}/partner/jobs/${job.id}/estimate`} variant="cta" size="lg" block data-testid="job-action">
+                    <ClipboardList aria-hidden="true" />
+                    {j.sendEstimate}
+                  </ButtonLink>
+                  {finishVisit ? (
+                    <CollectPayment
+                      bookingId={job.id}
+                      mode="finish"
+                      amountPaise={job.totalDuePaise}
+                      amount={formatINR(job.totalDuePaise, locale)}
+                      companyUpi={companyUpi || null}
+                      ownUpi={ownUpi}
+                      inHouse={session.inHouse}
+                      t={t.partner.collect}
+                      te={t.errors}
+                    />
+                  ) : null}
+                </>
+              ) : scrap ? (
+                <ReviseEstimate bookingId={job.id} locale={locale} t={{ ...j, revise: s.revise, reviseTitle: s.reviseTitle, reviseBody: s.reviseBody }} te={t.errors} next="weigh" />
+              ) : (
+                <ReviseEstimate bookingId={job.id} locale={locale} t={j} te={t.errors} />
+              )}
+            </div>
           ) : (
-            <ReviseEstimate bookingId={job.id} locale={locale} t={j} te={t.errors} />
+            <p
+              className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto"
+              data-testid="job-status-line"
+            >
+              {statusLine(job, locale, j, false, s)}
+            </p>
           )}
         </div>
-      ) : (
-        <p
-          className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
-          data-testid="job-status-line"
-        >
-          {statusLine(job, locale, j, false, s)}
-        </p>
-      )}
+      </div>
     </div>
   );
 }

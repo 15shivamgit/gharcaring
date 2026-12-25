@@ -24,7 +24,7 @@ export default async function AdminHeroSlidesPage() {
   const [slides, media, values] = await Promise.all([listHeroSlidesForAdmin(actor), listMediaOptions(actor), readTokenValues()]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.slides.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.slides.intro}</p>

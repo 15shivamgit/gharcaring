@@ -64,7 +64,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
       cell: (r) => (
         <>
           <span className="block font-medium">{r.name ?? "—"}</span>
-          <span className="text-xs text-ink-muted">{fmt(c.joined, { date: formatDateIST(r.createdAt, locale) })}</span>
+          <span className="text-xs whitespace-nowrap text-ink-muted">{fmt(c.joined, { date: formatDateIST(r.createdAt, locale) })}</span>
         </>
       ),
     },
@@ -116,10 +116,10 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <h1 className="text-2xl font-bold">{c.title}</h1>
 
-      <form method="get" action={base} aria-label={c.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
         {(["sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{c.search}</span>
@@ -164,7 +164,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{c.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{c.empty}</p>
       ) : (
         <DataTable
           id="customers"

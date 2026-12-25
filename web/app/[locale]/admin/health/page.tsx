@@ -57,8 +57,8 @@ function size(bytes: number): string {
 
 function Line({ title, state, reason, children, testId, h }: { title: string; state: HealthState; reason: string; children?: ReactNode; testId: string; h: He }) {
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={testId} data-state={state}>
-      <div className="min-w-0 space-y-1">
+    <li className="flex items-start justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={testId} data-state={state}>
+      <div className="min-w-0 flex-1 space-y-1">
         <h2 className="font-semibold">{title}</h2>
         <p className="text-sm">{reason}</p>
         {children ? <div className="text-sm text-ink-muted">{children}</div> : null}
@@ -80,7 +80,7 @@ export default async function AdminHealthPage() {
   const h = t.admin.he;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">{h.title}</h1>
         <p className="text-sm text-ink-muted">{h.intro}</p>
@@ -141,7 +141,7 @@ export default async function AdminHealthPage() {
         </div>
       </section>
 
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Line title={h.smsTitle} state={health.sms.state} reason={h.smsReasons[health.sms.reason]} testId="health-sms" h={h}>
           <p>{fmt(h.smsLast, { when: ago(health.sms.lastSentAt, now, h) })}</p>
           <p>{fmt(h.smsFailed, { n: health.sms.failed24h })}</p>

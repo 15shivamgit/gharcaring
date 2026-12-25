@@ -166,7 +166,7 @@ export function ServiceForm({
         <h2 id="svc-basics" className="font-semibold">
           {t.sectionBasics}
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className={label}>
             <span>{t.nameEn}</span>
             <input value={form.nameEn} onChange={(e) => set("nameEn", e.target.value)} maxLength={120} required className={inputClass} {...invalid("nameEn")} />
@@ -253,7 +253,7 @@ export function ServiceForm({
         {form.commonIssues.length === 0 ? <p className="text-sm text-ink-muted">{t.noRows}</p> : null}
         <ol className="space-y-3">
           {form.commonIssues.map((row, i) => (
-            <li key={row.uid} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" aria-label={fmt(t.rowName, { n: i + 1 })}>
+            <li key={row.uid} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" aria-label={fmt(t.rowName, { n: i + 1 })}>
               <label className={label}>
                 <span>{t.issueEn}</span>
                 <input value={row.en} onChange={(e) => setIssue(i, { en: e.target.value })} maxLength={80} className={inputClass} {...invalid(`commonIssues.${i}.en`)} />
@@ -303,7 +303,7 @@ export function ServiceForm({
               <li
                 key={row.uid}
                 aria-label={fmt(t.rowName, { n: i + 1 })}
-                className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+                className="grid grid-cols-1 items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
               >
                 <label className={label}>
                   <span>{t.rateEn}</span>
@@ -370,7 +370,7 @@ export function ServiceForm({
             <li
               key={row.uid}
               aria-label={fmt(t.rowName, { n: i + 1 })}
-              className="grid items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+              className="grid grid-cols-1 items-end gap-2 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
             >
               <label className={label}>
                 <span>{t.rateEn}</span>
@@ -436,7 +436,7 @@ export function ServiceForm({
           {t.isFeatured}
         </label>
         {form.isFeatured ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className={label}>
               <span>{t.labelEn}</span>
               <input value={form.featuredLabelEn} onChange={(e) => set("featuredLabelEn", e.target.value)} maxLength={60} placeholder={t.labelPlaceholder} className={inputClass} {...invalid("featuredLabelEn")} />
@@ -457,7 +457,7 @@ export function ServiceForm({
         </label>
       </section>
 
-      <div data-own-bottom-bar className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur">
+      <div data-own-bottom-bar className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {pending ? t.saving : id ? t.save : t.create}

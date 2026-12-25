@@ -33,40 +33,45 @@ export default async function BookAddressPage({ params }: PageProps<"/[locale]/a
     <div className="space-y-6">
       <StepViewed step={2} service={service.slug} />
       <WizardHeader title={fmt(t.book.title, { service: localized(service.name, locale) })} step={2} backHref={base} t={t} />
-      <section className="flex items-start justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <DraftSummary
-          service={service.slug}
-          labels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
-          t={t.book}
-        />
-        <Link href={base} className="text-sm font-semibold text-navy-700 hover:underline">
-          {t.book.edit}
-        </Link>
-      </section>
-      <AddressStep
-        service={service.slug}
-        addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault, lat, lng, locationUnconfirmed }) => ({
-          id,
-          label,
-          line1,
-          area,
-          city,
-          pincode,
-          isDefault,
-          pinned: lat !== null && lng !== null,
-          unconfirmed: locationUnconfirmed,
-          served: addressServed({ lat, lng, city }, areas),
-        }))}
-        addNewHref={`/${locale}/app/addresses/new?next=${encodeURIComponent(`${base}/address`)}`}
-        editHref={`/${locale}/app/addresses/{id}/edit?next=${encodeURIComponent(`${base}/address`)}`}
-        needPin={t.errors.LOCATION_REQUIRED}
-        outsideArea={t.errors.AREA_NOT_SERVICEABLE}
-        stepOneHref={base}
-        nextHref={`${base}/slot`}
-        locale={locale}
-        t={t.book}
-        ta={t.addresses}
-      />
+      {/* From lg: the address choice on the left, what you asked for on the right (same order on phones). */}
+      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-6 lg:space-y-0">
+        <section className="flex items-start justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:col-start-2 lg:row-start-1">
+          <DraftSummary
+            service={service.slug}
+            labels={Object.fromEntries(service.commonIssues.map((i) => [i.en, localized(i, locale)]))}
+            t={t.book}
+          />
+          <Link href={base} className="text-sm font-semibold text-navy-700 hover:underline">
+            {t.book.edit}
+          </Link>
+        </section>
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <AddressStep
+            service={service.slug}
+            addresses={addresses.map(({ id, label, line1, area, city, pincode, isDefault, lat, lng, locationUnconfirmed }) => ({
+              id,
+              label,
+              line1,
+              area,
+              city,
+              pincode,
+              isDefault,
+              pinned: lat !== null && lng !== null,
+              unconfirmed: locationUnconfirmed,
+              served: addressServed({ lat, lng, city }, areas),
+            }))}
+            addNewHref={`/${locale}/app/addresses/new?next=${encodeURIComponent(`${base}/address`)}`}
+            editHref={`/${locale}/app/addresses/{id}/edit?next=${encodeURIComponent(`${base}/address`)}`}
+            needPin={t.errors.LOCATION_REQUIRED}
+            outsideArea={t.errors.AREA_NOT_SERVICEABLE}
+            stepOneHref={base}
+            nextHref={`${base}/slot`}
+            locale={locale}
+            t={t.book}
+            ta={t.addresses}
+          />
+        </div>
+      </div>
     </div>
   );
 }

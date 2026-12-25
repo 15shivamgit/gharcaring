@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Booking detail while it loads (P2-T07). */
+/** Booking detail while it loads (P2-T07); the same two columns as the page from lg. */
 export default function BookingDetailLoading() {
   return (
     <div className="space-y-5">
@@ -12,9 +12,13 @@ export default function BookingDetailLoading() {
           <Skeleton className="h-4 w-56" />
         </div>
       </div>
-      <Skeleton className="h-16 w-full rounded-(--radius-lg)" />
-      <Skeleton className="h-48 w-full rounded-(--radius-lg)" />
-      <Skeleton className="h-40 w-full rounded-(--radius-lg)" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
+        <div className="space-y-5">
+          <Skeleton className="h-16 w-full rounded-(--radius-lg)" />
+          <Skeleton className="h-48 w-full rounded-(--radius-lg)" />
+        </div>
+        <Skeleton className="h-40 w-full rounded-(--radius-lg)" />
+      </div>
     </div>
   );
 }

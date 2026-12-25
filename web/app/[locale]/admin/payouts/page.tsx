@@ -38,7 +38,7 @@ export default async function AdminPayoutsPage({ searchParams }: PageProps<"/[lo
   const href = (next: Record<string, string>) => `${base}?${new URLSearchParams({ until, ...(q ? { q } : {}), ...next }).toString()}`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <ExportMenu
@@ -86,13 +86,13 @@ export default async function AdminPayoutsPage({ searchParams }: PageProps<"/[lo
       </nav>
 
       {due.rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="payouts-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="payouts-empty">
           {fmt(p.empty[tab], { date: formatDayIST(until, locale) })}
         </p>
       ) : (
         <ul className="space-y-3" data-testid="payouts-list">
           {due.rows.map((r) => (
-            <li key={r.mechanicId} className="grid gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-[1fr_1.4fr]" data-testid="payout-row">
+            <li key={r.mechanicId} className="grid grid-cols-1 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-[1fr_1.4fr]" data-testid="payout-row">
               <div className="min-w-0 space-y-1">
                 <Link href={`/${locale}/admin/partners/${r.mechanicId}`} className="font-semibold text-navy-700 hover:underline" data-testid="payout-partner">
                   {r.name ?? p.noName}

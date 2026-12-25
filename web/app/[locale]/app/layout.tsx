@@ -16,19 +16,25 @@ export default async function CustomerLayout({ children }: LayoutProps<"/[locale
   return (
     <>
       <MaintenanceBanner />
-      <AppTopBar homeHref={base} title={t.common.appName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} />
-      <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
-        <BottomNav
-          label={t.nav.appNav}
-          items={[
-            { href: base, label: t.nav.home, icon: "home", exact: true },
-            { href: `${base}/bookings`, label: t.nav.bookings, icon: "bookings" },
-            { href: `${base}/notifications`, label: t.nav.alerts, icon: "alerts", badge: t.alerts.unreadCount },
-            { href: `${base}/profile`, label: t.nav.profile, icon: "profile", also: [`${base}/addresses`, `${base}/plans`] },
-          ]}
-        />
-      </div>
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-24 md:max-w-3xl md:pb-10">
+      <AppTopBar
+        homeHref={base}
+        title={t.common.appName}
+        locale={locale}
+        languageLabel={t.language.label}
+        colorModeLabel={t.common.colorMode}
+        nav={
+          <BottomNav
+            label={t.nav.appNav}
+            items={[
+              { href: base, label: t.nav.home, icon: "home", exact: true },
+              { href: `${base}/bookings`, label: t.nav.bookings, icon: "bookings" },
+              { href: `${base}/notifications`, label: t.nav.alerts, icon: "alerts", badge: t.alerts.unreadCount },
+              { href: `${base}/profile`, label: t.nav.profile, icon: "profile", also: [`${base}/addresses`, `${base}/plans`] },
+            ]}
+          />
+        }
+      />
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-10">
         {/* Pages render only for a fully onboarded customer (lib/auth/guards.ts). */}
         <Suspense fallback={<GateFallback />}>
           <RoleGate role="customer" locale={locale}>

@@ -35,7 +35,7 @@ export default async function AdminDispatchPage() {
   const stamp = String(q.now.getTime());
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <AutoRefresh everyMs={10_000} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -55,7 +55,7 @@ export default async function AdminDispatchPage() {
           {dq.autoOff}
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-3" role="group" aria-label={dq.columns}>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3" role="group" aria-label={dq.columns}>
         <Column id="unassigned" title={dq.unassigned} count={q.counts.unassigned} shown={q.unassigned.length} empty={dq.emptyUnassigned} t={t}>
           {q.unassigned.map((b) => (
             <UnassignedCard key={b.id} b={b} stamp={stamp} maxAttempts={q.maxAttempts} t={t} locale={locale} />

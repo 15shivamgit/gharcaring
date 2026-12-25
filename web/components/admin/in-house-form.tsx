@@ -72,7 +72,7 @@ export function InHouseForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      <fieldset disabled={!hydrated || pending} className="space-y-5">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 sm:grid sm:grid-cols-2 sm:gap-5 sm:space-y-0">
         <label className="block space-y-1 text-sm font-medium">
           <span>{t.phone}</span>
           <input
@@ -101,10 +101,10 @@ export function InHouseForm({
             ))}
           </select>
         </label>
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-2 sm:col-span-2">
           <legend className="text-sm font-medium">{t.skills}</legend>
           <p className="text-xs text-ink-muted">{t.skillsHint}</p>
-          <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3", tried && skills.length === 0 && "rounded-[10px] outline-2 outline-offset-4 outline-red-600")}>
+          <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4", tried && skills.length === 0 && "rounded-[10px] outline-2 outline-offset-4 outline-red-600")}>
             {services.map((s) => {
               const on = skills.includes(s.id);
               return (
@@ -126,7 +126,7 @@ export function InHouseForm({
             })}
           </div>
         </fieldset>
-        <div className={cn("space-y-2 rounded-md border bg-surface p-3", tried && !consent ? "border-red-600" : "border-border")}>
+        <div className={cn("space-y-2 rounded-md border bg-surface p-3 sm:col-span-2", tried && !consent ? "border-red-600" : "border-border")}>
           <p className="text-xs font-semibold text-ink-muted uppercase">{ob.consentTitle}</p>
           <p className="text-sm italic">{t.consentScript}</p>
           <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
@@ -137,7 +137,7 @@ export function InHouseForm({
       </fieldset>
       {tried && missing ? <FormMessage tone="error">{badPhone && phone ? ob.invalidPhone : t.missing}</FormMessage> : null}
       {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-      <Button type="submit" variant="cta" block className="h-12 text-base" disabled={!hydrated || pending} aria-busy={pending}>
+      <Button type="submit" variant="cta" block className="h-12 text-base sm:w-auto sm:min-w-64" disabled={!hydrated || pending} aria-busy={pending}>
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {pending ? t.adding : t.add}
       </Button>

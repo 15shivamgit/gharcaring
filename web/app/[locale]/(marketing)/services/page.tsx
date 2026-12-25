@@ -34,7 +34,7 @@ export default async function ServicesPage() {
   const cities: DirectoryCity[] = [...CITIES].sort((a, b) => Number(b.pilot) - Number(a.pilot)).map((c) => ({ key: c.key, name: c[locale], live: c.pilot }));
 
   return (
-    <div className="mx-auto w-full max-w-280 px-4 py-8 md:px-6 md:py-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-10">
       {services.length === 0 ? (
         <>
           <h1 className="font-heading text-[2rem] leading-tight font-extrabold tracking-tight">{t.servicesPage.title}</h1>
@@ -47,7 +47,7 @@ export default async function ServicesPage() {
           locale={locale}
           t={t.servicesPage}
           intro={
-            <div className="flex max-w-xl flex-col gap-2">
+            <div className="flex max-w-2xl flex-col gap-2">
               <p className="text-xs font-semibold tracking-wider text-orange-700 uppercase">{t.servicesPage.eyebrow}</p>
               <h1 className="font-heading text-[2rem] leading-tight font-extrabold tracking-tight text-balance md:text-5xl">{t.servicesPage.title}</h1>
               <p className="text-pretty text-ink-muted md:text-lg">{t.servicesPage.intro}</p>

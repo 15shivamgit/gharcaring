@@ -143,7 +143,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           : null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/partners`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {p.back}
@@ -244,7 +244,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {inHouse && partner.documents.length === 0 ? null : (
             <section aria-labelledby="partner-docs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
@@ -264,7 +264,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
             <h2 id="partner-profile" className="font-semibold">
               {p.profileTitle}
             </h2>
-            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               {profileRows.map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-ink-muted">{label}</dt>

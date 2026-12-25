@@ -170,6 +170,7 @@ test("partner revises a sent estimate; the customer rejects the new one and only
 });
 
 test("the builder is only for an inspecting job of your own, and speaks Hindi", async ({ page, browser }) => {
+  test.slow(); // three sign-ins: two partners and the booking's customer
   const { id } = await inspectingJob(page, browser, "assigned");
 
   // Not inspecting yet: back to the job.

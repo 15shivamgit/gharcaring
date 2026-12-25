@@ -31,7 +31,7 @@ export default async function AdminPagesPage() {
   const all = [...fixed, ...custom];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <p className="text-sm text-ink-muted">{p.intro}</p>

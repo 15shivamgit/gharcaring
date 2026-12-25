@@ -54,7 +54,7 @@ export default async function AdminQualityPage({ searchParams }: PageProps<"/[lo
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t2.title}</h1>
         <p className="text-sm text-ink-muted">{t2.intro}</p>
@@ -88,7 +88,7 @@ export default async function AdminQualityPage({ searchParams }: PageProps<"/[lo
         </span>
       </form>
 
-      <div className="overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
+      <div className="relative overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
         <table className="w-full text-sm" data-testid="quality-table">
           <thead>
             <tr className="border-b border-border">

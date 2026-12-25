@@ -172,278 +172,285 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         </span>
       </header>
 
-      {query.revisit === "1" ? (
-        <div className="space-y-2">
-          <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            {t.revisit.sent}
-          </p>
-          {query.photos === "failed" ? <FormMessage tone="error">{t.book.bookedPhotosFailed}</FormMessage> : null}
-        </div>
-      ) : null}
-      <RevisitCard
-        bookingId={booking.id}
-        info={revisit}
-        rejectedReason={rejectedReason}
-        statusLabels={t.status}
-        locale={locale}
-        t={t.revisit}
-      />
-
-      {query.rated === "1" ? (
-        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
-          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          {t.reviews.thanks}
-        </p>
-      ) : null}
-      {review ? (
-        <section aria-labelledby="booking-rating" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="booking-rating">
-          <h2 id="booking-rating" className="text-sm font-semibold">
-            {t.reviews.yours}
-          </h2>
-          <ReviewSummary rating={review.rating} tags={review.tags} comment={review.comment} t={t.reviews} />
-          {review.isHidden ? <p className="text-xs text-ink-muted">{t.reviews.hiddenNote}</p> : null}
-        </section>
-      ) : canRate ? (
-        <section aria-labelledby="rate-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) bg-orange-50 p-4" data-testid="rate-card">
-          <Star aria-hidden="true" className="size-6 shrink-0 fill-orange-500 text-orange-500" />
-          <div className="min-w-0 flex-1">
-            <h2 id="rate-title" className="font-semibold">
-              {t.reviews.rateTechnician}
-            </h2>
-            <p className="text-sm text-ink-muted">{t.reviews.rateTechnicianBody}</p>
-          </div>
-          <Link href={`/${locale}/app/bookings/${booking.id}/review`} className={buttonVariants({ variant: "cta", size: "sm" })}>
-            {t.reviews.rateNow}
-          </Link>
-        </section>
-      ) : null}
-
-      {query.reported === "1" ? (
-        <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
-          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          {t.complaints.received}
-        </p>
-      ) : null}
-      {complaint ? (
-        <ComplaintCard complaint={complaint} locale={locale} t={t.complaints} />
-      ) : canReport ? (
-        <section aria-labelledby="report-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="report-card">
-          <MessageSquareWarning aria-hidden="true" className="size-6 shrink-0 text-navy-700" />
-          <div className="min-w-0 flex-1">
-            <h2 id="report-title" className="font-semibold">
-              {t.complaints.reportLink}
-            </h2>
-            <p className="text-sm text-ink-muted">{t.complaints.reportHint}</p>
-          </div>
-          <Link href={`/${locale}/app/bookings/${booking.id}/report`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            {t.complaints.reportLink}
-          </Link>
-        </section>
-      ) : null}
-
-      {/* On the way / arrived: ETA, staleness, the arrival banner (07 §4); remounted per status. The map joins with the maps layer. */}
-      {live ? (
-        <JourneyLive
-          key={booking.status}
-          bookingId={booking.id}
-          initial={live}
-          home={booking.home}
-          journeyStartedAt={booking.journeyStartedAt?.toISOString() ?? null}
-          phone={booking.mechanicPhone}
-          startCode={booking.startOtp}
-          locale={locale}
-          t={tb.live}
-        />
-      ) : null}
-
-      {/* No "finding a technician" while a re-visit waits for staff (P8-T13): nothing is dispatched yet. */}
-      {(!isFinal(booking.status) && !revisit.waiting) || booking.mechanic ? (
-        <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
-      ) : null}
-
-      {/* Only returned while assigned / on the way / arrived and unused (06 §5); kept on the phone for the offline page (06 §9). */}
-      {booking.startOtp ? <OtpDisplay code={booking.startOtp} title={tb.otpTitle} help={tb.otpHelp} /> : null}
-      <StartCodeMemory bookingId={booking.id} bookingCode={booking.code} service={name} code={booking.startOtp} />
-      <RememberBookings owner={session.actor.userId} bookings={[snapshot]} />
-
-      {booking.estimate ? (
-        <div className="space-y-3">
-          <EstimateCard
-            estimate={booking.estimate}
-            inspectionFeePaise={booking.inspectionFeePaise}
-            coupon={booking.coupon}
-            plan={planReceipt !== null}
+      {/* Phones: one column in this order. From lg: the job's progress on the left, the booking's facts and actions on the right. */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
+        <div className="min-w-0 space-y-5">
+          {query.revisit === "1" ? (
+            <div className="space-y-2">
+              <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                {t.revisit.sent}
+              </p>
+              {query.photos === "failed" ? <FormMessage tone="error">{t.book.bookedPhotosFailed}</FormMessage> : null}
+            </div>
+          ) : null}
+          <RevisitCard
+            bookingId={booking.id}
+            info={revisit}
+            rejectedReason={rejectedReason}
+            statusLabels={t.status}
             locale={locale}
-            t={t.estimate}
+            t={t.revisit}
           />
-          {booking.status === "estimate_sent" && booking.estimate.status === "pending" ? (
-            <EstimateResponse
-              estimateId={booking.estimate.id}
-              fee={formatINR(booking.inspectionFeePaise, locale)}
-              t={planReceipt ? { ...tb.estimate, rejectBody: tb.estimate.planRejectBody } : tb.estimate}
-              te={t.errors}
+
+          {query.rated === "1" ? (
+            <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+              {t.reviews.thanks}
+            </p>
+          ) : null}
+          {review ? (
+            <section aria-labelledby="booking-rating" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="booking-rating">
+              <h2 id="booking-rating" className="text-sm font-semibold">
+                {t.reviews.yours}
+              </h2>
+              <ReviewSummary rating={review.rating} tags={review.tags} comment={review.comment} t={t.reviews} />
+              {review.isHidden ? <p className="text-xs text-ink-muted">{t.reviews.hiddenNote}</p> : null}
+            </section>
+          ) : canRate ? (
+            <section aria-labelledby="rate-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) bg-orange-50 p-4" data-testid="rate-card">
+              <Star aria-hidden="true" className="size-6 shrink-0 fill-orange-500 text-orange-500" />
+              <div className="min-w-0 flex-1">
+                <h2 id="rate-title" className="font-semibold">
+                  {t.reviews.rateTechnician}
+                </h2>
+                <p className="text-sm text-ink-muted">{t.reviews.rateTechnicianBody}</p>
+              </div>
+              <Link href={`/${locale}/app/bookings/${booking.id}/review`} className={buttonVariants({ variant: "cta", size: "sm" })}>
+                {t.reviews.rateNow}
+              </Link>
+            </section>
+          ) : null}
+
+          {query.reported === "1" ? (
+            <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+              {t.complaints.received}
+            </p>
+          ) : null}
+          {complaint ? (
+            <ComplaintCard complaint={complaint} locale={locale} t={t.complaints} />
+          ) : canReport ? (
+            <section aria-labelledby="report-title" className="flex flex-wrap items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="report-card">
+              <MessageSquareWarning aria-hidden="true" className="size-6 shrink-0 text-navy-700" />
+              <div className="min-w-0 flex-1">
+                <h2 id="report-title" className="font-semibold">
+                  {t.complaints.reportLink}
+                </h2>
+                <p className="text-sm text-ink-muted">{t.complaints.reportHint}</p>
+              </div>
+              <Link href={`/${locale}/app/bookings/${booking.id}/report`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {t.complaints.reportLink}
+              </Link>
+            </section>
+          ) : null}
+
+          {/* On the way / arrived: ETA, staleness, the arrival banner (07 §4); remounted per status. The map joins with the maps layer. */}
+          {live ? (
+            <JourneyLive
+              key={booking.status}
+              bookingId={booking.id}
+              initial={live}
+              home={booking.home}
+              journeyStartedAt={booking.journeyStartedAt?.toISOString() ?? null}
+              phone={booking.mechanicPhone}
+              startCode={booking.startOtp}
+              locale={locale}
+              t={tb.live}
             />
           ) : null}
-        </div>
-      ) : null}
 
-      {booking.scrapOffer ? (
-        <div className="space-y-3">
-          <ScrapOfferCard offer={booking.scrapOffer} code={booking.code} locale={locale} t={t.scrap} />
-          {booking.status === "estimate_sent" && booking.scrapOffer.status === "pending" ? (
-            <ScrapOfferResponse offerId={booking.scrapOffer.id} t={t.scrap} te={t.errors} />
+          {/* No "finding a technician" while a re-visit waits for staff (P8-T13): nothing is dispatched yet. */}
+          {(!isFinal(booking.status) && !revisit.waiting) || booking.mechanic ? (
+            <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
           ) : null}
-        </div>
-      ) : null}
 
-      {payOnline ? (
-        <PayOnline bookingId={booking.id} amount={formatINR(booking.totalDuePaise, locale)} t={tb.payment} te={t.errors} />
-      ) : due ? (
-        <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="payment-due">
-          {fmt(tb.payment.due, { amount: formatINR(booking.totalDuePaise, locale) })}
-        </p>
-      ) : null}
-      {booking.payment ? (
-        <PaymentReceipt
-          payment={booking.payment}
-          code={booking.code}
-          inspectionFeePaise={booking.inspectionFeePaise}
-          approvedEstimatePaise={booking.approvedEstimatePaise}
-          cancellationFeePaise={booking.cancellationFeePaise}
-          cancelled={booking.status === "cancelled"}
-          discount={booking.discountPaise > 0 && booking.coupon ? { code: booking.coupon.code, paise: booking.discountPaise } : null}
-          plan={planReceipt}
-          refunds={booking.refunds}
-          bookingId={booking.id}
-          invoiceNumber={booking.invoiceNumber}
-          locale={locale}
-          t={tb.payment}
-          ti={t.invoice}
-        />
-      ) : null}
+          {/* Only returned while assigned / on the way / arrived and unused (06 §5); kept on the phone for the offline page (06 §9). */}
+          {booking.startOtp ? <OtpDisplay code={booking.startOtp} title={tb.otpTitle} help={tb.otpHelp} /> : null}
+          <StartCodeMemory bookingId={booking.id} bookingCode={booking.code} service={name} code={booking.startOtp} />
+          <RememberBookings owner={session.actor.userId} bookings={[snapshot]} />
 
-      {booking.status === "cancelled" && booking.cancellationFeePaise > 0 && booking.feeCarriedTo ? (
-        <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="late-fee">
-          <Link href={`/${locale}/app/bookings/${booking.feeCarriedTo.id}`} className="font-medium text-navy-700 hover:underline">
-            {fmt(tb.payment.feeCarried, { fee: feeText, code: booking.feeCarriedTo.code })}
-          </Link>
-        </p>
-      ) : feeOwed ? (
-        <div className="space-y-3" data-testid="late-fee">
-          <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
-            {fmt(feePayOnline ? tb.payment.feeOnline : carryToNext ? tb.payment.feeNext : tb.cancelledFee, { fee: feeText })}
-          </p>
-          {feePayOnline ? <PayOnline bookingId={booking.id} amount={feeText} hint={tb.payment.feeHint} t={tb.payment} te={t.errors} /> : null}
-        </div>
-      ) : null}
-
-      <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
-
-      <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
-        {/* The icon sits inside the <dt>: a <dl> group may hold only <dt> and <dd> (axe). */}
-        <div className="pl-6">
-          <dt className="relative text-ink-muted">
-            <CalendarClock aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
-            {t.book.summaryWhen}
-          </dt>
-          <dd className="font-medium" data-testid="booking-when">
-            {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
-          </dd>
-        </div>
-        <div className="pl-6">
-          <dt className="relative text-ink-muted">
-            <MapPin aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
-            {t.book.summaryAddress}
-          </dt>
-          <dd className="font-medium">{address}</dd>
-          {/* P4-T09: the pin on a small map before the visit, so a wrong pin is noticed (05 §4). */}
-          {booking.home && !isFinal(booking.status) && mapsEnabled() ? (
-            <dd className="mt-2">
-              <StaticMap pin={booking.home} alt={t.map.previewAlt} failed={t.map.previewFailed} />
-            </dd>
-          ) : null}
-        </div>
-        <div>
-          <dt className="text-ink-muted">{t.book.summaryProblem}</dt>
-          <dd className="font-medium">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</dd>
-        </div>
-        <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <dt className="font-semibold">{scrap ? t.scrap.pickupCharge : t.book.detailFee}</dt>
-          <dd className="text-right text-base font-bold">
-            {scrap ? t.scrap.freePickup : formatINR(booking.inspectionFeePaise, locale)}
-            {planReceipt ? (
-              <Link
-                href={`/${locale}/app/plans/${booking.customerPlanId}`}
-                className="block text-sm font-semibold text-green-700 hover:underline"
-                data-testid="plan-line"
-              >
-                {fmt(t.book.planDetail, { receipt: planReceipt })}
-              </Link>
-            ) : null}
-          </dd>
-        </div>
-        {booking.status !== "cancelled" && booking.cancellationFeePaise > 0 ? (
-          // A late-cancel fee carried over from an earlier booking (P7-T08, 06 §7).
-          <div className="flex items-baseline justify-between" data-testid="carried-fee-line">
-            <dt className="text-ink-muted">{tb.payment.lateCancelFee}</dt>
-            <dd className="font-semibold tabular-nums">{feeText}</dd>
-          </div>
-        ) : null}
-        {booking.status !== "cancelled" && booking.discountPaise > 0 && booking.coupon ? (
-          // The coupon's discount on the bill so far (P9-T01, 06 §17.1).
-          <div className="flex items-baseline justify-between text-green-700" data-testid="discount-line">
-            <dt>{fmt(t.coupon.discountRow, { code: booking.coupon.code })}</dt>
-            <dd className="font-semibold tabular-nums">−{formatINR(booking.discountPaise, locale)}</dd>
-          </div>
-        ) : null}
-      </dl>
-
-      {booking.photos.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{t.book.detailPhotos}</h2>
-          <ul className="grid grid-cols-3 gap-3">
-            {booking.photos.map((p, i) => (
-              <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
-                {/* Private, session-checked file route: not optimisable by next/image. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/files/${p.fileId}`}
-                  alt={`${t.book.detailPhotos} ${i + 1}`}
-                  loading="lazy"
-                  className="size-full object-cover"
-                  data-testid="booking-photo"
+          {booking.estimate ? (
+            <div className="space-y-3">
+              <EstimateCard
+                estimate={booking.estimate}
+                inspectionFeePaise={booking.inspectionFeePaise}
+                coupon={booking.coupon}
+                plan={planReceipt !== null}
+                locale={locale}
+                t={t.estimate}
+              />
+              {booking.status === "estimate_sent" && booking.estimate.status === "pending" ? (
+                <EstimateResponse
+                  estimateId={booking.estimate.id}
+                  fee={formatINR(booking.inspectionFeePaise, locale)}
+                  t={planReceipt ? { ...tb.estimate, rejectBody: tb.estimate.planRejectBody } : tb.estimate}
+                  te={t.errors}
                 />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+              ) : null}
+            </div>
+          ) : null}
 
-      <BookingActions
-        bookingId={booking.id}
-        cancel={cancel}
-        reschedule={reschedule}
-        slotLabels={t.slots}
-        t={tb}
-        tPicker={t.book}
-        te={t.errors}
-      />
+          {booking.scrapOffer ? (
+            <div className="space-y-3">
+              <ScrapOfferCard offer={booking.scrapOffer} code={booking.code} locale={locale} t={t.scrap} />
+              {booking.status === "estimate_sent" && booking.scrapOffer.status === "pending" ? (
+                <ScrapOfferResponse offerId={booking.scrapOffer.id} t={t.scrap} te={t.errors} />
+              ) : null}
+            </div>
+          ) : null}
 
-      <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
-        <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
-        <div className="space-y-1">
-          <h2 id="help-title" className="font-semibold">
-            {tb.helpTitle}
-          </h2>
-          <p className="text-sm text-ink-muted">{tb.helpBody}</p>
-          <HelpSheet {...help} className="mt-1" />
+          {payOnline ? (
+            <PayOnline bookingId={booking.id} amount={formatINR(booking.totalDuePaise, locale)} t={tb.payment} te={t.errors} />
+          ) : due ? (
+            <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="payment-due">
+              {fmt(tb.payment.due, { amount: formatINR(booking.totalDuePaise, locale) })}
+            </p>
+          ) : null}
+          {booking.payment ? (
+            <PaymentReceipt
+              payment={booking.payment}
+              code={booking.code}
+              inspectionFeePaise={booking.inspectionFeePaise}
+              approvedEstimatePaise={booking.approvedEstimatePaise}
+              cancellationFeePaise={booking.cancellationFeePaise}
+              cancelled={booking.status === "cancelled"}
+              discount={booking.discountPaise > 0 && booking.coupon ? { code: booking.coupon.code, paise: booking.discountPaise } : null}
+              plan={planReceipt}
+              refunds={booking.refunds}
+              bookingId={booking.id}
+              invoiceNumber={booking.invoiceNumber}
+              locale={locale}
+              t={tb.payment}
+              ti={t.invoice}
+            />
+          ) : null}
+
+          {booking.status === "cancelled" && booking.cancellationFeePaise > 0 && booking.feeCarriedTo ? (
+            <p className="rounded-md bg-navy-50 p-3 text-sm" data-testid="late-fee">
+              <Link href={`/${locale}/app/bookings/${booking.feeCarriedTo.id}`} className="font-medium text-navy-700 hover:underline">
+                {fmt(tb.payment.feeCarried, { fee: feeText, code: booking.feeCarriedTo.code })}
+              </Link>
+            </p>
+          ) : feeOwed ? (
+            <div className="space-y-3" data-testid="late-fee">
+              <p className="rounded-md bg-orange-50 p-3 text-sm font-medium text-orange-700">
+                {fmt(feePayOnline ? tb.payment.feeOnline : carryToNext ? tb.payment.feeNext : tb.cancelledFee, { fee: feeText })}
+              </p>
+              {feePayOnline ? <PayOnline bookingId={booking.id} amount={feeText} hint={tb.payment.feeHint} t={tb.payment} te={t.errors} /> : null}
+            </div>
+          ) : null}
+
+          <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
         </div>
-      </section>
 
-      {/* Updates for this booking even with the app closed (P6-T02). Last: it shows only after the
-          browser checks, so nothing above it moves (CLS, P8-T06). */}
-      {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
+        <div className="min-w-0 space-y-5">
+          <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
+            {/* The icon sits inside the <dt>: a <dl> group may hold only <dt> and <dd> (axe). */}
+            <div className="pl-6">
+              <dt className="relative text-ink-muted">
+                <CalendarClock aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
+                {t.book.summaryWhen}
+              </dt>
+              <dd className="font-medium" data-testid="booking-when">
+                {formatDayIST(booking.scheduledDate, locale)} · {t.slots[booking.timeSlot]}
+              </dd>
+            </div>
+            <div className="pl-6">
+              <dt className="relative text-ink-muted">
+                <MapPin aria-hidden="true" className="absolute top-0.5 -left-6 size-4 text-navy-700" />
+                {t.book.summaryAddress}
+              </dt>
+              <dd className="font-medium">{address}</dd>
+              {/* P4-T09: the pin on a small map before the visit, so a wrong pin is noticed (05 §4). */}
+              {booking.home && !isFinal(booking.status) && mapsEnabled() ? (
+                <dd className="mt-2">
+                  <StaticMap pin={booking.home} alt={t.map.previewAlt} failed={t.map.previewFailed} />
+                </dd>
+              ) : null}
+            </div>
+            <div>
+              <dt className="text-ink-muted">{t.book.summaryProblem}</dt>
+              <dd className="font-medium">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</dd>
+            </div>
+            <div className="flex items-baseline justify-between border-t border-border pt-3">
+              <dt className="font-semibold">{scrap ? t.scrap.pickupCharge : t.book.detailFee}</dt>
+              <dd className="text-right text-base font-bold">
+                {scrap ? t.scrap.freePickup : formatINR(booking.inspectionFeePaise, locale)}
+                {planReceipt ? (
+                  <Link
+                    href={`/${locale}/app/plans/${booking.customerPlanId}`}
+                    className="block text-sm font-semibold text-green-700 hover:underline"
+                    data-testid="plan-line"
+                  >
+                    {fmt(t.book.planDetail, { receipt: planReceipt })}
+                  </Link>
+                ) : null}
+              </dd>
+            </div>
+            {booking.status !== "cancelled" && booking.cancellationFeePaise > 0 ? (
+              // A late-cancel fee carried over from an earlier booking (P7-T08, 06 §7).
+              <div className="flex items-baseline justify-between" data-testid="carried-fee-line">
+                <dt className="text-ink-muted">{tb.payment.lateCancelFee}</dt>
+                <dd className="font-semibold tabular-nums">{feeText}</dd>
+              </div>
+            ) : null}
+            {booking.status !== "cancelled" && booking.discountPaise > 0 && booking.coupon ? (
+              // The coupon's discount on the bill so far (P9-T01, 06 §17.1).
+              <div className="flex items-baseline justify-between text-green-700" data-testid="discount-line">
+                <dt>{fmt(t.coupon.discountRow, { code: booking.coupon.code })}</dt>
+                <dd className="font-semibold tabular-nums">−{formatINR(booking.discountPaise, locale)}</dd>
+              </div>
+            ) : null}
+          </dl>
+
+          {booking.photos.length > 0 ? (
+            <section className="space-y-2">
+              <h2 className="font-semibold">{t.book.detailPhotos}</h2>
+              <ul className="grid grid-cols-3 gap-3">
+                {booking.photos.map((p, i) => (
+                  <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
+                    {/* Private, session-checked file route: not optimisable by next/image. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/files/${p.fileId}`}
+                      alt={`${t.book.detailPhotos} ${i + 1}`}
+                      loading="lazy"
+                      className="size-full object-cover"
+                      data-testid="booking-photo"
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <BookingActions
+            bookingId={booking.id}
+            cancel={cancel}
+            reschedule={reschedule}
+            slotLabels={t.slots}
+            t={tb}
+            tPicker={t.book}
+            te={t.errors}
+          />
+
+          <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
+            <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+            <div className="space-y-1">
+              <h2 id="help-title" className="font-semibold">
+                {tb.helpTitle}
+              </h2>
+              <p className="text-sm text-ink-muted">{tb.helpBody}</p>
+              <HelpSheet {...help} className="mt-1" />
+            </div>
+          </section>
+
+          {/* Updates for this booking even with the app closed (P6-T02). Last: it shows only after the
+              browser checks, so nothing above it moves (CLS, P8-T06). */}
+          {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

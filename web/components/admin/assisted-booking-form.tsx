@@ -217,7 +217,7 @@ export function AssistedBookingForm({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
       <section aria-labelledby="nb-caller" className={card}>
         <h2 id="nb-caller" className="font-semibold">
           {t.stepCaller}
@@ -329,7 +329,7 @@ export function AssistedBookingForm({
               </label>
             </fieldset>
             {addressId === "new" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {(
                   [
                     ["line1", t.line1, 255],
@@ -472,7 +472,7 @@ export function AssistedBookingForm({
             </fieldset>
           </section>
 
-          <div className="space-y-2">
+          <div className="space-y-2 lg:col-start-2">
             {problem ? <FormMessage tone="error">{problemText(problem)}</FormMessage> : null}
             <Button block onClick={create} disabled={creating} aria-busy={creating}>
               {creating ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}

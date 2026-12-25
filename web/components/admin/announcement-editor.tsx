@@ -120,14 +120,14 @@ export function AnnouncementEditor({
 
   return (
     <form
-      className="space-y-5"
+      className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start"
       data-testid="announcement-form"
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <fieldset className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+      <fieldset className="min-w-0 space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
         <legend className="px-1 font-semibold">{t.ownLines}</legend>
         <p className="text-xs text-ink-muted">{fmt(t.ownHint, { max: ANNOUNCE_LINES_MAX })}</p>
         {lines.length === 0 ? <p className="text-sm text-ink-muted">{t.noLines}</p> : null}
@@ -150,7 +150,7 @@ export function AnnouncementEditor({
                     </Button>
                   </div>
                 </div>
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {(["en", "hi"] as const).map((lang) => {
                     const id = `line-${line.id}-${lang}`;
                     const langName = lang === "en" ? t.english : t.hindi;
@@ -211,7 +211,7 @@ export function AnnouncementEditor({
         </Button>
       </fieldset>
 
-      <fieldset className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
+      <fieldset className="min-w-0 space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4">
         <legend className="px-1 font-semibold">{t.derivedLines}</legend>
         <p className="text-xs text-ink-muted">{t.derivedHint}</p>
         {DERIVED_LINES.map((name) => {
@@ -224,7 +224,7 @@ export function AnnouncementEditor({
                 checked={on}
                 disabled={!on && full}
                 onChange={() => setDerived((d) => (on ? d.filter((x) => x !== name) : [...d, name]))}
-                className="mt-0.5 size-4 accent-navy-700"
+                className="mt-0.5 size-4 shrink-0 accent-navy-700"
               />
               <span>
                 <span className="block font-semibold">{t.derived[name]}</span>
@@ -235,14 +235,14 @@ export function AnnouncementEditor({
         })}
       </fieldset>
 
-      <div className="space-y-2">
+      <div className="space-y-2 xl:col-span-2">
         <p className="text-sm font-semibold">{t.preview}</p>
         {preview("en")}
         {preview("hi")}
       </div>
 
       {notice ? (
-        <div role={notice.tone === "error" ? "alert" : "status"} className={cn("rounded-md p-3 text-sm", notice.tone === "error" ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700")}>
+        <div role={notice.tone === "error" ? "alert" : "status"} className={cn("rounded-md p-3 text-sm xl:col-span-2", notice.tone === "error" ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700")}>
           <p className="font-semibold">{notice.text}</p>
           {notice.fields ? (
             <ul className="mt-1 list-disc ps-5" data-testid="announcement-problems">
@@ -254,11 +254,11 @@ export function AnnouncementEditor({
         </div>
       ) : null}
       {canSave ? (
-        <Button type="submit" variant="cta" disabled={pending}>
+        <Button type="submit" variant="cta" disabled={pending} className="justify-self-start xl:col-span-2">
           {pending ? t.saving : t.save}
         </Button>
       ) : (
-        <p className="text-sm text-ink-muted">{t.readOnly}</p>
+        <p className="text-sm text-ink-muted xl:col-span-2">{t.readOnly}</p>
       )}
     </form>
   );

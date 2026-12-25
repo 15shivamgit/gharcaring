@@ -90,73 +90,79 @@ export function ScrapWeighForm({
   }
 
   return (
+    // Wide screens: the rates on the left, the note and total on the right (it stays in view while scrolling).
+    // Phones: both columns are `contents`, one list, and the total bar sticks over the whole form.
     <form
-      className="space-y-4"
+      className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
-      <p className="text-sm text-ink-muted">{t.weighIntro}</p>
-      <ul className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
-        {lines.map(({ rate, qty }) => {
-          const id = `qty-${rate.key}`;
-          const name = rate[locale] || rate.en;
-          const invalid = qty !== null && Number.isNaN(qty);
-          return (
-            <li key={rate.key} className="flex flex-wrap items-center gap-3 p-3" data-testid="weigh-row">
-              <div className="min-w-32 flex-1">
-                <label htmlFor={id} className="font-medium">
-                  {name}
-                </label>
-                <p className="text-xs text-ink-muted tabular-nums">{fmt(rate.unit === "kg" ? t.perKg : t.perPiece, { rate: formatINR(rate.rate_paise, locale) })}</p>
-              </div>
-              <input
-                id={id}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label={fmt(rate.unit === "kg" ? t.kgLabel : t.piecesLabel, { name })}
-                aria-invalid={invalid || undefined}
-                value={text[rate.key]}
-                onChange={(e) => setText((prev) => ({ ...prev, [rate.key]: e.target.value }))}
-                placeholder={rate.unit === "kg" ? "0.0" : "0"}
-                className="h-12 w-24 rounded-md border border-border bg-surface px-3 text-right text-base tabular-nums focus:border-navy-700 aria-invalid:border-red-600"
-              />
-              <span className="w-10 text-sm text-ink-muted">{rate.unit === "kg" ? t.unitKg : t.unitPiece}</span>
-              <span className="w-20 text-right font-semibold tabular-nums">
-                {qty !== null && !Number.isNaN(qty) ? formatINR(amountFor(rate.unit, rate.rate_paise, qty), locale) : "—"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="space-y-1.5">
-        <label htmlFor="scrap-note" className="text-sm font-semibold">
-          {t.noteLabel}
-        </label>
-        <textarea
-          id="scrap-note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={SCRAP_NOTE_MAX}
-          rows={2}
-          className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
-        />
+      <div className="contents lg:flex lg:flex-col lg:gap-4">
+        <p className="text-sm text-ink-muted">{t.weighIntro}</p>
+        <ul className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
+          {lines.map(({ rate, qty }) => {
+            const id = `qty-${rate.key}`;
+            const name = rate[locale] || rate.en;
+            const invalid = qty !== null && Number.isNaN(qty);
+            return (
+              <li key={rate.key} className="flex flex-wrap items-center gap-3 p-3" data-testid="weigh-row">
+                <div className="min-w-32 flex-1">
+                  <label htmlFor={id} className="font-medium">
+                    {name}
+                  </label>
+                  <p className="text-xs text-ink-muted tabular-nums">{fmt(rate.unit === "kg" ? t.perKg : t.perPiece, { rate: formatINR(rate.rate_paise, locale) })}</p>
+                </div>
+                <input
+                  id={id}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={fmt(rate.unit === "kg" ? t.kgLabel : t.piecesLabel, { name })}
+                  aria-invalid={invalid || undefined}
+                  value={text[rate.key]}
+                  onChange={(e) => setText((prev) => ({ ...prev, [rate.key]: e.target.value }))}
+                  placeholder={rate.unit === "kg" ? "0.0" : "0"}
+                  className="h-12 w-24 rounded-md border border-border bg-surface px-3 text-right text-base tabular-nums focus:border-navy-700 aria-invalid:border-red-600"
+                />
+                <span className="w-10 text-sm text-ink-muted">{rate.unit === "kg" ? t.unitKg : t.unitPiece}</span>
+                <span className="w-20 text-right font-semibold tabular-nums">
+                  {qty !== null && !Number.isNaN(qty) ? formatINR(amountFor(rate.unit, rate.rate_paise, qty), locale) : "—"}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
-        <p className="flex items-baseline justify-between text-base">
-          <span className="font-semibold">{t.customerGets}</span>
-          <span className="text-xl font-bold text-green-700 tabular-nums" data-testid="weigh-total">
-            {formatINR(total, locale)}
-          </span>
-        </p>
-        {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-        <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || offline} data-testid="weigh-send">
-          {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-          {t.send}
-        </Button>
+      <div className="contents lg:sticky lg:top-20 lg:flex lg:flex-col lg:gap-4">
+        <div className="space-y-1.5">
+          <label htmlFor="scrap-note" className="text-sm font-semibold">
+            {t.noteLabel}
+          </label>
+          <textarea
+            id="scrap-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={SCRAP_NOTE_MAX}
+            rows={2}
+            className="w-full rounded-md border border-border bg-surface p-3 text-base focus:border-navy-700"
+          />
+        </div>
+
+        <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
+          <p className="flex items-baseline justify-between text-base">
+            <span className="font-semibold">{t.customerGets}</span>
+            <span className="text-xl font-bold text-green-700 tabular-nums" data-testid="weigh-total">
+              {formatINR(total, locale)}
+            </span>
+          </p>
+          {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+          <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || offline} data-testid="weigh-send">
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
+            {t.send}
+          </Button>
+        </div>
       </div>
     </form>
   );

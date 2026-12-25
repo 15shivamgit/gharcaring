@@ -22,7 +22,7 @@ export default async function AdminRedirectsPage() {
   const rows = await listRedirects(actor);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.redirects.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.redirects.intro}</p>

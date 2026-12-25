@@ -65,9 +65,9 @@ export function OnboardPartnerForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      <fieldset disabled={!hydrated || pending} className="space-y-5">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 sm:grid sm:grid-cols-2 sm:gap-5 sm:space-y-0">
         {initial ? (
-          <p className="rounded-md bg-blue-50 p-3 text-sm text-ink" data-testid="from-lead">
+          <p className="rounded-md bg-blue-50 p-3 text-sm text-ink sm:col-span-2" data-testid="from-lead">
             {t.fromLead}
           </p>
         ) : null}
@@ -89,7 +89,7 @@ export function OnboardPartnerForm({
           <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} autoComplete="off" className={input} aria-invalid={(tried && badName) || undefined} />
           <span className="block text-xs font-normal text-ink-muted">{t.nameHint}</span>
         </label>
-        <div className={cn("space-y-2 rounded-md border bg-surface p-3", tried && !consent ? "border-red-600" : "border-border")}>
+        <div className={cn("space-y-2 rounded-md border bg-surface p-3 sm:col-span-2", tried && !consent ? "border-red-600" : "border-border")}>
           <p className="text-xs font-semibold text-ink-muted uppercase">{t.consentTitle}</p>
           <p className="text-sm italic">{t.consentScript}</p>
           <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
@@ -100,7 +100,7 @@ export function OnboardPartnerForm({
       </fieldset>
       {tried && missing ? <FormMessage tone="error">{badPhone && phone ? t.invalidPhone : t.missing}</FormMessage> : null}
       {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-      <Button type="submit" variant="cta" block className="h-12 text-base" disabled={!hydrated || pending} aria-busy={pending}>
+      <Button type="submit" variant="cta" block className="h-12 text-base sm:w-auto sm:min-w-64" disabled={!hydrated || pending} aria-busy={pending}>
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {pending ? t.starting : t.start}
       </Button>

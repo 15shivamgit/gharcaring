@@ -70,7 +70,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{a.title}</h1>
@@ -86,7 +86,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
         ) : null}
       </div>
 
-      <form method="get" action={here} aria-label={a.filters} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <form method="get" action={here} aria-label={a.filters} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="space-y-1 text-sm font-medium">
           <span>{a.staff}</span>
           <select name="staff" defaultValue={filters.staff ?? ""} className={inputClass}>
@@ -143,7 +143,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
       </form>
 
       {data.rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="audit-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="audit-empty">
           {a.empty}
         </p>
       ) : (

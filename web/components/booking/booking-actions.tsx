@@ -117,7 +117,7 @@ export function BookingActions({
       ) : null}
 
       {reschedule || cancel ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
           {reschedule ? (
             <Button variant="outline" block onClick={() => show("reschedule")} disabled={offline}>
               <CalendarClock aria-hidden="true" />

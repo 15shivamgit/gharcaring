@@ -11,7 +11,7 @@ import type { OwnApplication } from "@/lib/data/mechanics";
 export function AssistedFrame({ application, locale, t, children }: { application: OwnApplication; locale: string; t: Messages; children: React.ReactNode }) {
   const ob = t.admin.ob;
   return (
-    <div className="mx-auto max-w-xl space-y-4 pb-28 md:max-w-2xl md:pb-0">
+    <div className="space-y-4 pb-28 md:pb-0">
       <Link href={`/${locale}/admin/partners`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {ob.back}

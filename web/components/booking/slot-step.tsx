@@ -172,76 +172,81 @@ function SlotForm({ service, days: allDays, slotLabels, issueLabels, addresses, 
   const problemText = [...draft.issues.map((i) => issueLabels[i] ?? i), draft.note.trim()].filter(Boolean).join(" · ");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-6 lg:space-y-0">
       <StepViewed step={3} service={service.slug} city={address.city} />
-      <DateSlotPicker days={days} date={date} slot={slot} onDate={pickDate} onSlot={pickSlot} slotLabels={slotLabels} t={t} />
+      <div className="min-w-0 space-y-6">
+        <DateSlotPicker days={days} date={date} slot={slot} onDate={pickDate} onSlot={pickSlot} slotLabels={slotLabels} t={t} />
+      </div>
 
-      <section aria-labelledby="summary-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <h2 id="summary-title" className="font-semibold">
-          {t.summaryTitle}
-        </h2>
-        <dl className="space-y-2 text-sm" data-testid="booking-summary">
-          <Row label={t.summaryService} value={service.name} />
-          <Row label={t.summaryProblem} value={problemText} edit={{ href: hrefs.stepOne, label: t.edit }} />
-          {photoCount > 0 ? <Row label={t.detailPhotos} value={String(photoCount)} /> : null}
-          <Row label={t.summaryAddress} value={addressSummary(address, locale)} edit={{ href: hrefs.stepTwo, label: t.edit }} />
-          <Row label={t.summaryWhen} value={slot ? `${day?.label ?? date} · ${slotLabels[slot as TimeSlot]}` : "—"} />
-        </dl>
-        {planOffered ? <PlanVisitChoice plan={plan!} checked={usePlan} onChange={togglePlan} locale={locale} t={t} /> : null}
-        <div className="flex items-baseline justify-between border-t border-border pt-3">
-          <span className="font-semibold">{feeLabel}</span>
-          <span className="text-lg font-bold" data-testid="summary-fee">
-            {onPlan ? formatINR(0, locale) : service.fee}
-          </span>
+      {/* Phones: "contents" keeps the summary and the sticky Confirm bar in the page's own flow (the bar stays in view while picking a slot). From lg: a side column that stays in view. */}
+      <div className="contents space-y-6 lg:sticky lg:top-24 lg:block">
+        <section aria-labelledby="summary-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+          <h2 id="summary-title" className="font-semibold">
+            {t.summaryTitle}
+          </h2>
+          <dl className="space-y-2 text-sm" data-testid="booking-summary">
+            <Row label={t.summaryService} value={service.name} />
+            <Row label={t.summaryProblem} value={problemText} edit={{ href: hrefs.stepOne, label: t.edit }} />
+            {photoCount > 0 ? <Row label={t.detailPhotos} value={String(photoCount)} /> : null}
+            <Row label={t.summaryAddress} value={addressSummary(address, locale)} edit={{ href: hrefs.stepTwo, label: t.edit }} />
+            <Row label={t.summaryWhen} value={slot ? `${day?.label ?? date} · ${slotLabels[slot as TimeSlot]}` : "—"} />
+          </dl>
+          {planOffered ? <PlanVisitChoice plan={plan!} checked={usePlan} onChange={togglePlan} locale={locale} t={t} /> : null}
+          <div className="flex items-baseline justify-between border-t border-border pt-3">
+            <span className="font-semibold">{feeLabel}</span>
+            <span className="text-lg font-bold" data-testid="summary-fee">
+              {onPlan ? formatINR(0, locale) : service.fee}
+            </span>
+          </div>
+          {onPlan ? (
+            <p className="-mt-2 text-right text-sm font-semibold text-green-700" data-testid="summary-plan">
+              {t.planCovered}
+            </p>
+          ) : null}
+          {coupon && tc && !onPlan ? (
+            <>
+              <div className="flex items-baseline justify-between text-sm text-green-700" data-testid="summary-discount">
+                <span>{fmt(tc.discountRow, { code: coupon.code })}</span>
+                <span className="font-semibold">−{formatINR(coupon.discountPaise, locale)}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="font-semibold">{tc.visitToPay}</span>
+                <span className="text-lg font-bold" data-testid="summary-to-pay">
+                  {formatINR(Math.max(0, service.feePaise - coupon.discountPaise), locale)}
+                </span>
+              </div>
+            </>
+          ) : null}
+          <p className="text-xs text-ink-muted">{onPlan ? t.planFeeNote : t.feeNote}</p>
+          {tc && !onPlan ? <CouponField categoryId={service.id} applied={coupon} onChange={setCoupon} locale={locale} t={tc} te={te} /> : null}
+          {coupon && tc && !onPlan ? <p className="text-xs text-ink-muted">{tc.recalcNote}</p> : null}
+          {carriedNote ? (
+            <p className="rounded-md bg-orange-50 p-2 text-sm font-medium text-orange-700" data-testid="carried-fee">
+              {carriedNote}
+            </p>
+          ) : null}
+        </section>
+
+        <div className="sticky bottom-20 z-10 space-y-2 bg-bg/95 pt-2 pb-1 md:bottom-4">
+          {problem ? (
+            <FormMessage tone="error">
+              {problem === "needSlot" ? t.needSlot : te[problem]}{" "}
+              {problem === "DUPLICATE_REQUEST" ? (
+                <Link href={hrefs.bookings} className="font-semibold underline">
+                  {t.myBookings}
+                </Link>
+              ) : problem === "LOCATION_REQUIRED" || problem === "AREA_NOT_SERVICEABLE" ? (
+                <Link href={hrefs.stepTwo} className="font-semibold underline">
+                  {t.fixAddress}
+                </Link>
+              ) : null}
+            </FormMessage>
+          ) : null}
+          <Button type="button" variant="cta" block size="lg" onClick={confirm} disabled={pending || offline} aria-busy={pending}>
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CalendarCheck aria-hidden="true" />}
+            {pending ? t.confirming : t.confirm}
+          </Button>
         </div>
-        {onPlan ? (
-          <p className="-mt-2 text-right text-sm font-semibold text-green-700" data-testid="summary-plan">
-            {t.planCovered}
-          </p>
-        ) : null}
-        {coupon && tc && !onPlan ? (
-          <>
-            <div className="flex items-baseline justify-between text-sm text-green-700" data-testid="summary-discount">
-              <span>{fmt(tc.discountRow, { code: coupon.code })}</span>
-              <span className="font-semibold">−{formatINR(coupon.discountPaise, locale)}</span>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <span className="font-semibold">{tc.visitToPay}</span>
-              <span className="text-lg font-bold" data-testid="summary-to-pay">
-                {formatINR(Math.max(0, service.feePaise - coupon.discountPaise), locale)}
-              </span>
-            </div>
-          </>
-        ) : null}
-        <p className="text-xs text-ink-muted">{onPlan ? t.planFeeNote : t.feeNote}</p>
-        {tc && !onPlan ? <CouponField categoryId={service.id} applied={coupon} onChange={setCoupon} locale={locale} t={tc} te={te} /> : null}
-        {coupon && tc && !onPlan ? <p className="text-xs text-ink-muted">{tc.recalcNote}</p> : null}
-        {carriedNote ? (
-          <p className="rounded-md bg-orange-50 p-2 text-sm font-medium text-orange-700" data-testid="carried-fee">
-            {carriedNote}
-          </p>
-        ) : null}
-      </section>
-
-      <div className="sticky bottom-20 z-10 space-y-2 bg-bg/95 pt-2 pb-1 md:bottom-4">
-        {problem ? (
-          <FormMessage tone="error">
-            {problem === "needSlot" ? t.needSlot : te[problem]}{" "}
-            {problem === "DUPLICATE_REQUEST" ? (
-              <Link href={hrefs.bookings} className="font-semibold underline">
-                {t.myBookings}
-              </Link>
-            ) : problem === "LOCATION_REQUIRED" || problem === "AREA_NOT_SERVICEABLE" ? (
-              <Link href={hrefs.stepTwo} className="font-semibold underline">
-                {t.fixAddress}
-              </Link>
-            ) : null}
-          </FormMessage>
-        ) : null}
-        <Button type="button" variant="cta" block size="lg" onClick={confirm} disabled={pending || offline} aria-busy={pending}>
-          {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CalendarCheck aria-hidden="true" />}
-          {pending ? t.confirming : t.confirm}
-        </Button>
       </div>
     </div>
   );

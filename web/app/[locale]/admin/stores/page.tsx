@@ -23,7 +23,7 @@ export default async function AdminStoresPage() {
   const base = `/${locale}/admin/stores`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
@@ -34,7 +34,7 @@ export default async function AdminStoresPage() {
       <p className="text-sm text-ink-muted">{s.intro}</p>
 
       {stores.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="stores-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="stores-empty">
           {s.empty}
         </p>
       ) : (

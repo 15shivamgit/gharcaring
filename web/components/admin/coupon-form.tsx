@@ -82,7 +82,7 @@ export function CouponForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create} data-testid="coupon-form">
-      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:gap-y-5 lg:space-y-0">
         <label className="block space-y-1 text-sm font-medium sm:max-w-sm">
           <span>{t.code}</span>
           <input
@@ -115,7 +115,7 @@ export function CouponForm({
               <input value={form.amountRupees} onChange={(e) => set("amountRupees", e.target.value)} inputMode="numeric" maxLength={7} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("amountRupees")} />
             </label>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block space-y-1 text-sm font-medium">
                 <span>{t.percentLabel}</span>
                 <input value={form.percent} onChange={(e) => set("percent", e.target.value)} inputMode="numeric" maxLength={3} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("percent")} />
@@ -130,10 +130,10 @@ export function CouponForm({
           <p className="text-xs text-ink-muted">{t.kindHint}</p>
         </fieldset>
 
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-2 lg:col-span-2">
           <legend className="text-sm font-semibold">{t.services}</legend>
           <p className="text-xs text-ink-muted">{t.servicesHint}</p>
-          <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-3 xl:grid-cols-4">
             {services.map((s) => (
               <label key={s.id} className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.categoryIds.includes(s.id)} onChange={() => toggleService(s.id)} className="size-5 accent-navy-700" />
@@ -143,7 +143,7 @@ export function CouponForm({
           </div>
         </fieldset>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-2">
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.validFrom}</span>
             <input type="date" value={form.validFrom} onChange={(e) => set("validFrom", e.target.value)} className={inputClass} aria-invalid={bad("validFrom")} />
@@ -157,7 +157,7 @@ export function CouponForm({
             <input value={form.maxUses} onChange={(e) => set("maxUses", e.target.value)} inputMode="numeric" maxLength={7} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("maxUses")} />
           </label>
         </div>
-        <p className="-mt-3 text-xs text-ink-muted">{t.limitsHint}</p>
+        <p className="-mt-3 text-xs text-ink-muted lg:col-span-2">{t.limitsHint}</p>
 
         <label className="flex min-h-11 items-start gap-3 text-sm">
           <input type="checkbox" checked={form.firstBookingOnly} onChange={(e) => set("firstBookingOnly", e.target.checked)} className="mt-0.5 size-5 accent-navy-700" />

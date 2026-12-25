@@ -69,8 +69,9 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
 
   const tagSet = rating ? tagsForRating(rating) : [];
   return (
-    <form onSubmit={submit} className="space-y-6" noValidate>
-      <fieldset className="space-y-2">
+    // From lg: stars and tags on the left, the comment on the right, Submit below both.
+    <form onSubmit={submit} className="space-y-6 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6 lg:space-y-0" noValidate>
+      <fieldset className="space-y-2 lg:col-start-1 lg:row-start-1">
         <legend className="text-sm font-semibold">{t.starsLabel}</legend>
         <div className="flex items-center gap-1" data-testid="star-input">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -94,7 +95,7 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
       </fieldset>
 
       {rating ? (
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-2 lg:col-start-1 lg:row-start-2">
           <legend className="text-sm font-semibold">{rating >= 4 ? t.tagsGood : t.tagsBad}</legend>
           <p className="text-xs text-ink-muted">{t.tagsHint}</p>
           <div className="flex flex-wrap gap-2">
@@ -118,7 +119,7 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
         </fieldset>
       ) : null}
 
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <label htmlFor={`${id}-comment`} className="text-sm font-semibold">
           {t.comment}
         </label>
@@ -134,8 +135,12 @@ export function ReviewForm({ bookingId, doneHref, t, te }: { bookingId: string; 
         <p className="text-right text-xs text-ink-muted tabular-nums">{fmt(t.commentCount, { n: comment.length, max: REVIEW_COMMENT_MAX })}</p>
       </div>
 
-      {problem ? <FormMessage tone="error">{problem === "pickStars" ? t.pickStars : te[problem]}</FormMessage> : null}
-      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || offline}>
+      {problem ? (
+        <FormMessage tone="error" className="lg:col-span-2">
+          {problem === "pickStars" ? t.pickStars : te[problem]}
+        </FormMessage>
+      ) : null}
+      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || offline} className="lg:col-span-2 lg:w-auto lg:min-w-64 lg:justify-self-start">
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {t.submit}
       </Button>

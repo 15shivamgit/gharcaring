@@ -25,7 +25,7 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/[loca
   const m = t.admin.media;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{m.title}</h1>

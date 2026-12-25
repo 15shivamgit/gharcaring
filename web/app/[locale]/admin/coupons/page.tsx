@@ -25,7 +25,7 @@ export default async function AdminCouponsPage() {
   const today = todayIST();
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{c.title}</h1>
         <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
@@ -36,7 +36,7 @@ export default async function AdminCouponsPage() {
       <p className="text-sm text-ink-muted">{c.intro}</p>
 
       {rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="coupons-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="coupons-empty">
           {c.empty}
         </p>
       ) : (

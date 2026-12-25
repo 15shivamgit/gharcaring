@@ -9,7 +9,7 @@ import { setRole } from "@/lib/services/profiles";
 export default async function ContinuePage({ searchParams }: PageProps<"/[locale]/login/continue">) {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center" aria-busy="true">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 py-10 text-center" aria-busy="true">
       <span className="size-10 animate-spin rounded-full border-4 border-navy-100 border-t-navy-700" />
       <p className="text-ink-muted">{t.auth.signingIn}</p>
       <Suspense fallback={null}>

@@ -186,6 +186,8 @@
     "addressLabel": "Service address",
     "addAddress": "Add your address",
     "featuredTitle": "In season",
+    "homeIntro": "Book a verified technician near you. The visit fee is shown upfront, and no repair starts until you approve the estimate.",
+    "servicesCount": "{count} services",
     "activeBookingTitle": "Your booking",
     "viewBooking": "View details"
   },

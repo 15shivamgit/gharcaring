@@ -37,12 +37,12 @@ export default function LocaleError({
   }, [error]);
 
   return (
-    <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-16 text-center">
+    <div role="alert" className="flex w-full flex-col items-center gap-3 px-4 py-12 text-center">
       <span className="grid size-14 place-items-center rounded-full bg-red-50 text-red-600">
         <AlertTriangle aria-hidden="true" className="size-7" />
       </span>
       <h1 className="text-xl font-bold">{t.title}</h1>
-      <p className="text-ink-muted">{t.body}</p>
+      <p className="max-w-md text-ink-muted">{t.body}</p>
       <Button onClick={() => retry()}>{t.retry}</Button>
     </div>
   );

@@ -69,7 +69,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
   });
 
   return (
-    <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <ServiceViewed service={service.slug} />
       <Link
@@ -80,8 +80,8 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
         {t.nav.services}
       </Link>
 
-      <div className="mt-4 grid gap-6 md:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-8">
+      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+        <div className="space-y-6">
           <section>
             <div className="flex items-center gap-4">
               <span className="grid size-16 shrink-0 place-items-center rounded-(--radius-lg) bg-navy-50">
@@ -96,7 +96,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
                 ) : null}
               </div>
             </div>
-            <p className="mt-5 text-lg">{localized(service.description, locale)}</p>
+            <p className="mt-4 max-w-3xl text-lg">{localized(service.description, locale)}</p>
             <p className="mt-4 flex gap-2 rounded-md bg-blue-50 p-3 text-sm text-ink">
               <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-blue-600" />
               {isScrap(service) ? t.scrap.pageNote : t.services.pageNote}
@@ -134,7 +134,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
       </div>
 
       {others.length > 0 ? (
-        <section className="mt-10">
+        <section className="mt-8">
           <h2 className="mb-3 text-lg font-semibold">{t.services.otherServices}</h2>
           <ul className="flex flex-wrap gap-2">
             {others.map((s) => (

@@ -122,12 +122,12 @@ export function ThemeForm({ theme, loaded: initialLoaded, media: options, canSav
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
         <fieldset className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-5">
           <legend className="px-1 text-lg font-semibold">{t.colours}</legend>
           <p className="text-sm text-ink-muted">{t.coloursHint}</p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {PRESET_KEYS.map((key) => {
               const p = THEME_PRESETS[key];
               return (
@@ -151,8 +151,8 @@ export function ThemeForm({ theme, loaded: initialLoaded, media: options, canSav
         <fieldset className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-5">
           <legend className="px-1 text-lg font-semibold">{t.festive}</legend>
           <p className="text-sm text-ink-muted">{t.festiveHint}</p>
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="space-y-1 text-sm">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3">
+            <label className="space-y-1 text-sm lg:col-span-1 xl:col-span-2 2xl:col-span-1">
               <span className="block font-semibold">{t.accent}</span>
               <select value={accent} onChange={(e) => setAccent(e.target.value as FestiveAccent | "")} className={fieldClass}>
                 <option value="">{t.accentNone}</option>
@@ -179,7 +179,7 @@ export function ThemeForm({ theme, loaded: initialLoaded, media: options, canSav
         <fieldset className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-5">
           <legend className="px-1 text-lg font-semibold">{t.pictures}</legend>
           {options.length === 0 ? <p className="text-sm text-ink-muted">{t.noMedia}</p> : null}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2 text-sm">
               <label className="block space-y-1">
                 <span className="block font-semibold">{t.logo}</span>

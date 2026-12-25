@@ -34,7 +34,7 @@ export default async function TemplateEditorPage({ params }: PageProps<"/[locale
   const name = c.types[type as keyof typeof c.types];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/communication`} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {c.back}

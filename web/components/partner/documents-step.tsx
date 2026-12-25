@@ -170,101 +170,109 @@ export function DocumentsStep({
 
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
-    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-semibold">{t.idKindTitle}</legend>
-        <p className="text-sm text-ink-muted">{t.idKindHelp}</p>
-        <div className={cn("grid grid-cols-2 gap-3", tried && missing.includes("idKind") && "rounded-md outline-2 outline-offset-4 outline-red-600")}>
-          {idKinds.map((kind) => {
-            const on = idKind === kind;
-            return (
-              <label
-                key={kind}
-                className={cn(
-                  "flex min-h-20 cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-3",
-                  on ? "border-navy-700 bg-navy-50" : "border-border bg-surface hover:border-navy-700",
-                )}
-              >
-                <input type="radio" name={`${id}-kind`} value={kind} checked={on} onChange={() => choose(kind)} disabled={savingKind} className="mt-1 size-5 shrink-0 accent-navy-700" />
-                <span className="min-w-0">
-                  <span className="block text-base font-semibold">{t.idKinds[kind]}</span>
-                  <span className="block text-sm text-ink-muted">{t.idKindHints[kind]}</span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-
-        {askKind ? (
-          <div ref={askRef} role="group" aria-labelledby={`${id}-ask`} className="space-y-3 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4">
-            <p id={`${id}-ask`} className="font-semibold text-amber-800">
-              {fmt(t.switchIdTitle, { kind: t.idKinds[askKind] })} {t.switchIdBody}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => applyKind(askKind)}>
-                {t.switchIdConfirm}
-              </Button>
-              <Button variant="outline" onClick={() => setAskKind(null)}>
-                {t.switchIdCancel}
-              </Button>
+    // Wide screens: the ID kind (and its warnings) on the left, the photos on the right, Continue below both.
+    <fieldset disabled={!hydrated} className="min-w-0">
+      {/* A grid inside the fieldset (not on it): older browsers ignore grid on <fieldset>. */}
+      <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+        <div className="space-y-6">
+          <fieldset className="space-y-3">
+            <legend className="text-lg font-semibold">{t.idKindTitle}</legend>
+            <p className="text-sm text-ink-muted">{t.idKindHelp}</p>
+            <div className={cn("grid grid-cols-2 gap-3", tried && missing.includes("idKind") && "rounded-md outline-2 outline-offset-4 outline-red-600")}>
+              {idKinds.map((kind) => {
+                const on = idKind === kind;
+                return (
+                  <label
+                    key={kind}
+                    className={cn(
+                      "flex min-h-20 cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-3",
+                      on ? "border-navy-700 bg-navy-50" : "border-border bg-surface hover:border-navy-700",
+                    )}
+                  >
+                    <input type="radio" name={`${id}-kind`} value={kind} checked={on} onChange={() => choose(kind)} disabled={savingKind} className="mt-1 size-5 shrink-0 accent-navy-700" />
+                    <span className="min-w-0">
+                      <span className="block text-base font-semibold">{t.idKinds[kind]}</span>
+                      <span className="block text-sm text-ink-muted">{t.idKindHints[kind]}</span>
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-          </div>
-        ) : null}
-        {savingKind ? (
-          <p className="flex items-center gap-2 text-sm text-ink-muted" role="status">
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-            {t.saving}
-          </p>
-        ) : null}
-      </fieldset>
 
-      {idKind === "masked_aadhaar" ? (
-        <div className="space-y-3">
-          <p className="flex gap-2 rounded-md border-2 border-amber-800 bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="aadhaar-warning">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-            {t.aadhaarWarning}
-          </p>
-          <details className="rounded-md border-2 border-border bg-surface p-3">
-            <summary className="min-h-8 cursor-pointer font-semibold text-navy-700">{t.maskedHelpTitle}</summary>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-              <li>{t.maskedHelp1}</li>
-              <li>{t.maskedHelp2}</li>
-              <li>{t.maskedHelp3}</li>
-              <li>{t.maskedHelp4}</li>
-            </ol>
-            <a href={UIDAI_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-navy-700 underline">
-              {t.maskedHelpLink}
-              <ExternalLink aria-hidden="true" className="size-4" />
-            </a>
-          </details>
-        </div>
-      ) : null}
+            {askKind ? (
+              <div ref={askRef} role="group" aria-labelledby={`${id}-ask`} className="space-y-3 rounded-(--radius-lg) border-2 border-amber-800 bg-amber-100 p-4">
+                <p id={`${id}-ask`} className="font-semibold text-amber-800">
+                  {fmt(t.switchIdTitle, { kind: t.idKinds[askKind] })} {t.switchIdBody}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={() => applyKind(askKind)}>
+                    {t.switchIdConfirm}
+                  </Button>
+                  <Button variant="outline" onClick={() => setAskKind(null)}>
+                    {t.switchIdCancel}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            {savingKind ? (
+              <p className="flex items-center gap-2 text-sm text-ink-muted" role="status">
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                {t.saving}
+              </p>
+            ) : null}
+          </fieldset>
 
-      {notice ? <FormMessage tone="error">{notice}</FormMessage> : null}
-
-      {idKind ? (
-        <div className="space-y-4">
-          <p className="text-sm text-ink-muted">{t.docHelp}</p>
-          <DocumentSlot {...slotProps("id_front")} title={fmt(t.docFront, { kind: kindName })} />
-          {required.includes("id_back") ? <DocumentSlot {...slotProps("id_back")} title={fmt(t.docBack, { kind: kindName })} /> : null}
-        </div>
-      ) : (
-        <p className="rounded-md border-2 border-dashed border-border p-4 text-center text-ink-muted">{t.chooseIdFirst}</p>
-      )}
-
-      <DocumentSlot {...slotProps("certificate")} title={t.certificateTitle} help={t.certificateHelp} onRemove={removeCertificate} />
-
-      <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0">
-        <div className="mx-auto max-w-xl space-y-2 md:max-w-2xl">
-          {tried && missing.length ? (
-            <FormMessage tone="error">
-              {t.missingTitle} {missing.map((m) => t.missing[m]).join(", ")}
-            </FormMessage>
+          {idKind === "masked_aadhaar" ? (
+            <div className="space-y-3">
+              <p className="flex gap-2 rounded-md border-2 border-amber-800 bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="aadhaar-warning">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                {t.aadhaarWarning}
+              </p>
+              <details className="rounded-md border-2 border-border bg-surface p-3">
+                <summary className="min-h-8 cursor-pointer font-semibold text-navy-700">{t.maskedHelpTitle}</summary>
+                <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+                  <li>{t.maskedHelp1}</li>
+                  <li>{t.maskedHelp2}</li>
+                  <li>{t.maskedHelp3}</li>
+                  <li>{t.maskedHelp4}</li>
+                </ol>
+                <a href={UIDAI_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-navy-700 underline">
+                  {t.maskedHelpLink}
+                  <ExternalLink aria-hidden="true" className="size-4" />
+                </a>
+              </details>
+            </div>
           ) : null}
-          {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-          <Button variant="cta" block className="h-14 text-lg" onClick={next} disabled={uploading || savingKind}>
-            {t.continue}
-          </Button>
+
+          {notice ? <FormMessage tone="error">{notice}</FormMessage> : null}
+        </div>
+
+        <div className="space-y-6">
+          {idKind ? (
+            <div className="space-y-4">
+              <p className="text-sm text-ink-muted">{t.docHelp}</p>
+              <DocumentSlot {...slotProps("id_front")} title={fmt(t.docFront, { kind: kindName })} />
+              {required.includes("id_back") ? <DocumentSlot {...slotProps("id_back")} title={fmt(t.docBack, { kind: kindName })} /> : null}
+            </div>
+          ) : (
+            <p className="rounded-md border-2 border-dashed border-border p-4 text-center text-ink-muted">{t.chooseIdFirst}</p>
+          )}
+
+          <DocumentSlot {...slotProps("certificate")} title={t.certificateTitle} help={t.certificateHelp} onRemove={removeCertificate} />
+        </div>
+
+        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-span-2">
+          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
+            {tried && missing.length ? (
+              <FormMessage tone="error">
+                {t.missingTitle} {missing.map((m) => t.missing[m]).join(", ")}
+              </FormMessage>
+            ) : null}
+            {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+            <Button variant="cta" block className="h-14 text-lg" onClick={next} disabled={uploading || savingKind}>
+              {t.continue}
+            </Button>
+          </div>
         </div>
       </div>
     </fieldset>

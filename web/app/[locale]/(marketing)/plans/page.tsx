@@ -21,8 +21,8 @@ export default async function PublicPlansPage() {
   const p = t.plans;
 
   return (
-    <div className="mx-auto w-full max-w-280 space-y-8 px-4 py-8 md:px-6 md:py-10">
-      <div className="flex max-w-xl flex-col gap-2">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 md:px-6 md:py-10">
+      <div className="flex max-w-2xl flex-col gap-2">
         <p className="text-xs font-semibold tracking-wider text-orange-700 uppercase">{p.publicEyebrow}</p>
         <h1 className="font-heading text-[2rem] leading-tight font-extrabold tracking-tight text-balance md:text-5xl">{p.publicTitle}</h1>
         <p className="text-pretty text-ink-muted md:text-lg">{p.publicIntro}</p>
@@ -39,7 +39,7 @@ export default async function PublicPlansPage() {
           }
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="public-plans">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="public-plans">
           {plans.map((plan) => (
             <li key={plan.id}>
               <PlanCard

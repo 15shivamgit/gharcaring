@@ -85,111 +85,115 @@ export function PayoutStep({
 
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
-    <fieldset disabled={!hydrated} className="min-w-0 space-y-7">
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-semibold">{t.payoutTitle}</legend>
-        <p className="text-sm text-ink-muted">{t.payoutHelp}</p>
-        <div className="grid grid-cols-2 gap-3">
-          {(["upi", "bank"] as const).map((m) => {
-            const on = method === m;
-            const Icon = m === "upi" ? Smartphone : Landmark;
-            return (
-              <label
-                key={m}
-                className={cn(
-                  "flex min-h-16 cursor-pointer items-center gap-2 rounded-(--radius-lg) border-2 p-3 text-base font-semibold",
-                  on ? "border-navy-700 bg-navy-50 text-navy-700" : "border-border bg-surface hover:border-navy-700",
-                )}
-              >
-                <input type="radio" name={`${id}-method`} value={m} checked={on} onChange={() => setMethod(m)} className="size-5 shrink-0 accent-navy-700" />
-                <Icon aria-hidden="true" className="size-6" />
-                {t.payoutMethods[m]}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+    // Wide screens: the method on the left, its details on the right, Continue below both.
+    <fieldset disabled={!hydrated} className="min-w-0">
+      {/* A grid inside the fieldset (not on it): older browsers ignore grid on <fieldset>. */}
+      <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+        <fieldset className="space-y-3">
+          <legend className="text-lg font-semibold">{t.payoutTitle}</legend>
+          <p className="text-sm text-ink-muted">{t.payoutHelp}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(["upi", "bank"] as const).map((m) => {
+              const on = method === m;
+              const Icon = m === "upi" ? Smartphone : Landmark;
+              return (
+                <label
+                  key={m}
+                  className={cn(
+                    "flex min-h-16 cursor-pointer items-center gap-2 rounded-(--radius-lg) border-2 p-3 text-base font-semibold",
+                    on ? "border-navy-700 bg-navy-50 text-navy-700" : "border-border bg-surface hover:border-navy-700",
+                  )}
+                >
+                  <input type="radio" name={`${id}-method`} value={m} checked={on} onChange={() => setMethod(m)} className="size-5 shrink-0 accent-navy-700" />
+                  <Icon aria-hidden="true" className="size-6" />
+                  {t.payoutMethods[m]}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
-      {method === "upi" ? (
-        <Field id={`${id}-upi`} label={t.upiId} help={t.upiHelp} error={shown("upi") ? t.payoutErrors.upi : null}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              value={upi}
-              onChange={(e) => setUpi(e.target.value)}
-              inputMode="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="name@bank"
-              maxLength={320}
-              className={input}
-            />
-          )}
-        </Field>
-      ) : editBank ? (
-        <div className="space-y-5">
-          <Field id={`${id}-name`} label={t.bankName} error={shown("name") ? t.payoutErrors.name : null}>
-            {(a11y) => <input {...a11y} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" className={input} />}
-          </Field>
-          <Field id={`${id}-number`} label={t.bankNumber} error={shown("number") ? t.payoutErrors.number : null}>
-            {(a11y) => (
-              <input {...a11y} value={number} onChange={(e) => setNumber(e.target.value)} inputMode="numeric" autoComplete="off" maxLength={24} className={cn(input, "tracking-wider tabular-nums")} />
-            )}
-          </Field>
-          <Field id={`${id}-again`} label={t.bankNumberConfirm} error={shown("mismatch") ? t.payoutErrors.mismatch : null}>
-            {(a11y) => (
-              <input {...a11y} value={again} onChange={(e) => setAgain(e.target.value)} inputMode="numeric" autoComplete="off" maxLength={24} className={cn(input, "tracking-wider tabular-nums")} />
-            )}
-          </Field>
-          <Field id={`${id}-ifsc`} label={t.bankIfsc} help={t.ifscHelp} error={shown("ifsc") ? t.payoutErrors.ifsc : null}>
+        {method === "upi" ? (
+          <Field id={`${id}-upi`} label={t.upiId} help={t.upiHelp} error={shown("upi") ? t.payoutErrors.upi : null}>
             {(a11y) => (
               <input
                 {...a11y}
-                value={ifsc}
-                onChange={(e) => setIfsc(e.target.value.toUpperCase())}
-                autoCapitalize="characters"
+                value={upi}
+                onChange={(e) => setUpi(e.target.value)}
+                inputMode="email"
+                autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
                 autoComplete="off"
-                placeholder="SBIN0001234"
-                maxLength={11}
-                className={cn(input, "uppercase tracking-wider")}
+                placeholder="name@bank"
+                maxLength={320}
+                className={input}
               />
             )}
           </Field>
-          <p className="flex gap-2 rounded-md bg-navy-50 p-3 text-sm text-ink">
-            <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
-            {t.bankSecurity}
-          </p>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4" data-testid="bank-saved">
-          <div className="min-w-0">
-            <p className="font-semibold">{initial.bank!.name}</p>
-            <p className="text-ink-muted tabular-nums">{fmt(t.bankSaved, { last4: initial.bank!.last4, ifsc: initial.bank!.ifsc ?? "" })}</p>
+        ) : editBank ? (
+          <div className="space-y-5">
+            <Field id={`${id}-name`} label={t.bankName} error={shown("name") ? t.payoutErrors.name : null}>
+              {(a11y) => <input {...a11y} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" className={input} />}
+            </Field>
+            <Field id={`${id}-number`} label={t.bankNumber} error={shown("number") ? t.payoutErrors.number : null}>
+              {(a11y) => (
+                <input {...a11y} value={number} onChange={(e) => setNumber(e.target.value)} inputMode="numeric" autoComplete="off" maxLength={24} className={cn(input, "tracking-wider tabular-nums")} />
+              )}
+            </Field>
+            <Field id={`${id}-again`} label={t.bankNumberConfirm} error={shown("mismatch") ? t.payoutErrors.mismatch : null}>
+              {(a11y) => (
+                <input {...a11y} value={again} onChange={(e) => setAgain(e.target.value)} inputMode="numeric" autoComplete="off" maxLength={24} className={cn(input, "tracking-wider tabular-nums")} />
+              )}
+            </Field>
+            <Field id={`${id}-ifsc`} label={t.bankIfsc} help={t.ifscHelp} error={shown("ifsc") ? t.payoutErrors.ifsc : null}>
+              {(a11y) => (
+                <input
+                  {...a11y}
+                  value={ifsc}
+                  onChange={(e) => setIfsc(e.target.value.toUpperCase())}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="SBIN0001234"
+                  maxLength={11}
+                  className={cn(input, "uppercase tracking-wider")}
+                />
+              )}
+            </Field>
+            <p className="flex gap-2 rounded-md bg-navy-50 p-3 text-sm text-ink">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+              {t.bankSecurity}
+            </p>
           </div>
-          <Button variant="outline" onClick={() => setEditBank(true)}>
-            {t.change}
-          </Button>
-        </div>
-      )}
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4" data-testid="bank-saved">
+            <div className="min-w-0">
+              <p className="font-semibold">{initial.bank!.name}</p>
+              <p className="text-ink-muted tabular-nums">{fmt(t.bankSaved, { last4: initial.bank!.last4, ifsc: initial.bank!.ifsc ?? "" })}</p>
+            </div>
+            <Button variant="outline" onClick={() => setEditBank(true)}>
+              {t.change}
+            </Button>
+          </div>
+        )}
 
-      <div aria-hidden="true" className="h-12 md:hidden" /> {/* room for the extra "Skip" link in the fixed footer */}
-      <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0">
-        <div className="mx-auto max-w-xl space-y-2 md:max-w-2xl">
-          {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-          <Button variant="cta" block className="h-14 text-lg" onClick={save} disabled={saving} aria-busy={saving}>
-            {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-            {saving ? t.saving : t.continue}
-          </Button>
-          <Link
-            href={`${target.base}/review`}
-            className="flex min-h-11 items-center justify-center text-base font-semibold text-navy-700 underline-offset-4 hover:underline"
-          >
-            {t.skipPayout}
-          </Link>
+        <div aria-hidden="true" className="h-12 md:hidden" /> {/* room for the extra "Skip" link in the fixed footer */}
+        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-span-2">
+          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
+            {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+            <Button variant="cta" block className="h-14 text-lg" onClick={save} disabled={saving} aria-busy={saving}>
+              {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+              {saving ? t.saving : t.continue}
+            </Button>
+            <Link
+              href={`${target.base}/review`}
+              className="flex min-h-11 items-center justify-center text-base font-semibold text-navy-700 underline-offset-4 hover:underline"
+            >
+              {t.skipPayout}
+            </Link>
+          </div>
         </div>
       </div>
     </fieldset>

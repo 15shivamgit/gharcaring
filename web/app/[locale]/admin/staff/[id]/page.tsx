@@ -35,7 +35,7 @@ export default async function AdminStaffMemberPage({ params, searchParams }: Pag
   const self = row.userId === session.actor.userId;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/staff`} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {s.back}
@@ -61,7 +61,7 @@ export default async function AdminStaffMemberPage({ params, searchParams }: Pag
         </div>
       ) : null}
 
-      <dl className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="text-ink-muted">{s.cities}</dt>
           <dd>{staffCitiesText(row.cities, locale, s.allCities)}</dd>
@@ -88,7 +88,7 @@ export default async function AdminStaffMemberPage({ params, searchParams }: Pag
           {s.self}
         </p>
       ) : (
-        <>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
           <section aria-labelledby="staff-access-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <h2 id="staff-access-title" className="font-semibold">
               {s.accessTitle}
@@ -118,7 +118,7 @@ export default async function AdminStaffMemberPage({ params, searchParams }: Pag
               te={t.errors}
             />
           </section>
-        </>
+        </div>
       )}
     </div>
   );

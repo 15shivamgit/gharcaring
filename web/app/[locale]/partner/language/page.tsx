@@ -33,7 +33,7 @@ export default async function PartnerLanguagePage() {
   const l = t.partner.language;
 
   return (
-    <main id="main" className="flex flex-1 flex-col items-center justify-center gap-8 px-6 py-12 text-center">
+    <main id="main" className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-8 text-center">
       <div className="flex flex-col items-center gap-3">
         <PartnerLogoMark className="size-16" />
         <p className="font-semibold text-ink">{t.common.partnerAppName}</p>

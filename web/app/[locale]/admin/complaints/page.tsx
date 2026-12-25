@@ -58,10 +58,10 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <h1 className="text-2xl font-bold">{c.title}</h1>
 
-      <form method="get" action={base} aria-label={c.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         {(["customer", "mechanic"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
         <label className="space-y-1 text-sm font-medium">
           <span>{c.status}</span>
@@ -103,7 +103,7 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
       <FilterChips chips={chips} clearHref={base} labels={k} />
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="admin-complaints-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="admin-complaints-empty">
           {c.empty}
         </p>
       ) : (

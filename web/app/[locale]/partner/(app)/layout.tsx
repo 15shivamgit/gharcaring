@@ -21,15 +21,20 @@ export default async function PartnerAppLayout({ children }: { children: React.R
 
   return (
     <>
-      <AppTopBar homeHref={base} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} partner />
-      <div className="mx-auto w-full max-w-xl md:max-w-3xl md:px-4 md:pt-4">
-        <PartnerNav base={base} t={t.nav} unreadCount={t.alerts.unreadCount} />
-      </div>
+      <AppTopBar
+        homeHref={base}
+        title={t.common.partnerAppName}
+        locale={locale}
+        languageLabel={t.language.label}
+        colorModeLabel={t.common.colorMode}
+        partner
+        nav={<PartnerNav base={base} t={t.nav} unreadCount={t.alerts.unreadCount} />}
+      />
       {/* While online: last-known location every minute, and a note if location is blocked (P4-T06). */}
       <PartnerLocation t={t.partner.location} />
       {/* While online: incoming job offers, over every partner screen (P4-T08). */}
       <PartnerOffers locale={locale} t={t} />
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-24 md:max-w-3xl md:pb-10">
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 md:px-6 md:pt-6 md:pb-10">
         {/* Approved partners only; others go to the wizard or the status screen (P3-T04). Pages check again. */}
         <Suspense fallback={<GateFallback />}>
           <ApprovedPartnerGate locale={locale}>{children}</ApprovedPartnerGate>

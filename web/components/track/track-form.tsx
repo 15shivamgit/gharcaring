@@ -66,10 +66,10 @@ export function TrackForm({ locale, t, status, slots, initialCode }: Props & { i
   const phoneBad = problem === "INVALID_PHONE";
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
       <form
         noValidate
-        className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4"
+        className="grid grid-cols-1 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 sm:items-start md:p-5"
         onSubmit={(e) => {
           e.preventDefault();
           look(code, phone);
@@ -116,15 +116,15 @@ export function TrackForm({ locale, t, status, slots, initialCode }: Props & { i
             {t.phoneHelp}
           </p>
         </div>
-        {errorText && !booking ? <FormMessage tone="error">{errorText}</FormMessage> : null}
-        <Button type="submit" variant="cta" size="lg" block disabled={pending} aria-busy={pending}>
+        {errorText && !booking ? <FormMessage tone="error" className="sm:col-span-2">{errorText}</FormMessage> : null}
+        <Button type="submit" variant="cta" size="lg" block className="sm:col-span-2" disabled={pending} aria-busy={pending}>
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Search aria-hidden="true" />}
           {pending ? t.checking : t.submit}
         </Button>
       </form>
 
       {booking ? (
-        <section aria-labelledby={`${id}-result`} className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="track-result">
+        <section aria-labelledby={`${id}-result`} className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-5" data-testid="track-result">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={`${id}-result`} className="text-lg font-bold tabular-nums">
               {fmt(t.bookingId, { code: booking.code })}

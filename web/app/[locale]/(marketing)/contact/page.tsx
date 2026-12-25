@@ -38,10 +38,10 @@ export default async function ContactPage() {
     { key: "hours", Icon: Clock, value: site.hours, href: null, label: c.officeHours },
   ].filter((d) => d.value);
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-8 px-4 py-10 md:px-6">
-      <div className="space-y-4">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-8">
+      <div className="space-y-4 lg:col-start-1">
         <h1 className="text-3xl font-bold text-ink">{intro.title}</h1>
-        <Markdown source={renderTemplate(intro.body, values)} className="text-lg text-ink" />
+        <Markdown source={renderTemplate(intro.body, values)} className="max-w-3xl text-lg text-ink" />
         {details.length ? (
           <ul className="space-y-2" data-testid="contact-details">
             {details.map(({ key, Icon, value, href, label }) => (
@@ -65,7 +65,7 @@ export default async function ContactPage() {
         )}
       </div>
 
-      <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-6">
+      <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <h2 id="contact-form-title" className="text-2xl font-bold text-ink">
           {t.leads.contactTitle}
         </h2>
@@ -74,11 +74,11 @@ export default async function ContactPage() {
       </section>
 
       {stores.length ? (
-        <section aria-labelledby="stores-title" className="space-y-3">
+        <section aria-labelledby="stores-title" className="space-y-3 lg:col-start-1">
           <h2 id="stores-title" className="text-2xl font-bold text-ink">
             {c.storesTitle}
           </h2>
-          <ul className="space-y-3" data-testid="contact-stores">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="contact-stores">
             {stores.map((s) => {
               const [time, days] = hoursLines(s.openingHours, locale, c, t.common.weekdays);
               return (

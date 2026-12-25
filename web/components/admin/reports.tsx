@@ -183,36 +183,38 @@ export function FunnelTable({ steps, r }: { steps: readonly FunnelStep[]; r: R }
 export function GroupTable({ rows, nameOf, r, testId }: { rows: readonly FunnelGroup[]; nameOf: (key: string) => string; r: R; testId: string }) {
   const c = r.groupCols;
   return (
-    <table className="w-full text-sm" data-testid={testId}>
-      <thead>
-        <tr className="border-b border-border text-left text-xs text-ink-muted uppercase">
-          <th scope="col" className="py-2 pr-3 font-semibold">
-            {c.name}
-          </th>
-          <th scope="col" className="py-2 pr-3 text-right font-semibold">
-            {c.visitors}
-          </th>
-          <th scope="col" className="py-2 pr-3 text-right font-semibold">
-            {c.confirmed}
-          </th>
-          <th scope="col" className="py-2 text-right font-semibold">
-            {c.conversion}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((g) => (
-          <tr key={g.key} className="border-b border-border last:border-0" data-row={g.key}>
-            <th scope="row" className="py-2 pr-3 text-left font-medium">
-              {nameOf(g.key)}
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm" data-testid={testId}>
+        <thead>
+          <tr className="border-b border-border text-left text-xs text-ink-muted uppercase">
+            <th scope="col" className="py-2 pr-3 font-semibold">
+              {c.name}
             </th>
-            <td className="py-2 pr-3 text-right tabular-nums">{g.viewed}</td>
-            <td className="py-2 pr-3 text-right tabular-nums">{g.confirmed}</td>
-            <td className="py-2 text-right font-semibold tabular-nums">{pct(g.conversion, r.none)}</td>
+            <th scope="col" className="py-2 pr-3 text-right font-semibold">
+              {c.visitors}
+            </th>
+            <th scope="col" className="py-2 pr-3 text-right font-semibold">
+              {c.confirmed}
+            </th>
+            <th scope="col" className="py-2 text-right font-semibold">
+              {c.conversion}
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((g) => (
+            <tr key={g.key} className="border-b border-border last:border-0" data-row={g.key}>
+              <th scope="row" className="py-2 pr-3 text-left font-medium">
+                {nameOf(g.key)}
+              </th>
+              <td className="py-2 pr-3 text-right tabular-nums">{g.viewed}</td>
+              <td className="py-2 pr-3 text-right tabular-nums">{g.confirmed}</td>
+              <td className="py-2 text-right font-semibold tabular-nums">{pct(g.conversion, r.none)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

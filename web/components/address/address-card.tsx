@@ -14,7 +14,7 @@ export function AddressCard({ address, locale, t }: { address: Address; locale: 
   return (
     <article
       aria-label={label}
-      className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4"
+      className="flex h-full flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-4"
       data-testid="address-card"
     >
       <div className="flex items-start gap-3">
@@ -44,7 +44,7 @@ export function AddressCard({ address, locale, t }: { address: Address; locale: 
           ) : null}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
+      <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border pt-2">
         {!address.isDefault ? (
           <form action={setDefaultAddressAction}>
             <input type="hidden" name="id" value={address.id} />

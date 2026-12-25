@@ -25,7 +25,7 @@ export default async function AdminAnnouncementPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.announcement.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.announcement.intro}</p>

@@ -72,13 +72,13 @@ export default async function AdminSubscribersPage({ searchParams }: PageProps<"
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <p className="text-sm text-ink-muted">{s.intro}</p>
       </div>
 
-      <form method="get" action={base} aria-label={s.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form method="get" action={base} aria-label={s.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{s.search}</span>
           <span className="relative block">
@@ -123,7 +123,7 @@ export default async function AdminSubscribersPage({ searchParams }: PageProps<"
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{s.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{s.empty}</p>
       ) : (
         <DataTable id="subscribers" label={s.title} columns={columns} rows={items} rowKey={(r) => r.id} labels={k} testId="admin-subscribers" />
       )}

@@ -76,7 +76,7 @@ export function LocationBeacon({ initialOnline, t }: { initialOnline: boolean; t
 
   if (!online || !(denied || unsupported)) return null;
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pt-3 md:max-w-3xl">
+    <div className="mx-auto w-full max-w-7xl px-4 pt-3 md:px-6">
       <p data-testid="location-off" className="flex items-start gap-2 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800">
         <MapPinOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>{unsupported ? t.unsupported : t.denied}</span>

@@ -27,7 +27,7 @@ export default async function AddPhonePage({ searchParams }: PageProps<"/[locale
     <div className="space-y-6">
       <div className="space-y-2">
         <h1 className="font-heading text-[2rem] leading-tight font-bold tracking-tight text-ink">{t.auth.addPhoneTitle}</h1>
-        <p className="text-balance text-ink-muted">{t.auth.addPhoneSubtitle}</p>
+        <p className="text-pretty text-ink-muted">{t.auth.addPhoneSubtitle}</p>
       </div>
       <Suspense
         fallback={

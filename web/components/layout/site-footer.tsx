@@ -21,7 +21,7 @@ export async function SiteFooter() {
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
-      <div className="mx-auto grid max-w-280 gap-8 px-4 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
+      <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} markSrc={theme.logo} />
@@ -77,7 +77,7 @@ export async function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-280 flex-col gap-2 px-4 py-5 text-xs text-[#c1d0df] md:flex-row md:justify-between md:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-4 text-xs text-[#c1d0df] md:flex-row md:justify-between md:px-6">
           {/* Website → Menus → Footer bottom (AC-T19): the legal pages (AC-T11) by default. */}
           <nav aria-label={menus.footer_bottom.title || t.footer.legal} className="md:order-last" data-testid="footer-footer_bottom">
             {/* Each link at least 24 px tall (WCAG 2.5.8 target size, P8-T11). */}

@@ -12,7 +12,7 @@ import { featuredServices } from "@/lib/catalog/model";
 import { ServiceGrid, ServiceGridSkeleton } from "@/components/marketing/service-grid";
 import { FeaturedServices } from "@/components/customer/featured-services";
 import { ActiveBookingCard } from "@/components/customer/active-booking-card";
-import { HomeHeader, HomeHeaderSkeleton } from "@/components/customer/home-header";
+import { HOME_SERVICES_ID, HomeHeader, HomeHeaderSkeleton } from "@/components/customer/home-header";
 import { PushCard } from "@/components/push/push-card";
 import { RatePromptCard } from "@/components/reviews/rate-prompt-card";
 import { RememberBookings } from "@/components/offline/remember-bookings";
@@ -37,10 +37,16 @@ const activeBookingOf = cache(getActiveBookingForCustomer);
 export default async function CustomerHomePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
-    <div className="space-y-6">
-      <Suspense fallback={<HomeHeaderSkeleton />}>
-        <Header t={t} locale={locale} />
-      </Suspense>
+    <div className="space-y-4 md:space-y-6">
+      {/* Greeting + search, and the "In season" card beside it from 1024 px (the owner's Stitch mock, 08 §1.3). */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch md:gap-6">
+        <Suspense fallback={<HomeHeaderSkeleton />}>
+          <Header t={t} locale={locale} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <InSeason t={t} locale={locale} />
+        </Suspense>
+      </div>
       <Suspense fallback={null}>
         <AppBanner locale={locale} />
       </Suspense>
@@ -56,7 +62,7 @@ export default async function CustomerHomePage() {
       <Suspense
         fallback={
           <section>
-            <h2 className="mb-3 text-lg font-semibold">{t.home.servicesTitle}</h2>
+            <h2 className="mb-3 font-heading text-xl font-bold md:text-2xl">{t.home.servicesTitle}</h2>
             <ServiceGridSkeleton />
           </section>
         }
@@ -137,15 +143,22 @@ async function Plans({ t, locale }: Props) {
   return <PlansHomeCard href={`/${locale}/app/plans`} fromPaise={from} locale={locale} t={t.plans} />;
 }
 
+async function InSeason({ t, locale }: Props) {
+  const services = await getCatalog();
+  return <FeaturedServices services={featuredServices(services)} t={t} locale={locale} linkTo="app/book" />;
+}
+
 async function Catalog({ t, locale }: Props) {
   const services = await getCatalog();
   return (
-    <>
-      <FeaturedServices services={featuredServices(services)} t={t} locale={locale} linkTo="app/book" />
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">{t.home.servicesTitle}</h2>
-        <ServiceGrid services={services} t={t} locale={locale} linkTo="app/book" />
-      </section>
-    </>
+    <section aria-labelledby="services-title">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 id="services-title" className="font-heading text-xl font-bold md:text-2xl">
+          {t.home.servicesTitle}
+        </h2>
+        <p className="text-sm text-ink-muted">{fmt(t.app.servicesCount, { count: services.length })}</p>
+      </div>
+      <ServiceGrid services={services} t={t} locale={locale} linkTo="app/book" id={HOME_SERVICES_ID} />
+    </section>
   );
 }

@@ -27,10 +27,10 @@ export default async function BecomeAPartnerPage() {
     { Icon: Languages, title: p.languageTitle, body: p.languageBody },
   ];
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-10 px-4 py-10 md:px-6">
-      <section className="space-y-4">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-8">
+      <section className="space-y-4 lg:col-start-1">
         <h1 className="text-3xl font-bold text-ink">{p.title}</h1>
-        <p className="text-lg text-ink">{p.intro}</p>
+        <p className="max-w-3xl text-lg text-ink">{p.intro}</p>
         {settings.partnerSignupsOpen ? (
           <Link href={`/${locale}/partner`} className={buttonVariants({ variant: "cta", size: "lg" })}>
             {p.register}
@@ -42,7 +42,7 @@ export default async function BecomeAPartnerPage() {
         )}
       </section>
 
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-start-1">
         {benefits.map(({ Icon, title, body }) => (
           <li key={title} className="flex gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-navy-700" />
@@ -54,7 +54,7 @@ export default async function BecomeAPartnerPage() {
         ))}
       </ul>
 
-      <section aria-labelledby="partner-enquiry-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-6">
+      <section aria-labelledby="partner-enquiry-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1">
         <h2 id="partner-enquiry-title" className="text-2xl font-bold text-ink">
           {p.enquiryTitle}
         </h2>

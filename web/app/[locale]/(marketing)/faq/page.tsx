@@ -31,11 +31,11 @@ export default async function FaqPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-10 md:px-6">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-2 lg:items-start lg:gap-x-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
-      <header className="space-y-2">
+      <header className="space-y-2 lg:col-span-2">
         <h1 className="text-3xl font-bold text-ink">{t.faq.title}</h1>
-        <p className="text-lg text-ink-muted">{t.faq.intro}</p>
+        <p className="max-w-3xl text-lg text-ink-muted">{t.faq.intro}</p>
       </header>
 
       {sections.map((section) => (
@@ -57,7 +57,7 @@ export default async function FaqPage() {
         </section>
       ))}
 
-      <section aria-labelledby="faq-help" className="space-y-3 rounded-(--radius-lg) bg-navy-50 p-5">
+      <section aria-labelledby="faq-help" className="space-y-3 rounded-(--radius-lg) bg-navy-50 p-5 lg:col-span-2">
         <h2 id="faq-help" className="text-lg font-semibold">
           {t.faq.stillNeedHelp}
         </h2>

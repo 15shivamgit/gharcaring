@@ -13,7 +13,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-(--radius-lg) border border-dashed border-border bg-surface px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-(--radius-lg) border border-dashed border-border bg-surface px-6 py-8 text-center">
       <span className="grid size-14 place-items-center rounded-full bg-navy-50 text-navy-700">
         <Icon aria-hidden="true" className="size-7" />
       </span>

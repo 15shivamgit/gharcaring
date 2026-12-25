@@ -23,7 +23,7 @@ export default async function AdminThemePage() {
   const base = `/${locale}/admin/website`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.theme.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.theme.intro}</p>

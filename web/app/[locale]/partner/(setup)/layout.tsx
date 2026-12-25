@@ -12,7 +12,7 @@ export default async function PartnerSetupLayout({ children }: { children: React
   return (
     <>
       <AppTopBar homeHref={`/${locale}/partner`} title={t.common.partnerAppName} locale={locale} languageLabel={t.language.label} colorModeLabel={t.common.colorMode} partner />
-      <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-4 pb-28 md:max-w-2xl">
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-28 md:px-6 md:pt-6">
         <Suspense fallback={<GateFallback />}>
           <RoleGate role="mechanic" locale={locale}>
             {children}

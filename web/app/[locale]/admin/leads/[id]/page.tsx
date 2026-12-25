@@ -70,7 +70,7 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/leads`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {l.back}
@@ -128,17 +128,17 @@ export default async function AdminLeadPage({ params }: PageProps<"/[locale]/adm
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-5">
           <section aria-labelledby="lead-details-title" className={card}>
             <h2 id="lead-details-title" className="font-semibold">
               {l.details}
             </h2>
-            <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]" data-testid="lead-details">
+            <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]" data-testid="lead-details">
               {details.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-ink-muted">{label}</dt>
-                  <dd className="font-medium">{value}</dd>
+                  <dd className="font-medium wrap-break-word">{value}</dd>
                 </div>
               ))}
             </dl>

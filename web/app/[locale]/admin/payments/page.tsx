@@ -39,7 +39,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<"/[l
   const base = `/${locale}/admin/payments`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <h1 className="text-2xl font-bold">{p.title}</h1>
       <p className="text-sm text-ink-muted">{p.intro}</p>
       <nav aria-label={p.tabsLabel} className="grid max-w-md grid-cols-3 gap-1 rounded-(--radius-lg) bg-navy-50 p-1" data-testid="payments-tabs">
@@ -81,7 +81,7 @@ function exportLabels(p: Messages["admin"]["pm"], exportCsv: string) {
 
 function Empty({ children, testId }: { children: React.ReactNode; testId: string }) {
   return (
-    <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid={testId}>
+    <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid={testId}>
       {children}
     </p>
   );
@@ -97,7 +97,7 @@ async function PaymentsTab({ actor, filters, base, t, locale }: { actor: Actor; 
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <form method="get" action={base} aria-label={p.filtersLabel} className="flex flex-1 flex-wrap items-end gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="payments-filters">
-          <label className="min-w-56 flex-1 space-y-1 text-xs font-medium text-ink-muted">
+          <label className="min-w-40 flex-1 space-y-1 text-xs font-medium text-ink-muted">
             <span className="block">{p.search}</span>
             <input type="search" name="q" defaultValue={filters.q} placeholder={p.searchPlaceholder} className={cn(field, "w-full")} />
           </label>

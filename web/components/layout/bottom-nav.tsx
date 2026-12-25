@@ -42,7 +42,8 @@ export type BottomNavItem = {
 type NavProps = { items: BottomNavItem[]; label: string };
 
 /**
- * Mobile bottom navigation (64 px, icon + label, safe-area aware).
+ * The app tabs: on phones the bottom bar (64 px, icon + label, safe-area aware); from 768 px a
+ * segmented group in the top bar (AppTopBar `nav`), icons only until 1024 px.
  * The active tab comes from the path, which is request data on routes with unknown params, so
  * it sits inside <Suspense> (cacheComponents); the prerendered fallback has no active tab.
  * A tab with `badge` (Alerts) shows the unread count, polled while the app is visible (P6-T04).
@@ -58,8 +59,8 @@ export function BottomNav(props: NavProps) {
 /** The empty bar shown while the items are worked out on the server (the partner app, P3-T15). */
 export function BottomNavPlaceholder({ label }: { label: string }) {
   return (
-    <nav aria-label={label} aria-busy="true" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:static md:border-t-0 md:bg-transparent">
-      <ul className="mx-auto h-16 max-w-xl md:h-9" />
+    <nav aria-label={label} aria-busy="true" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:static md:border-t-0 md:bg-transparent md:pb-0">
+      <ul className="mx-auto h-16 max-w-xl md:h-11 md:w-60 md:rounded-(--radius-lg) md:bg-bg" />
     </nav>
   );
 }
@@ -80,9 +81,9 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
   return (
     <nav
       aria-label={label}
-      className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:static md:border-t-0 md:bg-transparent"
+      className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface md:static md:border-t-0 md:bg-transparent md:pb-0"
     >
-      <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around md:h-auto md:justify-start md:gap-2">
+      <ul className="mx-auto flex h-16 max-w-xl items-stretch justify-around md:h-auto md:gap-1 md:rounded-(--radius-lg) md:border md:border-border md:bg-bg md:p-1">
         {items.map((item) => {
           const active = isActive(item, pathname);
           const Icon = ICONS[item.icon];
@@ -92,24 +93,25 @@ function Nav({ items, label, pathname }: NavProps & { pathname: string }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:flex-row md:gap-2 md:rounded-[10px] md:px-4 md:py-2 md:text-sm",
-                  active ? "text-navy-700" : "text-ink-muted hover:text-navy-700",
-                  active && "md:bg-navy-50",
+                  "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-9 md:min-w-11 md:flex-row md:gap-1.5 md:rounded-md md:px-3 md:text-sm md:font-semibold lg:px-3.5",
+                  active
+                    ? "text-navy-700 md:bg-navy-700 md:text-on-strong"
+                    : "text-ink-muted hover:text-navy-700 md:hover:bg-navy-50",
                 )}
               >
                 <span className="relative">
-                  <Icon aria-hidden="true" className={cn("size-6 md:size-5", active && "stroke-[2.4]")} />
+                  <Icon aria-hidden="true" className={cn("size-6 md:size-5", active && "stroke-[2.4] md:stroke-2")} />
                   {item.badge && badge ? (
                     <span
                       aria-hidden="true"
                       data-testid="unread-badge"
-                      className="absolute -top-1.5 left-3.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs leading-none font-bold text-on-strong ring-2 ring-surface"
+                      className="absolute -top-1.5 left-3.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs leading-none font-bold text-on-strong ring-2 ring-surface md:left-3 md:h-4 md:min-w-4 md:text-[0.625rem] md:ring-1"
                     >
                       {badge}
                     </span>
                   ) : null}
                 </span>
-                {item.label}
+                <span className={cn("md:sr-only lg:not-sr-only", item.badge && badge && "lg:pl-1.5")}>{item.label}</span>
                 {/* With a badge the name says the count too ("Alerts, 3 unread"), after the visible label so
                     the name starts with what is on screen (WCAG 2.5.3, P8-T11). */}
                 {item.badge && badge ? <span className="sr-only">, {fmt(item.badge, { count: unread ?? 0 })}</span> : null}

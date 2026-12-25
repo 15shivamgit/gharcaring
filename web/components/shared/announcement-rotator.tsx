@@ -53,7 +53,7 @@ export function AnnouncementRotator({ lines, t }: { lines: AnnouncementLineView[
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHeld(false);
       }}
     >
-      <div className="mx-auto flex max-w-280 items-center gap-2 px-4 py-1.5 md:px-6">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-1.5 md:px-6">
         <div className="grid flex-1 text-center" aria-live={moving ? "off" : "polite"}>
           {lines.map((line, i) => {
             const shown = i === index;

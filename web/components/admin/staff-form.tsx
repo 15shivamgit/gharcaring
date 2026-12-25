@@ -70,9 +70,9 @@ export function StaffForm(
         }
       }}
     >
-      <fieldset disabled={!hydrated || pending} className="min-w-0 space-y-4">
+      <fieldset disabled={!hydrated || pending} className="grid grid-cols-1 min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
         {invite ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
             <label className="block space-y-1 text-sm font-medium">
               <span>{t.phone}</span>
               <input
@@ -106,7 +106,7 @@ export function StaffForm(
             {t.roleHelp[staffRole]}
           </p>
         </div>
-        <fieldset className="space-y-2" aria-describedby="staff-cities-hint">
+        <fieldset className="min-w-0 space-y-2" aria-describedby="staff-cities-hint">
           <legend className="text-sm font-medium">{t.cities}</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {cityOptions.map((city) => (

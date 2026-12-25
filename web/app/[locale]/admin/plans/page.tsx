@@ -31,7 +31,7 @@ export default async function AdminPlansPage() {
   const base = `/${locale}/admin/plans`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <Link href={`${base}/new`} className={buttonVariants({ size: "sm" })}>
@@ -41,7 +41,7 @@ export default async function AdminPlansPage() {
       </div>
       <p className="text-sm text-ink-muted">{p.intro}</p>
 
-      <dl className="grid gap-3 sm:grid-cols-3" data-testid="plan-totals">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="plan-totals">
         {stats.map(([key, label, value]) => (
           <div key={key} className="rounded-(--radius-lg) border border-border bg-surface p-4" data-total={key}>
             <dt className="text-sm text-ink-muted">{label}</dt>
@@ -57,7 +57,7 @@ export default async function AdminPlansPage() {
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="plans-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="plans-empty">
           {p.empty}
         </p>
       ) : (

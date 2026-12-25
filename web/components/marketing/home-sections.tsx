@@ -43,7 +43,7 @@ type Props = {
 type Text = Record<string, string>;
 type Item = Record<string, string>;
 
-const container = "mx-auto w-full max-w-280 px-4 md:px-6";
+const container = "mx-auto w-full max-w-7xl px-4 md:px-6";
 const eyebrowClass = "text-xs font-semibold tracking-wider text-orange-700 uppercase";
 const h2Class = "mt-1 font-heading text-2xl leading-tight font-bold tracking-tight md:text-[2rem]";
 /** The mock's buttons: 44 px tall, 14 px text, 12 px corners. */
@@ -94,7 +94,7 @@ function HeroImage({ data, content, locale, t }: { data: Text; content: HomeCont
 function Hero({ data, content, services, warrantyDays, locale, t }: { data: Text; content: HomeContent; services: PublicService[]; warrantyDays: number; locale: Locale; t: Messages }) {
   const facts = heroFacts(services, warrantyDays, locale, t);
   return (
-    <section className={`${container} grid items-center gap-10 py-10 lg:grid-cols-12`}>
+    <section className={`${container} grid grid-cols-1 items-center gap-8 py-8 md:py-10 lg:grid-cols-12`}>
       <div className="flex flex-col gap-5 lg:col-span-6">
         <p className="inline-flex items-center gap-2 self-start rounded-full bg-green-50 px-3.5 py-1.5 text-xs font-semibold text-green-700">
           <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
@@ -144,9 +144,9 @@ function Hero({ data, content, services, warrantyDays, locale, t }: { data: Text
 /** The services as a rate card on a navy band: name, visit fee, what's checked, a book button. */
 function ServicesBand({ text, services, locale, t }: { text: Text; services: PublicService[]; locale: Locale; t: Messages }) {
   return (
-    <section id="services" className="scroll-mt-24 bg-navy-900 py-12 text-white" data-section="featured_services">
+    <section id="services" className="scroll-mt-24 bg-navy-900 py-10 text-white" data-section="featured_services">
       <div className={container}>
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold tracking-wider text-orange-500 uppercase">{text.eyebrow}</p>
             <h2 className={h2Class}>{text.title}</h2>
@@ -158,14 +158,14 @@ function ServicesBand({ text, services, locale, t }: { text: Text; services: Pub
             <EmptyState icon={Wrench} title={t.services.emptyTitle} body={t.services.emptyBody} />
           </div>
         ) : (
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-services">
+          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-services">
             {services.map((s) => {
               const name = localized(s.name, locale);
               return (
                 <li key={s.slug}>
                   <Link
                     href={`/${locale}/services/${s.slug}`}
-                    className="group flex h-full flex-col justify-between gap-4 rounded-(--radius-lg) bg-surface p-6 text-ink focus-visible:outline-white"
+                    className="group flex h-full flex-col justify-between gap-4 rounded-(--radius-lg) bg-surface p-5 text-ink focus-visible:outline-white"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -200,12 +200,12 @@ function ServicesBand({ text, services, locale, t }: { text: Text; services: Pub
 /** Published testimonials (AC-T12): stars, the words, name and city, a photo when given. */
 function Testimonials({ items, text, locale, t }: { items: TestimonialView[]; text: Text; locale: Locale; t: Messages }) {
   return (
-    <section className={`${container} pb-12`} data-section="testimonials">
+    <section className={`${container} pb-10`} data-section="testimonials">
       <p className={eyebrowClass}>{text.eyebrow}</p>
       <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
-      <ul className="grid gap-6 md:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-6 md:grid-cols-3">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-6">
+          <li key={item.id} className="flex flex-col gap-3 rounded-(--radius-lg) border border-border bg-surface p-5">
             <p className="flex gap-0.5 text-orange-500" aria-label={fmt(t.home.testimonialRating, { n: item.rating })} role="img">
               {[1, 2, 3, 4, 5].map((n) => (
                 <Star key={n} aria-hidden="true" className={n <= item.rating ? "size-4 fill-current" : "size-4 text-border"} />
@@ -239,7 +239,7 @@ function Testimonials({ items, text, locale, t }: { items: TestimonialView[]; te
 /** FAQs marked "Home" (AC-T12), with a link to the FAQ page. */
 function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; locale: Locale; t: Messages }) {
   return (
-    <section className={`${container} pb-12`} data-section="faq_preview">
+    <section className={`${container} pb-10`} data-section="faq_preview">
       <p className={eyebrowClass}>{text.eyebrow}</p>
       <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
       <div className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
@@ -249,7 +249,7 @@ function FaqPreview({ items, text, locale, t }: { items: FaqView[]; text: Text; 
               {item.q}
               <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-navy-700 transition-transform group-open:rotate-180" />
             </summary>
-            <Markdown source={item.a} className="px-4 pb-4 text-ink-muted" />
+            <Markdown source={item.a} className="max-w-3xl px-4 pb-4 text-ink-muted" />
           </details>
         ))}
       </div>
@@ -266,7 +266,7 @@ function CtaCard({ type, text, paired, locale, t }: { type: "partner_cta" | "ins
   return (
     <section
       id={partner ? "partner" : "install"}
-      className={`flex scroll-mt-24 flex-col items-start gap-4 rounded-(--radius-lg) border border-border bg-surface p-6 ${paired ? "lg:flex-row lg:items-center lg:justify-between lg:gap-6" : "sm:flex-row sm:items-center sm:justify-between sm:gap-6"}`}
+      className={`flex scroll-mt-24 flex-col items-start gap-4 rounded-(--radius-lg) border border-border bg-surface p-5 ${paired ? "lg:flex-row lg:items-center lg:justify-between lg:gap-6" : "sm:flex-row sm:items-center sm:justify-between sm:gap-6"}`}
       data-section={type}
     >
       <div className="flex flex-col gap-2">
@@ -302,7 +302,7 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
     case "trust_badges":
       // Small trust pills under the hero, in the hero pill's style.
       return (
-        <ul key={type} className={`${container} flex flex-wrap gap-2 pb-10`} data-section={type}>
+        <ul key={type} className={`${container} flex flex-wrap gap-2 pb-8`} data-section={type}>
           {(data.items as Item[]).map((item, i) => (
             <li key={i} className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3.5 py-1.5 text-xs font-semibold text-green-700">
               <HomeIcon name={item.icon!} className="size-4 shrink-0" />
@@ -315,12 +315,12 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
       return <ServicesBand key={type} text={text} services={services} locale={locale} t={t} />;
     case "how_it_works":
       return (
-        <section key={type} id="how-it-works" className={`${container} scroll-mt-24 py-12`} data-section={type}>
+        <section key={type} id="how-it-works" className={`${container} scroll-mt-24 py-10`} data-section={type}>
           <p className={eyebrowClass}>{text.eyebrow}</p>
           <h2 className={`${h2Class} mb-6`}>{text.title}</h2>
-          <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {(data.steps as Item[]).map((step, i) => (
-              <li key={i} className="rounded-(--radius-lg) border border-border bg-surface p-6">
+              <li key={i} className="rounded-(--radius-lg) border border-border bg-surface p-5">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-full bg-navy-50 text-navy-700">
                     <HomeIcon name={step.icon!} className="size-5" />
@@ -337,25 +337,30 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
     case "cities":
       return (
         <div key={type} className={container}>
-          <section className="mb-12 rounded-(--radius-xl) border border-border bg-surface p-6 md:p-8" data-section={type}>
-            <p className={eyebrowClass}>{text.eyebrow}</p>
-            <h2 className={h2Class}>{text.title}</h2>
-            <p className="mt-2 max-w-2xl text-ink-muted">{text.body}</p>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {CITIES.map((c) => (
-                <li
-                  key={c.key}
-                  className={
-                    c.pilot
-                      ? "rounded-full bg-navy-700 px-3.5 py-1.5 text-sm font-semibold text-on-strong"
-                      : "rounded-full border border-border bg-canvas px-3.5 py-1.5 text-sm font-semibold text-navy-700"
-                  }
-                >
-                  {c[locale]}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6 max-w-xl space-y-2">
+          <section
+            className="mb-10 rounded-(--radius-xl) border border-border bg-surface p-5 md:p-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10"
+            data-section={type}
+          >
+            <div>
+              <p className={eyebrowClass}>{text.eyebrow}</p>
+              <h2 className={h2Class}>{text.title}</h2>
+              <p className="mt-2 max-w-2xl text-ink-muted">{text.body}</p>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {CITIES.map((c) => (
+                  <li
+                    key={c.key}
+                    className={
+                      c.pilot
+                        ? "rounded-full bg-navy-700 px-3.5 py-1.5 text-sm font-semibold text-on-strong"
+                        : "rounded-full border border-border bg-canvas px-3.5 py-1.5 text-sm font-semibold text-navy-700"
+                    }
+                  >
+                    {c[locale]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-6 max-w-xl space-y-2 lg:mt-0 lg:max-w-none lg:border-l lg:border-border lg:pl-10">
               <h3 className="font-heading font-bold">{t.pincode.title}</h3>
               <PincodeCheck bookHref={`/${locale}#services`} locale={locale} t={t.pincode} tl={t.leads} />
             </div>
@@ -382,7 +387,7 @@ export function HomeSections(props: Props) {
     const group = [s];
     while (group.length < 2 && sections[i + 1] && isCta(sections[i + 1]!)) group.push(sections[++i] as CtaSection);
     out.push(
-      <div key={group.map((g) => g.type).join("+")} className={`${container} grid gap-6 pt-2 pb-14 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
+      <div key={group.map((g) => g.type).join("+")} className={`${container} grid gap-6 pt-2 pb-10 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
         {group.map((g) => (
           <CtaCard key={g.type} type={g.type} text={g.data as Text} paired={group.length > 1} locale={props.locale} t={props.t} />
         ))}

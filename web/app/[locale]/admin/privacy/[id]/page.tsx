@@ -38,7 +38,7 @@ export default async function AdminPrivacyRequestPage({ params }: PageProps<"/[l
   const step = { export: p.exportStep, delete: p.deleteStep, correct: p.correctStep }[row.type];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Link href={`${base}/privacy`} className="inline-flex items-center gap-1 text-sm font-semibold text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {p.back}
@@ -56,70 +56,72 @@ export default async function AdminPrivacyRequestPage({ params }: PageProps<"/[l
         </span>
       </div>
 
-      <dl className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-ink-muted">{p.person}</dt>
-          <dd>
-            <Link href={personHref} className="font-semibold text-navy-700 hover:underline">
-              {row.personName || "—"}
-            </Link>{" "}
-            <span className="text-ink-muted">· {row.personRole === "mechanic" ? p.rolePartner : p.roleCustomer}</span>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-ink-muted">{p.received}</dt>
-          <dd>
-            {formatDateTimeIST(row.createdAt, locale)} · {p.channels[row.channel]}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-ink-muted">{p.loggedBy}</dt>
-          <dd>{row.createdByName || "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-muted">{p.due}</dt>
-          <dd>{formatDateIST(row.dueAt, locale)}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-ink-muted">{p.details}</dt>
-          <dd className="whitespace-pre-wrap">{row.details || <span className="text-ink-muted">{p.noDetails}</span>}</dd>
-        </div>
-      </dl>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+        <dl className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-ink-muted">{p.person}</dt>
+            <dd>
+              <Link href={personHref} className="font-semibold text-navy-700 hover:underline">
+                {row.personName || "—"}
+              </Link>{" "}
+              <span className="text-ink-muted">· {row.personRole === "mechanic" ? p.rolePartner : p.roleCustomer}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">{p.received}</dt>
+            <dd>
+              {formatDateTimeIST(row.createdAt, locale)} · {p.channels[row.channel]}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">{p.loggedBy}</dt>
+            <dd>{row.createdByName || "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-muted">{p.due}</dt>
+            <dd>{formatDateIST(row.dueAt, locale)}</dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-ink-muted">{p.details}</dt>
+            <dd className="whitespace-pre-wrap">{row.details || <span className="text-ink-muted">{p.noDetails}</span>}</dd>
+          </div>
+        </dl>
 
-      {row.status === "open" ? (
-        <section className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4">
-          <p className="text-sm">{step}</p>
-          {row.type === "export" ? <UserDataExport userId={row.userId} action={exportUserDataAction} t={t.admin.privacy} /> : null}
-          <PrivacyRequestActions
-            id={row.id}
-            type={row.type}
-            completeAction={completePrivacyRequestAction}
-            deleteAction={deleteForPrivacyRequestAction}
-            rejectAction={rejectPrivacyRequestAction}
-            t={p}
-            te={t.errors}
-          />
-        </section>
-      ) : (
-        <section className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="privacy-record">
-          <p className="font-semibold">
-            {fmt(row.status === "done" ? p.doneBy : p.rejectedBy, { name: row.handledByName || "—", date: row.completedAt ? formatDateTimeIST(row.completedAt, locale) : "—" })}
-          </p>
-          {row.type === "delete" && row.status === "done" && row.personDeletedAt ? (
-            <p data-testid="privacy-erase">
-              {row.personAnonymisedAt
-                ? fmt(p.accountErased, { date: formatDateIST(row.personAnonymisedAt, locale) })
-                : fmt(p.accountDeleted, { date: formatDateIST(eraseOn(row.personDeletedAt), locale) })}
+        {row.status === "open" ? (
+          <section className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <p className="text-sm">{step}</p>
+            {row.type === "export" ? <UserDataExport userId={row.userId} action={exportUserDataAction} t={t.admin.privacy} /> : null}
+            <PrivacyRequestActions
+              id={row.id}
+              type={row.type}
+              completeAction={completePrivacyRequestAction}
+              deleteAction={deleteForPrivacyRequestAction}
+              rejectAction={rejectPrivacyRequestAction}
+              t={p}
+              te={t.errors}
+            />
+          </section>
+        ) : (
+          <section className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="privacy-record">
+            <p className="font-semibold">
+              {fmt(row.status === "done" ? p.doneBy : p.rejectedBy, { name: row.handledByName || "—", date: row.completedAt ? formatDateTimeIST(row.completedAt, locale) : "—" })}
             </p>
-          ) : null}
-          {row.resolution ? (
-            <p className="whitespace-pre-wrap">
-              <span className="text-ink-muted">{p.resolution}: </span>
-              {row.resolution}
-            </p>
-          ) : null}
-        </section>
-      )}
+            {row.type === "delete" && row.status === "done" && row.personDeletedAt ? (
+              <p data-testid="privacy-erase">
+                {row.personAnonymisedAt
+                  ? fmt(p.accountErased, { date: formatDateIST(row.personAnonymisedAt, locale) })
+                  : fmt(p.accountDeleted, { date: formatDateIST(eraseOn(row.personDeletedAt), locale) })}
+              </p>
+            ) : null}
+            {row.resolution ? (
+              <p className="whitespace-pre-wrap">
+                <span className="text-ink-muted">{p.resolution}: </span>
+                {row.resolution}
+              </p>
+            ) : null}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

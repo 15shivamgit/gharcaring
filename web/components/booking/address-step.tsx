@@ -112,43 +112,45 @@ function AddressForm({ service, addresses, addNewHref, editHref, needPin, outsid
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">{t.addressTitle}</legend>
         <p className="pb-1 text-sm text-ink-muted">{t.addressHint}</p>
-        {addresses.map((a) => (
-          <label
-            key={a.id}
-            className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-4",
-              a.id === selected ? "border-navy-700 bg-navy-50" : "border-border bg-surface",
-            )}
-          >
-            <input
-              type="radio"
-              name="addressId"
-              value={a.id}
-              checked={a.id === selected}
-              onChange={() => choose(a.id)}
-              className="mt-1 size-5 shrink-0 accent-navy-700"
-            />
-            <span className="min-w-0">
-              <span className="block font-semibold text-ink">
-                {displayLabel(a.label, ta)}
-                {a.isDefault ? <span className="ml-2 text-xs font-semibold text-green-700">{ta.default}</span> : null}
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {addresses.map((a) => (
+            <label
+              key={a.id}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-(--radius-lg) border-2 p-4",
+                a.id === selected ? "border-navy-700 bg-navy-50" : "border-border bg-surface",
+              )}
+            >
+              <input
+                type="radio"
+                name="addressId"
+                value={a.id}
+                checked={a.id === selected}
+                onChange={() => choose(a.id)}
+                className="mt-1 size-5 shrink-0 accent-navy-700"
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink">
+                  {displayLabel(a.label, ta)}
+                  {a.isDefault ? <span className="ml-2 text-xs font-semibold text-green-700">{ta.default}</span> : null}
+                </span>
+                <span className="block text-sm text-ink-muted">{addressSummary(a, locale)}</span>
+                {outside(a) ? (
+                  <span className="mt-1 flex items-center gap-1 text-sm font-medium text-red-600" data-testid="outside-area">
+                    <MapPinX aria-hidden="true" className="size-4 shrink-0" />
+                    {t.outsideArea}
+                  </span>
+                ) : null}
+                {!a.pinned ? (
+                  <span className={cn("mt-1 flex items-center gap-1 text-sm font-medium", a.unconfirmed ? "text-ink-muted" : "text-orange-700")} data-testid="pin-missing">
+                    <MapPin aria-hidden="true" className="size-4 shrink-0" />
+                    {a.unconfirmed ? t.pinUnconfirmed : t.pinMissing}
+                  </span>
+                ) : null}
               </span>
-              <span className="block text-sm text-ink-muted">{addressSummary(a, locale)}</span>
-              {outside(a) ? (
-                <span className="mt-1 flex items-center gap-1 text-sm font-medium text-red-600" data-testid="outside-area">
-                  <MapPinX aria-hidden="true" className="size-4 shrink-0" />
-                  {t.outsideArea}
-                </span>
-              ) : null}
-              {!a.pinned ? (
-                <span className={cn("mt-1 flex items-center gap-1 text-sm font-medium", a.unconfirmed ? "text-ink-muted" : "text-orange-700")} data-testid="pin-missing">
-                  <MapPin aria-hidden="true" className="size-4 shrink-0" />
-                  {a.unconfirmed ? t.pinUnconfirmed : t.pinMissing}
-                </span>
-              ) : null}
-            </span>
-          </label>
-        ))}
+            </label>
+          ))}
+        </div>
       </fieldset>
       {chosen && outside(chosen) ? <NotifyArea key={chosen.id} addressId={chosen.id} t={t} /> : null}
       {chosen && !chosen.pinned ? (

@@ -24,7 +24,7 @@ export default async function AdminBannersPage() {
   const [banners, values] = await Promise.all([listBannersForAdmin(actor), readTokenValues()]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.banners.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.banners.intro}</p>

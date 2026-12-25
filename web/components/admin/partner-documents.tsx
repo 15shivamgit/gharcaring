@@ -78,7 +78,7 @@ export function PartnerDocuments({ items, t }: { items: PartnerDocumentItem[]; t
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="partner-documents">
+      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4" data-testid="partner-documents">
         {items.map((doc) => {
           const index = viewable.findIndex((v) => v.type === doc.type);
           return (

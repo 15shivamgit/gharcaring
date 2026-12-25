@@ -86,7 +86,8 @@ export default async function PlanReceiptPage({ params, searchParams }: PageProp
           </ButtonLink>
         </div>
       ) : (
-        <>
+        // From lg: the receipt on the left, what to do next on the right.
+        <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6 lg:space-y-0">
           <dl className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface" data-testid="plan-receipt">
             {lines.map(([label, value]) => (
               <div key={label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
@@ -95,21 +96,23 @@ export default async function PlanReceiptPage({ params, searchParams }: PageProp
               </div>
             ))}
           </dl>
-          {view === "active" ? <p className="text-sm">{p.howToUse}</p> : null}
-          {buyAgain ? (
-            <div className="space-y-3" data-testid="plan-ended">
-              <p className="text-sm">{p.endedBody}</p>
-              <ButtonLink href={`/${locale}/app/plans/buy/${plan.planId}`} variant="cta" prefetch={false} data-testid="plan-buy-again">
-                {p.buyAgain}
-              </ButtonLink>
-            </div>
-          ) : null}
-          {/* P9-T09 (06 §18.3): while a visit is left. */}
-          {view === "active" && visitsLeft(plan) > 0 ? (
-            <BookPlanVisit href={`/${locale}/app/book/${row.serviceSlug}`} service={row.serviceSlug} addressId={plan.addressId} label={p.bookVisit} />
-          ) : null}
-          <p className="text-xs text-ink-muted">{p.notTaxInvoice}</p>
-        </>
+          <div className="space-y-5">
+            {view === "active" ? <p className="text-sm">{p.howToUse}</p> : null}
+            {buyAgain ? (
+              <div className="space-y-3" data-testid="plan-ended">
+                <p className="text-sm">{p.endedBody}</p>
+                <ButtonLink href={`/${locale}/app/plans/buy/${plan.planId}`} variant="cta" prefetch={false} data-testid="plan-buy-again">
+                  {p.buyAgain}
+                </ButtonLink>
+              </div>
+            ) : null}
+            {/* P9-T09 (06 §18.3): while a visit is left. */}
+            {view === "active" && visitsLeft(plan) > 0 ? (
+              <BookPlanVisit href={`/${locale}/app/book/${row.serviceSlug}`} service={row.serviceSlug} addressId={plan.addressId} label={p.bookVisit} />
+            ) : null}
+            <p className="text-xs text-ink-muted">{p.notTaxInvoice}</p>
+          </div>
+        </div>
       )}
     </div>
   );

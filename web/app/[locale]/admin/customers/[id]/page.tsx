@@ -75,7 +75,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
   const tabs = TABS.filter((x) => x !== "bookings" || canSeeBookings);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/customers`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {c.back}
@@ -138,8 +138,8 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
           <nav aria-label={c.tabsLabel} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
             {tabs.map((x) => (
               <Link
@@ -187,7 +187,7 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
           {tab === "notes" ? await notesPanel() : null}
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <section aria-labelledby="customer-tags-title" className={card}>
             <h2 id="customer-tags-title" className="font-semibold">
               {c.tagsTitle}

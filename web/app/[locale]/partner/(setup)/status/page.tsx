@@ -36,7 +36,8 @@ export default async function PartnerStatusPage() {
   const days = settings.partnerReviewDays;
 
   return (
-    <div className="space-y-6">
+    // Wide screens: the status on the left; help, sign out and delete in a side column.
+    <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-6 lg:space-y-0">
       <RefreshOnReturn />
 
       {application.status === "pending_review" ? (
@@ -89,31 +90,33 @@ export default async function PartnerStatusPage() {
         </section>
       )}
 
-      {phone || whatsapp ? (
-        <section aria-labelledby="status-help" className="space-y-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
-          <h2 id="status-help" className="text-lg font-bold">
-            {s.helpTitle}
-          </h2>
-          <p className="text-ink-muted">{s.helpBody}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {phone ? (
-              <a href={telHref(phone)} className={cn(buttonVariants({ variant: "primary", block: true }))}>
-                <Phone aria-hidden="true" />
-                {t.help.call}
-              </a>
-            ) : null}
-            {whatsapp ? (
-              <a href={whatsappHref(whatsapp, s.whatsappMessage)} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline", block: true }))}>
-                <MessageCircle aria-hidden="true" />
-                {t.help.whatsapp}
-              </a>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
+      <div className="space-y-6">
+        {phone || whatsapp ? (
+          <section aria-labelledby="status-help" className="space-y-3 rounded-(--radius-lg) border-2 border-border bg-surface p-4">
+            <h2 id="status-help" className="text-lg font-bold">
+              {s.helpTitle}
+            </h2>
+            <p className="text-ink-muted">{s.helpBody}</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {phone ? (
+                <a href={telHref(phone)} className={cn(buttonVariants({ variant: "primary", block: true }))}>
+                  <Phone aria-hidden="true" />
+                  {t.help.call}
+                </a>
+              ) : null}
+              {whatsapp ? (
+                <a href={whatsappHref(whatsapp, s.whatsappMessage)} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline", block: true }))}>
+                  <MessageCircle aria-hidden="true" />
+                  {t.help.whatsapp}
+                </a>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
-      <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" block />
-      <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
+        <SignOutButton locale={locale} label={t.profile.signOut} variant="ghost" block />
+        <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
+      </div>
     </div>
   );
 }
@@ -123,7 +126,7 @@ function Heading({ icon, tone, title, body }: { icon: React.ReactNode; tone: str
     <header className="space-y-3">
       <span className={cn("grid size-14 place-items-center rounded-full", tone)}>{icon}</span>
       <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-base text-ink-muted">{body}</p>
+      <p className="max-w-prose text-base text-ink-muted">{body}</p>
     </header>
   );
 }

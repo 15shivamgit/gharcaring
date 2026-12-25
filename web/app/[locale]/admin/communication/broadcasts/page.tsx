@@ -32,7 +32,7 @@ export default async function AdminBroadcastsPage() {
   const hi = locale === "hi";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold">{c.title}</h1>
         <Link href={`${base}/broadcasts/new`} className={buttonVariants({ size: "sm" })}>

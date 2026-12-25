@@ -21,7 +21,7 @@ export default async function AdminCommsSmsPage() {
   const c = t.admin.comms;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <h1 className="text-2xl font-bold">{c.title}</h1>
       <CommsTabs actor={actor} base={`/${locale}/admin/communication`} current="sms" t={c} />
       <p className="text-sm text-ink-muted">{c.smsIntro}</p>
@@ -36,10 +36,10 @@ export default async function AdminCommsSmsPage() {
               <th scope="col" className="px-3 py-2 font-medium">
                 {c.smsVars}
               </th>
-              <th scope="col" className="px-3 py-2 font-medium">
+              <th scope="col" className="px-3 py-2 font-medium whitespace-nowrap">
                 {c.smsEn}
               </th>
-              <th scope="col" className="px-3 py-2 font-medium">
+              <th scope="col" className="px-3 py-2 font-medium whitespace-nowrap">
                 {c.smsHi}
               </th>
             </tr>
@@ -51,7 +51,7 @@ export default async function AdminCommsSmsPage() {
                 <tr key={template} data-template={template}>
                   <td className="px-3 py-2 font-semibold">{t.admin.sms.templates[template]}</td>
                   <td className="px-3 py-2 font-mono text-xs">{SMS_TEMPLATE_VARS[template].map((v) => `{#${v}#}`).join(" ")}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{ids?.en ?? <span className="font-sans text-ink-muted">{c.notSet}</span>}</td>
+                  <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{ids?.en ?? <span className="font-sans text-ink-muted">{c.notSet}</span>}</td>
                   <td className="px-3 py-2 font-mono text-xs">{ids?.hi ?? <span className="font-sans text-ink-muted">{ids ? c.smsHiFallback : c.notSet}</span>}</td>
                 </tr>
               );

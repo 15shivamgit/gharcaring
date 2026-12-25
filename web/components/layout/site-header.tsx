@@ -24,7 +24,7 @@ export async function SiteHeader() {
   return (
     // Solid background on purpose: backdrop-blur is expensive on low-end phones (guides/04).
     <header className="sticky top-0 z-30 border-b border-border bg-surface">
-      <div className="mx-auto flex h-16 max-w-280 items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 xl:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 md:h-18 xl:px-6">
         {/* Visible logo text is the accessible name — no aria-label needed. */}
         <Link href={`/${locale}`} className="shrink-0">
           {/* Phones and tablets: no tagline, so the header fits 360 px and the menu fits 768 px (the footer still shows it). */}

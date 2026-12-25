@@ -28,7 +28,7 @@ export default async function AdminAreasPage({ searchParams }: PageProps<"/[loca
   const chip = (on: boolean) => cn("rounded-full px-2 py-0.5 text-xs font-semibold", on ? "bg-green-50 text-green-700" : "bg-navy-50 text-ink-muted");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="space-y-6">
       <section className="space-y-4" aria-labelledby="areas-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 id="areas-title" className="text-2xl font-bold">{a.title}</h1>
@@ -39,7 +39,7 @@ export default async function AdminAreasPage({ searchParams }: PageProps<"/[loca
         </div>
         <p className="text-sm text-ink-muted">{a.intro}</p>
         {areas.length === 0 ? (
-          <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="areas-empty">
+          <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="areas-empty">
             {a.empty}
           </p>
         ) : (
@@ -79,7 +79,7 @@ export default async function AdminAreasPage({ searchParams }: PageProps<"/[loca
       <section className="space-y-4" aria-labelledby="pins-title">
         <h2 id="pins-title" className="text-xl font-bold">{a.pinsTitle}</h2>
         <p className="text-sm text-ink-muted">{a.pinsIntro}</p>
-        <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-3">
             <form method="get" className="flex flex-wrap items-end gap-2" role="search">
               <label className="space-y-1 text-sm font-semibold">

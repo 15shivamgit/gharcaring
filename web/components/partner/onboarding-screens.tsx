@@ -143,59 +143,67 @@ export async function ReviewScreen({ application, target, locale, t }: ScreenPro
 
       <p className="text-sm text-ink-muted">{onb.reviewHelp}</p>
 
-      <Section title={onb.steps.personal} href={step("personal")} done={done("personal")} onb={onb}>
-        <div className="flex items-center gap-4">
-          {selfie ? (
-            // eslint-disable-next-line @next/next/no-img-element -- private, no-store file
-            <img src={`/api/files/${selfie.fileId}`} alt={onb.photoAlt} className="size-16 shrink-0 rounded-full border-2 border-border object-cover" />
+      {/* Wide screens: the four steps as a 2 × 2 grid of cards. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Section title={onb.steps.personal} href={step("personal")} done={done("personal")} onb={onb}>
+          <div className="flex items-center gap-4">
+            {selfie ? (
+              // eslint-disable-next-line @next/next/no-img-element -- private, no-store file
+              <img src={`/api/files/${selfie.fileId}`} alt={onb.photoAlt} className="size-16 shrink-0 rounded-full border-2 border-border object-cover" />
+            ) : null}
+            <dl className="min-w-0 space-y-0.5">
+              <dt className="sr-only">{onb.name}</dt>
+              <dd className="text-lg font-semibold">{application.fullName}</dd>
+              <dt className="sr-only">{onb.experience}</dt>
+              <dd>{application.experienceYears === null ? "—" : fmt(onb.years, { n: application.experienceYears })}</dd>
+              <dt className="sr-only">{onb.languages}</dt>
+              <dd className="text-ink-muted">{application.languages.map((l) => onb.languageNames[l as keyof Onb["languageNames"]] ?? l).join(", ")}</dd>
+            </dl>
+          </div>
+        </Section>
+
+        <Section title={onb.steps.skills} href={step("skills")} done={done("skills")} onb={onb}>
+          <p className="font-semibold">{skillNames.join(", ") || "—"}</p>
+          <p className="text-ink-muted">{application.baseCity ? fmt(onb.radiusSummary, { city: application.baseCity, km: application.serviceRadiusKm }) : "—"}</p>
+        </Section>
+
+        <Section title={onb.steps.documents} href={step("documents")} done={done("documents")} onb={onb}>
+          <p className="font-semibold">{kind ?? "—"}</p>
+          {idPhotos.length ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {idPhotos.map((p) => (
+                <li key={p.type} className="space-y-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private, no-store file */}
+                  <img src={`/api/files/${p.doc!.fileId}`} alt={p.label!} className="h-20 w-full rounded-[10px] border-2 border-border object-cover" />
+                  <p className="text-xs text-ink-muted">{p.label}</p>
+                </li>
+              ))}
+            </ul>
           ) : null}
-          <dl className="min-w-0 space-y-0.5">
-            <dt className="sr-only">{onb.name}</dt>
-            <dd className="text-lg font-semibold">{application.fullName}</dd>
-            <dt className="sr-only">{onb.experience}</dt>
-            <dd>{application.experienceYears === null ? "—" : fmt(onb.years, { n: application.experienceYears })}</dd>
-            <dt className="sr-only">{onb.languages}</dt>
-            <dd className="text-ink-muted">{application.languages.map((l) => onb.languageNames[l as keyof Onb["languageNames"]] ?? l).join(", ")}</dd>
-          </dl>
-        </div>
-      </Section>
+        </Section>
 
-      <Section title={onb.steps.skills} href={step("skills")} done={done("skills")} onb={onb}>
-        <p className="font-semibold">{skillNames.join(", ") || "—"}</p>
-        <p className="text-ink-muted">{application.baseCity ? fmt(onb.radiusSummary, { city: application.baseCity, km: application.serviceRadiusKm }) : "—"}</p>
-      </Section>
-
-      <Section title={onb.steps.documents} href={step("documents")} done={done("documents")} onb={onb}>
-        <p className="font-semibold">{kind ?? "—"}</p>
-        {idPhotos.length ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {idPhotos.map((p) => (
-              <li key={p.type} className="space-y-1">
-                {/* eslint-disable-next-line @next/next/no-img-element -- private, no-store file */}
-                <img src={`/api/files/${p.doc!.fileId}`} alt={p.label!} className="h-20 w-full rounded-[10px] border-2 border-border object-cover" />
-                <p className="text-xs text-ink-muted">{p.label}</p>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </Section>
-
-      <Section title={onb.steps.payout} href={step("payout")} done={done("payout")} onb={onb}>
-        {application.upiId ? (
-          <p className="font-semibold">{fmt(onb.upiSaved, { upi: application.upiId })}</p>
-        ) : application.bankAccountNumberLast4 ? (
-          <>
-            <p className="font-semibold">{application.bankAccountName}</p>
-            <p className="text-ink-muted tabular-nums">{fmt(onb.bankSaved, { last4: application.bankAccountNumberLast4, ifsc: application.bankIfsc ?? "" })}</p>
-          </>
-        ) : (
-          <p className="text-ink-muted">{onb.payoutNone}</p>
-        )}
-      </Section>
+        <Section title={onb.steps.payout} href={step("payout")} done={done("payout")} onb={onb}>
+          {application.upiId ? (
+            <p className="font-semibold">{fmt(onb.upiSaved, { upi: application.upiId })}</p>
+          ) : application.bankAccountNumberLast4 ? (
+            <>
+              <p className="font-semibold">{application.bankAccountName}</p>
+              <p className="text-ink-muted tabular-nums">{fmt(onb.bankSaved, { last4: application.bankAccountNumberLast4, ifsc: application.bankIfsc ?? "" })}</p>
+            </>
+          ) : (
+            <p className="text-ink-muted">{onb.payoutNone}</p>
+          )}
+        </Section>
+      </div>
 
       <SubmitApplication target={target} missingText={missingText} resubmit={application.status === "rejected"} t={onb} te={t.errors} />
       {/* The partner's own wizard only (not staff registering them): Delete my account (P8-T02). */}
-      {target.mechanicId ? null : <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />}
+      {/* md: lines up under the Submit button (max-w-md) instead of centring across the page. */}
+      {target.mechanicId ? null : (
+        <div className="md:max-w-md">
+          <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
+        </div>
+      )}
     </div>
   );
 }

@@ -99,7 +99,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
   const otherCities = CITIES.filter((c) => c.key !== city.key);
 
   return (
-    <div className="mx-auto max-w-280 px-4 py-6 md:px-6 md:py-10" data-testid="city-page">
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8" data-testid="city-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <ServiceViewed service={service.slug} />
       <Link href={`/${locale}/services/${service.slug}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
@@ -107,8 +107,8 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
         {vars.service}
       </Link>
 
-      <div className="mt-4 grid gap-6 md:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-8">
+      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+        <div className="space-y-6">
           <section>
             <div className="flex items-center gap-4">
               <span className="grid size-16 shrink-0 place-items-center rounded-(--radius-lg) bg-navy-50">
@@ -116,7 +116,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
               </span>
               <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{fmt(t.cityPage.title, vars)}</h1>
             </div>
-            <p className="mt-5 text-lg whitespace-pre-line" data-testid="city-intro">
+            <p className="mt-4 max-w-3xl text-lg whitespace-pre-line" data-testid="city-intro">
               {page.intro}
             </p>
           </section>
@@ -145,7 +145,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
         <ServiceSideCard service={service} locale={locale} t={t} />
       </div>
 
-      <nav aria-label={fmt(t.cityPage.moreLabel, vars)} className="mt-10 grid gap-8 md:grid-cols-2">
+      <nav aria-label={fmt(t.cityPage.moreLabel, vars)} className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
         {otherServices.length > 0 ? (
           <LinkList
             title={fmt(t.cityPage.otherServicesTitle, vars)}

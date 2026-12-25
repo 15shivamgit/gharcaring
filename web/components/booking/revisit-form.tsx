@@ -144,8 +144,9 @@ export function RevisitForm({
   const full = photos.length >= MAX_BOOKING_PHOTOS;
 
   return (
-    <form onSubmit={submit} className="space-y-6" noValidate data-testid="revisit-form">
-      <div className="space-y-1.5">
+    // From lg: what's wrong and photos on the left, the day and time on the right; Send below both.
+    <form onSubmit={submit} className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0" noValidate data-testid="revisit-form">
+      <div className="space-y-1.5 lg:col-start-1 lg:row-start-1">
         <label htmlFor={`${id}-note`} className="text-sm font-semibold">
           {t.noteLabel}
         </label>
@@ -165,7 +166,7 @@ export function RevisitForm({
         </div>
       </div>
 
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-1">
         <DateSlotPicker
           days={days}
           date={date}
@@ -185,7 +186,7 @@ export function RevisitForm({
         />
       </div>
 
-      <fieldset className="space-y-3">
+      <fieldset className="space-y-3 lg:col-span-2 lg:row-start-2">
         <legend className="text-sm font-semibold">{t.photosTitle}</legend>
         <p className="text-sm text-ink-muted">{t.photosHint}</p>
         <ul className="grid grid-cols-3 gap-3">
@@ -219,8 +220,20 @@ export function RevisitForm({
         </ul>
       </fieldset>
 
-      {problem ? <FormMessage tone="error">{message(problem)}</FormMessage> : null}
-      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || busy || offline} data-testid="revisit-send">
+      {problem ? (
+        <FormMessage tone="error" className="lg:col-span-2">
+          {message(problem)}
+        </FormMessage>
+      ) : null}
+      <Button
+        type="submit"
+        variant="cta"
+        size="lg"
+        block
+        disabled={!hydrated || pending || busy || offline}
+        className="lg:col-span-2 lg:w-auto lg:min-w-64 lg:justify-self-start"
+        data-testid="revisit-send"
+      >
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {pending ? t.sending : t.send}
       </Button>

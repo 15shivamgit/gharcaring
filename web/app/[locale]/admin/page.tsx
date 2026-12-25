@@ -115,7 +115,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const nothing = !board && !revenue && !partners && !breakdown && !weekly && !field && !collections && !widgets.has("content");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-6">
       {denied ? (
         <p role="status" className="flex items-center gap-2 rounded-md bg-amber-100 p-3 text-sm font-semibold text-amber-800" data-testid="access-denied">
           <Ban aria-hidden="true" className="size-4 shrink-0" />
@@ -140,7 +140,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       {board && widgets.has("kpis") ? <KpiTiles t={t} locale={locale} board={board} revenue={revenue} /> : null}
 
       {(board && widgets.has("attention")) || partners || breakdown ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className={cn("grid grid-cols-1 items-start gap-6 lg:grid-cols-2", board && widgets.has("attention") && (partners || breakdown) && "xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
           {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue, qualityFlagged, complaintsOpen, privacyDue, healthRed }} /> : null}
           {partners || breakdown ? (
             <div className="space-y-6">
@@ -152,66 +152,71 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       ) : null}
 
       {board || weekly ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {board ? <RecentActivity t={t} locale={locale} events={board.recentEvents} /> : null}
           {weekly ? <WeeklyCard data={weekly} d={d} locale={locale} /> : null}
         </div>
       ) : null}
 
       {field ? <FieldAgentCard data={field} t={t} locale={locale} /> : null}
-      {collections ? (
-        <div className="max-w-xl">
-          <FinanceCard data={collections} payoutsDue={payoutsDue} payments={financePayments} t={t} locale={locale} />
-        </div>
-      ) : null}
-      {widgets.has("content") ? (
-        <div className="max-w-xl">
-          <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} banners={banners} />
-        </div>
-      ) : null}
+      {/* Finance, content, SMS use and alerts side by side on wide screens. */}
+      {collections || widgets.has("content") || sms || (pushKey && board) ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          {collections ? (
+            <div>
+              <FinanceCard data={collections} payoutsDue={payoutsDue} payments={financePayments} t={t} locale={locale} />
+            </div>
+          ) : null}
+          {widgets.has("content") ? (
+            <div>
+              <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} banners={banners} />
+            </div>
+          ) : null}
 
-      {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
-      {sms ? (
-        <section aria-labelledby="sms-usage-title" className="max-w-xl space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="sms-usage">
-          <h2 id="sms-usage-title" className="font-semibold">
-            {t.admin.sms.usageTitle}
-          </h2>
-          <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale), whatsappPrice: formatINR(sms.whatsappPricePaise, locale) })}</p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-ink-muted">
-                <th scope="col" className="py-1 font-medium">
-                  {t.admin.sms.month}
-                </th>
-                <th scope="col" className="py-1 text-right font-medium">
-                  {t.admin.sms.count}
-                </th>
-                <th scope="col" className="py-1 text-right font-medium">
-                  {t.admin.sms.whatsappCount}
-                </th>
-                <th scope="col" className="py-1 text-right font-medium">
-                  {t.admin.sms.cost}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sms.months.map((m) => (
-                <tr key={m.month} data-month={m.month}>
-                  <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
-                  <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
-                  <td className="py-1.5 text-right tabular-nums">{m.whatsapp}</td>
-                  <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ) : null}
+          {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
+          {sms ? (
+            <section aria-labelledby="sms-usage-title" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="sms-usage">
+              <h2 id="sms-usage-title" className="font-semibold">
+                {t.admin.sms.usageTitle}
+              </h2>
+              <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale), whatsappPrice: formatINR(sms.whatsappPricePaise, locale) })}</p>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-ink-muted">
+                    <th scope="col" className="py-1 font-medium">
+                      {t.admin.sms.month}
+                    </th>
+                    <th scope="col" className="py-1 text-right font-medium">
+                      {t.admin.sms.count}
+                    </th>
+                    <th scope="col" className="py-1 text-right font-medium">
+                      {t.admin.sms.whatsappCount}
+                    </th>
+                    <th scope="col" className="py-1 text-right font-medium">
+                      {t.admin.sms.cost}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {sms.months.map((m) => (
+                    <tr key={m.month} data-month={m.month}>
+                      <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
+                      <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
+                      <td className="py-1.5 text-right tabular-nums">{m.whatsapp}</td>
+                      <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
 
-      {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
-      {pushKey && board ? (
-        <div className="max-w-xl">
-          <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} intro={d.alertsIntro} />
+          {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
+          {pushKey && board ? (
+            <div>
+              <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} intro={d.alertsIntro} />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -236,7 +241,7 @@ function KpiTiles({ t, locale, board, revenue }: { t: Messages; locale: Locale; 
   return (
     <section aria-label={d.kpisLabel} className="space-y-2">
       {/* On a phone the tiles scroll sideways: focusable, so the arrow keys can scroll it too (P8-T11). */}
-      <div tabIndex={0} className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-6" data-testid="kpi-tiles">
+      <div tabIndex={0} className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:scroll-px-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-6" data-testid="kpi-tiles">
         <Tile testId="kpi-total" label={d.kpiTotal} value={String(kpis.total)} Icon={ListChecks} tone="bg-navy-50 text-navy-700" note={compare(kpis.total, lastWeek.total)} />
         <Tile testId="kpi-pending" label={d.kpiPending} value={String(kpis.pending)} Icon={Clock} tone="bg-amber-100 text-amber-800" note={last(lastWeek.pending)} />
         <Tile testId="kpi-in-progress" label={d.kpiInProgress} value={String(kpis.inProgress)} Icon={Wrench} tone="bg-blue-50 text-blue-600" note={last(lastWeek.inProgress)} />

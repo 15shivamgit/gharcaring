@@ -54,13 +54,13 @@ export default async function AdminPrivacyPage({ searchParams }: PageProps<"/[lo
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">{p.title}</h1>
         <p className="text-sm text-ink-muted">{fmt(p.intro, { days: PRIVACY_SLA_DAYS })}</p>
       </div>
 
-      <form method="get" action={base} aria-label={p.filters} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-3">
+      <form method="get" action={base} aria-label={p.filters} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-3">
         <label className="space-y-1 text-sm font-medium">
           <span>{p.status}</span>
           <select name="status" defaultValue={filters.status} className={inputClass}>
@@ -91,7 +91,7 @@ export default async function AdminPrivacyPage({ searchParams }: PageProps<"/[lo
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="privacy-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="privacy-empty">
           {p.empty}
         </p>
       ) : (

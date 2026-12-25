@@ -12,7 +12,7 @@ const NAMES: Record<Locale, string> = { en: "English", hi: "हिंदी" };
  */
 export function LanguageForm({ current, path, t }: { current: Locale; path: string; t: Messages["profile"] }) {
   return (
-    <form action={setLanguageAction} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1">
+    <form action={setLanguageAction} className="grid grid-cols-2 gap-1 rounded-full bg-navy-50 p-1 sm:max-w-sm">
       <input type="hidden" name="path" value={path} />
       {locales.map((loc) => {
         const active = loc === current;

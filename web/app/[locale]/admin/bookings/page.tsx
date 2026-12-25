@@ -81,7 +81,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         <>
           <span className="block font-medium">{r.customerName ?? "—"}</span>
           {fullPhones ? (
-            <span className="text-xs text-ink-muted tabular-nums">{r.customerPhone}</span>
+            <span className="block max-w-48 truncate text-xs text-ink-muted tabular-nums">{r.customerPhone}</span>
           ) : (
             <PiiReveal masked={maskPhone(r.customerPhone)} target={r.id} action={revealBookingPhoneAction} labels={k} />
           )}
@@ -121,7 +121,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-bold">{b.title}</h1>
         <div className="flex flex-wrap items-start gap-2">
@@ -135,7 +135,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </div>
       </div>
 
-      <form method="get" action={base} aria-label={b.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form method="get" action={base} aria-label={b.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
         {/* Kept through the form: the sort and a customer picked in the command palette. */}
         {(["customer", "sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
@@ -214,7 +214,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{b.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{b.empty}</p>
       ) : (
         <DataTable
           id="bookings"

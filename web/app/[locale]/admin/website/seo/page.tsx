@@ -40,7 +40,7 @@ export default async function AdminSeoPage() {
   const published = cityRows.filter((r) => r.isPublished && services.some((x) => x.id === r.serviceId)).length;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <p className="text-sm text-ink-muted">{s.intro}</p>
@@ -104,7 +104,7 @@ export default async function AdminSeoPage() {
           {s.servicesTitle}
         </h2>
         <p className="text-sm text-ink-muted">{s.servicesIntro}</p>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {services.map((svc) => {
             const row = seoRows.find((r) => r.slug === svc.slug);
             return (

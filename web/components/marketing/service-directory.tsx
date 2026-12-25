@@ -72,7 +72,7 @@ export function ServiceDirectory({
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-6 border-b border-border pb-6 lg:flex-row lg:items-end">
         {intro}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
@@ -107,7 +107,7 @@ export function ServiceDirectory({
         </div>
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-8">
           {shown.length === 0 ? (
             <div className="flex flex-col items-start gap-3 rounded-(--radius-lg) border border-dashed border-border bg-surface p-6" role="status">
@@ -117,14 +117,14 @@ export function ServiceDirectory({
               </Button>
             </div>
           ) : (
-            <ul className="grid gap-5 md:grid-cols-2" aria-label={t.listLabel} data-testid="services-list">
+            <ul className="grid grid-cols-1 gap-5 md:grid-cols-2" aria-label={t.listLabel} data-testid="services-list">
               {shown.map((s) => {
                 const active = s.slug === selected?.slug;
                 return (
                   <li
                     key={s.slug}
                     className={cn(
-                      "flex flex-col justify-between gap-4 rounded-(--radius-lg) bg-surface p-6 transition-colors",
+                      "flex flex-col justify-between gap-4 rounded-(--radius-lg) bg-surface p-5 transition-colors",
                       active ? "border-2 border-navy-700" : "border border-border",
                     )}
                     data-selected={active || undefined}
@@ -160,7 +160,7 @@ export function ServiceDirectory({
           <aside
             id={`${id}-summary`}
             aria-labelledby={`${id}-summary-title`}
-            className="flex scroll-mt-24 flex-col gap-5 rounded-(--radius-lg) bg-navy-900 p-6 text-white lg:sticky lg:top-24 lg:col-span-4"
+            className="flex scroll-mt-24 flex-col gap-5 rounded-(--radius-lg) bg-navy-900 p-5 text-white lg:sticky lg:top-24 lg:col-span-4"
             data-testid="booking-summary"
           >
             <div className="flex flex-col gap-1" aria-live="polite">

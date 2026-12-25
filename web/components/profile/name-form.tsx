@@ -29,7 +29,7 @@ export function NameForm({ defaultName, t, children }: { defaultName: string; t:
           <label htmlFor={`${id}-name`} className="block text-sm font-semibold text-ink">
             {t.nameLabel}
           </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
             <input
               id={`${id}-name`}
               name="fullName"
@@ -41,11 +41,11 @@ export function NameForm({ defaultName, t, children }: { defaultName: string; t:
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-error` : undefined}
               className={cn(
-                "h-12 w-full min-w-0 rounded-[10px] border-2 bg-surface px-3 text-lg text-ink focus:border-navy-700 sm:flex-1",
+                "h-12 w-full min-w-0 rounded-[10px] border-2 bg-surface px-3 text-lg text-ink focus:border-navy-700 sm:flex-1 lg:flex-none",
                 error ? "border-red-600" : "border-border",
               )}
             />
-            <Button type="submit" variant="primary" disabled={pending} aria-busy={pending} className="w-full sm:w-auto">
+            <Button type="submit" variant="primary" disabled={pending} aria-busy={pending} className="w-full sm:w-auto lg:w-full">
               {pending ? t.saving : t.saveName}
             </Button>
           </div>

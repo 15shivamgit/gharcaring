@@ -146,7 +146,7 @@ export function SettingsForm({
       <fieldset disabled={!hydrated || pending} className="space-y-5">
         {groups.map((group) => (
           <div key={group} role="tabpanel" id={`settings-panel-${group}`} aria-labelledby={`settings-tab-${group}`} hidden={tab !== group}>
-            <fieldset className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid={`settings-${group}`}>
+            <fieldset className="grid grid-cols-1 min-w-0 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 xl:grid-cols-2 xl:items-start xl:gap-x-8" data-testid={`settings-${group}`}>
               <legend className="px-1 text-base font-semibold">{t.groups[group]}</legend>
               {keys
                 .filter((key) => SETTINGS[key].group === group)
@@ -315,7 +315,7 @@ function Field({
     return (
       <fieldset className="space-y-2" aria-describedby={describedBy}>
         <legend className="text-sm font-medium">{text.label}</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(["en", "hi"] as const).map((lang) => (
             <label key={lang} className="block space-y-1 text-sm">
               <span>{lang === "en" ? t.english : t.hindi}</span>

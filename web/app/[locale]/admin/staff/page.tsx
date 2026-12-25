@@ -60,7 +60,7 @@ export default async function AdminStaffPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <p className="text-sm text-ink-muted">{s.intro}</p>

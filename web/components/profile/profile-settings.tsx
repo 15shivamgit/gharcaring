@@ -64,10 +64,11 @@ export function ProfileSettings({
   ];
 
   return (
-    <div className="space-y-6">
+    // From lg: the header card in a left column that stays in view, the sections on the right.
+    <div className="space-y-6 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
       <section
         aria-labelledby="profile-name"
-        className="overflow-hidden rounded-(--radius-xl) border border-border bg-surface shadow-(--shadow-card)"
+        className="overflow-hidden rounded-(--radius-xl) border border-border bg-surface shadow-(--shadow-card) lg:sticky lg:top-24"
         data-testid="profile-card"
       >
         <div aria-hidden="true" className="h-20 bg-navy-100" />
@@ -97,43 +98,45 @@ export function ProfileSettings({
         </div>
       </section>
 
-      {accountLinks.length > 0 ? (
-        <Section id="profile-account" title={t.accountTitle}>
+      <div className="min-w-0 space-y-6">
+        {accountLinks.length > 0 ? (
+          <Section id="profile-account" title={t.accountTitle}>
+            <ul className={LIST}>
+              {accountLinks.map((row) => (
+                <li key={row.href}>
+                  <Row {...row} />
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
+        <Section id="profile-language" title={t.languageTitle}>
+          <div className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <LanguageForm current={profile.preferredLocale} path={path} t={t} />
+            <p className="text-sm text-ink-muted">{t.languageHelp}</p>
+          </div>
+        </Section>
+
+        {notifications}
+
+        {messageChoices}
+
+        <Section id="profile-help" title={t.helpTitle}>
           <ul className={LIST}>
-            {accountLinks.map((row) => (
+            {help ? <li>{help}</li> : null}
+            {legal.map((row) => (
               <li key={row.href}>
                 <Row {...row} />
               </li>
             ))}
           </ul>
         </Section>
-      ) : null}
 
-      <Section id="profile-language" title={t.languageTitle}>
-        <div className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-          <LanguageForm current={profile.preferredLocale} path={path} t={t} />
-          <p className="text-sm text-ink-muted">{t.languageHelp}</p>
+        <div className="space-y-2 sm:grid sm:grid-cols-2 sm:gap-2 sm:space-y-0">
+          <SignOutButton locale={locale} label={t.signOut} block />
+          <DeleteAccountLink {...deleteLink} />
         </div>
-      </Section>
-
-      {notifications}
-
-      {messageChoices}
-
-      <Section id="profile-help" title={t.helpTitle}>
-        <ul className={LIST}>
-          {help ? <li>{help}</li> : null}
-          {legal.map((row) => (
-            <li key={row.href}>
-              <Row {...row} />
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <div className="space-y-2">
-        <SignOutButton locale={locale} label={t.signOut} block />
-        <DeleteAccountLink {...deleteLink} />
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ export default async function AdminLiveMapPage() {
   const centre = (cities.find((c) => c.pilot) ?? cities[0] ?? CITIES[0]).centre;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="space-y-4">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.lm.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.lm.intro}</p>

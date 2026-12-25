@@ -29,7 +29,7 @@ export default async function PartnerJobsPage({ searchParams }: PageProps<"/[loc
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">{t.partner.jobsTitle}</h1>
 
-      <nav aria-label={j.tabsLabel} className="grid grid-cols-3 gap-1 rounded-(--radius-lg) bg-navy-50 p-1">
+      <nav aria-label={j.tabsLabel} className="grid grid-cols-3 gap-1 rounded-(--radius-lg) bg-navy-50 p-1 md:max-w-lg">
         {PARTNER_JOB_TABS.map((key) => {
           const active = key === tab;
           return (
@@ -52,11 +52,11 @@ export default async function PartnerJobsPage({ searchParams }: PageProps<"/[loc
       </nav>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="jobs-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="jobs-empty">
           {j.empty[tab]}
         </p>
       ) : (
-        <ul className="space-y-3" data-testid="jobs-list">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="jobs-list">
           {items.map((job) => (
             <li key={job.id}>
               <JobCard job={job} today={today} locale={locale} t={t} headingLevel={2} />

@@ -56,7 +56,7 @@ export default async function AdminRevisitsPage({ searchParams }: PageProps<"/[l
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{r.title}</h1>
         <p className="max-w-3xl text-sm text-ink-muted">{r.intro}</p>
@@ -82,7 +82,7 @@ export default async function AdminRevisitsPage({ searchParams }: PageProps<"/[l
       </nav>
 
       {rows.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted" data-testid="admin-revisits-empty">
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted" data-testid="admin-revisits-empty">
           {r.empty}
         </p>
       ) : (

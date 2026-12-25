@@ -30,7 +30,7 @@ export default async function AdminAreaEditPage({ params, searchParams }: PagePr
   const city = CITIES.find((c) => c.en === area.city)?.[locale] ?? area.city;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Link href={`/${locale}/admin/areas`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-navy-700 hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {a.back}

@@ -56,7 +56,7 @@ export function TrackingTags({ ids, privacyHref, t }: { ids: TrackingIds; privac
           data-testid="consent-banner"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface p-4 shadow-[0_-4px_16px_rgb(0_0_0/0.08)]"
         >
-          <div className="mx-auto flex max-w-280 flex-col gap-3 md:flex-row md:items-center md:gap-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 md:flex-row md:items-center md:gap-6">
             <p className="flex-1 text-sm text-ink">
               {t.text}{" "}
               <Link href={privacyHref} className="font-semibold text-navy-700 underline">

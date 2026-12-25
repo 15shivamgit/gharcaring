@@ -22,7 +22,7 @@ export default async function AdminServicesPage() {
   const base = `/${locale}/admin/services`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{s.title}</h1>
         <Link
@@ -36,9 +36,9 @@ export default async function AdminServicesPage() {
       <p className="text-sm text-ink-muted">{s.intro}</p>
 
       {services.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{s.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{s.empty}</p>
       ) : (
-        <div className="overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
+        <div className="relative overflow-x-auto rounded-(--radius-lg) border border-border bg-surface">
           <table className="w-full min-w-190 text-left text-sm" data-testid="admin-services">
             <thead className="border-b border-border bg-navy-50 text-xs font-semibold tracking-wide text-ink-muted uppercase">
               <tr>

@@ -32,7 +32,7 @@ export default async function AdminFaqsPage() {
   const labels = Object.fromEntries(FAQ_CATEGORIES.map((c) => [c, t.faq.sections[c].title])) as Record<FaqCategory, string>;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-5">
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">{t.admin.faqs.title}</h1>
         <p className="text-sm text-ink-muted">{t.admin.faqs.intro}</p>

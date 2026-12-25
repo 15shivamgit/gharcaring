@@ -152,7 +152,7 @@ export function JobActionBar({
 
   return (
     <div
-      className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
+      className="sticky bottom-20 z-10 -mx-4 space-y-2 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto"
       data-testid="job-action-bar"
     >
       {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}

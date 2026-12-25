@@ -33,7 +33,7 @@ export function LoginMethods({ t, locale, methods }: { t: AuthStrings; locale: L
 
   return (
     <div className="space-y-4 short:space-y-3">
-      <p className="text-balance text-ink-muted">{tab === "email" ? t.loginSubtitleEmail : t.loginSubtitle}</p>
+      <p className="text-pretty text-ink-muted">{tab === "email" ? t.loginSubtitleEmail : t.loginSubtitle}</p>
       {googleError ? <FormMessage tone="error">{t.errors.googleCancelled}</FormMessage> : null}
       {list.length > 1 ? (
         <div

@@ -54,14 +54,14 @@ export default async function ContentPage({ params }: PageProps<"/[locale]/[slug
   // Live tokens (AC-T24): today's fees, days and contacts; a missing value shows nothing.
   const values = await getTokenValues(locale);
   return (
-    <article className="mx-auto w-full max-w-2xl space-y-4 px-4 py-10 md:px-6" data-testid="content-page">
+    <article className="mx-auto w-full max-w-7xl space-y-4 px-4 py-8 md:px-6 md:py-10" data-testid="content-page">
       <h1 className="text-3xl font-bold text-ink">{page.title}</h1>
       {page.type === "legal" && page.publishedAt ? (
         <p className="text-sm text-ink-muted" data-testid="last-updated">
           {fmt(t.legalPage.lastUpdated, { date: formatDateIST(page.publishedAt, locale) })}
         </p>
       ) : null}
-      <Markdown source={renderTemplate(page.body, values)} className="text-ink" />
+      <Markdown source={renderTemplate(page.body, values)} className="max-w-3xl text-ink" />
     </article>
   );
 }

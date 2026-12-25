@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
+import { cn } from "@/lib/utils/cn";
 import { sameJson } from "@/lib/cms/json";
 import { SITE_SETTING_KEYS, type SiteSettingKey, type SiteSettingValues } from "@/lib/cms/site-settings";
 import type { MediaOption } from "@/lib/data/cms";
@@ -114,9 +115,9 @@ export function SiteSettingsForm({
   }
 
   return (
-    <form className="space-y-5" onSubmit={(event) => void submit(event)} data-testid="site-settings-form">
+    <form className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start" onSubmit={(event) => void submit(event)} data-testid="site-settings-form">
       {GROUPS.map((group) => (
-        <fieldset key={group.key} className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+        <fieldset key={group.key} className={cn("min-w-0 space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4", (group.key === "site" || group.key === "footer") && "xl:col-span-2")}>
           <legend className="px-1 font-semibold">{t.groups[group.key]}</legend>
           {group.key === "contact" ? <p className="text-xs text-ink-muted">{t.phoneNote}</p> : null}
           {group.key === "tracking" ? <p className="text-xs text-ink-muted">{t.trackingNote}</p> : null}
@@ -126,7 +127,7 @@ export function SiteSettingsForm({
             if (field.kind === "pair") {
               const Input = field.multiline ? "textarea" : "input";
               return (
-                <div key={field.name} className="grid gap-2 md:grid-cols-2">
+                <div key={field.name} className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {(["En", "Hi"] as const).map((lang) => (
                     <label key={lang} className="block space-y-1 text-sm">
                       <span className="font-semibold">{fmt(lang === "En" ? t.inEnglish : t.inHindi, { label })}</span>
@@ -180,14 +181,18 @@ export function SiteSettingsForm({
           })}
         </fieldset>
       ))}
-      {message ? <FormMessage tone={message.tone}>{message.text}</FormMessage> : null}
+      {message ? (
+        <FormMessage tone={message.tone} className="xl:col-span-2">
+          {message.text}
+        </FormMessage>
+      ) : null}
       {canSave ? (
-        <Button type="submit" disabled={!hydrated || pending}>
+        <Button type="submit" disabled={!hydrated || pending} className="justify-self-start xl:col-span-2">
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {t.save}
         </Button>
       ) : (
-        <p className="text-sm text-ink-muted">{t.readOnly}</p>
+        <p className="text-sm text-ink-muted xl:col-span-2">{t.readOnly}</p>
       )}
     </form>
   );

@@ -15,7 +15,7 @@ export function BookingCard({ booking, href, locale, t }: { booking: BookingList
     <Link
       href={href}
       data-testid="booking-card"
-      className="flex items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 hover:border-navy-700"
+      className="flex h-full items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 hover:border-navy-700"
     >
       <ServiceIcon icon={booking.category.icon} className="size-11 shrink-0" />
       <div className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import mysql from "mysql2/promise";
-import { completeProfile, loginWithTestOtp, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, unusedTestNumber } from "./helpers";
 
 /*
  * P2-T04: the catalog comes from MySQL (seeded by `pnpm db:seed`), on the marketing pages and
@@ -26,8 +26,8 @@ test("unknown service slug is a 404 page", async ({ page }) => {
   await expect(page.getByText("Page not found")).toBeVisible();
 });
 
-test("customer home: greeting, address chip, featured strip and service grid", async ({ page }) => {
-  await loginWithTestOtp(page, randomTestNumber());
+test("customer home: greeting, address chip, featured card, service grid and search", async ({ page }) => {
+  await loginWithTestOtp(page, await unusedTestNumber());
   await page.getByRole("button", { name: /I need a service/ }).click();
   await completeProfile(page, "Meena Devi");
   await expect(page).toHaveURL(/\/en\/app$/);
@@ -43,6 +43,18 @@ test("customer home: greeting, address chip, featured strip and service grid", a
   await expect(grid.getByRole("link")).toHaveCount(10); // scrap pickup is seeded off
   await expect(grid.getByRole("link", { name: /AC Repair/ })).toContainText("₹199");
   await expect(page.getByTestId("active-booking")).toHaveCount(0);
+  await expect(page.getByText("10 services")).toBeVisible();
+
+  // The search box hides the cards that don't match (08 §1.3), in either language.
+  const search = page.getByRole("searchbox", { name: "Search services" });
+  await search.fill("गीज़र");
+  await expect(grid.getByRole("link", { name: /Geyser Repair/ })).toBeVisible();
+  await expect(grid.getByRole("link", { name: /AC Repair/ })).toBeHidden();
+  await search.fill("zzzz");
+  await expect(grid.getByRole("link").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "No service matches “zzzz”." })).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(grid.getByRole("link").filter({ visible: true })).toHaveCount(10);
 });
 
 test("a fee changed in the database shows on /app after revalidation", async ({ page }, testInfo) => {
@@ -58,7 +70,7 @@ test("a fee changed in the database shows on /app after revalidation", async ({ 
   const setFee = (paise: number) =>
     db.execute("UPDATE service_categories SET inspection_fee_paise = ? WHERE slug = 'induction-repair'", [paise]);
   try {
-    await loginWithTestOtp(page, randomTestNumber());
+    await loginWithTestOtp(page, await unusedTestNumber());
     await page.getByRole("button", { name: /I need a service/ }).click();
     await completeProfile(page);
     await expect(page).toHaveURL(/\/en\/app$/);

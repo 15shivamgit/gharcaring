@@ -138,8 +138,9 @@ export function ReportForm({
   const full = photos.length >= MAX_COMPLAINT_PHOTOS;
 
   return (
-    <form onSubmit={submit} className="space-y-6" noValidate data-testid="report-form">
-      <fieldset className="space-y-2" aria-invalid={problem === "category" ? true : undefined}>
+    // From lg: what went wrong on the left; your words and photos on the right; Send below both.
+    <form onSubmit={submit} className="space-y-6 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6 lg:space-y-0" noValidate data-testid="report-form">
+      <fieldset className="space-y-2 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-invalid={problem === "category" ? true : undefined}>
         <legend className="text-sm font-semibold">{t.categoryLegend}</legend>
         <div className="space-y-2">
           {complaintCategories.map((c) => (
@@ -167,7 +168,7 @@ export function ReportForm({
         </div>
       </fieldset>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 lg:col-start-2 lg:row-start-1">
         <label htmlFor={`${id}-description`} className="text-sm font-semibold">
           {t.descriptionLabel}
         </label>
@@ -187,7 +188,7 @@ export function ReportForm({
         </div>
       </div>
 
-      <fieldset className="space-y-3">
+      <fieldset className="space-y-3 lg:col-start-2 lg:row-start-2">
         <legend className="text-sm font-semibold">{t.photosTitle}</legend>
         <p className="text-sm text-ink-muted">{t.photosHint}</p>
         <ul className="grid grid-cols-3 gap-3">
@@ -221,8 +222,20 @@ export function ReportForm({
         </ul>
       </fieldset>
 
-      {problem ? <FormMessage tone="error">{message(problem)}</FormMessage> : null}
-      <Button type="submit" variant="cta" size="lg" block disabled={!hydrated || pending || busy || offline} data-testid="report-send">
+      {problem ? (
+        <FormMessage tone="error" className="lg:col-span-2">
+          {message(problem)}
+        </FormMessage>
+      ) : null}
+      <Button
+        type="submit"
+        variant="cta"
+        size="lg"
+        block
+        disabled={!hydrated || pending || busy || offline}
+        className="lg:col-span-2 lg:w-auto lg:min-w-64 lg:justify-self-start"
+        data-testid="report-send"
+      >
         {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         {pending ? t.sending : t.send}
       </Button>

@@ -108,7 +108,7 @@ export function PlanForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create} data-testid="plan-form">
       <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {text("nameEn", t.nameEn)}
           {text("nameHi", t.nameHi)}
           {area("summaryEn", t.summaryEn)}
@@ -128,7 +128,7 @@ export function PlanForm({
           </select>
         </label>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {number("visits", t.visits, t.visitsHint, 2)}
           {number("months", t.months, t.monthsHint, 2)}
           {number("priceRupees", t.price, t.priceHint, 6)}

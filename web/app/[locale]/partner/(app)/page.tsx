@@ -44,49 +44,56 @@ export default async function PartnerHomePage() {
 
       <QualityNotice warning={quality.warning} pausedUntil={quality.pausedUntil} locale={locale} t={h.quality} te={t.errors} />
 
-      <OnlineToggle initial={isOnline} t={h} te={t.errors} />
+      {/* Wide screens: the switch and today's numbers on the left, the next job on the right. */}
+      <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+        <div className="space-y-6">
+          <OnlineToggle initial={isOnline} t={h} te={t.errors} />
 
-      <section aria-labelledby="today-title" className="space-y-2">
-        <h2 id="today-title" className="text-lg font-bold">
-          {h.todayTitle}
-        </h2>
-        <dl className="grid grid-cols-3 gap-3">
-          {tiles.map((tile) => (
-            <div key={tile.testId} className="rounded-(--radius-lg) border border-border bg-surface p-3">
-              <dt className="text-sm text-ink-muted">{tile.label}</dt>
-              <dd className="text-xl font-bold tabular-nums" data-testid={tile.testId}>
-                {tile.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section aria-labelledby="next-job-title" className="space-y-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="next-job-title" className="text-lg font-bold">
-            {nextJob && nextJob.status !== "assigned" ? h.currentJobTitle : h.nextJobTitle}
-          </h2>
-          <Link href={`/${locale}/partner/jobs`} className="inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-navy-700 hover:underline">
-            {h.allJobs}
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Link>
+          <section aria-labelledby="today-title" className="space-y-2">
+            <h2 id="today-title" className="text-lg font-bold">
+              {h.todayTitle}
+            </h2>
+            <dl className="grid grid-cols-3 gap-3">
+              {tiles.map((tile) => (
+                <div key={tile.testId} className="rounded-(--radius-lg) border border-border bg-surface p-3">
+                  <dt className="text-sm text-ink-muted">{tile.label}</dt>
+                  <dd className="text-xl font-bold tabular-nums" data-testid={tile.testId}>
+                    {tile.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </div>
-        {nextJob ? (
-          <div data-testid="next-job">
-            <JobCard job={nextJob} today={today} locale={locale} t={t} />
-          </div>
-        ) : (
-          <div className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-5 text-center" data-testid="no-next-job">
-            <p className="font-semibold">{h.noNextJob}</p>
-            <p className="text-sm text-ink-muted">{h.noNextJobHint}</p>
-          </div>
-        )}
-      </section>
 
-      {/* New jobs and job changes even with the app closed (P6-T02). Last: it shows only after the
-          browser checks, so nothing above it moves (CLS, P8-T06). */}
-      {pushKey ? <PushCard publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null}
+        <div className="space-y-6">
+          <section aria-labelledby="next-job-title" className="space-y-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="next-job-title" className="text-lg font-bold">
+                {nextJob && nextJob.status !== "assigned" ? h.currentJobTitle : h.nextJobTitle}
+              </h2>
+              <Link href={`/${locale}/partner/jobs`} className="inline-flex min-h-11 items-center gap-0.5 text-sm font-semibold text-navy-700 hover:underline">
+                {h.allJobs}
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Link>
+            </div>
+            {nextJob ? (
+              <div data-testid="next-job">
+                <JobCard job={nextJob} today={today} locale={locale} t={t} />
+              </div>
+            ) : (
+              <div className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-5 text-center" data-testid="no-next-job">
+                <p className="font-semibold">{h.noNextJob}</p>
+                <p className="text-sm text-ink-muted">{h.noNextJobHint}</p>
+              </div>
+            )}
+          </section>
+
+          {/* New jobs and job changes even with the app closed (P6-T02). Last: it shows only after the
+              browser checks, so nothing above it moves (CLS, P8-T06). */}
+          {pushKey ? <PushCard publicKey={pushKey} app="partner" userId={session.actor.userId} appName={t.common.partnerAppName} t={t.push} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

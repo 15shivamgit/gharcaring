@@ -129,7 +129,7 @@ export function AreaForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create}>
-      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)] xl:grid-rows-[auto_auto_auto_1fr] xl:gap-x-6 xl:gap-y-4 xl:space-y-0">
         <label className="block space-y-1 text-sm font-medium sm:max-w-sm">
           <span>{t.city}</span>
           <select value={form.city} onChange={(e) => pickCity(e.target.value)} className={inputClass} aria-invalid={bad("city")}>
@@ -142,10 +142,10 @@ export function AreaForm({
           </select>
         </label>
 
-        <div className="space-y-2">
+        <div className="space-y-2 xl:col-start-2 xl:row-span-4 xl:row-start-1">
           <p className="text-sm font-semibold">{t.mapTitle}</p>
           <p className="text-xs text-ink-muted">{t.mapHint}</p>
-          <div className="relative h-80 overflow-hidden rounded-md border border-border bg-navy-50" data-testid="area-map">
+          <div className="relative h-80 overflow-hidden rounded-md border border-border bg-navy-50 xl:h-96" data-testid="area-map">
             {mapState === "failed" ? (
               <p className="grid size-full place-items-center p-4 text-center text-sm text-ink-muted" data-testid="map-unavailable">
                 {t.mapUnavailable}
@@ -183,11 +183,11 @@ export function AreaForm({
         <div className="flex flex-wrap gap-4">
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.lat}</span>
-            <input value={form.centerLat} onChange={(e) => set("centerLat", e.target.value)} onBlur={follow} inputMode="decimal" placeholder="25.4182" className={cn(inputClass, "w-40 tabular-nums")} aria-invalid={bad("centerLat")} />
+            <input value={form.centerLat} onChange={(e) => set("centerLat", e.target.value)} onBlur={follow} inputMode="decimal" placeholder="25.4182" className={cn(inputClass, "block w-40 tabular-nums")} aria-invalid={bad("centerLat")} />
           </label>
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.lng}</span>
-            <input value={form.centerLng} onChange={(e) => set("centerLng", e.target.value)} onBlur={follow} inputMode="decimal" placeholder="86.1272" className={cn(inputClass, "w-40 tabular-nums")} aria-invalid={bad("centerLng")} />
+            <input value={form.centerLng} onChange={(e) => set("centerLng", e.target.value)} onBlur={follow} inputMode="decimal" placeholder="86.1272" className={cn(inputClass, "block w-40 tabular-nums")} aria-invalid={bad("centerLng")} />
           </label>
           <label className="block space-y-1 text-sm font-medium">
             <span>{t.radius}</span>
@@ -199,14 +199,14 @@ export function AreaForm({
               value={form.radiusKm}
               onChange={(e) => set("radiusKm", e.target.value)}
               onBlur={follow}
-              className={cn(inputClass, "w-32 tabular-nums")}
+              className={cn(inputClass, "block w-32 tabular-nums")}
               aria-invalid={bad("radiusKm")}
             />
           </label>
         </div>
         <p className="text-xs text-ink-muted">{t.radiusHint}</p>
 
-        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
+        <label className="flex min-h-11 items-center gap-3 self-start text-sm font-semibold">
           <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-5 accent-navy-700" />
           {t.activeLabel}
         </label>

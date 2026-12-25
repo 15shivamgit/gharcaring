@@ -15,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false } };
 export default async function OfflinePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   return (
-    <main id="main" className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+    <main id="main" className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-12 text-center">
       <LogoMark className="size-12" />
       <span className="grid size-16 place-items-center rounded-full bg-navy-50 text-navy-700">
         <WifiOff aria-hidden="true" className="size-8" />

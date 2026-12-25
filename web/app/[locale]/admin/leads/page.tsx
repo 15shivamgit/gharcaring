@@ -98,10 +98,10 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="space-y-5">
       <h1 className="text-2xl font-bold">{l.title}</h1>
 
-      <form method="get" action={base} aria-label={l.filtersLabel} className="grid gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form method="get" action={base} aria-label={l.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
         {(["sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
         <label className="space-y-1 text-sm font-medium lg:col-span-2">
           <span>{l.search}</span>
@@ -164,7 +164,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-8 text-center text-ink-muted">{l.empty}</p>
+        <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{l.empty}</p>
       ) : (
         <DataTable
           id="leads"

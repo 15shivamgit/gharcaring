@@ -37,7 +37,7 @@ export function NotificationRow({ id, href, unread: serverUnread, title, body, t
         void markNotificationsRead([id]);
       }}
       className={cn(
-        "flex min-h-11 gap-3 rounded-md border px-4 py-3 hover:border-navy-100",
+        "flex h-full min-h-11 gap-3 rounded-md border px-4 py-3 hover:border-navy-100",
         unread ? "border-navy-100 bg-navy-50" : "border-border bg-surface",
       )}
     >
