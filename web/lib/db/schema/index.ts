@@ -11,6 +11,7 @@ export * from "./referrals";
 export * from "./stores";
 export * from "./mechanics";
 export * from "./bookings";
+export * from "./chat";
 export * from "./ledger";
 export * from "./analytics";
 export * from "./audit";

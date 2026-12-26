@@ -37,6 +37,8 @@ export const NOTIFICATION_TYPES = [
   "plan_visit_due",
   "plan_ending",
   "plan_ended",
+  // in-app chat (P9-T11, 06 §19.3): a message from the technician
+  "chat_message",
   // technician
   "offer_sent",
   "job_assigned",
@@ -52,6 +54,8 @@ export const NOTIFICATION_TYPES = [
   "dispatch_paused",
   "scrap_accepted",
   "scrap_declined",
+  // in-app chat: a message from the customer
+  "job_chat_message",
   // broadcasts (AC-T08): the text is the broadcast's own, in params
   "broadcast_customer",
   "broadcast_partner",
@@ -72,7 +76,7 @@ type Spec = {
   /** offer: the offer's own seconds · short: 1 h · long: 12 h. */
   ttl: "offer" | "short" | "long";
   /** A page other than the booking / job itself: the technician's home or job list, the customer's rate page. */
-  page?: "home" | "jobs" | "review" | "link" | "health" | "plan";
+  page?: "home" | "jobs" | "review" | "link" | "health" | "plan" | "chat";
 };
 
 const SPECS: Record<NotificationType, Spec> = {
@@ -101,6 +105,8 @@ const SPECS: Record<NotificationType, Spec> = {
   plan_visit_due: { audience: "customer", ttl: "long", page: "plan" },
   plan_ending: { audience: "customer", ttl: "long", page: "plan" },
   plan_ended: { audience: "customer", ttl: "long", page: "plan" },
+  chat_message: { audience: "customer", ttl: "short", page: "chat" },
+  job_chat_message: { audience: "mechanic", ttl: "short", page: "chat" },
   scrap_accepted: { audience: "mechanic", ttl: "long" },
   scrap_declined: { audience: "mechanic", ttl: "long" },
   offer_sent: { audience: "mechanic", urgent: true, ttl: "offer", page: "home" },
@@ -150,8 +156,10 @@ export function noticeUrgency(type: NotificationType): "high" | "normal" {
 
 /** Broadcasts (AC-T08) carry their own text; staff can't edit theirs as a template. */
 export const BROADCAST_TYPES = ["broadcast_customer", "broadcast_partner"] as const satisfies readonly NotificationType[];
+/** Chat notifications (06 §19.3) show the message itself, so they aren't templates either. */
+export const CHAT_TYPES = ["chat_message", "job_chat_message"] as const satisfies readonly NotificationType[];
 export function isEditableType(type: NotificationType): boolean {
-  return !(BROADCAST_TYPES as readonly string[]).includes(type);
+  return !(BROADCAST_TYPES as readonly string[]).includes(type) && !(CHAT_TYPES as readonly string[]).includes(type);
 }
 
 export function noticeAudience(type: NotificationType): "customer" | "mechanic" | "admin" {
@@ -169,21 +177,26 @@ export function noticePath(type: NotificationType, bookingId: string | null, loc
   if (audience === "customer") {
     if (page === "plan") return typeof params.customerPlanId === "string" && UUID.test(params.customerPlanId) ? `/${locale}/app/plans/${params.customerPlanId}` : `/${locale}/app/plans`;
     if (!bookingId) return `/${locale}/app`;
+    if (page === "chat") return `/${locale}/app/bookings/${bookingId}?chat=1`;
     return page === "review" ? `/${locale}/app/bookings/${bookingId}/review` : `/${locale}/app/bookings/${bookingId}`;
   }
   if (page === "health") return `/${locale}/admin/health`;
   if (audience === "admin") return bookingId ? `/${locale}/admin/bookings/${bookingId}` : `/${locale}/admin`;
   if (page === "jobs") return `/${locale}/partner/jobs`;
   if (page === "home" || !bookingId) return `/${locale}/partner`;
+  if (page === "chat") return `/${locale}/partner/jobs/${bookingId}?chat=1`;
   return `/${locale}/partner/jobs/${bookingId}`;
 }
 
 /**
  * The push `Topic` and the on-screen `tag`: the booking (32 hex characters), so the latest message
- * about a booking replaces an older one; for a care plan its customer plan, so two plans' reminders
- * don't replace each other; else the type.
+ * about a booking replaces an older one (a chat message: `c` + the booking, so it replaces only the older
+ * chat push, 06 §19.3); for a care plan its customer plan, so two plans' reminders don't
+ * replace each other; else the type.
  */
 export function noticeTopic(type: NotificationType, bookingId: string | null, params: NotificationParams = {}): string {
+  // `c` + the booking's last 31 hex characters: a push topic holds at most 32.
+  if (bookingId && SPECS[type].page === "chat") return `c${bookingId.replaceAll("-", "").slice(1)}`;
   if (bookingId) return bookingId.replaceAll("-", "");
   const plan = params.customerPlanId;
   if (SPECS[type].page === "plan" && typeof plan === "string" && UUID.test(plan)) return plan.replaceAll("-", "");
@@ -197,7 +210,7 @@ export type NoticeOverride = Partial<Record<Locale, NoticeText>>;
 /**
  * The text in `locale`. `{x}` takes `x_<locale>` when the params have names in both languages
  * (the service), else `x`. `{slot}` (its label), `{when}` (date + slot) and `{amount}` (paise) are
- * formatted here, and a technician without a name on file is "your technician".
+ * formatted here, and a technician without a name on file is "your technician" (a customer: "your customer").
  */
 export function noticeText(
   type: NotificationType,
@@ -206,7 +219,8 @@ export function noticeText(
   m: { notifications: Messages["notifications"]; slots: Messages["slots"] },
   override?: NoticeOverride,
 ): NoticeText {
-  const values: Record<string, string | number> = { name: m.notifications.yourTechnician };
+  // A customer without a name on file, in a chat notice to the technician: "your customer".
+  const values: Record<string, string | number> = { name: type === "job_chat_message" ? m.notifications.yourCustomer : m.notifications.yourTechnician };
   for (const [key, value] of Object.entries(params)) {
     const local = /^(\w+)_(en|hi)$/.exec(key);
     if (!local) values[key] = value;

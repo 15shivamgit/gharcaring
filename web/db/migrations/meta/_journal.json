@@ -435,6 +435,13 @@
       "when": 1798181044624,
       "tag": "0061_plan_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "5",
+      "when": 1798296994664,
+      "tag": "0062_booking_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -81,4 +81,34 @@ describe("createVisiblePoller", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("the gap can change between runs, and `immediate: false` waits one gap first (P9-T11)", async () => {
+    const doc = fakeDoc();
+    let gap = 4000;
+    const run = vi.fn().mockResolvedValue(undefined);
+    const poller = createVisiblePoller({ run, everyMs: () => gap, doc: doc as unknown as Document, immediate: false });
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(run).toHaveBeenCalledTimes(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(1);
+    gap = 15_000;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(3);
+    poller.stop();
+  });
+
+  it("`immediate: false` while hidden waits for the return", async () => {
+    const doc = fakeDoc("hidden");
+    const run = vi.fn().mockResolvedValue(undefined);
+    createVisiblePoller({ run, everyMs: 1000, doc: doc as unknown as Document, immediate: false });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(run).toHaveBeenCalledTimes(0);
+    doc.set("visible");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });

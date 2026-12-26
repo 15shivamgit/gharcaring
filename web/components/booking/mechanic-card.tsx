@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Phone, Search, Star } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -18,6 +19,7 @@ export function MechanicCard({
   locale,
   t,
   findingLabel,
+  chat,
 }: {
   mechanic: MechanicPublic | null;
   /** The technician's number (E.164), or null outside the NFR-S-05 window. */
@@ -25,13 +27,24 @@ export function MechanicCard({
   locale: Locale;
   t: Messages["bookings"];
   findingLabel: string;
+  /** The chat button (P9-T11), while the customer may read the chat. */
+  chat?: ReactNode;
 }) {
   if (!mechanic) {
-    return (
+    const finding = (
       <p className="flex items-center gap-2 rounded-md bg-navy-50 p-3 text-sm text-navy-700" data-testid="mechanic-finding">
         <Search aria-hidden="true" className="size-4 shrink-0" />
         {findingLabel}
       </p>
+    );
+    // Reassigned: the earlier messages stay readable (06 §19.1).
+    return chat ? (
+      <div className="space-y-2">
+        {finding}
+        {chat}
+      </div>
+    ) : (
+      finding
     );
   }
   const name = mechanic.fullName ?? "—";
@@ -80,6 +93,7 @@ export function MechanicCard({
         ) : null}
       </div>
       {!phone ? <p className="text-xs text-ink-muted">{t.mechanicPhoneHidden}</p> : null}
+      {chat}
     </section>
   );
 }

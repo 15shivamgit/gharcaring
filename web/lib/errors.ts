@@ -42,6 +42,8 @@ export const errorCodes = [
   "PLAN_NO_VISITS",
   "PLAN_AFTER_END",
   "PLAN_WITH_COUPON",
+  // In-app chat (P9-T11, 06 §19)
+  "CHAT_CLOSED",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

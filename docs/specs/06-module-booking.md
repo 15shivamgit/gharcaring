@@ -541,3 +541,37 @@ Messages go only to customers who are not deleted or blocked: the plan still exp
 
 **Not in P9-T10:** staff cancelling or extending a plan, refunds in the app, plan money in Admin → Payments / GST export / dashboard, auto-renewal.
 
+
+## 19. In-app chat — P9-E9 (ADR-042)
+
+A chat per booking between the **customer** and the **assigned technician**, so they can sort out small things ("Gate no. 2", "bring the remote", a photo of the model plate) without a phone call. Hostinger has no WebSockets (ADR-030), so the open chat **polls**. Owner's choices (2026-12-26): the chat opens when a technician is assigned and closes **24 hours after** the job is completed or cancelled; **photos** can be sent; **staff can read** a booking's chat and **hide** a message.
+
+### 19.1 Messages and the window (P9-T11)
+- **Who.** The booking's customer and its assigned technician (partner or in-house). Staff don't write in the chat (they call). Each message keeps the technician the booking had when it was sent (`booking_messages.mechanic_id`).
+- **Open** (`chatOpen`, `lib/bookings/chat-rules.ts`, pure, shared by the service and the screens): a technician is assigned and the booking is `assigned`, `on_the_way`, `arrived`, `inspecting`, `estimate_sent` or `in_repair`; or it was `completed` / `cancelled` less than 24 h ago (`completed_at` / `cancelled_at`) and still has its technician. Pending (nobody assigned yet), unassigned, and past the 24 h: closed.
+- **Reading.** The customer always sees all messages of their booking (also from an earlier technician, shown as "Technician"). A technician sees only the messages sent while they were the booking's technician (`mechanic_id` = them), until **7 days** after the job ended (like the street line, ADR-036); after a reassignment the previous technician no longer sees the chat. A closed chat is read-only: "Chat closed — call GharCare for help" (customer) / "Chat closed" (technician).
+- **A message:** text 1–1000 characters (trimmed; line breaks kept; shown as plain text, nothing made into a link), sent with a `client_id` (uuid made in the browser) so a double tap or a retried request stores it once.
+- **`sendChatMessage(actor, bookingId, { text, clientId })`** (`lib/services/chat.ts`): the booking row locked; the actor is its customer or its current technician (else `NOT_FOUND`, the same answer as a missing booking); `chatOpen` (else `CHAT_CLOSED`); a blocked customer or a suspended partner gets `FORBIDDEN`; at most **20 messages a minute per sender per booking** (`RATE_LIMITED`) and **500 per booking** (`LIMIT_REACHED`). Inserts the message (same `client_id` → returns the stored one) and, in the same transaction, the other party's notification (§19.3).
+- **Reading API** `GET /api/bookings/[id]/chat?after={messageId}` (no-store, like the status route): 401 without a session; 404 when the caller isn't a party allowed to read; `{ open, messages: [{ id, from: "me" | "customer" | "technician", text, sentAt }], readUpTo }` — the messages after `after` (all on the first call, newest 200), in order; `readUpTo` = the caller's last read message before this call (for the "new" line). Reading marks the chat read for the caller (`booking_chat_reads`) and their chat notifications read. `?unread=1` answers only `{ open, unread }` and marks nothing.
+- **Polling:** every **4 s** while the chat is on screen and the tab visible; after a minute without new messages every 15 s; on return to the tab at once. The Chat button's **unread badge** comes with the page and then from the `?unread=1` poll (every 15 s while the page is visible and the chat closed; it also keeps going after the job ended, which the status poll doesn't).
+
+### 19.2 Screens (P9-T11)
+- **Customer booking detail** (`/app/bookings/[id]`): a **Chat with {technician first name}** button in the technician card (badge = unread count) while the chat can be read, opening the chat panel — a sheet on phones, a panel at the right edge of the screen from sm (messages sit at the bottom, next to the box). Messages as bubbles (mine right, navy; theirs left, surface) with the time (IST, "2:14 pm"; a day line between days), a text box (grows to 4 lines, counter from 900) and **Send** (Enter sends on desktop, Shift+Enter = new line; on phones Enter is a new line). Sending shows the bubble at once ("Sending…", then the time; a failure shows "Not sent — tap to retry"). Closed → the box is replaced by the closed line.
+- **Partner job page** (`/partner/jobs/[id]`): the same panel behind **Chat with customer** next to Call, with the same badge.
+- Hindi throughout; the panel is a labelled region (`aria-live="polite"` for new messages from the other side, not for my own).
+
+### 19.3 Notifications (P9-T11)
+A new message gives the other party a notification "New message from {name}" — type `chat_message` for the customer, `job_chat_message` for the technician; not editable as templates (body: the first 80 characters of the text, or "📷 Photo"). Push topic = `c` + the booking id without dashes and its first character (32 characters, the push limit), so a newer message replaces the older chat push but not the booking's status push; TTL short (1 h); a tap opens the booking (customer) / job (technician) with the chat open (`?chat=1`). The in-app notification centre gets **one** row per booking while it is unread: no new row while the recipient has an unread `chat_message` for that booking (the push still goes). Never an SMS or WhatsApp. Opening the chat marks those rows read.
+
+### 19.4 Photos (P9-T12)
+A message may carry **one photo** instead of (or with) text: compressed in the browser like booking photos (WebP/JPEG ≤ 400 KB, magic bytes checked again), stored as `files` kind `chat_photo` at `chat-photos/{booking_id}/{id}.{ext}`, read through `/api/files/{id}` by the booking's customer, the technician who may read that message (§19.1) and staff with `booking.view` in the booking's city. Shown as a thumbnail that opens full size. At most 20 photos per booking (`LIMIT_REACHED`).
+
+### 19.5 Staff: reading, hiding, reporting (P9-T13)
+- **Admin booking page:** a **Chat** card (staff with `booking.view`, their cities) lists every message with sender, time and photo; viewing is audit-logged once per staff member per booking per day (`chat.view`).
+- **Hide** (`chat.moderate`: super admin, ops manager, support agent): a reason (5–200 characters) is required; the message shows "Message removed by GharCare" to the customer and technician (text and photo no longer served to them; staff still see it, marked hidden); audit `chat.hide`. **Unhide** puts it back (audit `chat.unhide`).
+- **Report:** the customer and the technician can **Report** a message from the other side (reason: abusive, asks to pay outside the app, spam, other); it is marked reported and the admin dashboard's Needs attention shows "N chat messages reported" (links to the bookings). One report per message per person.
+- **Retention:** chat text and photos are deleted **180 days** after the booking ended (cron `chat-cleanup`, daily), and at once when an account is erased (the messages of the erased person become "Message deleted"; their photos are removed).
+
+Errors: `NOT_FOUND`, `CHAT_CLOSED`, `FORBIDDEN`, `RATE_LIMITED`, `LIMIT_REACHED`, `VALIDATION`, `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED`.
+
+**Not in P9-E9:** staff writing in the chat, read receipts ("seen"), typing indicators, voice notes, chat before a technician is assigned, instant delivery (needs the Supabase move, ADR-030).

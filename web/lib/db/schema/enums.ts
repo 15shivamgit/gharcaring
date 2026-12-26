@@ -60,6 +60,10 @@ export type CustomerPlanMethod = (typeof customerPlanMethods)[number];
 export const referralStatuses = ["pending", "rewarded", "capped"] as const;
 export type ReferralStatus = (typeof referralStatuses)[number];
 
+// In-app chat (P9-T11, 06 §19)
+export const chatSenders = ["customer", "technician"] as const;
+export type ChatSender = (typeof chatSenders)[number];
+
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [
   "pending",

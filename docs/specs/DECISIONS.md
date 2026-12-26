@@ -500,3 +500,21 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ❌ Unused visits are GharCare's gain, but a plan whose technician pay is too high loses money (the admin form shows the margin and refuses a negative one).
   - ❌ A refund of a plan is handled by staff in Razorpay's dashboard in v1.
 
+
+## ADR-042 — In-app chat: per booking, polled, open from assignment until 24 h after the job (P9-E9)
+- **Status:** Accepted (2026-12-26, owner's answers to the P9-E9 questions)
+- **Context:** Customers and technicians call each other for small things (gate, parking, model number). A chat is cheaper and leaves a record, but Hostinger has no WebSockets (ADR-030) and chat content is personal data (DPDP).
+- **Decision:**
+  - **One chat per booking**, between the customer and the assigned technician; staff read it and can hide a message, but don't write in it.
+  - **Open from assignment until 24 h after completion or cancellation**, then read-only; the technician loses read access 7 days after the job ended (like the street line, ADR-036).
+  - **Polling** (4 s while the chat is on screen, 15 s when quiet, the unread count rides on the booking status poll), no realtime service.
+  - **Text and one photo per message**, photos compressed in the browser and stored privately like booking photos.
+  - **Retention 180 days** after the booking ended; erased accounts lose their messages at once.
+- **Alternatives considered:**
+  - A realtime service (Pusher, Ably, Supabase Realtime): rejected for now (cost, a second vendor); it is one of the triggers for the Supabase move.
+  - WhatsApp deep links between the two: rejected (exposes numbers beyond the job, no moderation, no record).
+  - Chat always open: rejected (customers would bypass the app for later jobs).
+- **Consequences:**
+  - ✅ No new vendor or cost; reuses the polling, file and notification code.
+  - ❌ A message can take up to ~4 s (15 s when quiet) to appear, and polling adds requests while a chat is open.
+  - ❌ Staff reading chats is a privacy step: it is audit-logged, and the privacy policy says so.

@@ -50,6 +50,7 @@ const FULL = {
   visits: 2,
   ends_en: "24 Dec 2027",
   ends_hi: "24 दिस॰ 2027",
+  text: "Gate no. 2",
 };
 
 describe("notification texts", () => {
@@ -169,6 +170,22 @@ describe("push settings per type", () => {
       body: "Visits left on it: 1 of 2. Any visit you book has no visit fee until then.",
     });
     expect(noticeText("plan_visit_due", FULL, "hi", hi).title).toBe("एसी रिपेयर विज़िट का समय");
+  });
+
+  it("chat notices (P9-T11) open the chat, keep a topic of their own and aren't templates", () => {
+    expect(noticePath("chat_message", BOOKING, "hi")).toBe(`/hi/app/bookings/${BOOKING}?chat=1`);
+    expect(noticePath("job_chat_message", BOOKING, "en")).toBe(`/en/partner/jobs/${BOOKING}?chat=1`);
+    expect(noticePath("job_chat_message", null, "en")).toBe("/en/partner");
+    const topic = noticeTopic("chat_message", BOOKING);
+    expect(topic).toBe("c193a5e27c4b7d3e9f00123456789abc");
+    expect(topic).toHaveLength(32);
+    expect(noticeTopic("chat_message", null)).toBe("chat_message");
+    expect(noticeTtlSeconds("job_chat_message", {})).toBe(SHORT_TTL_S);
+    expect(isEditableType("chat_message")).toBe(false);
+    expect(isEditableType("job_chat_message")).toBe(false);
+    expect(noticeText("chat_message", { name: "Raju", text: "Gate no. 2" }, "en", en)).toEqual({ title: "New message from Raju", body: "Gate no. 2" });
+    expect(noticeText("job_chat_message", { text: "Hello" }, "en", en).title).toBe("New message from your customer");
+    expect(noticeText("job_chat_message", { text: "Hello" }, "hi", hi).title).toBe("आपके ग्राहक का नया संदेश");
   });
 
   it("a broadcast's text is its own, in the reader's language", () => {

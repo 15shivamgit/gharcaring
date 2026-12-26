@@ -93,6 +93,26 @@ export async function queueNotifications(tx: Tx, drafts: NotificationDraft[], no
   return ids;
 }
 
+/**
+ * A chat message's notice (06 §19.3): one in-app row per booking while it is unread. An unread row
+ * of the same type is brought up to date (text, time) and pushed again; else a new row.
+ */
+export async function queueChatNotice(tx: Tx, draft: NotificationDraft & { bookingId: string }, now = new Date()): Promise<string> {
+  const [unread] = await tx
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(eq(notifications.userId, draft.userId), eq(notifications.bookingId, draft.bookingId), eq(notifications.type, draft.type), isNull(notifications.readAt)))
+    .limit(1)
+    .for("update");
+  if (!unread) return (await queueNotifications(tx, [draft], now))[0]!;
+  await tx
+    .update(notifications)
+    .set({ params: draft.params ?? {}, createdAt: now, pushStatus: "pending", pushAttempts: 0, pushTriedAt: null })
+    .where(eq(notifications.id, unread.id));
+  afterCommit(() => pushSoon([unread.id]));
+  return unread.id;
+}
+
 /** In a request: once the response has gone (Next `after`). Elsewhere (scripts, tests): now. */
 async function pushSoon(ids: string[]): Promise<void> {
   try {

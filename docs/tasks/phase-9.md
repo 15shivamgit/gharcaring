@@ -187,6 +187,39 @@ _Done 2026-12-24: Admin → Settings → Bookings & fees → **Limit bookings to
 
 ### [ ] P9-E9 · In-app chat · `M`
 - Customer ↔ mechanic chat per booking (polling on Hostinger; instant realtime is one of the triggers for the Supabase move in ADR-030), with photo sharing, available only during the booking window, and moderation tools.
+- Owner's choices (2026-12-26, ADR-042): open from assignment until 24 h after completion / cancellation; photos allowed; staff read the chat and can hide a message. Spec 06 §19.
+
+#### [x] P9-T11 · Chat messages (text) · `M`
+- `booking_messages` + `booking_chat_reads`; `sendChatMessage`; the polled read route; the chat panel on the customer booking page and the partner job page; unread badge; `chat_message` / `job_chat_message` notifications. Spec 06 §19.1–19.3.
+
+**Steps:**
+- Spec first (06 §19, ADR-042, 03 tables + service row, 08 rows; privacy policy text mentions the chat).
+- Migration 0062. `lib/bookings/chat-rules.ts` (pure window rules). Service `sendChatMessage`; data `listChatMessages` / `chatUnreadCount`; `GET /api/bookings/[id]/chat` (and `?unread=1` for the badge).
+- Client chat panel (poller, optimistic send with retry, Enter rules, day lines), on both pages (`?chat=1` opens it). Notification types `chat_message` + `job_chat_message` (topic per booking, one unread row).
+
+**Done when:**
+- [x] The customer and the assigned technician exchange messages (each sees the other's within a few seconds, with an unread badge and a push); a double tap stores one message; outside the window, another booking, another technician, a blocked customer and the rate limits are refused with their errors; after 24 h the chat is read-only
+- [x] Unit (100 %), DB and e2e tests; browser-checked on phone and desktop
+
+Done 2026-12-26: migration `0062_booking_chat`; `lib/bookings/chat-rules.ts`, `lib/services/chat.ts` (`sendChatMessage` / `readChat` / `chatUnread`; ids always grow within a booking so the poll never skips one), `GET /api/bookings/[id]/chat` (+ `?unread=1` for the badge, instead of the status poll — spec updated), `ChatButton` + `ChatThread` on `/app/bookings/[id]` (technician card) and `/partner/jobs/[id]` (next to Call); notices `chat_message` / `job_chat_message` (topic `c` + booking, one unread row, not templates); privacy policy lists chat messages (180 days — the cleanup comes in P9-T13). Tests: `tests/db/800-chat`, `tests/e2e/chat.spec.ts`.
+
+#### [ ] P9-T12 · Photos in chat · `S`
+- One photo per message (browser-compressed, `files` kind `chat_photo`), shown as a thumbnail; read rules for both parties and staff. Spec 06 §19.4.
+
+**Done when:**
+- [ ] Each side sends a photo and sees the other's; a stranger, a previous technician and a too-big / wrong file are refused; the 20-photo cap holds
+- [ ] Unit (100 %), DB and e2e tests; browser-checked
+
+**Depends on:** P9-T11
+
+#### [ ] P9-T13 · Chat for staff: read, hide, report, retention · `M`
+- Admin booking page Chat card (audited view); hide / unhide with a reason (`chat.moderate`); Report from the app → dashboard Needs attention; cron `chat-cleanup` (180 days) and erasure. Spec 06 §19.5.
+
+**Done when:**
+- [ ] Staff read a chat (audited), hide a message (both parties see "removed") and unhide it; a reported message shows on the dashboard; the cron deletes old chats and an erased account's messages are gone
+- [ ] Unit (100 %), DB and e2e tests; browser-checked
+
+**Depends on:** P9-T12
 
 ### [ ] P9-E10 · Google Maps provider · `M`
 - Add `lib/maps/google.ts` behind the existing provider interface (ADR-006): Places Autocomplete (New), Geocoding, Routes, and optionally Map Tiles.

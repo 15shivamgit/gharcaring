@@ -53,6 +53,9 @@ import { helpSheetProps } from "@/lib/support/help-props";
 import { mapsEnabled } from "@/lib/maps";
 import { StaticMap } from "@/components/map/static-map";
 import { daysUpTo, planReceiptNo, planVisitReturns } from "@/lib/plans/purchase";
+import { ChatButton } from "@/components/chat/chat-button";
+import { chatBadge } from "@/lib/services/chat";
+import { firstName } from "@/lib/tracking/public";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -90,12 +93,13 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
     getSetting("slots_enabled"),
     getSetting("late_cancel_fee_next_booking"),
   ]);
-  const [help, live, review, complaint, revisit] = await Promise.all([
+  const [help, live, review, complaint, revisit, chat] = await Promise.all([
     helpSheetProps(locale, booking.code),
     isLiveStatus(booking.status) ? getJourneyLocation(session.actor, booking.id) : null,
     booking.status === "completed" ? getOwnReview(session.actor, booking.id) : null,
     booking.status === "completed" ? getOwnComplaint(session.actor, booking.id) : null,
     getRevisitInfo(session.actor, booking.id),
+    chatBadge(session.actor, booking.id),
   ]);
   // A re-visit staff rejected (P8-T13): cancelled by GharCare with the `revisit_rejected` event.
   const rejectedReason =
@@ -137,6 +141,8 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
   const feeText = formatINR(booking.cancellationFeePaise, locale);
   const pushKey = isFinal(booking.status) ? null : vapidPublicKey();
   const address = `${a.line1}, ${a.area}, ${a.city} ${a.pincode}`;
+  // P9-T11 (06 §19.2): "Chat with Raju".
+  const techName = firstName(booking.mechanic?.fullName ?? null) ?? t.chat.technician;
   const snapshot = snapshotOf(booking, { address, mechanicName: booking.mechanic?.fullName ?? null, mechanicPhone: booking.mechanicPhone ?? null });
 
   // Keep the two lg columns about the same height (03 §5, no big empty block under the shorter one)
@@ -294,7 +300,14 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
 
           {/* No "finding a technician" while a re-visit waits for staff (P8-T13): nothing is dispatched yet. */}
           {(!isFinal(booking.status) && !revisit.waiting) || booking.mechanic ? (
-            <MechanicCard mechanic={booking.mechanic} phone={booking.mechanicPhone} locale={locale} t={tb} findingLabel={t.book.detailFinding} />
+            <MechanicCard
+              mechanic={booking.mechanic}
+              phone={booking.mechanicPhone}
+              locale={locale}
+              t={tb}
+              findingLabel={t.book.detailFinding}
+              chat={chat ? <ChatButton bookingId={booking.id} title={fmt(t.chat.title, { name: techName })} label={fmt(t.chat.open, { name: techName })} unread={chat.unread} startOpen={query.chat === "1"} audience="customer" locale={locale} t={t.chat} te={t.errors} className="w-full" /> : null}
+            />
           ) : null}
 
           {/* Only returned while assigned / on the way / arrived and unused (06 §5); kept on the phone for the offline page (06 §9). */}

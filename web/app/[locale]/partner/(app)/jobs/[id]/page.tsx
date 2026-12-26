@@ -39,6 +39,8 @@ import { isLiveStatus } from "@/lib/tracking/live";
 import { mapsEnabled } from "@/lib/maps";
 import { directionsUrl } from "@/lib/maps/links";
 import { StaticMap } from "@/components/map/static-map";
+import { ChatButton } from "@/components/chat/chat-button";
+import { chatBadge } from "@/lib/services/chat";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -88,10 +90,10 @@ function statusLine(job: MechanicBookingDetail, locale: Locale, j: Messages["par
  * estimate, photos and progress, with ONE action at the bottom for the current step. Polls the status and refreshes
  * when the customer (or staff) moves the job on. On the way / arrived, it shares their live location (P5-T03).
  */
-export default async function PartnerJobPage({ params }: PageProps<"/[locale]/partner/jobs/[id]">) {
-  const [{ id }, t, locale] = await Promise.all([params, getDictionary(), getLocale()]);
+export default async function PartnerJobPage({ params, searchParams }: PageProps<"/[locale]/partner/jobs/[id]">) {
+  const [{ id }, query, t, locale] = await Promise.all([params, searchParams, getDictionary(), getLocale()]);
   const session = await requireApprovedPartner(locale); // session before any DB read (cacheComponents)
-  const [job, { support }] = await Promise.all([load(session.actor, id), getPublicSettings()]);
+  const [job, { support }, chat] = await Promise.all([load(session.actor, id), getPublicSettings(), chatBadge(session.actor, id)]);
   const j = t.partner.job;
   const name = locale === "hi" ? job.category.nameHi : job.category.nameEn;
   const a = job.addressSnapshot;
@@ -188,6 +190,21 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
                 <Phone aria-hidden="true" />
                 {j.call}
               </a>
+            ) : null}
+            {/* P9-T11 (06 §19.2): the booking's chat, while the technician may read it. */}
+            {chat ? (
+              <ChatButton
+                bookingId={job.id}
+                title={t.chat.titleCustomer}
+                label={t.chat.openCustomer}
+                unread={chat.unread}
+                startOpen={query.chat === "1"}
+                audience="technician"
+                locale={locale}
+                t={t.chat}
+                te={t.errors}
+                className="w-full sm:w-auto"
+              />
             ) : null}
           </section>
 

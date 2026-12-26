@@ -356,6 +356,25 @@ Inserted only inside service-function transactions. Nothing updates or deletes r
 ### `booking_photos`
 `id`, `booking_id`, `uploaded_by`, `file_id → files` (kind `booking_photo`), `kind photo_kind` (`problem` | `before` | `after`).
 
+### `booking_messages` (P9-T11, 06 §19)
+The booking's chat between its customer and its assigned technician. Rows are inserted by `sendChatMessage` only.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | char(36) PK | uuidv7, so ids sort by time (the poll's `after`) |
+| booking_id | char(36) → bookings (cascade) | |
+| sender_id | char(36) → profiles (cascade) | The customer or the technician |
+| sender_role | chat_sender: customer, technician | |
+| mechanic_id | char(36) null → profiles (set null) | The booking's technician when it was sent; a technician reads only their own (06 §19.1) |
+| client_id | char(36) | Made in the browser; unique with `sender_id`, so a retry stores the message once |
+| body | varchar(1000) | Plain text |
+| created_at | datetime(3) | |
+
+Indexes: (booking_id, id), unique (sender_id, client_id).
+
+### `booking_chat_reads` (P9-T11)
+How far each party has read a booking's chat: `booking_id` (→ bookings, cascade), `user_id` (→ profiles, cascade), `last_read_id char(36)` (the newest message they have seen), `updated_at`. Primary key (booking_id, user_id). Unread = messages after `last_read_id` that they may read and didn't send.
+
 ### `estimates`
 | Column | Type | Notes |
 |---|---|---|
@@ -729,6 +748,7 @@ Common rules for every function:
 | `isServiceable(lat, lng)` | anyone | Inside an active `service_areas` circle: haversine ≤ `radius_km` (+ 1 m, so a point on the edge is inside). The active rows are a handful, so they are read and checked in code (no SQL bounding box needed); `lib/areas/rules.ts` `inAnyArea` is the pure part, shared with booking step 2 | — (read) | — |
 | `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable (P4-T05: a pinned address by `isServiceable` on its pin; one without a pin by its city having an active area — also for `adminCreateBooking`; else `AREA_NOT_SERVICEABLE`), category active, slot enabled and in the future, room in the slot while `slot_capacity_enabled` (`SLOT_FULL`, 06 §3.2; not for `adminCreateBooking`), rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch`. P9-T09 (06 §18.3, also `adminCreateBooking`): `customerPlanId` → that `customer_plans` row locked last and checked (`PLAN_NOT_USABLE`, `PLAN_NO_VISITS`, `PLAN_AFTER_END`, `PLAN_WITH_COUPON`), fee 0, `visits_used` + 1. P7-T08, with `late_cancel_fee_next_booking` on (also `adminCreateBooking`): the customer's unpaid, uncarried late-cancel fees are added (`cancellation_fee_paise`, `total_due_paise`), those bookings locked and marked `fee_carried_to` with an event `fee_carried` |
 | `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking → customer_plans (P9-T09) | `bookings` (cancelled, fee — plus any fee it had carried over, P7-T08 — `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location` and `booking_routes`, event (+ audit). A plan visit not started (`started_at` empty) gives the visit back: `customer_plans.visits_used` − 1 (P9-T09) |
+| `sendChatMessage(bookingId, { text, clientId })` (P9-T11, 06 §19) | customer / technician | Booking's customer or current technician (else `NOT_FOUND`); `chatOpen` (`CHAT_CLOSED`); not blocked / suspended (`FORBIDDEN`); 20 a minute per sender per booking (`RATE_LIMITED`), 500 per booking (`LIMIT_REACHED`); same `clientId` → the stored message | booking | `booking_messages`, the sender's `booking_chat_reads`; the other party's `chat_message` / `job_chat_message` notification (one unread row per booking) |
 | `rescheduleBooking(bookingId, date, slot)` | customer | Owner; status before `on_the_way`; slot valid; room in the slot while `slot_capacity_enabled` (`SLOT_FULL`, 06 §3.2) | booking | `bookings` date/slot, event |
 | `findNearbyMechanics(lat, lng, categoryId, radiusM)` | system (internal) | Approved, online, has skill, fresh location, within own `service_radius_km`. Bounding box on `mechanic_locations (lat, lng)`, then haversine ≤ radius, ordered by distance then rating | — (read) | — |
 | `advanceDispatch(bookingId)` — `lib/services/dispatch.ts` (P4-T07; the old name `dispatchNextOffer` is one round of it) | system: after `createBooking` / `adminCreateBooking` commit, status poll, cron sweep | Expires an overdue open offer first. Then, if `pending`, no open offer, a pin, and `dispatch_attempts` < max: one round (06 §4 rules) | booking | Offer expired (event `offer_expired`); then `booking_offers` (`offered`, `distance_m`, `expires_at` = now + `offer_timeout_seconds`) + event `offer_sent` (payload `offerId`, `mechanicId`, `distanceM`, `score`), or event `dispatch_no_candidates` + `dispatch_retry_at` = now + 2 min; `dispatch_attempts` + 1. Max reached with no open offer → event `dispatch_exhausted` |
