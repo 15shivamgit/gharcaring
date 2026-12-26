@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessageInput, cleanChatText, parseAfter } from "./chat";
+import { chatMessageInput, chatPhotoInput, cleanChatText, parseAfter } from "./chat";
 
 // P9-T11 (06 §19.1): a chat message is plain text, 1–1000 characters, with the browser's uuid.
 
@@ -20,6 +20,13 @@ describe("chat input", () => {
     expect(chatMessageInput.safeParse({ text: "x".repeat(1001), clientId: ID }).error?.issues[0]?.message).toBe("tooLong");
     expect(chatMessageInput.safeParse({ text: "hi", clientId: "abc" }).success).toBe(false);
     expect(chatMessageInput.safeParse({ text: 5, clientId: ID }).success).toBe(false);
+  });
+
+  it("a photo's words are optional (P9-T12), still at most 1000 and cleaned", () => {
+    expect(chatPhotoInput.parse({ text: "  \n ", clientId: ID })).toEqual({ text: "", clientId: ID.toLowerCase() });
+    expect(chatPhotoInput.parse({ text: " Model plate\r\n", clientId: ID }).text).toBe("Model plate");
+    expect(chatPhotoInput.safeParse({ text: "x".repeat(1001), clientId: ID }).error?.issues[0]?.message).toBe("tooLong");
+    expect(chatPhotoInput.safeParse({ text: "", clientId: "abc" }).success).toBe(false);
   });
 
   it("`after` is a message id or nothing", () => {

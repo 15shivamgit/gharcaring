@@ -7,20 +7,31 @@ import { formatDayIST, todayIST } from "@/lib/utils/dates";
  */
 
 export type ChatFrom = "me" | "customer" | "technician";
+/** A message's photo (P9-T12, 06 §19.4): its file and its size from the header. */
+export type ChatPhoto = { id: string; width: number; height: number };
 /** A stored message as the read route and the send action answer it. */
-export type ChatMessage = { id: string; from: ChatFrom; text: string; sentAt: string; clientId?: string };
+export type ChatMessage = { id: string; from: ChatFrom; text: string; sentAt: string; clientId?: string; photo?: ChatPhoto };
+/** The phone's own copy of a photo I sent (an object URL), shown until the panel closes: no second download. */
+export type LocalPhoto = { url: string; width: number; height: number };
 /** On screen: stored, or mine still on its way / failed (`id` = its client id until stored). */
-export type ThreadItem = ChatMessage & { state?: "sending" | "failed" };
+export type ThreadItem = ChatMessage & { state?: "sending" | "failed"; local?: LocalPhoto };
 
 /**
  * Adds stored messages to the list: each once (by id), in id order (uuidv7 = time order; ids are unique here), and a
- * stored copy of a message I'm sending replaces its "Sending…" bubble. Bubbles still sending or
- * failed stay at the end.
+ * stored copy of a message I'm sending replaces its "Sending…" bubble (keeping the phone's copy of its
+ * photo). Bubbles still sending or failed stay at the end.
  */
 export function mergeMessages(items: readonly ThreadItem[], incoming: readonly ChatMessage[]): ThreadItem[] {
   const stored = new Map<string, ThreadItem>();
-  for (const item of items) if (!item.state) stored.set(item.id, item);
-  for (const message of incoming) stored.set(message.id, message);
+  const locals = new Map<string, LocalPhoto>();
+  for (const item of items) {
+    if (!item.state) stored.set(item.id, item);
+    if (item.local && item.clientId) locals.set(item.clientId, item.local);
+  }
+  for (const message of incoming) {
+    const local = message.clientId ? locals.get(message.clientId) : undefined;
+    stored.set(message.id, local ? { ...message, local } : message);
+  }
   const sentIds = new Set([...stored.values()].map((m) => m.clientId).filter(Boolean));
   const waiting = items.filter((item) => item.state && !sentIds.has(item.clientId));
   return [...[...stored.values()].sort((a, b) => (a.id < b.id ? -1 : 1)), ...waiting];
@@ -32,9 +43,15 @@ export function lastStoredId(items: readonly ThreadItem[]): string | null {
   return null;
 }
 
-/** A bubble I'm sending now (its id is the client id until the server stores it). */
-export function pendingItem(clientId: string, text: string, now: Date = new Date()): ThreadItem {
-  return { id: clientId, clientId, from: "me", text, sentAt: now.toISOString(), state: "sending" };
+/** A bubble I'm sending now (its id is the client id until the server stores it), with the phone's copy of a photo. */
+export function pendingItem(clientId: string, text: string, { now = new Date(), local }: { now?: Date; local?: LocalPhoto } = {}): ThreadItem {
+  return { id: clientId, clientId, from: "me", text, sentAt: now.toISOString(), state: "sending", ...(local ? { local } : {}) };
+}
+
+/** What a bubble's photo shows: the phone's copy while I have it, else the stored file. */
+export function photoView(item: ThreadItem): { src: string; width: number; height: number } | null {
+  if (item.local) return { src: item.local.url, width: item.local.width, height: item.local.height };
+  return item.photo ? { src: `/api/files/${item.photo.id}`, width: item.photo.width, height: item.photo.height } : null;
 }
 
 export function setState(items: readonly ThreadItem[], clientId: string, state: "sending" | "failed"): ThreadItem[] {

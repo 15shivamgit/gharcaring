@@ -186,6 +186,10 @@ describe("push settings per type", () => {
     expect(noticeText("chat_message", { name: "Raju", text: "Gate no. 2" }, "en", en)).toEqual({ title: "New message from Raju", body: "Gate no. 2" });
     expect(noticeText("job_chat_message", { text: "Hello" }, "en", en).title).toBe("New message from your customer");
     expect(noticeText("job_chat_message", { text: "Hello" }, "hi", hi).title).toBe("आपके ग्राहक का नया संदेश");
+    // A photo without words (P9-T12); other types keep an empty value as it is.
+    expect(noticeText("chat_message", { name: "Raju", text: "" }, "en", en).body).toBe("📷 Photo");
+    expect(noticeText("job_chat_message", { text: "" }, "hi", hi).body).toBe("📷 फ़ोटो");
+    expect(noticeText("job_chat_message", { text: "Model plate" }, "en", en).body).toBe("Model plate");
   });
 
   it("a broadcast's text is its own, in the reader's language", () => {

@@ -1,11 +1,12 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookingPhotos, bookings, complaints, files, mechanics, type StoredFile } from "@/lib/db/schema";
+import { bookingMessages, bookingPhotos, bookings, complaints, files, mechanics, type StoredFile } from "@/lib/db/schema";
 import type { FileKind } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission, isStaff } from "@/lib/auth/permissions";
+import { technicianMayReadChat } from "@/lib/bookings/chat-rules";
 
 /*
  * Read rules per file kind (03-data-model §6). `GET /api/files/{id}` is the only way to read
@@ -48,8 +49,10 @@ export function canRead(actor: Actor | null, file: Pick<StoredFile, "kind" | "ow
  * canRead, plus booking photos for both booking parties (customer and assigned mechanic), and for
  * staff (AC-T01): a partner's documents with `partner.view`, booking photos with `booking.view`,
  * complaint photos with `complaint.manage` (P8-T03; never the technician), each only in their cities.
+ * Chat photos (P9-T12) have their own rule and no uploader shortcut.
  */
 export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "id" | "kind" | "ownerId">): Promise<boolean> {
+  if (file.kind === "chat_photo") return canReadChatPhoto(actor, file.id);
   if (canRead(actor, file)) return true;
   if (!actor) return false;
   if (file.kind === "mechanic_doc") {
@@ -74,4 +77,32 @@ export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "i
     .where(and(eq(bookingPhotos.fileId, file.id)))
     .limit(1);
   return Boolean(row && (row.customerId === actor.userId || row.mechanicId === actor.userId || hasPermission(actor, "booking.view", row.city)));
+}
+
+/**
+ * A chat photo (P9-T12, 06 §19.4): the booking's customer; the technician the message was sent with,
+ * while they may read the chat (its current technician, until 7 days after the job); staff with
+ * `booking.view` in the booking's city. Not "the uploader": a previous technician can't open even
+ * their own, and a photo staff hid (P9-T13) stops being served to both sides.
+ */
+async function canReadChatPhoto(actor: Actor | null, fileId: string): Promise<boolean> {
+  if (!actor) return false;
+  const [row] = await requireDb()
+    .select({
+      customerId: bookings.customerId,
+      mechanicId: bookings.mechanicId,
+      status: bookings.status,
+      completedAt: bookings.completedAt,
+      cancelledAt: bookings.cancelledAt,
+      city: bookings.city,
+      sentWith: bookingMessages.mechanicId,
+    })
+    .from(bookingMessages)
+    .innerJoin(bookings, eq(bookings.id, bookingMessages.bookingId))
+    .where(eq(bookingMessages.photoFileId, fileId))
+    .limit(1);
+  if (!row) return false;
+  if (row.customerId === actor.userId) return true;
+  if (row.sentWith === actor.userId && technicianMayReadChat(row, actor.userId)) return true;
+  return isStaff(actor) && hasPermission(actor, "booking.view", row.city);
 }

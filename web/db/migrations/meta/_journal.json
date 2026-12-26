@@ -442,6 +442,13 @@
       "when": 1798296994664,
       "tag": "0062_booking_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "5",
+      "when": 1798308360559,
+      "tag": "0063_chat_photos",
+      "breakpoints": true
     }
   ]
 }

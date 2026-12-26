@@ -14,6 +14,8 @@ export const CHAT_TEXT_MAX = 1000;
 export const CHAT_COUNTER_FROM = 900;
 export const CHAT_PER_MINUTE = 20;
 export const CHAT_PER_BOOKING = 500;
+/** Messages with a photo per booking (P9-T12, 06 §19.4). */
+export const CHAT_PHOTOS_PER_BOOKING = 20;
 /** The first read answers at most this many messages (the newest). */
 export const CHAT_FIRST_PAGE = 200;
 /** Polling while the chat is on screen; slower after a quiet minute (06 §19.1). */

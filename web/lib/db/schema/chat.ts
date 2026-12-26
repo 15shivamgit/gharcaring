@@ -1,12 +1,13 @@
-import { index, mysqlEnum, mysqlTable, primaryKey, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { index, mysqlEnum, mysqlTable, primaryKey, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
 import { chatSenders } from "./enums";
 import { profiles } from "./profiles";
 import { bookings } from "./bookings";
+import { files } from "./files";
 
 /*
  * In-app chat (P9-T11, 06 §19, ADR-042): one chat per booking between its customer and its assigned
- * technician. Rows are inserted by `sendChatMessage` (lib/services/chat.ts) only.
+ * technician. Rows are inserted by `sendChatMessage` / `sendChatPhoto` (lib/services/chat.ts) only.
  */
 export const bookingMessages = mysqlTable(
   "booking_messages",
@@ -24,12 +25,20 @@ export const bookingMessages = mysqlTable(
     mechanicId: uuidColumn("mechanic_id").references(() => profiles.id, { onDelete: "set null" }),
     // Made in the browser; unique with the sender, so a retried send stores the message once.
     clientId: asciiChar("client_id", { length: 36 }).notNull(),
+    // Plain text; empty for a photo without words (P9-T12).
     body: varchar("body", { length: 1000 }).notNull(),
+    // P9-T12 (06 §19.4): the message's one photo (kind `chat_photo`) and its size from the header, so
+    // the thumbnail's space is kept before it loads.
+    photoFileId: uuidColumn("photo_file_id").references(() => files.id, { onDelete: "restrict" }),
+    photoWidth: smallint("photo_width", { unsigned: true }),
+    photoHeight: smallint("photo_height", { unsigned: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index("booking_messages_booking_idx").on(t.bookingId, t.id),
     uniqueIndex("booking_messages_sender_client_uq").on(t.senderId, t.clientId),
+    // One message per photo; also the read rule's lookup (lib/data/files.ts).
+    uniqueIndex("booking_messages_photo_uq").on(t.photoFileId),
   ],
 );
 

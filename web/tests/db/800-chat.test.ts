@@ -1,21 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { readdir } from "node:fs/promises";
+import { and, count, eq, sql } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
 import { uuidv7 } from "@/lib/db/ids";
-import { bookingChatReads, bookingMessages, bookings, mechanics, notifications, profiles } from "@/lib/db/schema";
+import { bookingChatReads, bookingMessages, bookings, files, mechanics, notifications, profiles } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
-import { chatBadge, chatUnread, readChat, sendChatMessage, unreadCount } from "@/lib/services/chat";
+import { chatBadge, chatUnread, readChat, sendChatMessage, sendChatPhoto, unreadCount, type ChatMessageView } from "@/lib/services/chat";
+import { canReadFile } from "@/lib/data/files";
+import { absolutePath, readStoredFile } from "@/lib/files/storage";
 import { CHAT_AFTER_END_MS, CHAT_PER_BOOKING, CHAT_PER_MINUTE, CHAT_TECH_READ_MS } from "@/lib/bookings/chat-rules";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { seedCatalog } from "@/db/seed/catalog";
-import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
+import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
 
 // P9-T11 (06 §19.1, §19.3): the booking's chat between its customer and its current technician —
 // the window, who reads what, idempotent sends, the limits, the read marks and one unread notice.
+// P9-T12 (06 §19.4): photos — checked again, stored privately, the read rule, the 20-photo cap.
 
 const db = requireDb();
 const users: string[] = [];
@@ -306,5 +310,137 @@ describe("unread counts, read marks and notices", () => {
     expect((await chatNotices(m.userId, id2))[0]!.params).toEqual({ text: "Hello there" });
     // A technician's unread counts only their own chat.
     expect(await chatUnread(m, id2)).toEqual({ open: true, unread: 1 });
+  });
+});
+
+/** A JPEG as far as the server looks: its magic bytes and a size in the first SOF segment. */
+function jpeg(width = 1200, height = 1600, pad = 0): Uint8Array {
+  const head = [0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01];
+  const bytes = new Uint8Array(head.length + pad + 2);
+  bytes.set(head);
+  bytes.set([0xff, 0xd9], head.length + pad);
+  return bytes;
+}
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 1, 0]);
+const snap = (actor: Actor, bookingId: string, { text = "", clientId = crypto.randomUUID(), bytes = jpeg(), now = NOW } = {}) =>
+  sendChatPhoto(actor, bookingId, { text, clientId }, bytes, { now });
+const fileOf = async (m: ChatMessageView) => (await db.select().from(files).where(eq(files.id, m.photo!.id)))[0]!;
+/** The booking's chat photos on disk. */
+async function onDisk(bookingId: string): Promise<string[]> {
+  try {
+    return await readdir(absolutePath(`chat-photos/${bookingId}`));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+describe("sendChatPhoto and the photo's read rule (P9-T12)", () => {
+  it("each side sends a photo and reads the other's: stored privately with its size, opened only by the booking's people", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    const mine = await snap(c, id, { bytes: jpeg(1200, 1600), now: at(-2000) });
+    expect(mine).toMatchObject({ from: "me", text: "", photo: { width: 1200, height: 1600 } });
+    const theirs = await snap(m, id, { text: "  Model plate \r\n", bytes: jpeg(1600, 900), now: at(-1000) });
+    expect(theirs).toMatchObject({ text: "Model plate", photo: { width: 1600, height: 900 } });
+
+    // The read API carries the photo to the other side.
+    expect((await readChat(m, id, null, { now: NOW })).messages.map((x) => [x.from, x.text, x.photo])).toEqual([
+      ["customer", "", mine.photo],
+      ["me", "Model plate", theirs.photo],
+    ]);
+    expect((await readChat(c, id, null, { now: NOW })).messages.map((x) => x.photo)).toEqual([mine.photo, theirs.photo]);
+
+    const file = await fileOf(mine);
+    expect(file).toMatchObject({ ownerId: c.userId, kind: "chat_photo", mime: "image/jpeg", path: `chat-photos/${id}/${mine.photo!.id}.jpg`, sizeBytes: jpeg().byteLength });
+    expect(await readStoredFile(file.path)).toEqual(Buffer.from(jpeg(1200, 1600)));
+    expect((await onDisk(id)).sort()).toEqual([`${mine.photo!.id}.jpg`, `${theirs.photo!.id}.jpg`].sort());
+
+    expect(await canReadFile(m, file)).toBe(true);
+    expect(await canReadFile(c, await fileOf(theirs))).toBe(true);
+    expect(await canReadFile(other, file)).toBe(false);
+    expect(await canReadFile(null, file)).toBe(false);
+    // Staff: booking.view in the booking's city.
+    const here = await createTestStaff("ops_manager", ["Begusarai"]);
+    const elsewhere = await createTestStaff("ops_manager", ["Patna"]);
+    const editor = await createTestStaff("content_editor");
+    users.push(here.userId, elsewhere.userId, editor.userId);
+    expect(await canReadFile(here, file)).toBe(true);
+    expect(await canReadFile(elsewhere, file)).toBe(false);
+    expect(await canReadFile(editor, file)).toBe(false);
+
+    // A photo without words: the notice keeps an empty text (shown as "📷 Photo", catalog).
+    expect((await chatNotices(m.userId, id))[0]!.params).toEqual({ name: "Sita", text: "" });
+  });
+
+  it("a stranger, a closed chat and a wrong or too-big file are refused, and nothing stays on disk", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    await refused(snap(other, id), "NOT_FOUND");
+    await refused(snap(c, uuidv7()), "NOT_FOUND");
+    await refused(snap(c, id, { bytes: new Uint8Array() }), "VALIDATION");
+    await refused(snap(c, id, { bytes: jpeg(1200, 1600, 400_000) }), "FILE_TOO_LARGE");
+    await refused(snap(c, id, { bytes: PNG }), "FILE_TYPE_NOT_ALLOWED");
+    await refused(snap(c, id, { bytes: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) }), "FILE_TYPE_NOT_ALLOWED");
+    // JPEG bytes without a size, and a side over 1600 px.
+    await refused(snap(c, id, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0, 0, 0, 0]) }), "FILE_TYPE_NOT_ALLOWED");
+    await refused(snap(c, id, { bytes: jpeg(2000, 1000) }), "FILE_TYPE_NOT_ALLOWED");
+    await refused(snap(c, id, { text: "x".repeat(1001) }), "VALIDATION");
+    await refused(sendChatPhoto(c, id, { text: "", clientId: "nope" }, jpeg()), "VALIDATION");
+    const done = await booking(m.userId, { status: "completed", completedAt: at(-25 * HOUR) });
+    await refused(snap(c, done), "CHAT_CLOSED");
+    expect(await onDisk(id)).toEqual([]);
+    expect(await onDisk(done)).toEqual([]);
+    expect(await db.select().from(bookingMessages).where(eq(bookingMessages.bookingId, id))).toEqual([]);
+
+    // Refused inside the transaction (a blocked customer): the file written for it is removed again.
+    const blocked = await createTestUser("customer");
+    users.push(blocked.userId);
+    const bid = await booking(m.userId, { customer: blocked });
+    await db.update(profiles).set({ isBlocked: true }).where(eq(profiles.id, blocked.userId));
+    await refused(snap(blocked, bid), "FORBIDDEN");
+    expect(await onDisk(bid)).toEqual([]);
+    expect(await db.select().from(files).where(sql`${files.path} LIKE ${`chat-photos/${bid}/%`}`)).toEqual([]);
+  });
+
+  it("after a reassignment the previous technician can't open the photos, not even their own; the new one sees those sent with them", async () => {
+    const m1 = await technician();
+    const m2 = await technician();
+    const id = await booking(m1.userId);
+    const own = await snap(m1, id, { text: "Old part", now: at(-3000) });
+    const before = await snap(c, id, { now: at(-2000) });
+    expect(await canReadFile(m1, await fileOf(own))).toBe(true);
+
+    await db.update(bookings).set({ mechanicId: m2.userId }).where(eq(bookings.id, id));
+    expect(await canReadFile(m1, await fileOf(own))).toBe(false);
+    expect(await canReadFile(m1, await fileOf(before))).toBe(false);
+    // Sent while the earlier technician had the job: not the new one's either.
+    expect(await canReadFile(m2, await fileOf(before))).toBe(false);
+    const after = await snap(c, id, { now: at(-1000) });
+    expect(await canReadFile(m2, await fileOf(after))).toBe(true);
+    for (const message of [own, before, after]) expect(await canReadFile(c, await fileOf(message))).toBe(true);
+
+    // The technician reads them until 7 days after the job; the customer still does.
+    await db.update(bookings).set({ status: "completed", completedAt: at(-CHAT_TECH_READ_MS - HOUR) }).where(eq(bookings.id, id));
+    expect(await canReadFile(m2, await fileOf(after))).toBe(false);
+    expect(await canReadFile(c, await fileOf(after))).toBe(true);
+  });
+
+  it("20 photos per booking; two sends with one client id store one photo and remove the other file", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    for (let i = 0; i < 19; i++) await snap(i % 2 ? m : c, id, { now: at(-HOUR + i * 1000) });
+    // Both pass the first checks and write a file; the second finds the first stored and removes its own.
+    const twin = crypto.randomUUID();
+    const [a, b] = await Promise.all([snap(c, id, { clientId: twin, now: at(-1000) }), snap(c, id, { clientId: twin, bytes: jpeg(800, 600), now: at(-1000) })]);
+    expect(a).toEqual(b);
+    expect((await snap(c, id, { clientId: twin })).photo).toEqual(a.photo);
+
+    await expect(snap(m, id)).rejects.toSatisfy((e) => e instanceof AppError && e.code === "LIMIT_REACHED" && e.message === "photos");
+    // Words still go.
+    await say(m, id, "No more photos, then");
+    const [stored] = await db.select({ n: count() }).from(files).where(sql`${files.path} LIKE ${`chat-photos/${id}/%`}`);
+    expect(stored!.n).toBe(20);
+    expect(await onDisk(id)).toHaveLength(20);
   });
 });

@@ -7,7 +7,7 @@ export const appLocales = ["en", "hi"] as const;
 export type AppLocale = (typeof appLocales)[number];
 
 /** `files.kind` — decides who may read a file (03-data-model §6). */
-export const fileKinds = ["avatar", "mechanic_doc", "booking_photo", "cms_media", "complaint_photo"] as const;
+export const fileKinds = ["avatar", "mechanic_doc", "booking_photo", "cms_media", "complaint_photo", "chat_photo"] as const;
 export type FileKind = (typeof fileKinds)[number];
 
 // Mechanics (P2-T02)

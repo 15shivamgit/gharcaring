@@ -203,14 +203,16 @@ _Done 2026-12-24: Admin → Settings → Bookings & fees → **Limit bookings to
 
 Done 2026-12-26: migration `0062_booking_chat`; `lib/bookings/chat-rules.ts`, `lib/services/chat.ts` (`sendChatMessage` / `readChat` / `chatUnread`; ids always grow within a booking so the poll never skips one), `GET /api/bookings/[id]/chat` (+ `?unread=1` for the badge, instead of the status poll — spec updated), `ChatButton` + `ChatThread` on `/app/bookings/[id]` (technician card) and `/partner/jobs/[id]` (next to Call); notices `chat_message` / `job_chat_message` (topic `c` + booking, one unread row, not templates); privacy policy lists chat messages (180 days — the cleanup comes in P9-T13). Tests: `tests/db/800-chat`, `tests/e2e/chat.spec.ts`.
 
-#### [ ] P9-T12 · Photos in chat · `S`
+#### [x] P9-T12 · Photos in chat · `S`
 - One photo per message (browser-compressed, `files` kind `chat_photo`), shown as a thumbnail; read rules for both parties and staff. Spec 06 §19.4.
 
 **Done when:**
-- [ ] Each side sends a photo and sees the other's; a stranger, a previous technician and a too-big / wrong file are refused; the 20-photo cap holds
-- [ ] Unit (100 %), DB and e2e tests; browser-checked
+- [x] Each side sends a photo and sees the other's; a stranger, a previous technician and a too-big / wrong file are refused; the 20-photo cap holds
+- [x] Unit (100 %), DB and e2e tests; browser-checked
 
 **Depends on:** P9-T11
+
+Done 2026-12-27: migration `0063_chat_photos` (`files.kind` + `chat_photo`; `booking_messages.photo_file_id` unique → files restrict, `photo_width` / `photo_height` from the header so the thumbnail keeps its space). `sendChatPhoto` + `sendChatPhotoAction(formData)`: bytes checked again (≤ 400 KB, WebP/JPEG by magic bytes, sides 1–1600 px), party / client id / window before the file is written, then one transaction shared with `sendChatMessage` (20 photos per booking → `LIMIT_REACHED` "photos"); a failed transaction or a reused client id removes the written file. Read rule `chat_photo` in `canReadFile` with no uploader shortcut (a previous technician can't open even their own). Panel: camera button, picked photo with ×, optional words, the phone's copy shown at once and kept after it is stored (no second download), a full-size viewer on the page (not a new tab: an iPhone app has no sign-in in the browser; its `close` doesn't reach the chat panel). Notice body "📷 Photo" without words. Privacy policy now says "chat messages and photos". Tests: `tests/db/800-chat` (4 new), `tests/e2e/chat.spec.ts` (photos both ways).
 
 #### [ ] P9-T13 · Chat for staff: read, hide, report, retention · `M`
 - Admin booking page Chat card (audited view); hide / unhide with a reason (`chat.moderate`); Report from the app → dashboard Needs attention; cron `chat-cleanup` (180 days) and erasure. Spec 06 §19.5.

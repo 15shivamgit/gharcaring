@@ -211,6 +211,7 @@ export type NoticeOverride = Partial<Record<Locale, NoticeText>>;
  * The text in `locale`. `{x}` takes `x_<locale>` when the params have names in both languages
  * (the service), else `x`. `{slot}` (its label), `{when}` (date + slot) and `{amount}` (paise) are
  * formatted here, and a technician without a name on file is "your technician" (a customer: "your customer").
+ * A chat photo without words reads "📷 Photo" (P9-T12, 06 §19.4).
  */
 export function noticeText(
   type: NotificationType,
@@ -232,6 +233,7 @@ export function noticeText(
     if (typeof params.date === "string") values.when = `${formatDayIST(params.date, locale)}, ${slot}`;
   }
   if (typeof params.amountPaise === "number") values.amount = formatINR(params.amountPaise, locale);
+  if ((CHAT_TYPES as readonly string[]).includes(type) && !values.text) values.text = m.notifications.chatPhoto;
   const t = override?.[locale] ?? m.notifications[type];
   return { title: fmt(t.title, values), body: fmt(t.body, values) };
 }

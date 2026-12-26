@@ -52,7 +52,7 @@ sms_status       ENUM('pending','sent','failed','skipped')               -- sms_
 complaint_status ENUM('open','in_progress','resolved')
 complaint_category ENUM('quality','behaviour','overcharge','damage','other')   -- P8-T03
 complaint_event  ENUM('raised','started','note','resolved','reopened')         -- P8-T03
-file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media','complaint_photo')
+file_kind        ENUM('avatar','mechanic_doc','booking_photo','cms_media','complaint_photo','chat_photo')
 staff_role       ENUM('super_admin','ops_manager','ops_agent','field_agent','finance','content_editor')  -- staff_members (AC-T01)
 ```
 
@@ -367,7 +367,9 @@ The booking's chat between its customer and its assigned technician. Rows are in
 | sender_role | chat_sender: customer, technician | |
 | mechanic_id | char(36) null → profiles (set null) | The booking's technician when it was sent; a technician reads only their own (06 §19.1) |
 | client_id | char(36) | Made in the browser; unique with `sender_id`, so a retry stores the message once |
-| body | varchar(1000) | Plain text |
+| body | varchar(1000) | Plain text; empty for a photo without words (P9-T12) |
+| photo_file_id | char(36) null → files (restrict), unique | P9-T12: the message's one photo (kind `chat_photo`, 06 §19.4) |
+| photo_width, photo_height | smallint unsigned null | The photo's size from its header (1–1600 px), so the thumbnail's space is kept before it loads |
 | created_at | datetime(3) | |
 
 Indexes: (booking_id, id), unique (sender_id, client_id).
@@ -749,6 +751,7 @@ Common rules for every function:
 | `createBooking(categoryId, addressId, scheduledDate, timeSlot, issueTags, issueNote, clientRequestId)` | customer | Own address, serviceable (P4-T05: a pinned address by `isServiceable` on its pin; one without a pin by its city having an active area — also for `adminCreateBooking`; else `AREA_NOT_SERVICEABLE`), category active, slot enabled and in the future, room in the slot while `slot_capacity_enabled` (`SLOT_FULL`, 06 §3.2; not for `adminCreateBooking`), rate limit; same `clientRequestId` → return the existing booking | customer's `profiles` row (serializes their bookings for the rate limit + idempotency) → `booking_code_counters` row | `bookings` (fee + address snapshot, `dispatch_retry_at` = now), `booking_otps`, event `created`; after commit `advanceDispatch`. P9-T09 (06 §18.3, also `adminCreateBooking`): `customerPlanId` → that `customer_plans` row locked last and checked (`PLAN_NOT_USABLE`, `PLAN_NO_VISITS`, `PLAN_AFTER_END`, `PLAN_WITH_COUPON`), fee 0, `visits_used` + 1. P7-T08, with `late_cancel_fee_next_booking` on (also `adminCreateBooking`): the customer's unpaid, uncarried late-cancel fees are added (`cancellation_fee_paise`, `total_due_paise`), those bookings locked and marked `fee_carried_to` with an event `fee_carried` |
 | `cancelBooking(bookingId, reason)` | customer / admin (`booking.cancel`) | Owner or staff in city; not `completed`/`cancelled`; cancellation policy → fee | booking → customer_plans (P9-T09) | `bookings` (cancelled, fee — plus any fee it had carried over, P7-T08 — `cancelled_by`, `cancelled_at`), open offer → `withdrawn`, delete `booking_live_location` and `booking_routes`, event (+ audit). A plan visit not started (`started_at` empty) gives the visit back: `customer_plans.visits_used` − 1 (P9-T09) |
 | `sendChatMessage(bookingId, { text, clientId })` (P9-T11, 06 §19) | customer / technician | Booking's customer or current technician (else `NOT_FOUND`); `chatOpen` (`CHAT_CLOSED`); not blocked / suspended (`FORBIDDEN`); 20 a minute per sender per booking (`RATE_LIMITED`), 500 per booking (`LIMIT_REACHED`); same `clientId` → the stored message | booking | `booking_messages`, the sender's `booking_chat_reads`; the other party's `chat_message` / `job_chat_message` notification (one unread row per booking) |
+| `sendChatPhoto(bookingId, { text, clientId }, bytes)` (P9-T12, 06 §19.4) | customer / technician | The bytes first (`VALIDATION` / `FILE_TOO_LARGE` / `FILE_TYPE_NOT_ALLOWED`: WebP/JPEG ≤ 400 KB, sides 1–1600 px); party, client id and `chatOpen` before the file is written; then every `sendChatMessage` check and 20 photos per booking (`LIMIT_REACHED`); text optional | booking | the file at `chat-photos/{booking_id}/`, `files` (kind `chat_photo`), `booking_messages` with `photo_file_id` / size; the same reads and notice. A failed transaction or a reused client id removes the written file |
 | `rescheduleBooking(bookingId, date, slot)` | customer | Owner; status before `on_the_way`; slot valid; room in the slot while `slot_capacity_enabled` (`SLOT_FULL`, 06 §3.2) | booking | `bookings` date/slot, event |
 | `findNearbyMechanics(lat, lng, categoryId, radiusM)` | system (internal) | Approved, online, has skill, fresh location, within own `service_radius_km`. Bounding box on `mechanic_locations (lat, lng)`, then haversine ≤ radius, ordered by distance then rating | — (read) | — |
 | `advanceDispatch(bookingId)` — `lib/services/dispatch.ts` (P4-T07; the old name `dispatchNextOffer` is one round of it) | system: after `createBooking` / `adminCreateBooking` commit, status poll, cron sweep | Expires an overdue open offer first. Then, if `pending`, no open offer, a pin, and `dispatch_attempts` < max: one round (06 §4 rules) | booking | Offer expired (event `offer_expired`); then `booking_offers` (`offered`, `distance_m`, `expires_at` = now + `offer_timeout_seconds`) + event `offer_sent` (payload `offerId`, `mechanicId`, `distanceM`, `score`), or event `dispatch_no_candidates` + `dispatch_retry_at` = now + 2 min; `dispatch_attempts` + 1. Max reached with no open offer → event `dispatch_exhausted` |
@@ -836,6 +839,8 @@ Files live on the hosting disk under `UPLOADS_DIR` (env). This folder is outside
 | `mechanic_doc` | `mechanic-docs/{mechanic_id}/{id}.webp` | Owner mechanic | **Owner + staff (`partner.view`) only**, `private, no-store` |
 | `booking_photo` | `booking-photos/{booking_id}/{id}.webp` | Customer / mechanic of booking | Booking parties + staff |
 | `cms_media` | `site-media/{id}.webp` (`.jpg` for JPEG) | Staff (`cms.edit`) | Everyone. `media_assets` (09 §8) points to `files.id` |
+| `complaint_photo` | `complaint-photos/{complaint_id}/{id}.webp` | The customer raising the complaint | The customer + staff (`complaint.manage`, the booking's city); never the technician |
+| `chat_photo` | `chat-photos/{booking_id}/{id}.webp` | The booking's customer / current technician (P9-T12) | The customer, the technician who may read that message, staff (`booking.view`, the booking's city); **no** uploader shortcut (06 §19.4) |
 
 Images are compressed on the client to WebP, max 1600 px, ≤ 400 KB, before upload. The server re-checks type and size. **Avatars** are centre-cropped to a square, max 512 px, ≤ 100 KB (`lib/files/limits.ts`). Browsers that can't encode WebP (Safari) send JPEG instead; the server accepts `image/webp` and `image/jpeg` for avatars, detected from the bytes, and the stored file gets the matching extension (`.webp` / `.jpg`). Unknown or private file ids both answer 404. In production `UPLOADS_DIR` must be set (the app refuses to guess).
 
