@@ -120,7 +120,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
         offerId: bookingOffers.id,
         offeredAt: bookingOffers.offeredAt,
         expiresAt: bookingOffers.expiresAt,
-        distanceM: bookingOffers.distanceM,
+        distanceM: sql<number>`${bookingOffers.distanceM}`, // set while the offer is open
         mechanicName: mechanicProfile.fullName,
         category,
       })

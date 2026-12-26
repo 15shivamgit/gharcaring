@@ -50,6 +50,7 @@ Use **seeded test data** on a freshly migrated MySQL (`pnpm db:migrate` + seed) 
 - Public track page in tests: `tests/db/350-public-tracking.test.ts` uses its own made-up IPs and clears the `track:%` rows of `rate_limit` after each test. `tests/e2e/track.spec.ts` clears them first too, because every e2e browser comes from the same IP.
 - Live tracking on a desktop: the dev GPS simulator `/en/dev/gps-sim` (`pnpm dev`, signed in as the technician) replays a ride through the real sender (07 §9). Production builds answer "not found" (smoke e2e).
 - E2E with emulated GPS: the browser reports a position only when the test sets one (a real phone keeps reporting). While the journey card watches the GPS, a reading that must be recent (arrival, ≤ 10 s) needs a `setGeolocation` just before the click.
+- Database tests on an empty database: after many e2e runs the everyday local database holds hundreds of old bookings and staff, and tests that walk through all of them time out or find someone else's rows (`270-settings-alerts`, `310-notify`). CI starts empty; locally, create a second database in the same MySQL and run `pnpm db:migrate`, `pnpm db:seed --demo` and `pnpm test:db` with `DATABASE_URL` set to it (a value already set wins over `.env.local`). With two such databases, `pnpm test:db --shard=1/2` and `--shard=2/2` can run at the same time: about 7 minutes for the whole suite.
 - Stable selectors: `getByRole` / `getByLabel` first, `data-testid` only when needed.
 - Every bug fix adds a test that fails before the fix.
 

@@ -1,13 +1,13 @@
 import { EVENT_MAX_BYTES, eventPayload } from "@/lib/analytics/events";
 import { recordEvent } from "@/lib/data/analytics";
-import { getActiveSession } from "@/lib/auth/session";
 import { getDatabaseUrl } from "@/lib/db/env";
 import { createRateLimiter } from "@/lib/utils/rate-limit";
 import { clientIp, readTextCapped } from "@/lib/utils/request";
 
 /*
  * First-party analytics intake (P0-T12, ADR-018). Accepts one allow-listed event per request
- * (sent with navigator.sendBeacon), rate-limited per anonymous id and per IP.
+ * (sent with navigator.sendBeacon), rate-limited per anonymous id and per IP. The session is not read:
+ * a statistic never says who it is about (P8-T19).
  */
 
 const perAnon = createRateLimiter({ limit: 60, windowMs: 60_000 });
@@ -29,9 +29,8 @@ export async function POST(request: Request) {
   if (!perIp(clientIp(request.headers)) || !perAnon(parsed.data.anonId)) return new Response(null, { status: 429 });
   if (!getDatabaseUrl()) return new Response(null, { status: 204 }); // no database: accept and drop
 
-  const session = await getActiveSession().catch(() => null);
   try {
-    await recordEvent(parsed.data, session?.userId ?? null);
+    await recordEvent(parsed.data);
   } catch (error) {
     console.error("[events] insert failed", error instanceof Error ? error.message : error);
     return new Response(null, { status: 503 });

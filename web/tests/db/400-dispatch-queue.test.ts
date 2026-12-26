@@ -207,7 +207,7 @@ describe("adminOffer", () => {
     expect(sent).toMatchObject({ actorType: "admin", actorId: desk.userId });
     expect(sent!.payload).toMatchObject({ offerId: first.offerId, mechanicId: near.userId, by: "staff" });
     const audit = await db.select().from(adminAuditLog).where(and(eq(adminAuditLog.adminId, desk.userId), eq(adminAuditLog.action, "booking.offer")));
-    expect(audit.some((a) => a.targetId === stale)).toBe(true);
+    expect(audit.find((a) => a.targetId === stale)?.payload).toEqual({ mechanicId: near.userId, offerId: first.offerId });
 
     const second = await adminOffer(desk, stale, far.userId);
     const offers = await db.select().from(bookingOffers).where(eq(bookingOffers.bookingId, stale)).orderBy(bookingOffers.offeredAt, bookingOffers.id);

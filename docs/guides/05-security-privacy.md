@@ -94,7 +94,7 @@ The **DPDP Act 2023** and **DPDP Rules 2025** (notified 13 Nov 2025; most obliga
 | **Data principal rights** — access, correction, erasure, grievance | Profile edit; "Download my data" (JSON export via admin in v1); delete account → soft delete → anonymise after 30 days (financial records kept as legally required) | 8 |
 | **Security safeguards** | This guide: server-side permission checks on every query, TLS, private file storage, access logging, backups (Hostinger + weekly own export) | All |
 | **Breach notification** | Incident runbook (§7): inform the Data Protection Board and affected users without delay, per Rules | 8 |
-| **Retention limits** | Table below + daily purge job | 4–8 |
+| **Retention limits** | The table in §6, carried out by daily jobs | 4–8 |
 | **Grievance officer** | Name/email/phone in the privacy policy and app | Before pilot |
 | **Children's data** | Service is for adults (18+); terms state this | Before pilot |
 
@@ -196,16 +196,20 @@ Rules:
 |---|---|---|
 | Live GPS points | Latest point only (`booking_live_location`), overwritten every ~10 s | Deleted when the job ends |
 | `mechanic_locations` (last known) | While online + 24 h | Deleted by the `stale-online-mechanics` job (P4-T06) |
-| Distance-from-pin values in `booking_events` | 1 year | Payload field nulled |
-| Booking photos | 90 days after completion | Deleted from storage |
+| How far a technician was from the customer's pin: when a job was offered (`booking_offers.distance_m`, `offer_sent`) and at arrival (`arrived`, `flagged`) | 1 year | Erased by the `data-retention` job (P8-T19): `distance_m` null, `distanceM` taken out of the `booking_events` payload (the offer and the event stay with the booking), the technician's `offer_sent` notification deleted. No other row holds it: not the customer's "technician arrived" notification, not the audit row of an offer made by staff |
+| Booking photos | 90 days after the booking was completed or cancelled | Deleted by the `data-retention` job: the files on disk, then their rows. The booking page tells staff so |
 | Chat messages and photos (P9-T13, 06 §19.5) | 180 days after the booking was completed or cancelled | Deleted by the `chat-cleanup` job, with their photos and notifications |
 | Mechanic ID documents | While the account exists; a deleted account's are erased with it after 30 days (§5.1) | Deleted |
 | Bookings, payments (with the `webhook_events` log), invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
 | Push subscriptions | Until unsubscribed or 410 Gone from the push service | Deleted |
-| `analytics_events` (no personal data) | 180 days | Deleted (aggregates kept) |
-| Admin audit log | 3 years | Archived |
+| `analytics_events` (no personal data: a random id made in the browser, never the user's id) | 180 days | Deleted by the `data-retention` job; the daily sums (`funnel_daily`) are kept |
+| Admin audit log | 3 years | Deleted by the `data-retention` job |
 | Verbal consent records (assisted bookings) | As long as the account exists | Deleted with the account |
 | Server logs (Hostinger) | Platform defaults (short) | — |
+| E-mail / Google sign-ins never linked to a mobile number (P8-T16) | 7 days | Deleted by the `purge-location-data` job |
+| Sign-ins (`session`: IP address and browser) | Until sign-out, or 90 days after the last use (`expires_at`) | Expired ones deleted by the `data-retention` job (P8-T19); before it they stayed until the account was deleted |
+| Sign-in codes (`verification`: mobile number or e-mail) | 10 minutes | Expired ones deleted by Better Auth itself whenever a code is looked up |
+| Request counters (`rate_limit`: the key holds the mobile number, e-mail or IP address) | 1 day after the window began (no window is longer), so up to 2 days with a daily job | Deleted by the `data-retention` job (P8-T19). Before it they stayed for good: also the number of an erased account, and of people who never signed up |
 | Deleted accounts | Soft delete → anonymised after 30 days | — |
 | Database backups (our weekly file on the server and the owner's off-server copies, P8-T09) | 4 weeks, so a deleted account's data is gone from backups at most 4 weeks after it is anonymised | Deleted by the `db-backup` job (server) / by the owner (copies). Hostinger's own backups: its retention (P0-T13). After a restore, deletions made since the backup are done again (`09-ops-runbook.md §7.3`) |
 

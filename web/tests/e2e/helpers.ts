@@ -211,10 +211,14 @@ export async function customerWithAddress(page: Page): Promise<string> {
 
 const openSlot = (page: Page) => page.locator('label:has(input[name="timeSlot"]:not([disabled]))').first();
 
-/** Books AC Repair through the wizard; returns the booking id from the detail URL. */
-export async function bookAc(page: Page): Promise<string> {
+/** Books AC Repair through the wizard, with a photo of the problem if given; returns the booking id from the detail URL. */
+export async function bookAc(page: Page, problem?: Awaited<ReturnType<typeof photo>>): Promise<string> {
   await page.goto("/en/app/book/ac-repair");
   await page.getByRole("button", { name: "Not cooling", exact: true }).click();
+  if (problem) {
+    await page.locator('input[type="file"]').setInputFiles(problem);
+    await expect(page.getByTestId("problem-photo")).toHaveCount(1);
+  }
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/address$/);
   await expect(page.getByRole("radio", { name: /Ward 12/ })).toBeChecked();

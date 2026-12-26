@@ -42,7 +42,7 @@ export async function getOpenOfferForMechanic(actor: Actor, { now = new Date() }
       bookingId: bookingOffers.bookingId,
       offeredAt: bookingOffers.offeredAt,
       expiresAt: bookingOffers.expiresAt,
-      distanceM: bookingOffers.distanceM,
+      distanceM: sql<number>`${bookingOffers.distanceM}`, // set while the offer is open
       scheduledDate: bookings.scheduledDate,
       timeSlot: bookings.timeSlot,
       inspectionFeePaise: bookings.inspectionFeePaise,

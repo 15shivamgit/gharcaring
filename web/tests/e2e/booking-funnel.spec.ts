@@ -9,11 +9,11 @@ import { bookAc, customerWithAddress, queryDb } from "./helpers";
 
 const FUNNEL = ["service_viewed", "booking_step_viewed", "booking_confirmed", "booking_abandoned"];
 
-type Row = { event: string; props: Record<string, unknown>; user_id: string | null };
+type Row = { event: string; props: Record<string, unknown> };
 
 async function funnelEvents(anonId: string): Promise<Row[]> {
-  const rows = await queryDb<{ event: string; props: string | Record<string, unknown>; user_id: string | null }>(
-    `SELECT event, props, user_id FROM analytics_events WHERE anon_id = ? AND event IN (${FUNNEL.map(() => "?").join(",")}) ORDER BY id`,
+  const rows = await queryDb<{ event: string; props: string | Record<string, unknown> }>(
+    `SELECT event, props FROM analytics_events WHERE anon_id = ? AND event IN (${FUNNEL.map(() => "?").join(",")}) ORDER BY id`,
     [anonId, ...FUNNEL],
   );
   return rows.map((r) => ({ ...r, props: typeof r.props === "string" ? JSON.parse(r.props) : r.props }));
@@ -53,7 +53,6 @@ test("a booking run records the funnel; leaving the wizard records abandoned", a
   expect(rows[1]!.props).toEqual({ ...common, step: 1 });
   expect(rows[3]!.props).toEqual({ ...common, step: 3, city: "Begusarai" });
   expect(rows[4]!.props).toMatchObject({ ...common, step: 3, city: "Begusarai", photos: 0 });
-  expect(rows[4]!.user_id).toBeTruthy(); // logged in by then
   // Moving between steps and confirming never counts as abandoning.
   expect(rows.some((r) => r.event === "booking_abandoned")).toBe(false);
 

@@ -275,7 +275,7 @@ Existing phase tasks are referenced; new work is in the AC track.
 ### 6.1 Bookings — *P2-T09, P2-T10, P2-T14, AC-T04*
 - List: code, customer (masked phone), service, city, slot, status chip, source, mechanic, amount, flags. Saved views.
 - Detail tabs:
-  - **Overview** — timeline, parties, address with map, issue + photos.
+  - **Overview** — timeline, parties, address with map, issue + photos. Photos are deleted 90 days after the booking ended (P8-T19); the page then says so in their place.
   - **Estimate & payment** — estimates history, payments, invoice (P7-T07: its number and the PDF in English / Hindi, for `payment.view`).
   - **Dispatch** — offers history with distances and responses.
   - **Notes & SMS log.**
@@ -643,7 +643,7 @@ Phone-driven businesses live on follow-ups. Kratavo has only a read/unread inbox
     - **Disk use** isn't measured (shared hosting gives no quota to the app): the page points to hPanel → Disk usage.
     - **Needs attention:** the dashboard gains "N integrations need attention" (red lines, `settings.edit`) and "N privacy requests due within 7 days or overdue" (`privacy.requests`).
 - **As built (AC-T17): Staff & roles** `/admin/staff` (`staff.manage`, super admin only).
-  - **List:** every staff member, active ones first, by name: name, full phone, staff role, cities ("All cities" when none), status (Active / Deactivated), two-step sign-in (On / Not set up), last active (their newest session), who invited them.
+  - **List:** every staff member, active ones first, by name: name, full phone, staff role, cities ("All cities" when none), status (Active / Deactivated), two-step sign-in (On / Not set up), last active (their newest session; "Not signed in" when they have none: never signed in, signed out, or not used for 90 days), who invited them.
   - **Invite** (form on the list page): mobile number, full name, staff role, cities (tick boxes from `lib/catalog/cities.ts`; none ticked = every city). `inviteStaff` (`lib/services/staff.ts`), in one transaction:
     - a new number → Better Auth `user` (phone marked verified, as in `pnpm db:seed --admin`) + `profiles` (role `admin`, the name; consent left empty — they accept the privacy notice themselves at first sign-in) + `staff_members` (`invited_by` = this admin);
     - a number that signed up but has no profile, or a customer → becomes an admin account (a customer can no longer book from that number; the form says so);

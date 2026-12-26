@@ -185,6 +185,8 @@ describe("who is told (06 §13)", () => {
     expect(ready).toMatchObject({ titleKey: "notifications.estimate_ready.title", status: "skipped", attempts: 1 }); // push is off in test:db
     expect(ready.params).toMatchObject({ amountPaise: 150000, name: "Ravi Kumar", service_en: "AC Repair", date: DAY, slot: "09_12", area: "Ulao" });
     expect(rows.find((r) => r.type === "job_completed")!.params.amountPaise).toBe(fee + 150000);
+    // How far the technician was from the pin stays with the booking's event (P8-T19).
+    expect(rows.find((r) => r.type === "technician_arrived")!.params).not.toHaveProperty("distance");
   });
 
   it("a rejected estimate tells the technician what to collect", async () => {

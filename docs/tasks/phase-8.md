@@ -12,6 +12,7 @@
 - Covers: data collected, purposes, location use (only during jobs/online), retention table, sharing (mechanic ↔ customer, payment processor, SMS provider), rights & how to exercise them, grievance officer, breach process, children (18+).
 - `/privacy` page with a version number; bump `consent_version` on changes.
 - *2026-12-22: full draft written from the specs (en + hi) as the page's code default (`cmsPages.privacy` in messages); business name/address, contacts and the grievance officer come from Settings tokens and are hidden while empty. Left for the owner: fill Settings → Business (legal name, address, GSTIN, grievance officer), lawyer review (liability, data outside India), then publish from Admin → Website → Pages (that bumps `consent_version`).*
+- *2026-12-27 (P8-T19): the policy gives no period for complaint photos, reviews and complaints, in-app notifications (all kept until the account is deleted) and website enquiries (kept until an account with that number is deleted, else for good). Owner / lawyer: decide how long and add the lines.*
 
 ### [ ] P8-L2 · Terms of service + cancellation & refund policy (hi/en) · `S` (+ lawyer review)
 - Inspection fee, estimate approval, cancellation fees, warranty (Q8), liability limits, payment terms, dispute process.
@@ -340,6 +341,29 @@ The real low-end phone run (guides/04 §3) is an owner step on staging. Also in 
 - [x] Shown on `/services` and the home page only when switched on (*seeded off*)
 
 **Depends on:** P8-T17 · **Refs:** ADR-039
+
+---
+
+### [x] P8-T19 · Old data deleted as the privacy policy says · `M`
+**Why:** the privacy policy says how long we keep each kind of data. Checked against the code on 2026-12-27: nothing deleted booking photos (90 days), visit statistics (180 days), technicians' distance from the customer's pin (1 year) or the record of staff actions (3 years). It also says the statistics hold no personal data, but `analytics_events` stored the signed-in user's id, which no report used. And it says a deleted account's mobile number is erased, but the counters that limit sign-in codes (`rate_limit`) kept every number that ever asked for a code, for good; expired sign-ins kept their IP address and browser the same way.
+
+**Steps:**
+- Cron `data-retention`, daily (03 §7): `deleteOldData` (`lib/services/retention.ts`) does the six deletions (the four above, expired sign-ins, request counters older than a day) one after the other, each with its own time limit; one that fails is logged and doesn't stop the others.
+- Visit statistics without a user id: `/api/events` no longer reads the session, `analytics_events.user_id` is dropped.
+- The policy (en + hi) and guides/05 §6 say what the code does: photos also go 90 days after a **cancelled** booking; the distance is saved when a job is offered and at arrival (not when the job starts); sign-ins hold an IP address and the browser (90 days after the last use); the counters (up to 2 days).
+- Staff see on an old booking that its photos were deleted (they still see "Photos added" in the timeline).
+
+**Done when:**
+- [x] DB tests: just before and just after each limit, for completed and cancelled bookings; a booking or a step that fails doesn't stop the rest and the job ends in error; a second run finds nothing
+- [x] No statistic is stored with a user id (DB + e2e); a number that asked for a sign-in code is gone from the counters after a day (DB)
+- [x] e2e: 90 days after the job the cron deletes the photo — gone from the customer's page, its link answers 404, and staff see why; browser-checked
+
+Done 2026-12-27: migration `0065_data_retention` (`booking_offers.distance_m` may be null, `analytics_events.user_id` dropped). `deleteOldData` (`lib/services/retention.ts`) + cron `/api/cron/data-retention` (daily 21:00 UTC = 2:30 IST); `cleanEndedBookings` (`lib/services/ended-bookings.ts`) walks the ended bookings for it and for `chat-cleanup`. The distance no longer goes into the customer's "technician arrived" notification (it would have come out in their data export) nor into the audit row of a staff offer. Staff & roles says "Not signed in" instead of "Never" for someone without a sign-in: expired sign-ins are deleted now. The Play data-safety answers (docs/store/play-listing.md §3) said the customer app collects no location and no e-mail for sign-in; corrected.
+Not covered, because the policy gives no period: see P8-L1 (complaint photos, reviews and complaints, in-app notifications, website enquiries).
+Tests: `tests/db/820-data-retention` (new), `070-analytics`, `310-notify`, `400-dispatch-queue`, `tests/e2e/data-retention.spec.ts` (new), `booking-funnel.spec.ts`.
+Owner, with the next deploy: `pnpm db:migrate`; the hPanel cron; and if the Privacy page is published from the CMS, copy its changed lines there (draft legal text: the lawyer reads it with P8-L1).
+
+**Depends on:** P8-T02, P9-T13 · **Refs:** guides/05 §6, 03 §7
 
 ---
 

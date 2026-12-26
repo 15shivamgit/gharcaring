@@ -127,7 +127,7 @@ Answers from what the code stores today (`web/lib/db/schema/*`). Re-check before
 - Data encrypted in transit: **Yes** (HTTPS only).
 - Users can request deletion: **Yes** — in-app (Profile → **Delete my account**; partners also from the application status screen and the registration wizard) and on the web at `https://[OWNER: domain]/en/delete-account` (Hindi: `/hi/delete-account`). Put that URL in the form's **Delete account URL** for both apps (P8-T02, guides/05 §5.1).
 - Data deleted / kept: the account's name, phone, photo, addresses and (partners) bank details and ID documents are erased 30 days after deletion; bookings, payments and invoices are kept for 8 years without the name (tax law). Answer "Some data may be retained" with that reason.
-- Shared with third parties: **No**, while the website's tracking tags are off. Service providers that process data for us (Hostinger hosting, MSG91 SMS, Razorpay payments, Ola Maps) are not "sharing" under Play's definition.
+- Shared with third parties: **No**, while the website's tracking tags are off. Service providers that process data for us (Hostinger hosting, MSG91 SMS and WhatsApp, Resend e-mail, Google sign-in, Razorpay payments, Ola Maps, Sentry error reports) are not "sharing" under Play's definition.
 - **If Website → Site settings → Tracking gets an ID** (GA4 / Meta Pixel / Google Ads, AC-T22): after the visitor accepts cookies, app activity and device IDs go to Google / Meta for analytics and advertising → update the form to **shared: App activity, Device or other IDs (Analytics, Advertising or marketing)** before turning them on.
 
 **Customer app**
@@ -137,20 +137,20 @@ Answers from what the code stores today (`web/lib/db/schema/*`). Re-check before
 | Personal info → Name | Yes | Required | Account management, App functionality |
 | Personal info → Phone number | Yes | Required (login) | Account management, App functionality, Developer communications (booking SMS) |
 | Personal info → Address | Yes | Required to book | App functionality |
-| Personal info → Email | Yes | Optional (contact form) | Developer communications |
+| Personal info → Email | Yes | Optional (sign-in by e-mail or Google, contact form) | Account management, Developer communications |
 | Financial info → Purchase history | Yes | Required to book | App functionality (bookings, invoices) |
 | Financial info → User payment info | No — card / UPI details are entered with Razorpay, not stored by GharCare | — | — |
 | Photos | Yes | Optional (photos of the problem, photos in the chat with the technician) | App functionality |
 | Messages → Other in-app messages | Yes | Optional (contact form, reviews, the chat with the technician) | App functionality, Customer support |
 | App activity → App interactions | Yes | Required | Analytics (first-party, ADR-018) |
 | Device or other IDs | Yes | Required | Analytics (random visit id), App functionality (push notifications) |
-| Location | No (address only, typed by the user) | — | — |
+| Location → Precise location | Yes | Optional ("Use my current location" reads the phone's position once, when the customer taps it while saving an address; the pin can also be set by hand) | App functionality (the address's map pin, so the technician finds the home). No live tracking of customers |
 
 **Partner app** — as the customer app, plus:
 
 | Data type | Collected | Optional? | Purpose |
 |---|---|---|---|
-| Location → Precise location | Yes | Required while on a job | App functionality (the customer sees the technician on the way; only the latest point is kept, deleted when the job ends) |
+| Location → Precise location | Yes | Required while on a job | App functionality (the customer sees the technician on the way; only the latest point is kept, deleted when the job ends; the distance from the customer's pin at the offer and at arrival is kept for 1 year) |
 | Photos | Yes | Required (selfie, government ID, job photos) | App functionality, Fraud prevention / security (identity check) |
 | Personal info → Other info | Yes | Required (ID type, skills, service area) | App functionality, Fraud prevention / security |
 | Financial info → Other financial info | Yes | Required for payouts (UPI ID, account holder name) | App functionality (payouts) |

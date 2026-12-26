@@ -138,7 +138,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
 - **Context:** We need to know where customers drop out of booking, which sources and services work, and whether Ola Maps fails (ADR-006 triggers). Big analytics SDKs (~50 KB+) would break our JS budget, and they send data to third parties.
 - **Decision:**
   - **Vercel Web Analytics** for page views (tiny script, no cookies).
-  - **First-party events** sent with `navigator.sendBeacon` to `/api/events` → table `analytics_events`. Events are allow-listed and carry no personal data.
+  - **First-party events** sent with `navigator.sendBeacon` to `/api/events` → table `analytics_events`. Events are allow-listed and carry no personal data. *(P8-T19, 2026-12-27: nor the signed-in user's id, which was stored until then and used by no report.)*
   - Admin funnel report in Phase 8.
   - Reconsider PostHog or similar only if we need session replay or experiments (new ADR).
 - **Consequences:** ~1 KB of client code, data stays in our database, DPDP-friendly. Fewer features than a full product-analytics tool.

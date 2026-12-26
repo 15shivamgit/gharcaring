@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, eq, exists, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, sql } from "drizzle-orm";
 import { requireDb, type Tx } from "@/lib/db/client";
 import { withTxRetry } from "@/lib/db/retry";
 import { bookingChatReads, bookingMessages, bookings, files, notifications } from "@/lib/db/schema";
 import { CHAT_KEEP_MS } from "@/lib/bookings/chat-rules";
 import { removeStoredDir } from "@/lib/files/storage";
 import { CHAT_TYPES } from "@/lib/notifications/catalog";
+import { cleanEndedBookings } from "./ended-bookings";
 
 /*
  * What takes a chat away for good (P9-T13, 06 §19.5, guides/05 §5.1 and §6).
@@ -20,46 +21,17 @@ export const CHAT_CLEANUP_BUDGET_MS = 60_000;
 type Options = { now?: Date; budgetMs?: number; clock?: () => number };
 export type ChatCleanup = { bookings: number; messages: number; photos: number };
 
-/**
- * One booking after the other, for up to `budgetMs`. One that fails is logged and left for the next
- * run while the others go on; the job then ends with its error, so Integrations health shows it.
- */
+/** One booking after the other, for up to `budgetMs`; one that fails is left for the next run (./ended-bookings). */
 export async function cleanUpChats({ now = new Date(), budgetMs = CHAT_CLEANUP_BUDGET_MS, clock = Date.now }: Options = {}): Promise<ChatCleanup> {
-  const db = requireDb();
-  const cutoff = new Date(now.getTime() - CHAT_KEEP_MS);
-  const ended = or(and(eq(bookings.status, "completed"), lte(bookings.completedAt, cutoff)), and(eq(bookings.status, "cancelled"), lte(bookings.cancelledAt, cutoff)));
-  const chat = db.select({ one: sql`1` }).from(bookingMessages).where(eq(bookingMessages.bookingId, bookings.id));
-  const stopAt = clock() + budgetMs;
+  const chat = requireDb().select({ one: sql`1` }).from(bookingMessages).where(eq(bookingMessages.bookingId, bookings.id));
   const done: ChatCleanup = { bookings: 0, messages: 0, photos: 0 };
-  const errors: unknown[] = [];
-  let after: string | null = null;
-  let more = true;
-  while (more) {
-    const due: { id: string }[] = await db
-      .select({ id: bookings.id })
-      .from(bookings)
-      .where(and(ended, after ? gt(bookings.id, after) : undefined, exists(chat)))
-      .orderBy(asc(bookings.id))
-      .limit(PAGE);
-    more = due.length === PAGE;
-    for (const { id } of due) {
-      if (clock() >= stopAt) {
-        more = false;
-        break;
-      }
-      after = id;
-      try {
-        const gone = await deleteChat(id);
-        done.bookings += 1;
-        done.messages += gone.messages;
-        done.photos += gone.photos;
-      } catch (error) {
-        console.error("[chat-cleanup] booking failed", id, error instanceof Error ? error.message : error);
-        errors.push(error);
-      }
-    }
-  }
-  if (errors.length > 0) throw errors[0];
+  const endedBy = new Date(now.getTime() - CHAT_KEEP_MS);
+  await cleanEndedBookings({ job: "chat-cleanup", endedBy, has: exists(chat), stopAt: clock() + budgetMs, clock }, async (id) => {
+    const gone = await deleteChat(id);
+    done.bookings += 1;
+    done.messages += gone.messages;
+    done.photos += gone.photos;
+  });
   return done;
 }
 

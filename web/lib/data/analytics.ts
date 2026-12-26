@@ -12,12 +12,11 @@ import type { AnalyticsEvent, EventPayload } from "@/lib/analytics/events";
  * payload; read only by staff (`reports.view` = admin for now). Never read from the client.
  */
 
-export async function recordEvent(payload: EventPayload, userId: string | null): Promise<void> {
+export async function recordEvent(payload: EventPayload): Promise<void> {
   await requireDb().insert(analyticsEvents).values({
     event: payload.event,
     anonId: payload.anonId,
     props: payload.props as Record<string, string | number | boolean>,
-    userId,
   });
 }
 

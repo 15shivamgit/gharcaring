@@ -240,6 +240,11 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                     ))}
                   </ul>
                 </dd>
+              ) : booking.events.some((e) => e.event === "photos_added") ? (
+                // Nothing but the 90-day clean-up takes them away (P8-T19).
+                <dd className="text-ink-muted" data-testid="photos-deleted">
+                  {b.photosDeleted}
+                </dd>
               ) : null}
             </div>
             <div className={cn("space-y-1 border-t border-border pt-3", !booking.invoice && "sm:col-span-2")}>

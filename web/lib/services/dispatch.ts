@@ -473,7 +473,7 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
         extra: { seconds: cfg.timeoutSeconds },
         now,
       });
-      await writeAudit(tx, actor, { action: "booking.offer", targetTable: "bookings", targetId: bookingId, payload: { mechanicId, offerId, distanceM } });
+      await writeAudit(tx, actor, { action: "booking.offer", targetTable: "bookings", targetId: bookingId, payload: { mechanicId, offerId } });
       return { offerId, mechanicId, distanceM, expiresAt };
     }),
   );

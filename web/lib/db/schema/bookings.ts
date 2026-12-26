@@ -293,7 +293,8 @@ export const bookingOffers = mysqlTable(
       .notNull()
       .references(() => mechanics.id, { onDelete: "restrict" }),
     status: mysqlEnum("status", offerStatuses).notNull().default("offered"),
-    distanceM: int("distance_m", { unsigned: true }).notNull(),
+    /** Always set while the offer is open; erased after 1 year (P8-T19). */
+    distanceM: int("distance_m", { unsigned: true }),
     offeredAt: dt("offered_at").notNull(),
     expiresAt: dt("expires_at").notNull(),
     respondedAt: dt("responded_at"),

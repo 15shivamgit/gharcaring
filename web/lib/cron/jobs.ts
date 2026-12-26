@@ -19,6 +19,7 @@ export const CRON_JOBS = {
   "anonymise-deleted-users": { everyMinutes: 24 * 60 },
   "plan-reminders": { everyMinutes: 24 * 60 },
   "chat-cleanup": { everyMinutes: 24 * 60 },
+  "data-retention": { everyMinutes: 24 * 60 },
   "db-backup": { everyMinutes: 7 * 24 * 60 },
 } as const satisfies Record<string, { everyMinutes: number }>;
 

@@ -213,7 +213,8 @@ export async function notifyBookingEvent(tx: Tx, e: BookingEventNotice): Promise
       : e.event === "refunded"
         ? num(payload.amountPaise)
         : b.totalDuePaise;
-  const distanceM = num(payload.distanceM);
+  // For the offer only: how far the technician was at arrival is not for the customer's notice (P8-T19).
+  const distanceM = e.event === "offer_sent" ? num(payload.distanceM) : null;
   const minutes = num(payload.minutesWaiting);
   const params: NotificationParams = {
     code: b.code,
