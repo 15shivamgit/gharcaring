@@ -54,6 +54,14 @@ describe("the matrix (09 §2)", () => {
   });
 });
 
+describe("chat.moderate (P9-T13)", () => {
+  it("hiding messages: whoever reads bookings except finance, which reads only", () => {
+    expect(staffRoles.filter((role) => ROLE_PERMISSIONS[role].includes("chat.moderate"))).toEqual(["super_admin", "ops_manager", "ops_agent"]);
+    for (const role of staffRoles) if (ROLE_PERMISSIONS[role].includes("chat.moderate")) expect(ROLE_PERMISSIONS[role]).toContain("booking.view");
+    expect(ROLE_PERMISSIONS.finance).toContain("booking.view");
+  });
+});
+
 describe("seesFullPhones (09 §2 PII masking)", () => {
   it("ops agents and field agents see numbers masked; other staff in full; non-staff never", () => {
     expect(staffRoles.filter((role) => !seesFullPhones(staff(role)))).toEqual(["ops_agent", "field_agent"]);

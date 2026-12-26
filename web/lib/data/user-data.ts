@@ -3,6 +3,7 @@ import { asc, eq, inArray, or } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
 import {
   addresses,
+  bookingMessages,
   bookings,
   complaints,
   invoices,
@@ -130,6 +131,18 @@ export async function loadUserData(actor: Actor, userId: string) {
     .from(complaints)
     .where(eq(complaints.raisedBy, userId))
     .orderBy(asc(complaints.createdAt));
+  // Their own messages only (P9-T13, 06 §19.5): the other side's are that person's data.
+  const chatMessages = await db
+    .select({
+      bookingId: bookingMessages.bookingId,
+      sentAt: bookingMessages.createdAt,
+      text: bookingMessages.body,
+      photoFileId: bookingMessages.photoFileId,
+      hiddenAt: bookingMessages.hiddenAt,
+    })
+    .from(bookingMessages)
+    .where(eq(bookingMessages.senderId, userId))
+    .orderBy(asc(bookingMessages.id));
   const ownNotifications = await db
     .select({ type: notifications.type, params: notifications.params, readAt: notifications.readAt, createdAt: notifications.createdAt })
     .from(notifications)
@@ -158,6 +171,7 @@ export async function loadUserData(actor: Actor, userId: string) {
     invoices: bookingInvoices,
     reviewsGiven,
     complaintsRaised,
+    chatMessages,
     notifications: ownNotifications,
     optIns,
     enquiries,

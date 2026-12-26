@@ -507,7 +507,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
 - **Decision:**
   - **One chat per booking**, between the customer and the assigned technician; staff read it and can hide a message, but don't write in it.
   - **Open from assignment until 24 h after completion or cancellation**, then read-only; the technician loses read access 7 days after the job ended (like the street line, ADR-036).
-  - **Polling** (4 s while the chat is on screen, 15 s when quiet, the unread count rides on the booking status poll), no realtime service.
+  - **Polling** (4 s while the chat is on screen, 15 s when quiet; the unread badge has its own 15 s poll), no realtime service.
   - **Text and one photo per message**, photos compressed in the browser and stored privately like booking photos.
   - **Retention 180 days** after the booking ended; erased accounts lose their messages at once.
 - **Alternatives considered:**
@@ -518,3 +518,4 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - ✅ No new vendor or cost; reuses the polling, file and notification code.
   - ❌ A message can take up to ~4 s (15 s when quiet) to appear, and polling adds requests while a chat is open.
   - ❌ Staff reading chats is a privacy step: it is audit-logged, and the privacy policy says so.
+  - ❌ A chat between users makes the Play Store apps "user-generated content" apps: report, block and terms are required there (P9-T13, P9-T14, docs/store/play-listing.md §4).

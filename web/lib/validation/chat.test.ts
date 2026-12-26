@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatMessageInput, chatPhotoInput, cleanChatText, parseAfter } from "./chat";
+import { chatHideReason, chatMessageInput, chatPhotoInput, chatReportInput, cleanChatText, parseAfter, parseSince } from "./chat";
 
 // P9-T11 (06 §19.1): a chat message is plain text, 1–1000 characters, with the browser's uuid.
 
@@ -34,5 +34,23 @@ describe("chat input", () => {
     expect(parseAfter("x' OR 1=1")).toBeNull();
     expect(parseAfter("")).toBeNull();
     expect(parseAfter(null)).toBeNull();
+  });
+
+  it("`since` is a time in ms or nothing (P9-T13)", () => {
+    expect(parseSince("0")).toBe(0);
+    expect(parseSince("1798365600000")).toBe(1_798_365_600_000);
+    for (const bad of [null, "", "-1", "1.5", "1e9", "12a", "1234567890123456"]) expect(parseSince(bad)).toBeNull();
+  });
+
+  it("a report names a message and one of the four reasons (P9-T13)", () => {
+    expect(chatReportInput.parse({ messageId: ID, reason: "pay_outside" })).toEqual({ messageId: ID.toLowerCase(), reason: "pay_outside" });
+    expect(chatReportInput.safeParse({ messageId: ID, reason: "boring" }).success).toBe(false);
+    expect(chatReportInput.safeParse({ messageId: "abc", reason: "spam" }).success).toBe(false);
+  });
+
+  it("staff hide a message with a reason of 5–200 characters once trimmed (P9-T13)", () => {
+    expect(chatHideReason.parse("  Abuse \r\n")).toBe("Abuse");
+    expect(chatHideReason.safeParse("x".repeat(200)).success).toBe(true);
+    for (const bad of ["rude", "  bad   ", "x".repeat(201), 12345, null]) expect(chatHideReason.safeParse(bad).success).toBe(false);
   });
 });

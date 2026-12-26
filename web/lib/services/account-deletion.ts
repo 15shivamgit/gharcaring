@@ -26,6 +26,7 @@ import { removeStoredDir, removeStoredFile } from "@/lib/files/storage";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
 import { DELETED_NAME, ERASE_AFTER_MS, deletedEmail, eraseOn, phoneHash, scrubSnapshot } from "@/lib/privacy/erasure";
+import { eraseChatMessages } from "./chat-cleanup";
 
 /*
  * Account deletion (P8-T02, FR-A-05, guides/05 §5.1). `deleteOwnAccount` soft-deletes and signs
@@ -175,6 +176,8 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
       await tx.update(reviews).set({ comment: null }).where(eq(reviews.customerId, id));
       // Complaints stay for the technician's record and the counts; what the customer wrote goes (06 §15).
       await tx.update(complaints).set({ description: "", photoFileIds: [] }).where(eq(complaints.raisedBy, id));
+      // What they wrote in booking chats, and the other side's notifications that quote it (P9-T13, 06 §19.5).
+      await eraseChatMessages(tx, id, now);
 
       await tx.delete(notifications).where(eq(notifications.userId, id));
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));
@@ -188,11 +191,11 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
         await tx.delete(mechanicDocuments).where(eq(mechanicDocuments.mechanicId, id));
       }
 
-      // The photo, documents and complaint photos; booking photos belong to their bookings (deleted after 90 days).
+      // The photo, documents, complaint and chat photos; booking photos belong to their bookings (deleted after 90 days).
       const gone = await tx
         .select({ id: files.id, path: files.path })
         .from(files)
-        .where(and(eq(files.ownerId, id), inArray(files.kind, ["avatar", "mechanic_doc", "complaint_photo"])));
+        .where(and(eq(files.ownerId, id), inArray(files.kind, ["avatar", "mechanic_doc", "complaint_photo", "chat_photo"])));
       if (gone.length > 0) await tx.delete(files).where(inArray(files.id, gone.map((f) => f.id)));
 
       afterCommit(async () => {

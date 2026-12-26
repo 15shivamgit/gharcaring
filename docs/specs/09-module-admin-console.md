@@ -47,6 +47,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
 | `coupon.manage` (coupons, P9-T01, 06 §17) | ✅ | ✅ | — | — | — | — |
 | `plan.manage` (AMC plans, P9-T07, 06 §18) | ✅ | ✅ | — | — | — | — |
 | `plan.sell` (sell a plan by phone, P9-T08, 06 §18.2) | ✅ | ✅ | ✅ | — | — | — |
+| `chat.moderate` (hide a chat message, close a report, P9-T13, 06 §19.5) | ✅ | ✅ | ✅ | — | — | — |
 | `partner.view` / `partner.onboard_assisted` | ✅ | ✅ | view | ✅ | view | — |
 | `partner.approve` / `partner.suspend` | ✅ | ✅ | — | approve only if `field_can_approve` setting is on | — | — |
 | `quality.reviews_moderate` / `complaint.manage` | ✅ | ✅ | ✅ | — | — | — |
@@ -78,6 +79,7 @@ Route: `/[locale]/admin/*` · Desktop-first, fully usable on a phone (field staf
     |---|---|
     | Stores | `areas.edit` |
     | Booking notes; "Send SMS again" | `booking.assign` |
+    | Reading a booking's chat and its photos (audited, P9-T13) | `booking.view` |
     | A partner's documents and photo | `partner.view` |
     | A caller's addresses in a phone booking | `booking.create_assisted` |
     | Dashboard booking tiles, Needs attention, recent activity | `booking.view` (city-scoped; Needs attention is shown to the ops roles, AC-T03) |
@@ -206,6 +208,7 @@ Charts are small **inline SVG sparklines and bars** (no heavy chart library). La
   - **Start code locked:** bookings in `arrived` whose start code took 5 wrong tries and isn't verified (up to 20, oldest first).
   - **Late start:** the dispatch queue's At risk count, linking to the queue.
   - **Estimate above the rate card:** unfinished bookings flagged `estimate_out_of_range` (up to 20).
+  - **Reported chat messages** (P9-T13, 06 §19.5): how many reports are open and their bookings (up to 20, oldest report first), each opening the booking at its Chat card; for staff with `chat.moderate`.
   - Complaints (P8-T03): "N open complaints" → `/admin/complaints?status=open`, for staff with `complaint.manage`. Failed payments (Phase 7) join with their feature.
 - **Partners now** (ops roles): approved technicians in scope (no base city = every scope). On a job = a booking in `on_the_way` … `in_repair`; online = switched on and not on a job; the rest offline. The **mini map** is an inline SVG: one dot per online / on-job technician with a fresh location (the dispatch rule), placed relative to each other inside their bounding box; no map tiles, so no key, no network and no JS. A tiled live map comes later.
 - **Today by service / city** (super_admin, ops_manager): today's bookings by service (top 6, then "Other") and by city, as bars with numbers.
@@ -289,6 +292,7 @@ Existing phase tasks are referenced; new work is in the AC track.
     - job done (`completed`).
   - **How it goes:** it goes to the customer whatever the push / status-SMS rules say, and it is audit-logged (`booking.sms_resend`).
   - **Refused:** the same SMS again within a minute (`SMS_RECENTLY_SENT`); SMS not set up (`SMS_NOT_CONFIGURED`), in which case the panel says so instead.
+- **Chat (P9-T13, 06 §19.5):** the customer's and the technician's chat, read-only for staff. **Read the chat** loads it and writes `chat.view` to the audit log (once a day per person and booking); **Hide** (reason), **Show again** and **Mark checked** for `chat.moderate`.
 - **Dispatch queue (AC-T04):** three columns — *Unassigned* (age timer, "Offer to…" quick pick with nearest mechanics + distance), *Offers in progress* (countdown, who), *At risk* (assigned but no journey started 30 min after slot start).
 - **How the dispatch queue is built (AC-T04):**
   - **Page** `/admin/dispatch`, for `booking.assign` (ops roles). Only bookings in the staff member's cities (AC-T01). Sidebar entry **Dispatch** after Bookings.

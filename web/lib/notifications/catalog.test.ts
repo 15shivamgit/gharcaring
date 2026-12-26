@@ -190,6 +190,9 @@ describe("push settings per type", () => {
     expect(noticeText("chat_message", { name: "Raju", text: "" }, "en", en).body).toBe("📷 Photo");
     expect(noticeText("job_chat_message", { text: "" }, "hi", hi).body).toBe("📷 फ़ोटो");
     expect(noticeText("job_chat_message", { text: "Model plate" }, "en", en).body).toBe("Model plate");
+    // Hidden by staff (P9-T13): what was written, or that it was a photo, is gone.
+    expect(noticeText("chat_message", { name: "Raju", text: "", removed: 1 }, "en", en)).toEqual({ title: "New message from Raju", body: "Message removed by GharCare" });
+    expect(noticeText("job_chat_message", { text: "", removed: 1 }, "hi", hi).body).toBe("यह संदेश GharCare ने हटा दिया");
   });
 
   it("a broadcast's text is its own, in the reader's language", () => {

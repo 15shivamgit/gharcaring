@@ -7,9 +7,12 @@ import { ChatButton } from "./chat-button";
 
 vi.mock("./chat-thread", () => ({
   ChatThread: ({ onRead }: { onRead?: () => void }) => (
-    <button type="button" onClick={onRead}>
-      thread
-    </button>
+    <>
+      <button type="button" onClick={onRead}>
+        thread
+      </button>
+      <dialog data-testid="inner" />
+    </>
   ),
 }));
 
@@ -69,6 +72,17 @@ describe("ChatButton", () => {
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("open");
     fireEvent.click(screen.getByTestId("chat-panel"));
     expect(screen.getByTestId("chat-panel")).not.toHaveAttribute("open");
+  });
+
+  it("a dialog closing inside the chat (the photo viewer, the report sheet) leaves the panel open; Esc on the panel closes it", () => {
+    button({ startOpen: true });
+    const panel = screen.getByTestId("chat-panel") as HTMLDialogElement;
+    // React hands `close` on to the panel's handler; the browser doesn't bubble it.
+    fireEvent(screen.getByTestId("inner"), new Event("close"));
+    expect(panel).toHaveAttribute("open");
+    expect(screen.getByRole("button", { name: "thread" })).toBeInTheDocument();
+    act(() => panel.close());
+    expect(screen.queryByRole("button", { name: "thread" })).toBeNull();
   });
 
   it("no badge at 0; `startOpen` (?chat=1) opens it with the page", () => {

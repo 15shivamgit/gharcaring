@@ -7,11 +7,13 @@ import { ChatThread } from "./chat-thread";
 
 // P9-T11 (06 §19.2): the chat panel — polled bubbles under day lines, sending with retry, Enter rules.
 // P9-T12 (06 §19.4): photos — picked and made small, sent with optional words, opened full size.
+// P9-T13 (06 §19.5): messages staff removed, and reporting one of the other side.
 
 type Result = { ok: true; message: ChatMessage } | { ok: false; code: string; photos?: true };
 const actions = vi.hoisted(() => ({
   sendChatMessageAction: vi.fn(async (..._args: unknown[]): Promise<Result> => ({ ok: false, code: "VALIDATION" })),
   sendChatPhotoAction: vi.fn(async (_form: FormData): Promise<Result> => ({ ok: false, code: "VALIDATION" })),
+  reportChatMessageAction: vi.fn(async (..._args: unknown[]): Promise<{ ok: true } | { ok: false; code: string }> => ({ ok: true })),
 }));
 vi.mock("@/lib/actions/chat", () => actions);
 const compress = vi.hoisted(() => {
@@ -32,12 +34,12 @@ const msg = (id: string, from: ChatMessage["from"], text = id, sentAt = "2026-12
   ...(clientId ? { clientId } : {}),
 });
 
-type Answer = { status?: number; body?: { open: boolean; messages: ChatMessage[]; readUpTo: string | null }; error?: boolean };
+type Answer = { status?: number; body?: { open: boolean; rev?: number; messages: ChatMessage[]; readUpTo: string | null }; error?: boolean };
 let answers: Answer[] = [];
 const fetchMock = vi.fn(async (_url: string) => {
   const a = answers.length > 1 ? answers.shift()! : (answers[0] ?? { body: { open: true, messages: [], readUpTo: null } });
   if (a.error) throw new Error("offline");
-  return new Response(JSON.stringify(a.body ?? {}), { status: a.status ?? 200 });
+  return new Response(JSON.stringify({ rev: 0, ...a.body }), { status: a.status ?? 200 });
 });
 let finePointer = true;
 
@@ -75,6 +77,7 @@ beforeEach(() => {
   answers = [];
   fetchMock.mockClear();
   actions.sendChatMessageAction.mockReset();
+  actions.reportChatMessageAction.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   finePointer = true;
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: fine)" && finePointer }));
@@ -127,10 +130,10 @@ describe("ChatThread: reading", () => {
     thread();
     await flush();
     await wait(4000);
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=a", expect.anything());
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=a&since=0", expect.anything());
     expect(screen.getByText("New message: On my way")).toBeInTheDocument();
     await wait(4000);
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=b", expect.anything());
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=b&since=0", expect.anything());
     const calls = fetchMock.mock.calls.length;
     await wait(60_000);
     // 4 s polls until the minute is up, then 15 s.
@@ -165,6 +168,101 @@ describe("ChatThread: reading", () => {
     thread({ audience: "technician" });
     await flush();
     expect(screen.getByTestId("chat-closed")).toHaveTextContent(t.closedTechnician);
+  });
+});
+
+describe("ChatThread: what a poll asks for and brings (P9-T13)", () => {
+  it("a message of the other side stored just before mine still comes: sending doesn't move what the poll asks for", async () => {
+    answers = [{ body: { open: true, readUpTo: null, messages: [msg("a", "technician")] } }, { body: { open: true, readUpTo: "a", messages: [msg("y", "technician", "At the gate"), msg("z", "me", "Coming", NOW.toISOString(), "00000000-0000-4000-8000-000000000001")] } }, { body: { open: true, readUpTo: "z", messages: [] } }];
+    actions.sendChatMessageAction.mockResolvedValueOnce({ ok: true, message: msg("z", "me", "Coming", NOW.toISOString(), "00000000-0000-4000-8000-000000000001") });
+    thread();
+    await flush();
+    fireEvent.change(box(), { target: { value: "Coming" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.send })));
+    expect(screen.getAllByTestId("chat-mine")).toHaveLength(1);
+    await wait(4000);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=a&since=0", expect.anything());
+    expect(screen.getAllByTestId("chat-theirs").map((b) => b.textContent)).toEqual([expect.stringContaining("a"), expect.stringContaining("At the gate")]);
+    expect(screen.getAllByTestId("chat-mine")).toHaveLength(1);
+    expect(screen.getByText("New message: At the gate")).toBeInTheDocument();
+    await wait(4000);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=z&since=0", expect.anything());
+  });
+
+  it("a message staff removed loses its words and photo at the next poll, on both sides; nothing is announced", async () => {
+    const photo = { id: "f1", width: 1200, height: 1600 };
+    const gone = (m: ChatMessage, removed: "hidden" | "deleted"): ChatMessage => ({ ...m, text: "", removed });
+    answers = [
+      { body: { open: true, readUpTo: null, messages: [{ ...msg("a", "technician", "Pay me directly"), photo }, msg("b", "me", "No"), msg("c", "technician", "Bye")] } },
+      { body: { open: true, rev: 7, readUpTo: "c", messages: [gone(msg("a", "technician"), "hidden"), gone(msg("b", "me"), "hidden"), gone(msg("d", "technician"), "deleted")] } },
+      { body: { open: true, rev: 7, readUpTo: "d", messages: [] } },
+    ];
+    thread();
+    await flush();
+    expect(screen.getAllByTestId("chat-report-open")).toHaveLength(2);
+    expect(screen.getByTestId("chat-photo")).toBeInTheDocument();
+    await wait(4000);
+    expect(screen.getAllByTestId("chat-theirs").map((b) => b.textContent)).toEqual([`Technician: ${t.removed}2:30 pm`, "Technician: Bye2:30 pm", `Technician: ${t.deleted}2:30 pm`]);
+    expect(screen.getByTestId("chat-mine")).toHaveTextContent(`You: ${t.removed}2:30 pm`);
+    expect(screen.queryByTestId("chat-photo")).toBeNull();
+    // Only "Bye" can still be reported.
+    expect(screen.getAllByTestId("chat-report-open")).toHaveLength(1);
+    expect(screen.queryByText(/^New message/)).toBeNull();
+    await wait(4000);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/bookings/b1/chat?after=d&since=7", expect.anything());
+  });
+
+  it("the New line skips a removed message", async () => {
+    answers = [{ body: { open: true, readUpTo: "a", messages: [msg("a", "customer"), { ...msg("b", "customer", ""), removed: "hidden" }, msg("c", "customer", "Hello?")] } }];
+    const view = thread({ audience: "technician" });
+    await flush();
+    expect(screen.getByText(t.newLine).parentElement).toHaveTextContent("Hello?");
+    view.unmount();
+    answers = [{ body: { open: true, readUpTo: "a", messages: [msg("a", "customer"), { ...msg("b", "customer", ""), removed: "hidden" }] } }];
+    thread({ audience: "technician" });
+    await flush();
+    expect(screen.queryByText(t.newLine)).toBeNull();
+  });
+});
+
+describe("ChatThread: reporting (P9-T13)", () => {
+  it("the flag is beside the other side's messages only, not on one reported before", async () => {
+    answers = [{ body: { open: false, readUpTo: null, messages: [msg("a", "technician"), msg("b", "me"), { ...msg("c", "technician"), reported: true }] } }];
+    thread();
+    await flush();
+    // Also once the chat is closed.
+    expect(screen.getByTestId("chat-closed")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: t.report.title })).toHaveLength(1);
+    expect(screen.getAllByTestId("chat-theirs")[1]).toHaveTextContent("Technician: c2:30 pm · Reported");
+  });
+
+  it("reporting: pick a reason, send; the message is marked, said politely, and the keyboard stays in the chat", async () => {
+    answers = [{ body: { open: true, readUpTo: null, messages: [msg("a", "technician", "Pay me directly"), msg("b", "technician", "Ok")] } }];
+    thread();
+    await flush();
+    const flag = screen.getAllByRole("button", { name: t.report.title })[0]!;
+    flag.focus();
+    fireEvent.click(flag);
+    expect(screen.getByTestId("chat-report")).toHaveTextContent("Pay me directly");
+    fireEvent.click(screen.getByRole("radio", { name: t.report.reasons.pay_outside }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.report.submit })));
+    expect(actions.reportChatMessageAction).toHaveBeenCalledWith("b1", { messageId: "a", reason: "pay_outside" });
+    expect(screen.queryByTestId("chat-report")).toBeNull();
+    expect(screen.getAllByTestId("chat-theirs")[0]).toHaveTextContent("Pay me directly2:30 pm · Reported");
+    expect(screen.getAllByRole("button", { name: t.report.title })).toHaveLength(1);
+    expect(screen.getByText(t.report.done)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: t.list })).toHaveFocus();
+  });
+
+  it("cancelling changes nothing", async () => {
+    answers = [{ body: { open: true, readUpTo: null, messages: [msg("a", "technician")] } }];
+    thread();
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: t.report.title }));
+    fireEvent.click(screen.getByRole("button", { name: t.report.cancel }));
+    expect(screen.queryByTestId("chat-report")).toBeNull();
+    expect(actions.reportChatMessageAction).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chat-report-open")).toBeInTheDocument();
   });
 });
 
@@ -289,13 +387,10 @@ describe("ChatThread: photos", () => {
     expect(viewer.open).toBe(false);
     expect(screen.queryByRole("img", { name: t.photoFull })).toBeNull();
 
-    // Esc (the browser closes it): the close doesn't travel on to the chat panel around it.
-    const around = vi.fn();
-    viewer.parentElement!.addEventListener("close", around);
+    // Esc (the browser closes it).
     fireEvent.click(open);
     act(() => viewer.close());
     expect(screen.queryByRole("img", { name: t.photoFull })).toBeNull();
-    expect(around).not.toHaveBeenCalled();
     // The backdrop.
     fireEvent.click(open);
     fireEvent.click(viewer);

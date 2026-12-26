@@ -449,6 +449,13 @@
       "when": 1798308360559,
       "tag": "0063_chat_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "5",
+      "when": 1798313540345,
+      "tag": "0064_chat_moderation",
+      "breakpoints": true
     }
   ]
 }

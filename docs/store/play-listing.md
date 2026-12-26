@@ -140,8 +140,8 @@ Answers from what the code stores today (`web/lib/db/schema/*`). Re-check before
 | Personal info → Email | Yes | Optional (contact form) | Developer communications |
 | Financial info → Purchase history | Yes | Required to book | App functionality (bookings, invoices) |
 | Financial info → User payment info | No — card / UPI details are entered with Razorpay, not stored by GharCare | — | — |
-| Photos | Yes | Optional (photos of the problem) | App functionality |
-| Messages → Other in-app messages | Yes | Optional (contact form, reviews) | App functionality, Customer support |
+| Photos | Yes | Optional (photos of the problem, photos in the chat with the technician) | App functionality |
+| Messages → Other in-app messages | Yes | Optional (contact form, reviews, the chat with the technician) | App functionality, Customer support |
 | App activity → App interactions | Yes | Required | Analytics (first-party, ADR-018) |
 | Device or other IDs | Yes | Required | Analytics (random visit id), App functionality (push notifications) |
 | Location | No (address only, typed by the user) | — | — |
@@ -161,12 +161,23 @@ Answers from what the code stores today (`web/lib/db/schema/*`). Re-check before
 
 - Category: **Reference, News, or Educational? No → "All other app types"**.
 - Violence, fear, sexuality, language, controlled substances, gambling: **No** to all.
-- Users can interact or exchange content with other users: **No** in-app chat; the customer and the technician see each other's name and phone for an accepted booking → answer **Yes, shares personal info** as Play asks.
+- Users can interact or exchange content with other users: **Yes**. The customer and the technician of a booking can chat (text and photos) from assignment until 24 hours after the job (P9-T11, P9-T12). They also see each other's name and phone for an accepted booking → answer **Yes, shares personal info** as Play asks.
 - Shares the user's current physical location with other users: **customer app No; partner app Yes** (the technician's location while on the way to a job).
 - Digital purchases: **No** (services are paid for, not digital goods — Play Billing does not apply).
 - Expected rating: suitable for all ages (IARC 3+ / Everyone).
 
 **Target audience:** 18 and over (both apps). **Ads:** none.
+
+### User-generated content policy (the chat)
+
+Google Play counts a one-to-one chat as user-generated content. Its policy has no exception for a private chat or one tied to a booking (pages read on 2026-12-27: [User Generated Content](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en), [moderation requirements](https://support.google.com/googleplay/android-developer/answer/12923286?hl=en)). Read them again before submitting.
+
+| Play asks for | GharCare |
+|---|---|
+| Users accept terms that say what is not allowed, before they can write | Accepted at sign-up; both terms texts have a line on the chat (P9-T13). If the Terms are published from the CMS, the same line must be added there |
+| A clearly labelled way to report a message in the app | **Report this message** beside each message of the other side (P9-T13) |
+| Acting on reports in good time | Dashboard → Needs attention → Reported chat messages; staff hide a message with a reason (P9-T13) |
+| A way to **block the other person** in the app | ❌ **Not built: P9-T14. Don't submit the apps before it is done** |
 
 ---
 

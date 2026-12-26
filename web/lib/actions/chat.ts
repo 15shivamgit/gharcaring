@@ -1,16 +1,17 @@
 "use server";
 
 import { getActiveSession } from "@/lib/auth/session";
-import { sendChatMessage, sendChatPhoto } from "@/lib/services/chat";
+import { reportChatMessage, sendChatMessage, sendChatPhoto } from "@/lib/services/chat";
 import type { ChatMessage } from "@/lib/chat/thread";
 import { AppError, isAppError, type ErrorCode } from "@/lib/errors";
 
 /** `photos`: the refusal was the booking's photo cap (06 §19.4), not the 500-message one. */
 export type ChatActionResult = { ok: true; message: ChatMessage } | { ok: false; code: ErrorCode; photos?: true };
+export type ChatReportResult = { ok: true } | { ok: false; code: ErrorCode };
 
-function failed(error: unknown): ChatActionResult {
+function failed(error: unknown): { ok: false; code: ErrorCode; photos?: true } {
   if (isAppError(error)) return { ok: false, code: error.code, ...(error.code === "LIMIT_REACHED" && error.message === "photos" ? { photos: true as const } : {}) };
-  console.error("[chat] send failed", error);
+  console.error("[chat] action failed", error);
   return { ok: false, code: "VALIDATION" };
 }
 
@@ -42,6 +43,18 @@ export async function sendChatPhotoAction(formData: FormData): Promise<ChatActio
     if (!(photo instanceof Blob)) throw new AppError("VALIDATION", "photo");
     const message = await sendChatPhoto(session.actor, field("bookingId"), { text: field("text"), clientId: field("clientId") }, new Uint8Array(await photo.arrayBuffer()));
     return { ok: true, message };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** Report a message of the other side to staff (P9-T13, 06 §19.5): `{ messageId, reason }`. */
+export async function reportChatMessageAction(bookingId: unknown, input: unknown): Promise<ChatReportResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    await reportChatMessage(session.actor, typeof bookingId === "string" ? bookingId : "", input);
+    return { ok: true };
   } catch (error) {
     return failed(error);
   }

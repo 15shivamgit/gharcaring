@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import { Camera, RotateCw, SendHorizontal, X } from "lucide-react";
+import { Camera, Flag, RotateCw, SendHorizontal, X } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import type { ErrorCode } from "@/lib/errors";
@@ -9,10 +9,11 @@ import { fmt } from "@/lib/i18n/format";
 import { sendChatMessageAction, sendChatPhotoAction } from "@/lib/actions/chat";
 import { CHAT_COUNTER_FROM, CHAT_PHOTOS_PER_BOOKING, CHAT_POLL_MS, CHAT_POLL_SLOW_MS, CHAT_QUIET_MS, CHAT_TEXT_MAX } from "@/lib/bookings/chat-rules";
 import { PICKER_MAX_BYTES } from "@/lib/files/limits";
-import { groupByDay, lastStoredId, mergeMessages, pendingItem, photoView, setState, type ChatMessage, type ThreadItem } from "@/lib/chat/thread";
+import { groupByDay, markReported, mergeAnswer, mergeMessages, newMessages, pendingItem, photoView, setState, type ChatAnswer, type ChatMessage, type ThreadItem } from "@/lib/chat/thread";
 import { createVisiblePoller } from "@/lib/utils/visible-poller";
 import { formatTimeIST } from "@/lib/utils/dates";
 import { cn } from "@/lib/utils/cn";
+import { ReportSheet } from "./report-sheet";
 
 /** The clock, outside render (only event handlers and the poll call it). */
 const clock = () => Date.now();
@@ -28,15 +29,21 @@ function errorText(code: Problem, t: Messages["chat"], te: Messages["errors"]): 
   return code in te ? te[code as keyof Messages["errors"]] : te.generic;
 }
 
-type ReadAnswer = { open: boolean; messages: ChatMessage[]; readUpTo: string | null };
 /** A photo picked and made small, waiting for Send. */
 type Picked = { blob: Blob; url: string; width: number; height: number };
 
-async function fetchChat(bookingId: string, after: string | null): Promise<ReadAnswer | "gone" | null> {
-  const res = await fetch(`/api/bookings/${bookingId}/chat${after ? `?after=${after}` : ""}`, { cache: "no-store", headers: { accept: "application/json" } });
+/** Something to read from the other side: the "New" line and the announcement skip removed messages, like the badge. */
+const isNews = (m: ChatMessage) => m.from !== "me" && !m.removed;
+
+/** What the polls have brought so far: up to which message, and up to which change of the chat. */
+type Seen = { after: string | null; since: number | null };
+
+async function fetchChat(bookingId: string, { after, since }: Seen): Promise<ChatAnswer | "gone" | null> {
+  const query = new URLSearchParams({ ...(after === null ? {} : { after }), ...(since === null ? {} : { since: String(since) }) }).toString();
+  const res = await fetch(`/api/bookings/${bookingId}/chat${query ? `?${query}` : ""}`, { cache: "no-store", headers: { accept: "application/json" } });
   if (res.status === 401 || res.status === 404) return "gone";
   if (!res.ok) return null;
-  return (await res.json()) as ReadAnswer;
+  return (await res.json()) as ChatAnswer;
 }
 
 function sendPhoto(bookingId: string, clientId: string, text: string, photo: Blob) {
@@ -53,6 +60,7 @@ function sendPhoto(bookingId: string, clientId: string, text: string, photo: Blo
  * while on screen (15 s after a quiet minute), and the box to write in. Sending shows the bubble at
  * once; a failed one is tapped to retry with the same client id, so it is stored once. Photos
  * (P9-T12, 06 §19.4): picked, made small here, shown from the phone's copy, opened full size on the page.
+ * Messages staff removed lose their words at the next poll; the other side's can be reported (P9-T13, 06 §19.5).
  */
 export function ChatThread({
   bookingId,
@@ -80,7 +88,9 @@ export function ChatThread({
   const [picked, setPicked] = useState<Picked | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  const itemsRef = useRef<ThreadItem[]>([]);
+  const [reporting, setReporting] = useState<ThreadItem | null>(null);
+  /** Only polls move it. Sending must not: a message of the other side stored just before mine has a smaller id. */
+  const seen = useRef<Seen>({ after: null, since: null });
   const listRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLDialogElement>(null);
   const lastActivity = useRef(0);
@@ -89,37 +99,32 @@ export function ChatThread({
   const outbox = useRef(new Map<string, Blob>());
   const urls = useRef(new Set<string>());
 
-  const update = (next: (prev: ThreadItem[]) => ThreadItem[]) => {
-    setItems((prev) => {
-      const value = next(prev);
-      itemsRef.current = value;
-      return value;
-    });
-  };
-
   useEffect(() => {
     lastActivity.current = clock();
     const poller = createVisiblePoller({
       doc: document,
       everyMs: () => (clock() - lastActivity.current > CHAT_QUIET_MS ? CHAT_POLL_SLOW_MS : CHAT_POLL_MS),
       run: async () => {
-        const answer = await fetchChat(bookingId, lastStoredId(itemsRef.current)).catch(() => null);
+        const { after } = seen.current;
+        const answer = await fetchChat(bookingId, seen.current).catch(() => null);
         if (answer === "gone") return poller.stop();
         if (!answer) return setFailedLoad(true);
         setFailedLoad(false);
         setOpen(answer.open);
+        const fresh = newMessages(answer.messages, after);
+        seen.current = { after: fresh.at(-1)?.id ?? after, since: answer.rev };
         if (!loaded.current) {
           loaded.current = true;
-          const firstNew = answer.messages.find((m) => m.from !== "me" && (answer.readUpTo === null || m.id > answer.readUpTo));
-          setNewFrom(firstNew && answer.readUpTo !== null ? firstNew.id : null);
+          const { readUpTo } = answer;
+          setNewFrom(readUpTo === null ? null : (fresh.find((m) => isNews(m) && m.id > readUpTo)?.id ?? null));
         } else {
-          const theirs = answer.messages.filter((m) => m.from !== "me");
-          if (theirs.length) {
+          const latest = fresh.findLast(isNews);
+          if (latest) {
             lastActivity.current = clock();
-            setAnnounce(fmt(t.newMessage, { text: theirs.at(-1)!.text || t.photo }));
+            setAnnounce(fmt(t.newMessage, { text: latest.text || t.photo }));
           }
         }
-        if (answer.messages.length) update((prev) => mergeMessages(prev, answer.messages));
+        if (answer.messages.length) setItems((prev) => mergeAnswer(prev, answer.messages, after));
         onRead?.();
       },
     });
@@ -146,18 +151,29 @@ export function ChatThread({
     if (!viewing && dialog.open) dialog.close();
   }, [viewing]);
 
+  // The flag that opened the report sheet is gone once its message is reported: keep the keyboard in the chat.
+  useEffect(() => {
+    if (!reporting && document.activeElement === document.body) listRef.current!.focus({ preventScroll: true });
+  }, [reporting]);
+
+  function onReported(id: string) {
+    setItems((prev) => markReported(prev, id));
+    setAnnounce(t.report.done);
+    setReporting(null);
+  }
+
   async function deliver(clientId: string, body: string) {
-    update((prev) => setState(prev, clientId, "sending"));
+    setItems((prev) => setState(prev, clientId, "sending"));
     setError(null);
     const photo = outbox.current.get(clientId);
     const result = await (photo ? sendPhoto(bookingId, clientId, body, photo) : sendChatMessageAction(bookingId, { text: body, clientId })).catch(() => null);
     if (result?.ok) {
       outbox.current.delete(clientId);
       lastActivity.current = clock();
-      update((prev) => mergeMessages(prev, [result.message]));
+      setItems((prev) => mergeMessages(prev, [result.message]));
       return;
     }
-    update((prev) => setState(prev, clientId, "failed"));
+    setItems((prev) => setState(prev, clientId, "failed"));
     if (result) {
       setError(result.photos ? "photoLimit" : result.code);
       if (result.code === "CHAT_CLOSED") setOpen(false);
@@ -170,7 +186,7 @@ export function ChatThread({
     const clientId = crypto.randomUUID();
     if (picked) outbox.current.set(clientId, picked.blob);
     const local = picked ? { url: picked.url, width: picked.width, height: picked.height } : undefined;
-    update((prev) => [...prev, pendingItem(clientId, body, { local })]);
+    setItems((prev) => [...prev, pendingItem(clientId, body, { local })]);
     setText("");
     setPicked(null);
     void deliver(clientId, body);
@@ -226,7 +242,7 @@ export function ChatThread({
         {announce}
       </p>
       {/* Few messages sit at the bottom, next to the box, like any chat (no empty block under them). */}
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3" data-testid="chat-messages">
+      <div ref={listRef} role="group" aria-label={t.list} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 focus-visible:-outline-offset-2" data-testid="chat-messages">
         <div className="mt-auto space-y-3">
         {open !== null && items.length === 0 ? (
           <p className="rounded-md bg-navy-50 p-3 text-sm text-ink-muted">{audience === "customer" ? t.empty : t.emptyTechnician}</p>
@@ -237,6 +253,8 @@ export function ChatThread({
             {group.items.map((item) => {
               const mine = item.from === "me";
               const shot = photoView(item);
+              const removed = item.removed ? (item.removed === "hidden" ? t.removed : t.deleted) : null;
+              const words = removed ?? item.text;
               return (
                 <div key={item.clientId ?? item.id} className="space-y-2">
                   {item.id === newFrom ? (
@@ -246,12 +264,13 @@ export function ChatThread({
                       <span aria-hidden="true" className="h-px flex-1 bg-orange-500" />
                     </p>
                   ) : null}
-                  <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                  <div className={cn("flex items-center gap-1", mine ? "justify-end" : "justify-start")}>
                     <div
                       className={cn(
-                        "max-w-[85%] rounded-(--radius-lg) text-sm",
+                        "max-w-[85%] min-w-0 rounded-(--radius-lg) text-sm",
                         shot ? "p-1.5" : "px-3 py-2",
-                        mine ? "rounded-br-sm bg-navy-700 text-on-strong" : "rounded-bl-sm bg-navy-50 text-ink",
+                        mine ? "rounded-br-sm" : "rounded-bl-sm",
+                        removed ? "border border-dashed border-border text-ink-muted" : mine ? "bg-navy-700 text-on-strong" : "bg-navy-50 text-ink",
                       )}
                       data-testid={mine ? "chat-mine" : "chat-theirs"}
                     >
@@ -271,23 +290,36 @@ export function ChatThread({
                         </button>
                       ) : null}
                       <div className={cn(shot && "px-1.5 pt-1")}>
-                        {item.text ? <p className="whitespace-pre-wrap wrap-break-word">{item.text}</p> : null}
+                        {words ? <p className="whitespace-pre-wrap wrap-break-word">{words}</p> : null}
                         {item.state === "failed" ? (
                           <button
                             type="button"
                             onClick={() => void deliver(item.clientId!, item.text)}
-                            className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs font-semibold underline"
+                            className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold underline"
                           >
                             <RotateCw aria-hidden="true" className="size-3.5" />
                             {t.failed}
                           </button>
                         ) : (
-                          <p className={cn("mt-0.5 text-right text-xs", mine ? "opacity-80" : "text-ink-muted")}>
+                          <p className={cn("mt-0.5 text-right text-xs", mine && !removed ? "opacity-80" : "text-ink-muted")}>
                             {item.state === "sending" ? t.sending : formatTimeIST(item.sentAt, locale)}
+                            {item.reported ? ` · ${t.reported}` : null}
                           </p>
                         )}
                       </div>
                     </div>
+                    {mine || removed || item.reported ? null : (
+                      <button
+                        type="button"
+                        onClick={() => setReporting(item)}
+                        aria-label={t.report.title}
+                        aria-haspopup="dialog"
+                        className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-navy-50 hover:text-ink"
+                        data-testid="chat-report-open"
+                      >
+                        <Flag aria-hidden="true" className="size-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -329,7 +361,7 @@ export function ChatThread({
                   type="button"
                   onClick={() => dropPicked(picked)}
                   aria-label={t.removePhoto}
-                  className="grid size-9 place-items-center rounded-full bg-navy-50 text-ink-muted hover:bg-navy-100"
+                  className="grid size-11 place-items-center rounded-full bg-navy-50 text-ink-muted hover:bg-navy-100"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -379,11 +411,7 @@ export function ChatThread({
       <dialog
         ref={viewerRef}
         aria-label={t.photoFull}
-        onClose={(event) => {
-          // React passes `close` up its tree (the browser doesn't): the chat panel around must stay open.
-          event.stopPropagation();
-          setViewing(null);
-        }}
+        onClose={() => setViewing(null)}
         onClick={(event) => {
           if (event.target === viewerRef.current) setViewing(null);
         }}
@@ -405,6 +433,8 @@ export function ChatThread({
           </div>
         ) : null}
       </dialog>
+
+      <ReportSheet bookingId={bookingId} message={reporting} onClose={() => setReporting(null)} onReported={onReported} t={t} te={te} />
     </div>
   );
 }

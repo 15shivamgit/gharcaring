@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { groupByDay, incomingCount, lastStoredId, mergeMessages, pendingItem, photoView, setState, type ChatMessage, type ThreadItem } from "./thread";
+import { groupByDay, markReported, mergeAnswer, mergeMessages, newMessages, pendingItem, photoView, setState, type ChatMessage, type ThreadItem } from "./thread";
 
 // P9-T11 (06 §19.2): the chat panel's list — polled messages merged with the ones being sent;
-// P9-T12 (06 §19.4): photos, shown from the phone's copy while the panel has it.
+// P9-T12 (06 §19.4): photos, shown from the phone's copy while the panel has it;
+// P9-T13 (06 §19.5): messages removed or reported since, and what a poll brought.
 
 const m = (id: string, from: ChatMessage["from"], sentAt = "2026-12-26T05:00:00.000Z", clientId?: string): ChatMessage => ({ id, from, text: id, sentAt, ...(clientId ? { clientId } : {}) });
 const WORDS = { today: "Today", yesterday: "Yesterday" };
@@ -47,10 +48,13 @@ describe("mergeMessages", () => {
     expect(photoView(m("a", "customer"))).toBeNull();
   });
 
-  it("lastStoredId skips waiting bubbles", () => {
-    expect(lastStoredId([])).toBeNull();
-    expect(lastStoredId([pendingItem("c1", "x")])).toBeNull();
-    expect(lastStoredId([m("a", "me"), m("b", "customer"), pendingItem("c1", "x")])).toBe("b");
+  it("my photo staff removed loses the phone's copy too, and gets the stored file back when it is shown again", () => {
+    const local = { url: "blob:1", width: 1200, height: 1600 };
+    const photo = { id: "f1", width: 1200, height: 1600 };
+    const mine = { ...m("z", "me", NOW.toISOString(), "c1"), text: "", photo };
+    const removed = mergeMessages([{ ...mine, local }], [{ ...mine, photo: undefined, removed: "hidden" }]);
+    expect(photoView(removed[0]!)).toBeNull();
+    expect(photoView(mergeMessages(removed, [mine])[0]!)?.src).toBe("/api/files/f1");
   });
 
   it("setState changes only that waiting bubble", () => {
@@ -58,8 +62,30 @@ describe("mergeMessages", () => {
     expect(setState(list, "c1", "failed").map((x) => x.state)).toEqual([undefined, "failed", "sending"]);
   });
 
-  it("incomingCount counts the other side only", () => {
-    expect(incomingCount([m("a", "me"), m("b", "customer"), m("c", "technician")])).toBe(2);
+  it("markReported marks that message only", () => {
+    expect(markReported([m("a", "customer"), m("b", "customer")], "b").map((x) => x.reported)).toEqual([undefined, true]);
+  });
+});
+
+describe("a poll's answer", () => {
+  // b was stored just before my z; staff changed the older a.
+  const answer: ChatMessage[] = [{ ...m("a", "customer"), text: "", removed: "hidden" }, m("b", "customer"), m("z", "me")];
+
+  it("newMessages: only those after the last one a poll brought (all of them at first)", () => {
+    expect(newMessages(answer, null).map((x) => x.id)).toEqual(["a", "b", "z"]);
+    expect(newMessages(answer, "a").map((x) => x.id)).toEqual(["b", "z"]);
+    expect(newMessages(answer, "z")).toEqual([]);
+  });
+
+  it("mergeAnswer: the new ones and the changed ones on screen; not a changed one from before the first page", () => {
+    const list = mergeAnswer([m("a", "customer"), m("z", "me")], answer, "a");
+    expect(list.map((x) => [x.id, x.text, x.removed])).toEqual([
+      ["a", "", "hidden"],
+      ["b", "b", undefined],
+      ["z", "z", undefined],
+    ]);
+    expect(mergeAnswer([m("b", "customer")], [answer[0]!], "b").map((x) => x.id)).toEqual(["b"]);
+    expect(mergeAnswer([], answer, null)).toHaveLength(3);
   });
 });
 

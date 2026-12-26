@@ -18,6 +18,11 @@ export const CHAT_PER_BOOKING = 500;
 export const CHAT_PHOTOS_PER_BOOKING = 20;
 /** The first read answers at most this many messages (the newest). */
 export const CHAT_FIRST_PAGE = 200;
+/** Staff write why they hide a message (P9-T13, 06 §19.5). */
+export const CHAT_HIDE_REASON_MIN = 5;
+export const CHAT_HIDE_REASON_MAX = 200;
+/** A chat is deleted this long after its booking ended (P9-T13; guides/05 §6, the privacy policy). */
+export const CHAT_KEEP_MS = 180 * 24 * 60 * 60 * 1000;
 /** Polling while the chat is on screen; slower after a quiet minute (06 §19.1). */
 export const CHAT_POLL_MS = 4000;
 export const CHAT_POLL_SLOW_MS = 15000;

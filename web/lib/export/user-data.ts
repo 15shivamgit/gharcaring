@@ -2,6 +2,7 @@ import "server-only";
 import { requireDb } from "@/lib/db/client";
 import type { Actor } from "@/lib/auth/actor";
 import { loadUserData } from "@/lib/data/user-data";
+import { CHAT_TYPES } from "@/lib/notifications/catalog";
 import { writeAudit } from "@/lib/services/audit";
 import { todayIST } from "@/lib/utils/dates";
 
@@ -19,6 +20,7 @@ export type UserDataExport = { filename: string; json: string };
 export async function exportUserData(actor: Actor, userId: string, { now = new Date() }: { now?: Date } = {}): Promise<UserDataExport> {
   const r = await loadUserData(actor, userId);
   const forBooking = <T extends { bookingId: string }>(rows: T[], id: string) => rows.filter((x) => x.bookingId === id).map(({ bookingId: _, ...x }) => x);
+  const codeOf = (bookingId: string) => r.bookings.find((b) => b.id === bookingId)?.code ?? null;
   const data = {
     exportVersion: USER_EXPORT_VERSION,
     exportedAt: now.toISOString(),
@@ -40,10 +42,13 @@ export async function exportUserData(actor: Actor, userId: string, { now = new D
             invoices: forBooking(r.invoices, id),
           },
     ),
-    reviewsGiven: r.reviewsGiven.map(({ bookingId, ...x }) => ({ booking: r.bookings.find((b) => b.id === bookingId)?.code ?? null, ...x })),
+    reviewsGiven: r.reviewsGiven.map(({ bookingId, ...x }) => ({ booking: codeOf(bookingId), ...x })),
     // P8-T03: the photos as a count (the files are images, not data rows).
-    complaintsRaised: r.complaintsRaised.map(({ bookingId, photoFileIds, ...x }) => ({ booking: r.bookings.find((b) => b.id === bookingId)?.code ?? null, ...x, photos: photoFileIds.length })),
-    notifications: r.notifications,
+    complaintsRaised: r.complaintsRaised.map(({ bookingId, photoFileIds, ...x }) => ({ booking: codeOf(bookingId), ...x, photos: photoFileIds.length })),
+    // P9-T13: what they wrote in booking chats, also what staff hid from the chat.
+    chatMessages: r.chatMessages.map(({ bookingId, photoFileId, hiddenAt, ...x }) => ({ booking: codeOf(bookingId), ...x, photo: photoFileId !== null, removedByGharCare: hiddenAt !== null })),
+    // A chat notification quotes the other side's message: that it came, not its words.
+    notifications: r.notifications.map((n) => ((CHAT_TYPES as readonly string[]).includes(n.type) ? { ...n, params: {} } : n)),
     marketingOptIns: r.optIns,
     enquiries: r.enquiries,
     partner: r.partner,

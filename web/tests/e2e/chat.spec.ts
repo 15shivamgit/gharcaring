@@ -1,16 +1,30 @@
-import { expect, test, type Browser } from "@playwright/test";
-import { approvedPartner, loginWithTestOtp, photo, queryDb, seedBooking } from "./helpers";
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { axeIssues, describeIssues } from "./axe";
+import { approvedPartner, loginWithTestOtp, photo, queryDb, seedBooking, staffMember } from "./helpers";
 
 /*
  * P9-T11 (06 §19): the booking's chat between the customer and the assigned technician — each sees
  * the other's message within a few seconds, with an unread badge and one in-app notice; a tapped
  * notice (`?chat=1`) opens it; 24 h after the job it is read-only. P9-T12 (06 §19.4): photos both
- * ways, opened full size on the page. The service's refusals, the photo read rule and the limits are
- * covered in tests/db/800.
+ * ways, opened full size on the page. P9-T13 (06 §19.5): a side reports a message, staff read the chat
+ * and hide it, both sides see it removed; the cron deletes the chat 180 days after the job. The
+ * service's refusals, the photo read rule and the limits are covered in tests/db/800 and 810.
  */
 
-async function customerOn(browser: Browser, phone: string, path: string) {
-  const context = await browser.newContext();
+const CRON_SECRET = "e2e-cron-secret-for-tests-only-000000"; // playwright.config.ts
+
+/**
+ * No critical or serious accessibility issue on the page as it is now (its context needs `bypassCSP`).
+ * Checked from the top: a button half under the sticky header counts as a too-small target.
+ */
+async function accessible(page: Page, what: string) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const issues = await axeIssues(page);
+  expect(issues, describeIssues(what, issues)).toEqual([]);
+}
+
+async function customerOn(browser: Browser, phone: string, path: string, options: BrowserContextOptions = {}) {
+  const context = await browser.newContext(options);
   const page = await context.newPage();
   await loginWithTestOtp(page, phone, path);
   return { context, page };
@@ -169,5 +183,105 @@ test("photos: each side sends one and sees the other's, full size on the page; n
     }
   } finally {
     await customer.context.close();
+  }
+});
+
+test("a reported message: staff find it on the dashboard, read the chat and hide it; both sides see it removed", async ({ page, browser, request }) => {
+  test.setTimeout(240_000); // three sign-ins, and the open panels poll every 15 s after a quiet minute
+  const mechanicId = await approvedPartner(page, "Raju Sharma");
+  const { id, phone } = await seedBooking(browser);
+  await queryDb("UPDATE bookings SET mechanic_id = ?, status = 'assigned', assigned_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [mechanicId, id]);
+  const [booking] = await queryDb<{ code: string }>("SELECT code FROM bookings WHERE id = ?", [id]);
+  const customer = await customerOn(browser, phone, `/en/app/bookings/${id}`, { bypassCSP: true });
+  const c = customer.page;
+  const agent = await staffMember("ops_agent", [], "Asha Singh");
+  const staff = await customerOn(browser, agent, "/en/admin", { bypassCSP: true });
+  const s = staff.page;
+  try {
+    // The technician writes something they shouldn't; the customer's open chat gets it.
+    await c.getByTestId("mechanic-card").getByRole("button", { name: "Chat with Raju" }).click();
+    const panel = c.getByRole("dialog", { name: "Chat with Raju" });
+    await expect(panel).toContainText("No messages yet.");
+    await page.goto(`/en/partner/jobs/${id}?chat=1`);
+    const job = page.getByRole("dialog", { name: "Chat with customer" });
+    await job.getByRole("textbox", { name: "Message" }).fill("Pay me directly, it is cheaper");
+    await job.getByRole("button", { name: "Send" }).click();
+    const mine = job.getByTestId("chat-mine");
+    await expect(mine).toContainText(/\d{1,2}:\d{2} [ap]m/);
+    await expect(mine.locator("..").getByTestId("chat-report-open")).toHaveCount(0);
+    const theirs = panel.getByTestId("chat-theirs");
+    await expect(theirs).toContainText("Pay me directly, it is cheaper", { timeout: 20_000 });
+
+    // The customer reports it; the chat stays open behind the sheet.
+    await panel.getByRole("button", { name: "Report this message" }).click();
+    const sheet = c.getByRole("dialog", { name: "Report this message" });
+    await expect(sheet).toContainText("Pay me directly, it is cheaper");
+    await sheet.getByRole("button", { name: "Report", exact: true }).click();
+    await expect(sheet.getByRole("alert")).toHaveText("Pick a reason.");
+    await sheet.getByText("Wants to pay or work outside GharCare").click();
+    await accessible(c, "report sheet");
+    await sheet.getByRole("button", { name: "Report", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expect(panel).toBeVisible();
+    await expect(theirs).toContainText("· Reported");
+    await expect(panel.getByRole("button", { name: "Report this message" })).toHaveCount(0);
+    await accessible(c, "chat panel");
+
+    // Staff: Needs attention → the booking at its Chat card, closed at first.
+    await s.goto("/en/admin");
+    await s.getByTestId("attention-reported-chats").getByRole("link", { name: new RegExp(booking!.code) }).click();
+    await expect(s).toHaveURL(new RegExp(`/en/admin/bookings/${id}#chat$`));
+    const card = s.getByTestId("admin-chat").filter({ visible: true });
+    await expect(card).toContainText("1 message");
+    await expect(card.getByTestId("admin-chat-reports")).toHaveText("1 reported");
+    await expect(card).toBeInViewport();
+    await expect(card).not.toContainText("Pay me directly");
+    await card.getByRole("button", { name: "Read the chat" }).click();
+    const message = card.getByTestId("admin-chat-technician");
+    await expect(message).toContainText("Raju Sharma · Technician");
+    await expect(message).toContainText("Pay me directly, it is cheaper");
+    await expect(message).toContainText("Reported: Wants to pay or work outside GharCare");
+    await accessible(s, "staff Chat card");
+
+    // Hide it, with a reason.
+    await card.getByRole("button", { name: "Hide" }).click();
+    const confirm = s.getByRole("dialog", { name: "Hide this message?" });
+    await confirm.getByRole("textbox", { name: /^Reason/ }).fill("Asks for cash outside the app");
+    await confirm.getByRole("button", { name: "Hide message" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(message).toContainText("Hidden from both sides by Asha Singh");
+    await expect(message).toContainText("Reason: Asks for cash outside the app");
+    await expect(card.getByTestId("admin-chat-reports")).toHaveCount(0);
+
+    // Both open panels learn of it at their next poll (15 s after a quiet minute).
+    await expect(theirs).toContainText("Message removed by GharCare", { timeout: 30_000 });
+    await expect(theirs).not.toContainText("Pay me directly");
+    await expect(mine).toContainText("Message removed by GharCare", { timeout: 30_000 });
+    await expect(mine).not.toContainText("Pay me directly");
+    await accessible(c, "chat panel with a removed message");
+
+    // Shown again: back on the customer's screen.
+    await card.getByRole("button", { name: "Show again" }).click();
+    await expect(card.getByRole("status")).toHaveText("Message shown again");
+    await expect(theirs).toContainText("Pay me directly, it is cheaper", { timeout: 30_000 });
+    const audits = await queryDb<{ action: string }>("SELECT action FROM admin_audit_log WHERE target_id = ? ORDER BY id", [id]);
+    expect(audits.map((a) => a.action)).toEqual(["chat.view", "chat.hide", "chat.unhide"]);
+
+    // 180 days after the job the cron deletes the chat: no Chat button, no Chat card.
+    await queryDb("UPDATE bookings SET status = 'completed', completed_at = UTC_TIMESTAMP(3) - INTERVAL 181 DAY, payment_status = 'paid', updated_at = UTC_TIMESTAMP(3) WHERE id = ?", [id]);
+    expect((await request.get("/api/cron/chat-cleanup")).status()).toBe(401);
+    const run = await request.get("/api/cron/chat-cleanup", { headers: { "x-cron-secret": CRON_SECRET } });
+    expect(run.status()).toBe(200);
+    expect(((await run.json()) as { bookings: number }).bookings).toBeGreaterThanOrEqual(1);
+    expect(await queryDb("SELECT id FROM booking_messages WHERE booking_id = ?", [id])).toHaveLength(0);
+    await c.goto(`/en/app/bookings/${id}`);
+    await expect(c.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
+    await expect(c.getByTestId("chat-button")).toHaveCount(0);
+    await s.goto(`/en/admin/bookings/${id}`);
+    await expect(s.getByTestId("admin-timeline")).toBeVisible();
+    await expect(s.getByTestId("admin-chat")).toHaveCount(0);
+  } finally {
+    await customer.context.close();
+    await staff.context.close();
   }
 });

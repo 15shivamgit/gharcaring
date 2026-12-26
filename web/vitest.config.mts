@@ -342,11 +342,14 @@ export default defineConfig({
         "components/partner/working-hours-summary.tsx",
         // Slot capacity per city (P9-T04): the counting.
         "lib/bookings/capacity.ts",
-        // In-app chat (P9-T11): the window rules, the input and the panel's list.
+        // In-app chat (P9-T11): the window rules, the input and the panel's list; staff reading and
+        // hiding (P9-T13): the Chat card and its actions.
         "lib/bookings/chat-rules.ts",
         "lib/validation/chat.ts",
         "lib/chat/*.ts",
         "components/chat/*.tsx",
+        "components/admin/booking-chat.tsx",
+        "lib/actions/admin-chat.ts",
         "components/referrals/*.tsx",
       ],
       thresholds: { branches: 100, functions: 100, lines: 100, statements: 100 },

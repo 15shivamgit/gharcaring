@@ -41,7 +41,14 @@ describe("exportUserData", () => {
         { bookingId: "b1", category: "damage", description: "Scratched the door", photoFileIds: ["f1", "f2"], status: "resolved" },
         { bookingId: "gone", category: "other", description: "", photoFileIds: [], status: "open" },
       ],
-      notifications: [],
+      chatMessages: [
+        { bookingId: "b1", sentAt: "2033-01-10T05:00:00.000Z", text: "Gate no. 2", photoFileId: null, hiddenAt: null },
+        { bookingId: "gone", sentAt: "2033-01-10T05:01:00.000Z", text: "", photoFileId: "f3", hiddenAt: "2033-01-10T06:00:00.000Z" },
+      ],
+      notifications: [
+        { type: "booking_confirmed", params: { code: "GC-1" }, readAt: null, createdAt: "2033-01-09T05:00:00.000Z" },
+        { type: "chat_message", params: { name: "Raju", text: "I live nearby", messageId: "m1" }, readAt: null, createdAt: "2033-01-10T05:00:00.000Z" },
+      ],
       optIns: [],
       enquiries: [],
       partner: null,
@@ -74,6 +81,16 @@ describe("exportUserData", () => {
       { booking: "GC-1", category: "damage", description: "Scratched the door", status: "resolved", photos: 2 },
       { booking: null, category: "other", description: "", status: "open", photos: 0 },
     ]);
+    // P9-T13: their own chat messages, also a hidden one; no file ids.
+    expect(json.chatMessages).toEqual([
+      { booking: "GC-1", sentAt: "2033-01-10T05:00:00.000Z", text: "Gate no. 2", photo: false, removedByGharCare: false },
+      { booking: null, sentAt: "2033-01-10T05:01:00.000Z", text: "", photo: true, removedByGharCare: true },
+    ]);
+    // A chat notification quotes the other person: that it came, not their words.
+    expect(json.notifications.map((n: { type: string; params: unknown }) => [n.type, n.params])).toEqual([
+      ["booking_confirmed", { code: "GC-1" }],
+      ["chat_message", {}],
+    ]);
     expect(audit.writeAudit).toHaveBeenCalledWith("db", owner, { action: "privacy.export", targetTable: "profiles", targetId: "c1" });
   });
 
@@ -81,7 +98,7 @@ describe("exportUserData", () => {
     data.loadUserData.mockRejectedValueOnce(new Error("FORBIDDEN"));
     await expect(exportUserData(owner, "x")).rejects.toThrow("FORBIDDEN");
     expect(audit.writeAudit).not.toHaveBeenCalled();
-    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], complaintsRaised: [], notifications: [], optIns: [], enquiries: [], partner: null });
+    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], complaintsRaised: [], chatMessages: [], notifications: [], optIns: [], enquiries: [], partner: null });
     expect((await exportUserData(owner, "x")).filename).toMatch(/^gharcare-data-x-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });

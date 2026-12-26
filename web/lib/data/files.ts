@@ -83,7 +83,7 @@ export async function canReadFile(actor: Actor | null, file: Pick<StoredFile, "i
  * A chat photo (P9-T12, 06 §19.4): the booking's customer; the technician the message was sent with,
  * while they may read the chat (its current technician, until 7 days after the job); staff with
  * `booking.view` in the booking's city. Not "the uploader": a previous technician can't open even
- * their own, and a photo staff hid (P9-T13) stops being served to both sides.
+ * their own, and a photo staff hid (P9-T13, 06 §19.5) is served to staff only.
  */
 async function canReadChatPhoto(actor: Actor | null, fileId: string): Promise<boolean> {
   if (!actor) return false;
@@ -96,13 +96,16 @@ async function canReadChatPhoto(actor: Actor | null, fileId: string): Promise<bo
       cancelledAt: bookings.cancelledAt,
       city: bookings.city,
       sentWith: bookingMessages.mechanicId,
+      hiddenAt: bookingMessages.hiddenAt,
     })
     .from(bookingMessages)
     .innerJoin(bookings, eq(bookings.id, bookingMessages.bookingId))
     .where(eq(bookingMessages.photoFileId, fileId))
     .limit(1);
   if (!row) return false;
-  if (row.customerId === actor.userId) return true;
-  if (row.sentWith === actor.userId && technicianMayReadChat(row, actor.userId)) return true;
+  if (!row.hiddenAt) {
+    if (row.customerId === actor.userId) return true;
+    if (row.sentWith === actor.userId && technicianMayReadChat(row, actor.userId)) return true;
+  }
   return isStaff(actor) && hasPermission(actor, "booking.view", row.city);
 }

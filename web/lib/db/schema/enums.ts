@@ -63,6 +63,9 @@ export type ReferralStatus = (typeof referralStatuses)[number];
 // In-app chat (P9-T11, 06 §19)
 export const chatSenders = ["customer", "technician"] as const;
 export type ChatSender = (typeof chatSenders)[number];
+/** Why the other side reported a message (P9-T13, 06 §19.5). */
+export const chatReportReasons = ["abusive", "pay_outside", "spam", "other"] as const;
+export type ChatReportReason = (typeof chatReportReasons)[number];
 
 // Bookings (P2-T02, 06-module-booking.md)
 export const bookingStatuses = [

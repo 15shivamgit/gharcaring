@@ -137,10 +137,11 @@ Customers and partners delete their own account in the app. Both Play Store apps
 | `bookings` (as customer) | `address_snapshot` keeps only city and PIN; `issue_note`, `lat`, `lng` null. Status, amounts, events and payments stay |
 | `reviews` (as customer) | `comment` null; the stars stay (partners' averages don't change) |
 | `complaints` (raised by them, P8-T03) | `description` emptied, `photo_file_ids` [], the photo `files` rows deleted. Category, status, the resolution note and the staff timeline stay |
+| `booking_messages` (sent by them, P9-T13, 06 §19.5) | `body` empty, photo and hide reason cleared, `deleted_at` = now; the other side sees "Message deleted". The chat notifications of those bookings (they quote the messages) and their `booking_chat_reads` are deleted |
 | `notifications`, `push_subscriptions`, `customer_notes` | Deleted |
 | `marketing_subscribers` (user or same phone), `leads` with the same phone (+ their notes) | Deleted |
 | `mechanics` (partner) | `bio`, `upi_id`, bank fields null; `mechanic_locations` deleted; `mechanic_documents` rows and their files deleted |
-| Files | The avatar, document and complaint photo files are removed from disk after the commit, along with every cached invoice PDF of the customer's bookings (`invoices/{booking_id}/`; a new PDF is made on request with "Deleted user") |
+| Files | The avatar, document, complaint and chat photo files are removed from disk after the commit, along with every cached invoice PDF of the customer's bookings (`invoices/{booking_id}/`; a new PDF is made on request with "Deleted user") |
 | Kept | `sms_messages` (no text stored), `payments`, `refunds`, `invoices`, `mechanic_ledger`, `booking_events`, `admin_audit_log` (3 years) |
 
 **Data export (DPDP access request).**
@@ -151,6 +152,7 @@ Customers and partners delete their own account in the app. Both Play Store apps
   - bookings with their payments, refunds and invoice numbers
   - reviews given
   - complaints raised (category, what they wrote, status, resolution note, times; P8-T03)
+  - chat messages they sent (booking code, time, text, photo yes / no, removed by staff or not; P9-T13)
   - notifications
   - marketing opt-ins
   - leads with the same phone
@@ -196,6 +198,7 @@ Rules:
 | `mechanic_locations` (last known) | While online + 24 h | Deleted by the `stale-online-mechanics` job (P4-T06) |
 | Distance-from-pin values in `booking_events` | 1 year | Payload field nulled |
 | Booking photos | 90 days after completion | Deleted from storage |
+| Chat messages and photos (P9-T13, 06 §19.5) | 180 days after the booking was completed or cancelled | Deleted by the `chat-cleanup` job, with their photos and notifications |
 | Mechanic ID documents | While the account exists; a deleted account's are erased with it after 30 days (§5.1) | Deleted |
 | Bookings, payments (with the `webhook_events` log), invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
 | Push subscriptions | Until unsubscribed or 410 Gone from the push service | Deleted |

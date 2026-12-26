@@ -1,9 +1,11 @@
-import { index, mysqlEnum, mysqlTable, primaryKey, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { datetime, index, mysqlEnum, mysqlTable, primaryKey, smallint, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 import { asciiChar, createdAt, updatedAt, uuidColumn } from "./columns";
-import { chatSenders } from "./enums";
+import { chatReportReasons, chatSenders } from "./enums";
 import { profiles } from "./profiles";
 import { bookings } from "./bookings";
 import { files } from "./files";
+
+const dt = (name: string) => datetime(name, { mode: "date", fsp: 3 });
 
 /*
  * In-app chat (P9-T11, 06 §19, ADR-042): one chat per booking between its customer and its assigned
@@ -32,10 +34,26 @@ export const bookingMessages = mysqlTable(
     photoFileId: uuidColumn("photo_file_id").references(() => files.id, { onDelete: "restrict" }),
     photoWidth: smallint("photo_width", { unsigned: true }),
     photoHeight: smallint("photo_height", { unsigned: true }),
+    // P9-T13 (06 §19.5): hidden by staff — the two sides get neither text nor photo.
+    hiddenAt: dt("hidden_at"),
+    hiddenBy: uuidColumn("hidden_by").references(() => profiles.id, { onDelete: "set null" }),
+    hiddenReason: varchar("hidden_reason", { length: 200 }),
+    // Reported by the other side: the only one who can, so a message has at most one report.
+    reportedAt: dt("reported_at"),
+    reportReason: mysqlEnum("report_reason", chatReportReasons),
+    reportCheckedAt: dt("report_checked_at"),
+    reportCheckedBy: uuidColumn("report_checked_by").references(() => profiles.id, { onDelete: "set null" }),
+    // The sender's account was erased: the text is empty and the photo gone.
+    deletedAt: dt("deleted_at"),
+    // Last hidden, shown again or deleted. Later than the booking's other ones, so an open panel's
+    // poll (`since`) never misses a change.
+    changedAt: dt("changed_at"),
     createdAt: createdAt(),
   },
   (t) => [
     index("booking_messages_booking_idx").on(t.bookingId, t.id),
+    index("booking_messages_booking_changed_idx").on(t.bookingId, t.changedAt),
+    index("booking_messages_reported_idx").on(t.reportedAt),
     uniqueIndex("booking_messages_sender_client_uq").on(t.senderId, t.clientId),
     // One message per photo; also the read rule's lookup (lib/data/files.ts).
     uniqueIndex("booking_messages_photo_uq").on(t.photoFileId),

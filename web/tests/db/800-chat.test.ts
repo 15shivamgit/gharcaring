@@ -8,7 +8,7 @@ import type { BookingStatus } from "@/lib/db/schema/enums";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { getActiveCategoryBySlug } from "@/lib/data/catalog";
-import { chatBadge, chatUnread, readChat, sendChatMessage, sendChatPhoto, unreadCount, type ChatMessageView } from "@/lib/services/chat";
+import { chatBadge, chatUnread, readChat, sendChatMessage, sendChatPhoto, type ChatMessageView } from "@/lib/services/chat";
 import { canReadFile } from "@/lib/data/files";
 import { absolutePath, readStoredFile } from "@/lib/files/storage";
 import { CHAT_AFTER_END_MS, CHAT_PER_BOOKING, CHAT_PER_MINUTE, CHAT_TECH_READ_MS } from "@/lib/bookings/chat-rules";
@@ -178,6 +178,9 @@ describe("sendChatMessage and readChat", () => {
     await refused(say(m, old, "one more thing"), "CHAT_CLOSED");
     const read = await readChat(c, old, null, { now: NOW });
     expect(read.open).toBe(false);
+    // Closed and never used: no Chat button (P9-T13). With messages it stays, to read them.
+    for (const who of [c, m]) expect(await chatBadge(who, old, { now: NOW })).toBeNull();
+    for (const who of [c, m]) expect(await chatBadge(who, done, { now: at(2 * HOUR) })).toMatchObject({ open: false });
 
     const cancelled = await booking(m.userId, { status: "cancelled", cancelledAt: at(-HOUR) });
     expect(await say(c, cancelled, "Sorry, cancelled")).toMatchObject({ from: "me" });
@@ -276,12 +279,12 @@ describe("unread counts, read marks and notices", () => {
     const second = await say(m, id, "Is the gate open?", at(-2000));
     expect(await chatUnread(c, id)).toEqual({ open: true, unread: 2 });
     // My own messages never count for me.
-    expect(await unreadCount(id, m.userId, "technician")).toBe(0);
+    expect(await chatUnread(m, id)).toEqual({ open: true, unread: 0 });
 
     // One in-app notice for the booking while unread, brought up to date by the second message.
     const notices = await chatNotices(c.userId, id);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ type: "chat_message", titleKey: "notifications.chat_message.title", readAt: null, params: { name: "Raju", text: "Is the gate open?" } });
+    expect(notices[0]).toMatchObject({ type: "chat_message", titleKey: "notifications.chat_message.title", readAt: null, params: { name: "Raju", text: "Is the gate open?", messageId: second.id } });
 
     const read = await readChat(c, id, null, { now: NOW });
     expect(read.readUpTo).toBeNull();
@@ -306,10 +309,23 @@ describe("unread counts, read marks and notices", () => {
     const nameless = await createTestUser("customer");
     users.push(nameless.userId);
     const id2 = await booking(m.userId, { customer: nameless });
-    await say(nameless, id2, "  Hello\n\nthere  ");
-    expect((await chatNotices(m.userId, id2))[0]!.params).toEqual({ text: "Hello there" });
+    const hello = await say(nameless, id2, "  Hello\n\nthere  ");
+    expect((await chatNotices(m.userId, id2))[0]!.params).toEqual({ text: "Hello there", messageId: hello.id });
     // A technician's unread counts only their own chat.
     expect(await chatUnread(m, id2)).toEqual({ open: true, unread: 1 });
+  });
+
+  it("writing isn't reading: a message of the other side stored just before mine stays unread, and the next poll brings it", async () => {
+    const m = await technician();
+    const id = await booking(m.userId);
+    const a = await say(m, id, "Hello", at(-3000));
+    await readChat(c, id, null);
+    // The customer's panel has polled up to `a`; both write before its next poll.
+    const y = await say(m, id, "Which gate?", at(-2000));
+    const z = await say(c, id, "I am at home", at(-1000));
+    expect(await chatUnread(c, id)).toEqual({ open: true, unread: 1 });
+    expect((await readChat(c, id, a.id)).messages.map((x) => x.id)).toEqual([y.id, z.id]);
+    expect(await chatUnread(c, id)).toEqual({ open: true, unread: 0 });
   });
 });
 
@@ -370,7 +386,7 @@ describe("sendChatPhoto and the photo's read rule (P9-T12)", () => {
     expect(await canReadFile(editor, file)).toBe(false);
 
     // A photo without words: the notice keeps an empty text (shown as "📷 Photo", catalog).
-    expect((await chatNotices(m.userId, id))[0]!.params).toEqual({ name: "Sita", text: "" });
+    expect((await chatNotices(m.userId, id))[0]!.params).toEqual({ name: "Sita", text: "", messageId: mine.id });
   });
 
   it("a stranger, a closed chat and a wrong or too-big file are refused, and nothing stays on disk", async () => {

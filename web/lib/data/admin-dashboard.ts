@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, min, notInArray, or, sql } from "drizzle-orm";
 import { requireDb } from "@/lib/db/client";
-import { bookingEvents, bookingOtps, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
+import { bookingEvents, bookingMessages, bookingOtps, bookings, mechanics, profiles, serviceCategories } from "@/lib/db/schema";
 import type { BookingStatus } from "@/lib/db/schema/enums";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -10,6 +10,7 @@ import { todayIST } from "@/lib/utils/dates";
 import { addDays } from "@/lib/bookings/slots";
 import { MAX_OTP_ATTEMPTS } from "@/lib/bookings/job-rules";
 import { attentionReason, hasOpenOffer, needsStaff } from "@/lib/bookings/attention";
+import { openReport } from "./chat";
 import { getSetting } from "./settings";
 
 /*
@@ -25,7 +26,7 @@ import { getSetting } from "./settings";
  *
  * v2 (AC-T03): an optional city (the dashboard's filter, inside the staff member's scope), the
  * same tiles for the same weekday last week, and two more attention lists: start codes locked
- * after 5 wrong tries, and estimates above the rate card.
+ * after 5 wrong tries, and estimates above the rate card. P9-T13: reported chat messages.
  */
 
 export { STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
@@ -64,7 +65,8 @@ export async function getAdminDashboard(actor: Actor, { now = new Date(), city =
     customerName: profiles.fullName,
     category: { nameEn: serviceCategories.nameEn, nameHi: serviceCategories.nameHi },
   };
-  const [byStatus, lastWeekByStatus, [staleCount], stalePending, recentEvents, [applications], otpLocked, outOfRange] = await Promise.all([
+  const moderates = hasPermission(actor, "chat.moderate");
+  const [byStatus, lastWeekByStatus, [staleCount], stalePending, recentEvents, [applications], otpLocked, outOfRange, reportedChats, [reports]] = await Promise.all([
     db
       .select({ status: bookings.status, n: count() })
       .from(bookings)
@@ -133,6 +135,22 @@ export async function getAdminDashboard(actor: Actor, { now = new Date(), city =
       .where(and(inArray(bookings.status, UNFINISHED), sql`JSON_CONTAINS(${bookings.flags}, '"estimate_out_of_range"')`, inCities))
       .orderBy(asc(bookings.updatedAt))
       .limit(LIST_LIMIT),
+    // Reported chat messages (P9-T13, 06 §19.5): their bookings, oldest report first, and how many reports in all.
+    moderates
+      ? db
+          .select(listed)
+          .from(bookingMessages)
+          .innerJoin(bookings, eq(bookings.id, bookingMessages.bookingId))
+          .innerJoin(serviceCategories, eq(serviceCategories.id, bookings.categoryId))
+          .innerJoin(profiles, eq(profiles.id, bookings.customerId))
+          .where(and(openReport(), inCities))
+          .groupBy(bookings.id, profiles.fullName, serviceCategories.nameEn, serviceCategories.nameHi)
+          .orderBy(asc(min(bookingMessages.reportedAt)))
+          .limit(LIST_LIMIT)
+      : Promise.resolve([]),
+    moderates
+      ? db.select({ n: count() }).from(bookingMessages).innerJoin(bookings, eq(bookings.id, bookingMessages.bookingId)).where(and(openReport(), inCities))
+      : Promise.resolve([{ n: 0 }]),
   ]);
 
   const tiles = (rows: { status: BookingStatus; n: number }[]): DashboardKpis => {
@@ -154,6 +172,8 @@ export async function getAdminDashboard(actor: Actor, { now = new Date(), city =
     lastWeekDay,
     otpLocked,
     outOfRange,
+    reportedChats,
+    reportedChatMessages: Number(reports?.n ?? 0),
     stalePending: stalePending.map(({ lat, hasOpenOffer: open, ...b }) => ({ ...b, reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: open }, maxAttempts, autoDispatch) })),
     maxAttempts,
     stalePendingCount: Number(staleCount?.n ?? 0),

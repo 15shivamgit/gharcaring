@@ -214,14 +214,28 @@ Done 2026-12-26: migration `0062_booking_chat`; `lib/bookings/chat-rules.ts`, `l
 
 Done 2026-12-27: migration `0063_chat_photos` (`files.kind` + `chat_photo`; `booking_messages.photo_file_id` unique → files restrict, `photo_width` / `photo_height` from the header so the thumbnail keeps its space). `sendChatPhoto` + `sendChatPhotoAction(formData)`: bytes checked again (≤ 400 KB, WebP/JPEG by magic bytes, sides 1–1600 px), party / client id / window before the file is written, then one transaction shared with `sendChatMessage` (20 photos per booking → `LIMIT_REACHED` "photos"); a failed transaction or a reused client id removes the written file. Read rule `chat_photo` in `canReadFile` with no uploader shortcut (a previous technician can't open even their own). Panel: camera button, picked photo with ×, optional words, the phone's copy shown at once and kept after it is stored (no second download), a full-size viewer on the page (not a new tab: an iPhone app has no sign-in in the browser; its `close` doesn't reach the chat panel). Notice body "📷 Photo" without words. Privacy policy now says "chat messages and photos". Tests: `tests/db/800-chat` (4 new), `tests/e2e/chat.spec.ts` (photos both ways).
 
-#### [ ] P9-T13 · Chat for staff: read, hide, report, retention · `M`
+#### [x] P9-T13 · Chat for staff: read, hide, report, retention · `M`
 - Admin booking page Chat card (audited view); hide / unhide with a reason (`chat.moderate`); Report from the app → dashboard Needs attention; cron `chat-cleanup` (180 days) and erasure. Spec 06 §19.5.
 
 **Done when:**
-- [ ] Staff read a chat (audited), hide a message (both parties see "removed") and unhide it; a reported message shows on the dashboard; the cron deletes old chats and an erased account's messages are gone
-- [ ] Unit (100 %), DB and e2e tests; browser-checked
+- [x] Staff read a chat (audited), hide a message (both parties see "removed") and unhide it; a reported message shows on the dashboard; the cron deletes old chats and an erased account's messages are gone
+- [x] Unit (100 %), DB and e2e tests; browser-checked
 
 **Depends on:** P9-T12
+
+Done 2026-12-27: migration `0064_chat_moderation` (`booking_messages` + hidden / reported / report checked / deleted / changed columns; `chat.moderate` for super admin, ops manager and support agent). `lib/services/chat-moderation.ts`: `openBookingChat` (audit `chat.view` once per person, booking and India day), `hideChatMessage`, `showChatMessage`, `checkChatReport`; `reportChatMessage` in `lib/services/chat.ts`; `lib/services/chat-cleanup.ts`: `cleanUpChats` (cron `/api/cron/chat-cleanup`, daily 20:45 UTC) and `eraseChatMessages` (called by the account erasure). The poll also sends `since` (the last answer's `rev`), so an open panel learns of a hidden, shown or deleted message. Screens: a flag beside each message of the other side → **Report this message** sheet; a Chat card on `/admin/bookings/[id]`, closed until **Read the chat**; **Reported chat messages** in the dashboard's Needs attention. A hidden photo is served to staff only. The data export has the person's own messages, and their chat notifications without the other side's words. Both terms texts have a line on the chat (draft legal text).
+**Bug from P9-T11, fixed:** a message of the other side stored just before one I sent was never shown or counted as unread until the panel was opened again (the poll asked for messages after my own, and sending moved my read mark). Only polls move the panel's place now, and sending leaves the read mark alone.
+Tests: `tests/db/810-chat-moderation` (new), `800-chat`, `520-account-deletion`, `tests/e2e/chat.spec.ts` (report → dashboard → read → hide → show again → cron, with axe on the sheet, the panel and the staff card).
+
+#### [ ] P9-T14 · Block in chat (needed for the Play Store) · `S`
+- Google Play's user-content policy asks every app with a one-to-one chat for a way to **block the other person** inside the app (docs/store/play-listing.md §4). Found while writing P9-T13; the website and PWA don't need it, the two Play apps do.
+- **Owner to choose first:** what a block does. Suggested: either side can press **Block** in the chat; that booking's chat then closes for both until the same person unblocks; calls, the job and the start code go on as before; staff see it on the booking page. Open question: should the two also not be matched again for later bookings?
+
+**Done when:**
+- [ ] The customer or the technician blocks the other in the chat (clearly labelled); neither can send until it is undone by the one who blocked; staff see who blocked whom
+- [ ] Unit (100 %), DB and e2e tests; browser-checked; docs/store/play-listing.md §4 updated
+
+**Depends on:** P9-T13, the owner's choice
 
 ### [ ] P9-E10 · Google Maps provider · `M`
 - Add `lib/maps/google.ts` behind the existing provider interface (ADR-006): Places Autocomplete (New), Geocoding, Routes, and optionally Map Tiles.

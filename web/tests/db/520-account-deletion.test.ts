@@ -6,6 +6,8 @@ import {
   account,
   addresses,
   adminAuditLog,
+  bookingChatReads,
+  bookingMessages,
   bookings,
   customerNotes,
   files,
@@ -28,6 +30,8 @@ import { getOwnDeletionBlock } from "@/lib/data/account-deletion";
 import { getCustomerForAdmin } from "@/lib/data/admin-customers";
 import { anonymiseDeletedUsers, deleteOwnAccount, restoreOwnAccount } from "@/lib/services/account-deletion";
 import { adminAssign } from "@/lib/services/admin-bookings";
+import { readChat, sendChatMessage, sendChatPhoto } from "@/lib/services/chat";
+import { hideChatMessage } from "@/lib/services/chat-moderation";
 import { exportUserData } from "@/lib/export/user-data";
 import { readStoredFile, saveFile } from "@/lib/files/storage";
 import { DELETED_NAME, ERASE_AFTER_MS, phoneHash } from "@/lib/privacy/erasure";
@@ -36,7 +40,8 @@ import { seedCatalog } from "@/db/seed/catalog";
 import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } from "./helpers";
 
 // P8-T02 (guides/05 §5.1): delete my account (blocked by unfinished bookings / an open partner
-// balance), restore within 30 days, the daily anonymiser, and the staff JSON export.
+// balance), restore within 30 days, the daily anonymiser, and the staff JSON export. P9-T13 (06 §19.5):
+// what they wrote in booking chats, exported and erased.
 
 const db = requireDb();
 const users: string[] = [];
@@ -280,6 +285,65 @@ describe("partner: open jobs and balance, then erase", () => {
     // The ledger stays (8 years).
     expect(await db.select().from(mechanicLedger).where(eq(mechanicLedger.mechanicId, m.userId))).toHaveLength(2);
     expect((await profileOf(m.userId)).fullName).toBe(DELETED_NAME);
+  });
+});
+
+describe("booking chats (P9-T13)", () => {
+  /** A JPEG as far as the server looks: its magic bytes and a size in the first SOF segment. */
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x06, 0x40, 0x04, 0xb0, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9]);
+
+  it("the export has their own messages; erased, theirs are empty and the other side's stay", async () => {
+    const c = await createTestUser("customer");
+    const m = await createTestMechanic("approved", [acId]);
+    users.push(c.userId, m.userId);
+    await db.update(profiles).set({ fullName: "Ravi Kumar" }).where(eq(profiles.id, c.userId));
+    const id = await booking(c.userId, "assigned", m.userId);
+    const say = (who: Actor, text: string) => sendChatMessage(who, id, { text, clientId: crypto.randomUUID() });
+    const words = await say(c, "Ravi, Boring Road, second floor");
+    const rude = await say(c, "Come now or else");
+    const photo = await sendChatPhoto(c, id, { text: "", clientId: crypto.randomUUID() }, JPEG);
+    const reply = await say(m, "Coming, Ravi ji");
+    await hideChatMessage(ops, id, rude.id, "Threatens the technician");
+    const photoPath = `chat-photos/${id}/${photo.photo!.id}.jpg`;
+    const photoFile = await readStoredFile(photoPath);
+    expect(photoFile).not.toBeNull();
+
+    const data = JSON.parse((await exportUserData(owner, c.userId)).json);
+    const code = (await db.select({ code: bookings.code }).from(bookings).where(eq(bookings.id, id)))[0]!.code;
+    expect(data.chatMessages).toEqual([
+      { booking: code, sentAt: words.sentAt, text: "Ravi, Boring Road, second floor", photo: false, removedByGharCare: false },
+      { booking: code, sentAt: rude.sentAt, text: "Come now or else", photo: false, removedByGharCare: true },
+      { booking: code, sentAt: photo.sentAt, text: "", photo: true, removedByGharCare: false },
+    ]);
+    // Neither the technician's message nor its copy in the notification.
+    expect(JSON.stringify(data)).not.toContain("Coming, Ravi ji");
+
+    await db.update(bookings).set({ status: "completed", completedAt: new Date() }).where(eq(bookings.id, id));
+    await readChat(c, id, null);
+    const { rev } = await readChat(m, id, null);
+    const now = new Date("2033-06-01T06:00:00Z");
+    await deleteOwnAccount(c, { now: new Date("2033-04-20T06:00:00Z") });
+    await anonymiseDeletedUsers({ now, secret: SECRET });
+
+    const rows = await db.select().from(bookingMessages).where(eq(bookingMessages.bookingId, id)).orderBy(bookingMessages.id);
+    expect(rows).toHaveLength(4);
+    for (const row of rows.slice(0, 3)) {
+      expect(row).toMatchObject({ body: "", photoFileId: null, photoWidth: null, photoHeight: null, hiddenAt: null, hiddenBy: null, hiddenReason: null, deletedAt: now, changedAt: now });
+    }
+    expect(rows[3]).toMatchObject({ id: reply.id, body: "Coming, Ravi ji", deletedAt: null });
+    expect(await readStoredFile(photoPath)).toBeNull();
+    expect(await db.select().from(files).where(eq(files.path, photoPath))).toHaveLength(0);
+    // Both sides' notifications of this chat quoted a message; the technician's read mark is their own.
+    expect(await db.select().from(notifications).where(eq(notifications.bookingId, id))).toHaveLength(0);
+    expect((await db.select().from(bookingChatReads).where(eq(bookingChatReads.bookingId, id))).map((r) => r.userId)).toEqual([m.userId]);
+
+    // The technician's open panel learns of it at its next poll.
+    const poll = await readChat(m, id, reply.id, { since: rev });
+    expect(poll.messages.map((x) => [x.from, x.text, x.removed])).toEqual([
+      ["customer", "", "deleted"],
+      ["customer", "", "deleted"],
+      ["customer", "", "deleted"],
+    ]);
   });
 });
 

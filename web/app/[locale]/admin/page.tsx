@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, FileLock, Gauge, IndianRupee, Activity, Inbox, KeyRound, ListChecks, MessageSquareWarning, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Clock, FileLock, Flag, Gauge, IndianRupee, Activity, Inbox, KeyRound, ListChecks, MessageSquareWarning, ReceiptText, TrafficCone, UserPlus, Wrench, XCircle, type LucideIcon } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -302,21 +302,43 @@ function AttentionLink({ href, tone, Icon, testId, children, action }: { href: s
   );
 }
 
-/** A titled list of bookings (start code locked, estimate above the rate card). */
-function BookingAlerts({ t, locale, title, hint, Icon, testId, rows }: { t: Messages; locale: Locale; title: string; hint: string; Icon: LucideIcon; testId: string; rows: Board["outOfRange"] }) {
+/** A titled list of bookings (start code locked, estimate above the rate card, reported chat messages). */
+function BookingAlerts({
+  t,
+  locale,
+  title,
+  hint,
+  Icon,
+  testId,
+  rows,
+  count = rows.length,
+  hash = "",
+}: {
+  t: Messages;
+  locale: Locale;
+  title: string;
+  hint: string;
+  Icon: LucideIcon;
+  testId: string;
+  rows: Board["outOfRange"];
+  /** The number in the chip when it isn't the bookings' (reported messages). */
+  count?: number;
+  /** The part of the booking page to open at. */
+  hash?: string;
+}) {
   if (rows.length === 0) return null;
   return (
     <div className="space-y-1 rounded-md border border-red-600/30 p-3" data-testid={testId}>
       <p className="flex items-center gap-2 text-sm font-semibold text-red-600">
         <Icon aria-hidden="true" className="size-4" />
         {title}
-        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs tabular-nums">{rows.length}</span>
+        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs tabular-nums">{count}</span>
       </p>
       <p className="text-xs text-ink-muted">{hint}</p>
       <ul className="divide-y divide-border">
         {rows.map((b) => (
           <li key={b.id}>
-            <Link href={`/${locale}/admin/bookings/${b.id}`} className="-mx-2 block rounded-md px-2 py-1.5 text-sm hover:bg-navy-50" data-booking={b.id}>
+            <Link href={`/${locale}/admin/bookings/${b.id}${hash}`} className="-mx-2 block rounded-md px-2 py-1.5 text-sm hover:bg-navy-50" data-booking={b.id}>
               <span className="font-semibold text-navy-700 tabular-nums">{b.code}</span>
               <span className="text-ink-muted">
                 {" "}
@@ -330,7 +352,7 @@ function BookingAlerts({ t, locale, title, hint, Icon, testId, rows }: { t: Mess
   );
 }
 
-/** Needs attention (ops roles): bookings that need staff, locked start codes, estimates above the rate card, late starts, applications, technicians below quality thresholds (AC-T06), leads. */
+/** Needs attention (ops roles): bookings that need staff, locked start codes, estimates above the rate card, reported chat messages (P9-T13), late starts, applications, technicians below quality thresholds (AC-T06), leads. */
 function Attention({
   t,
   locale,
@@ -354,9 +376,9 @@ function Attention({
   privacyDue: number;
   healthRed: number;
 }) {
-  const { stalePending, stalePendingCount, partnerApplications, maxAttempts, otpLocked, outOfRange } = board;
+  const { stalePending, stalePendingCount, partnerApplications, maxAttempts, otpLocked, outOfRange, reportedChats, reportedChatMessages } = board;
   const d = t.admin.dash;
-  const others = partnerApplications > 0 || leadsDue > 0 || complaintsOpen > 0 || privacyDue > 0 || healthRed > 0 || qualityFlagged > 0 || otpLocked.length > 0 || outOfRange.length > 0 || (queue?.atRisk ?? 0) > 0;
+  const others = partnerApplications > 0 || leadsDue > 0 || complaintsOpen > 0 || privacyDue > 0 || healthRed > 0 || qualityFlagged > 0 || otpLocked.length > 0 || outOfRange.length > 0 || reportedChats.length > 0 || (queue?.atRisk ?? 0) > 0;
   return (
     <section aria-labelledby="attention-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="attention">
       <div>
@@ -373,6 +395,7 @@ function Attention({
       </div>
       <BookingAlerts t={t} locale={locale} title={d.otpLockedTitle} hint={d.otpLockedHint} Icon={KeyRound} testId="attention-otp-locked" rows={otpLocked} />
       <BookingAlerts t={t} locale={locale} title={d.outOfRangeTitle} hint={d.outOfRangeHint} Icon={ReceiptText} testId="attention-out-of-range" rows={outOfRange} />
+      <BookingAlerts t={t} locale={locale} title={d.reportedChatsTitle} hint={d.reportedChatsHint} Icon={Flag} testId="attention-reported-chats" rows={reportedChats} count={reportedChatMessages} hash="#chat" />
       {partnerApplications > 0 ? (
         <AttentionLink href={`/${locale}/admin/partners`} tone="bg-amber-100 text-amber-800" Icon={UserPlus} testId="attention-applications" action={d.applicationsReview}>
           {partnerApplications === 1 ? d.applicationsOne : fmt(d.applicationsMany, { n: partnerApplications })}

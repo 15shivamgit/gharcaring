@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
+import { chatSummary } from "@/lib/data/chat";
 import { complaintForBooking } from "@/lib/data/complaints";
 import { revisitLinksForAdmin } from "@/lib/data/warranty";
 import { awaitingReview } from "@/lib/bookings/warranty";
@@ -25,6 +26,7 @@ import { StatusChip } from "@/components/shared/status-chip";
 import { scrapQty } from "@/components/booking/scrap-offer-card";
 import type { ScrapOffer } from "@/lib/db/schema";
 import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
+import { BookingChat } from "@/components/admin/booking-chat";
 import { BookingStatusWatcher } from "@/components/booking/booking-status-watcher";
 import { BookingSms } from "@/components/admin/booking-sms";
 import { RefundForm, WaiveFee } from "@/components/admin/refund-actions";
@@ -107,8 +109,17 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
     unassign: desk && status === "assigned",
     cancel: canCancel(status, "admin") && hasPermission(session.actor, "booking.cancel", booking.city),
   };
-  const [mechanics, complaint, revisits]: [AssignableMechanic[], Awaited<ReturnType<typeof complaintForBooking>>, Awaited<ReturnType<typeof revisitLinksForAdmin>>] =
-    await Promise.all([can.assign ? listAssignableMechanics(session.actor, id) : [], complaintForBooking(session.actor, id), revisitLinksForAdmin(session.actor, booking)]);
+  const [mechanics, complaint, revisits, chat]: [
+    AssignableMechanic[],
+    Awaited<ReturnType<typeof complaintForBooking>>,
+    Awaited<ReturnType<typeof revisitLinksForAdmin>>,
+    Awaited<ReturnType<typeof chatSummary>>,
+  ] = await Promise.all([
+    can.assign ? listAssignableMechanics(session.actor, id) : [],
+    complaintForBooking(session.actor, id),
+    revisitLinksForAdmin(session.actor, booking),
+    chatSummary(session.actor, booking),
+  ]);
   const rv = t.admin.rv;
   const b = t.admin.bk;
   const d = t.admin.dash;
@@ -309,6 +320,18 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
           ) : null}
 
           {booking.scrapOffers.length > 0 ? <AdminScrapOffers offers={booking.scrapOffers} locale={locale} t={t.scrap} ta={t.admin.scrap} /> : null}
+
+          {chat ? (
+            <BookingChat
+              bookingId={booking.id}
+              summary={chat}
+              canModerate={hasPermission(session.actor, "chat.moderate", booking.city)}
+              locale={locale}
+              t={t.admin.chat}
+              words={{ list: t.chat.list, today: t.chat.today, yesterday: t.chat.yesterday, reasons: t.chat.report.reasons }}
+              te={t.errors}
+            />
+          ) : null}
         </div>
 
         <div className="min-w-0 space-y-5">

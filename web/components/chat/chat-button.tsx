@@ -84,7 +84,11 @@ export function ChatButton({
       <dialog
         ref={ref}
         aria-labelledby={titleId}
-        onClose={() => setOpen(false)}
+        onClose={(event) => {
+          // React passes `close` up its tree (the browser doesn't): the photo viewer or the report
+          // sheet closing inside must not close the chat.
+          if (event.target === ref.current) setOpen(false);
+        }}
         onClick={(event) => {
           if (event.target === ref.current) setOpen(false);
         }}
