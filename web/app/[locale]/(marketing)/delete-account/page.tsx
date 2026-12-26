@@ -17,13 +17,13 @@ export default async function DeleteAccountInfoPage() {
   const a = t.account;
   const login = (next: string) => `/${locale}/login?next=${encodeURIComponent(`/${locale}${next}`)}`;
   return (
-    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-2 lg:gap-x-8">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-6 md:px-6 md:py-8 lg:grid-cols-2 lg:gap-x-8">
       <header className="space-y-2 lg:col-span-2">
         <h1 className="text-3xl font-bold text-ink">{a.webTitle}</h1>
         <p className="max-w-3xl text-lg text-ink-muted">{a.webIntro}</p>
       </header>
 
-      <section aria-labelledby="delete-steps" className="space-y-3 lg:col-span-2">
+      <section aria-labelledby="delete-steps" className="space-y-3">
         <h2 id="delete-steps" className="text-xl font-semibold">
           {a.webStepsTitle}
         </h2>
@@ -32,7 +32,7 @@ export default async function DeleteAccountInfoPage() {
           <li>{a.webStep2}</li>
           <li>{a.webStep3}</li>
         </ol>
-        <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
           <Link
             href={login("/app/profile/delete")}
             prefetch={false}
@@ -52,19 +52,22 @@ export default async function DeleteAccountInfoPage() {
         </div>
       </section>
 
-      <section aria-labelledby="delete-erased" className="space-y-2">
-        <h2 id="delete-erased" className="text-xl font-semibold">
-          {a.webErasedTitle}
-        </h2>
-        <p className="text-ink">{a.webErased}</p>
-      </section>
+      {/* Beside the steps on wide screens: what is erased and what is kept. */}
+      <div className="space-y-6">
+        <section aria-labelledby="delete-erased" className="space-y-2">
+          <h2 id="delete-erased" className="text-xl font-semibold">
+            {a.webErasedTitle}
+          </h2>
+          <p className="text-ink">{a.webErased}</p>
+        </section>
 
-      <section aria-labelledby="delete-kept" className="space-y-2">
-        <h2 id="delete-kept" className="text-xl font-semibold">
-          {a.webKeptTitle}
-        </h2>
-        <p className="text-ink">{a.webKept}</p>
-      </section>
+        <section aria-labelledby="delete-kept" className="space-y-2">
+          <h2 id="delete-kept" className="text-xl font-semibold">
+            {a.webKeptTitle}
+          </h2>
+          <p className="text-ink">{a.webKept}</p>
+        </section>
+      </div>
 
       <p className="text-ink lg:col-span-2">
         {a.webHelp}{" "}

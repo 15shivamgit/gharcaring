@@ -31,7 +31,7 @@ export default async function FaqPage() {
   };
 
   return (
-    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-2 lg:items-start lg:gap-x-8">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-6 md:px-6 md:py-8 lg:grid-cols-2 lg:items-start lg:gap-x-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <header className="space-y-2 lg:col-span-2">
         <h1 className="text-3xl font-bold text-ink">{t.faq.title}</h1>

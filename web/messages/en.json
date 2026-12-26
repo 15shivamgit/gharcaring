@@ -424,7 +424,7 @@
       "switchIdBody": "The ID photos you added will be removed.",
       "switchIdConfirm": "Yes, switch",
       "switchIdCancel": "Cancel",
-      "chooseIdFirst": "Choose your ID above to add its photos.",
+      "chooseIdFirst": "Choose which ID you have to add its photos.",
       "docHelp": "Put the card on a dark surface in good light. All four corners and the writing should be clear.",
       "docFront": "Front of your {kind}",
       "docBack": "Back of your {kind}",
@@ -2887,6 +2887,7 @@
       "title": "Testimonials",
       "intro": "Real customers' words for the home page. Publish only with the customer's permission; nothing is shown until one is published.",
       "newTestimonial": "New testimonial",
+      "orderHint": "The home page shows them in this order. Use the arrows to change it; the order is saved at once.",
       "newTitle": "New testimonial",
       "editTitle": "Edit testimonial",
       "empty": "No testimonials yet. The home page leaves this section out until one is published.",
@@ -4323,7 +4324,10 @@
     }
   },
   "legalPage": {
-    "lastUpdated": "Last updated {date}"
+    "lastUpdated": "Last updated {date}",
+    "onThisPage": "On this page",
+    "helpTitle": "Need help?",
+    "helpText": "Have a question? Our team is happy to help, or you can book a repair now."
   },
   "consent": {
     "title": "We've updated our terms",

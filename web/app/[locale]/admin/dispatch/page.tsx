@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AlertTriangle, ChevronDown, Clock, Send } from "lucide-react";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
@@ -33,6 +33,10 @@ export default async function AdminDispatchPage() {
   const dq = t.admin.dq;
   // Every server render remounts the timers, so they count from the time measured here.
   const stamp = String(q.now.getTime());
+  // Wide screens: an empty column (often Offers in progress — offers are short-lived) shrinks to a
+  // narrow strip so the busy columns get its width; all empty or all busy → three equal columns.
+  const empty = [q.unassigned.length, q.offering.length, q.atRisk.length].map((n) => n === 0);
+  const columns = empty.every(Boolean) || !empty.some(Boolean) ? "repeat(3,minmax(0,1fr))" : empty.map((e) => (e ? "14rem" : "minmax(0,1fr)")).join(" ");
 
   return (
     <div className="space-y-5">
@@ -55,7 +59,12 @@ export default async function AdminDispatchPage() {
           {dq.autoOff}
         </p>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3" role="group" aria-label={dq.columns}>
+      <div
+        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-(--dq-columns)"
+        style={{ "--dq-columns": columns } as CSSProperties}
+        role="group"
+        aria-label={dq.columns}
+      >
         <Column id="unassigned" title={dq.unassigned} count={q.counts.unassigned} shown={q.unassigned.length} empty={dq.emptyUnassigned} t={t}>
           {q.unassigned.map((b) => (
             <UnassignedCard key={b.id} b={b} stamp={stamp} maxAttempts={q.maxAttempts} t={t} locale={locale} />

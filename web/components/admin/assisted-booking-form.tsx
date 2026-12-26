@@ -218,7 +218,8 @@ export function AssistedBookingForm({
 
   return (
     <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
-      <section aria-labelledby="nb-caller" className={card}>
+      {/* Alone (before the caller is found) the caller card takes the full row, not half of it. */}
+      <section aria-labelledby="nb-caller" className={cn(card, !(caller && bookable) && "lg:col-span-2")}>
         <h2 id="nb-caller" className="font-semibold">
           {t.stepCaller}
         </h2>
@@ -228,7 +229,7 @@ export function AssistedBookingForm({
           </p>
         ) : null}
         <form onSubmit={lookup} className="flex flex-wrap items-end gap-2">
-          <label className="min-w-56 flex-1 space-y-1 text-sm font-medium">
+          <label className="min-w-56 flex-1 space-y-1 text-sm font-medium lg:max-w-xl">
             <span>{t.phone}</span>
             <input
               type="tel"

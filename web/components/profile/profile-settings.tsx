@@ -32,6 +32,7 @@ export function ProfileSettings({
   accountLinks = [],
   help,
   notifications,
+  notificationsSide = "right",
   messageChoices,
   deleteLink,
 }: {
@@ -43,6 +44,12 @@ export function ProfileSettings({
   help?: React.ReactNode;
   /** The "Notifications" section for this phone (P6-T02), when push is set up. */
   notifications?: React.ReactNode;
+  /**
+   * The lg column Notifications sits in, to keep the two columns about the same height: "left" under
+   * Language (the customer, with up to three account rows), "right" above Messages from GharCare (the
+   * partner, two rows). Phones show one column in the same DOM order either way.
+   */
+  notificationsSide?: "left" | "right";
   /** "Messages from GharCare" (P8-T01): the optional message choices. */
   messageChoices: React.ReactNode;
   profile: Profile;
@@ -64,41 +71,43 @@ export function ProfileSettings({
   ];
 
   return (
-    // From lg: the header card in a left column that stays in view, the sections on the right.
-    <div className="space-y-6 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
-      <section
-        aria-labelledby="profile-name"
-        className="overflow-hidden rounded-(--radius-xl) border border-border bg-surface shadow-(--shadow-card) lg:sticky lg:top-24"
-        data-testid="profile-card"
-      >
-        <div aria-hidden="true" className="h-20 bg-navy-100" />
-        <div className="-mt-12 space-y-4 px-4 pb-5 text-center">
-          <AvatarPicker src={avatarSrc} name={name} t={t} />
-          <div className="space-y-1">
-            <h2 id="profile-name" className="font-heading text-xl font-bold break-words text-ink">
-              {name || phone}
-            </h2>
-            <p className="text-ink-muted" dir="ltr" data-testid="profile-phone">
-              {phone}
-            </p>
-            <p className="text-sm text-ink-muted">{fmt(t.memberSince, { date: formatMonthIST(profile.createdAt, locale) })}</p>
-          </div>
-          <NameForm defaultName={profile.fullName ?? ""} t={t}>
-            <div className="space-y-0.5 border-t border-border pt-3">
-              <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
-                <Lock aria-hidden="true" className="size-4 text-ink-muted" />
-                {t.phoneLabel}
-                <span className="font-normal" dir="ltr">
-                  {phone}
-                </span>
-              </p>
-              <p className="text-sm text-ink-muted">{t.phoneHelp}</p>
-            </div>
-          </NameForm>
-        </div>
-      </section>
-
+    // From lg: two balanced columns — the header card, Your account and Language on the left; Messages
+    // from GharCare, Help & legal and Sign out on the right; Notifications on the side given by
+    // notificationsSide — so neither side is left empty.
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
       <div className="min-w-0 space-y-6">
+        <section
+          aria-labelledby="profile-name"
+          className="overflow-hidden rounded-(--radius-xl) border border-border bg-surface shadow-(--shadow-card)"
+          data-testid="profile-card"
+        >
+          <div aria-hidden="true" className="h-20 bg-navy-100" />
+          <div className="-mt-12 space-y-4 px-4 pb-5 text-center">
+            <AvatarPicker src={avatarSrc} name={name} t={t} />
+            <div className="space-y-1">
+              <h2 id="profile-name" className="font-heading text-xl font-bold break-words text-ink">
+                {name || phone}
+              </h2>
+              <p className="text-ink-muted" dir="ltr" data-testid="profile-phone">
+                {phone}
+              </p>
+              <p className="text-sm text-ink-muted">{fmt(t.memberSince, { date: formatMonthIST(profile.createdAt, locale) })}</p>
+            </div>
+            <NameForm defaultName={profile.fullName ?? ""} t={t}>
+              <div className="space-y-0.5 border-t border-border pt-3">
+                <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink">
+                  <Lock aria-hidden="true" className="size-4 text-ink-muted" />
+                  {t.phoneLabel}
+                  <span className="font-normal" dir="ltr">
+                    {phone}
+                  </span>
+                </p>
+                <p className="text-sm text-ink-muted">{t.phoneHelp}</p>
+              </div>
+            </NameForm>
+          </div>
+        </section>
+
         {accountLinks.length > 0 ? (
           <Section id="profile-account" title={t.accountTitle}>
             <ul className={LIST}>
@@ -118,8 +127,11 @@ export function ProfileSettings({
           </div>
         </Section>
 
-        {notifications}
+        {notificationsSide === "left" ? notifications : null}
+      </div>
 
+      <div className="min-w-0 space-y-6">
+        {notificationsSide === "right" ? notifications : null}
         {messageChoices}
 
         <Section id="profile-help" title={t.helpTitle}>
@@ -133,7 +145,7 @@ export function ProfileSettings({
           </ul>
         </Section>
 
-        <div className="space-y-2 sm:grid sm:grid-cols-2 sm:gap-2 sm:space-y-0">
+        <div className="grid grid-cols-1 gap-2 rounded-(--radius-lg) border border-border bg-surface p-2 sm:grid-cols-2">
           <SignOutButton locale={locale} label={t.signOut} block />
           <DeleteAccountLink {...deleteLink} />
         </div>

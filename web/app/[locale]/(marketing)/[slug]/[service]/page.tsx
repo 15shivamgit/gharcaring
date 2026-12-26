@@ -107,7 +107,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
         {vars.service}
       </Link>
 
-      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-8">
         <div className="space-y-6">
           <section>
             <div className="flex items-center gap-4">
@@ -145,7 +145,7 @@ export default async function CityServicePage({ params }: PageProps<"/[locale]/[
         <ServiceSideCard service={service} locale={locale} t={t} />
       </div>
 
-      <nav aria-label={fmt(t.cityPage.moreLabel, vars)} className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+      <nav aria-label={fmt(t.cityPage.moreLabel, vars)} className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
         {otherServices.length > 0 ? (
           <LinkList
             title={fmt(t.cityPage.otherServicesTitle, vars)}

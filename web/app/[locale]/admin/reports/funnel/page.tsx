@@ -66,14 +66,16 @@ export default async function FunnelReportPage({ searchParams }: PageProps<"/[lo
           <ReportCard id="funnel-steps" title={r.funnelTitle} testId="funnel-steps">
             <FunnelTable steps={steps} r={r} />
           </ReportCard>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-            <ReportCard id="funnel-by-service" title={r.byService} testId="funnel-by-service">
+          {/* At lg the long By service list spans two rows on the left and the two short lists
+              (entry source, language) stack on the right, so no card stretches into a blank. */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start 2xl:grid-cols-3">
+            <ReportCard id="funnel-by-service" title={r.byService} testId="funnel-by-service" className="lg:row-span-2 2xl:row-span-1">
               <GroupTable rows={report.byService} nameOf={(k) => serviceName.get(k) ?? k} r={r} testId="funnel-services" />
             </ReportCard>
             <ReportCard id="funnel-by-source" title={r.bySource} testId="funnel-by-source">
               <GroupTable rows={report.bySource} nameOf={(k) => k || r.noSource} r={r} testId="funnel-sources" />
             </ReportCard>
-            <ReportCard id="funnel-by-locale" title={r.byLocale} testId="funnel-by-locale" className="lg:col-span-2 2xl:col-span-1">
+            <ReportCard id="funnel-by-locale" title={r.byLocale} testId="funnel-by-locale">
               <GroupTable rows={report.byLocale} nameOf={(k) => (k === "en" || k === "hi" ? t.admin.cu.languages[k] : k || r.noSource)} r={r} testId="funnel-locales" />
             </ReportCard>
           </div>

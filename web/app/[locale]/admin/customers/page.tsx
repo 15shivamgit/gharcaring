@@ -119,16 +119,16 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">{c.title}</h1>
 
-      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-2 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-5">
         {(["sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
-        <label className="space-y-1 text-sm font-medium lg:col-span-2">
+        <label className="col-span-2 min-w-0 space-y-1 text-sm font-medium">
           <span>{c.search}</span>
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={c.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{c.tag}</span>
           <select name="tag" defaultValue={query.tag ?? ""} className={inputClass}>
             <option value="">{c.any}</option>
@@ -139,7 +139,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{c.status}</span>
           <select name="status" defaultValue={filters.status ?? ""} className={inputClass}>
             <option value="">{c.any}</option>
@@ -147,7 +147,7 @@ export default async function AdminCustomersPage({ searchParams }: PageProps<"/[
             <option value="blocked">{c.statuses.blocked}</option>
           </select>
         </label>
-        <div className="flex items-end gap-2">
+        <div className="col-span-2 flex items-end gap-2 lg:col-span-1">
           <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
             {c.clear}
           </Link>

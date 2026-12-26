@@ -7,10 +7,21 @@ import { formatINR } from "@/lib/utils/money";
 import { RateCard } from "@/components/shared/rate-card";
 
 /** "We buy at" (P8-T18, 06 §16): a scrap pickup's buying rates, per kg or per piece. */
-export function BuyRates({ rates, t, locale }: { rates: PublicScrapRate[]; t: Messages; locale: Locale }) {
+export function BuyRates({
+  rates,
+  t,
+  locale,
+  titleId = "buy-rates-title",
+}: {
+  rates: PublicScrapRate[];
+  t: Messages;
+  locale: Locale;
+  /** The heading id; give another one when the list is on the page twice (one copy per breakpoint). */
+  titleId?: string;
+}) {
   return (
-    <section aria-labelledby="buy-rates-title" className="space-y-3" data-testid="buy-rates">
-      <h2 id="buy-rates-title" className="text-lg font-semibold">
+    <section aria-labelledby={titleId} className="space-y-3" data-testid="buy-rates">
+      <h2 id={titleId} className="text-lg font-semibold">
         {t.scrap.weBuyAt}
       </h2>
       <ul className="divide-y divide-border rounded-(--radius-lg) border border-border bg-surface">
@@ -32,6 +43,20 @@ export function BuyRates({ rates, t, locale }: { rates: PublicScrapRate[]; t: Me
 }
 
 /** The price list of a service page: the repair rate card, or the buying rates of a scrap pickup. */
-export function ServiceRates({ service, t, locale }: { service: Pick<PublicService, "kind" | "rateCard" | "buyRates">; t: Messages; locale: Locale }) {
-  return service.kind === "scrap" ? <BuyRates rates={service.buyRates} t={t} locale={locale} /> : <RateCard items={service.rateCard} t={t} locale={locale} />;
+export function ServiceRates({
+  service,
+  t,
+  locale,
+  titleId,
+}: {
+  service: Pick<PublicService, "kind" | "rateCard" | "buyRates">;
+  t: Messages;
+  locale: Locale;
+  titleId?: string;
+}) {
+  return service.kind === "scrap" ? (
+    <BuyRates rates={service.buyRates} t={t} locale={locale} titleId={titleId} />
+  ) : (
+    <RateCard items={service.rateCard} t={t} locale={locale} titleId={titleId} />
+  );
 }

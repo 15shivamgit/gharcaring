@@ -218,9 +218,14 @@ export function HomeEditor({
   return (
     <div className="space-y-4" data-testid="home-editor">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-3">
-        <p role={save.state === "error" ? "alert" : "status"} className={cn("text-sm font-semibold", save.state === "error" ? "text-red-600" : "text-ink-muted")} data-testid="save-state">
-          {indicator}
-        </p>
+        {/* The save state and the preview hint share the bar's left side (the state is empty until
+            something changes), so the hint needs no row of its own. */}
+        <div className="min-w-0 flex-1 basis-60 space-y-0.5">
+          <p role={save.state === "error" ? "alert" : "status"} className={cn("text-sm font-semibold", save.state === "error" ? "text-red-600" : "text-ink-muted")} data-testid="save-state">
+            {indicator}
+          </p>
+          <p className="text-xs text-ink-muted">{canPublish ? t.previewHint : t.noPublish}</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={!hydrated || save.state === "saving"} onClick={() => void saveAll()}>
             {t.saveNow}
@@ -252,7 +257,6 @@ export function HomeEditor({
           ) : null}
         </div>
       </div>
-      <p className="text-xs text-ink-muted">{canPublish ? t.previewHint : t.noPublish}</p>
       {notice && !publishing ? (
         <div className="space-y-1">
           <FormMessage tone={notice.tone}>{notice.text}</FormMessage>
@@ -267,7 +271,7 @@ export function HomeEditor({
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-        <section aria-labelledby="home-sections-title" className="space-y-2">
+        <section aria-labelledby="home-sections-title" className="space-y-2 lg:sticky lg:top-20 lg:self-start">
           <h2 id="home-sections-title" className="font-semibold">
             {t.sectionsLabel}
           </h2>

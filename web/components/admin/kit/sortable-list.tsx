@@ -86,7 +86,7 @@ export function SortableList<T>({
             <GripVertical className="size-5" />
           </span>
           <div className="min-w-0 flex-1">{renderItem(item, index)}</div>
-          <div className="flex flex-col justify-center gap-1">
+          <div className="flex flex-col justify-center gap-1 sm:flex-row sm:items-center">
             <button
               type="button"
               aria-label={moveUpLabel(item, index)}

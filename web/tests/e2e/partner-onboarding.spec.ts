@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { completeProfile, loginWithTestOtp, pickPartnerLanguage, queryDb, randomTestNumber } from "./helpers";
+import { completeProfile, loginWithTestOtp, pickPartnerLanguage, queryDb, unusedTestNumber } from "./helpers";
 
 const photo = async (page: Page, name: string) => ({ name, mimeType: "image/png", buffer: await testPhoto(page) });
 
@@ -35,7 +35,7 @@ async function continueRegistration(page: Page) {
 
 test("registration steps 1–2 save as you go; leaving and returning resumes at the right step", async ({ page }) => {
   test.slow();
-  const phone = randomTestNumber();
+  const phone = await unusedTestNumber();
   await loginWithTestOtp(page, phone);
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "Suresh Paswan");
@@ -115,7 +115,7 @@ test("registration steps 1–2 save as you go; leaving and returning resumes at 
 
 test("Hindi wizard copy", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "one language check is enough");
-  await loginWithTestOtp(page, randomTestNumber());
+  await loginWithTestOtp(page, await unusedTestNumber());
   await page.getByRole("button", { name: /I'm a technician/ }).click();
   await completeProfile(page, "रमेश कुमार");
   await pickPartnerLanguage(page, "hi");
@@ -155,7 +155,7 @@ const idDocs = (mechanicId: string) =>
 
 test("documents, payout and submit; switching ID removes its photos; files stay private", async ({ page, browser, request }) => {
   test.slow();
-  const phone = randomTestNumber();
+  const phone = await unusedTestNumber();
   const id = await throughSteps1and2(page, phone);
   await expect(page.getByText("Step 3 of 4")).toBeVisible();
 
@@ -208,7 +208,7 @@ test("documents, payout and submit; switching ID removes its photos; files stay 
   expect((await request.get(`/api/files/${pan!.file_id}`)).status()).toBe(404);
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
-  await loginWithTestOtp(other, randomTestNumber());
+  await loginWithTestOtp(other, await unusedTestNumber());
   expect((await other.request.get(`/api/files/${pan!.file_id}`)).status()).toBe(404);
   await otherContext.close();
 

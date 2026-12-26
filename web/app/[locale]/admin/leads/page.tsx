@@ -101,16 +101,16 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">{l.title}</h1>
 
-      <form method="get" action={base} aria-label={l.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form method="get" action={base} aria-label={l.filtersLabel} className="grid grid-cols-2 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-6">
         {(["sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
-        <label className="space-y-1 text-sm font-medium lg:col-span-2">
+        <label className="col-span-2 min-w-0 space-y-1 text-sm font-medium">
           <span>{l.search}</span>
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={l.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{l.type}</span>
           <select name="type" defaultValue={filters.type ?? ""} className={inputClass}>
             <option value="">{l.any}</option>
@@ -121,7 +121,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{l.status}</span>
           <select name="status" defaultValue={filters.status ?? ""} className={inputClass}>
             <option value="">{l.any}</option>
@@ -133,7 +133,7 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{l.assignee}</span>
           <select name="assignee" defaultValue={filters.assignee === "me" || filters.assignee === "none" ? filters.assignee : ""} className={inputClass}>
             <option value="">{l.any}</option>
@@ -141,13 +141,13 @@ export default async function AdminLeadsPage({ searchParams }: PageProps<"/[loca
             <option value="none">{l.unassigned}</option>
           </select>
         </label>
-        <div className="flex flex-col justify-end gap-2">
+        <div className="flex min-w-0 flex-col justify-end gap-2">
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
             <input type="checkbox" name="due" value="1" defaultChecked={filters.due} className="size-5 accent-navy-700" />
             {l.dueYes}
           </label>
         </div>
-        <div className="flex items-end gap-2 lg:col-span-6 lg:justify-end">
+        <div className="col-span-2 flex items-end gap-2 lg:col-span-6 lg:justify-end">
           <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
             {l.clear}
           </Link>

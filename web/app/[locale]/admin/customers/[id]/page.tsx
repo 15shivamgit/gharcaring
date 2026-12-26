@@ -202,17 +202,26 @@ export default async function AdminCustomerPage({ params, searchParams }: PagePr
               <CustomerBlockButton customerId={customer.id} blocked={customer.isBlocked} action={setCustomerBlockedAction} t={c} te={t.errors} />
             </section>
           ) : null}
-          {hasPermission(actor, "privacy.requests") ? (
-            <section aria-labelledby="customer-privacy-title" className={card}>
-              <h2 id="customer-privacy-title" className="font-semibold">
-                {t.admin.privacy.title}
-              </h2>
-              <MessageChoicesNote times={await messageChoiceTimes(customer.id)} partner={false} locale={locale} t={t.admin.privacy} />
-              <UserDataExport userId={customer.id} action={exportUserDataAction} t={t.admin.privacy} />
-              <PrivacyRequestsPanel actor={actor} userId={customer.id} locale={locale} t={t.admin.pr} te={t.errors} />
-            </section>
-          ) : null}
         </div>
+
+        {/* Privacy across the full width (it is the longest card): the short choices and export in a narrow
+            column, the request log (its fields in one row when there is room) in the wide one. */}
+        {hasPermission(actor, "privacy.requests") ? (
+          <section aria-labelledby="customer-privacy-title" className={cn(card, "lg:col-span-3")}>
+            <h2 id="customer-privacy-title" className="font-semibold">
+              {t.admin.privacy.title}
+            </h2>
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <div className="min-w-0 space-y-3">
+                <MessageChoicesNote times={await messageChoiceTimes(customer.id)} partner={false} locale={locale} t={t.admin.privacy} />
+                <UserDataExport userId={customer.id} action={exportUserDataAction} t={t.admin.privacy} />
+              </div>
+              <div className="min-w-0">
+                <PrivacyRequestsPanel actor={actor} userId={customer.id} locale={locale} t={t.admin.pr} te={t.errors} />
+              </div>
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );

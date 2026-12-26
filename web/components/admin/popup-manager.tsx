@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/config";
@@ -92,6 +92,7 @@ export function PopupManager({
   locale,
   t,
   te,
+  toolbar,
 }: {
   popups: AdminPopupView[];
   media: MediaOption[];
@@ -101,6 +102,8 @@ export function PopupManager({
   locale: Locale;
   t: T;
   te: Messages["errors"];
+  /** Shown left of "New popup" in one row (the Banners · Announcement · Popups tabs). */
+  toolbar?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null); // "new" or an id
   const [draft, setDraft] = useState<Draft>(empty);
@@ -255,8 +258,9 @@ export function PopupManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => open(null)} disabled={pending}>
+      <div className="flex flex-wrap items-center gap-3">
+        {toolbar}
+        <Button onClick={() => open(null)} disabled={pending} className="ms-auto">
           <Plus aria-hidden="true" />
           {t.newPopup}
         </Button>

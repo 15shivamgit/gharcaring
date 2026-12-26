@@ -112,42 +112,46 @@ export function PersonalStep({
 
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
-    // Wide screens: the photo on the left, name, experience and languages on the right, Continue below both.
+    // Wide screens: the photo card with the name under it on the left; experience, languages and
+    // Continue on the right, so both columns end at about the same height (no stretched, empty card).
+    // Phones: one column in the same order (photo, name, experience, languages, Continue).
     <fieldset disabled={!hydrated} className="min-w-0">
       {/* A grid inside the fieldset (not on it): older browsers ignore grid on <fieldset>. */}
       <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
-        <section aria-labelledby={`${id}-photo`} className={cn("space-y-3 rounded-(--radius-lg) border-2 bg-surface p-4", bad("selfie") ? "border-red-600" : "border-border")}>
-          <h2 id={`${id}-photo`} className="text-lg font-semibold">
-            {t.photoTitle}
-          </h2>
-          <div className="flex items-center gap-4">
-            <div className="size-28 shrink-0 overflow-hidden rounded-full border-2 border-border bg-navy-50">
-              {shown ? (
-                // eslint-disable-next-line @next/next/no-img-element -- private, no-store file or a local blob preview
-                <img src={shown} alt={t.photoAlt} className="size-full object-cover" data-testid="selfie-preview" />
-              ) : (
-                <UserRound aria-hidden="true" className="m-auto mt-6 size-14 text-navy-700/40" />
-              )}
+        <div className="min-w-0 space-y-6">
+          <section aria-labelledby={`${id}-photo`} className={cn("space-y-3 rounded-(--radius-lg) border-2 bg-surface p-4", bad("selfie") ? "border-red-600" : "border-border")}>
+            <h2 id={`${id}-photo`} className="text-lg font-semibold">
+              {t.photoTitle}
+            </h2>
+            <div className="flex items-center gap-4">
+              <div className="size-28 shrink-0 overflow-hidden rounded-full border-2 border-border bg-navy-50">
+                {shown ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- private, no-store file or a local blob preview
+                  <img src={shown} alt={t.photoAlt} className="size-full object-cover" data-testid="selfie-preview" />
+                ) : (
+                  <UserRound aria-hidden="true" className="m-auto mt-6 size-14 text-navy-700/40" />
+                )}
+              </div>
+              <div className="space-y-2">
+                <input ref={fileRef} type="file" accept="image/*" capture={target.mechanicId ? "environment" : "user"} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} data-testid="selfie-input" />
+                <Button variant={shown ? "light" : "primary"} onClick={() => fileRef.current?.click()} disabled={photoState === "preparing"} aria-busy={photoState === "preparing"} className="h-12">
+                  {photoState === "preparing" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Camera aria-hidden="true" />}
+                  {photoState === "preparing" ? t.preparingPhoto : shown ? t.retakePhoto : t.takePhoto}
+                </Button>
+              </div>
             </div>
-            <div className="space-y-2">
-              <input ref={fileRef} type="file" accept="image/*" capture={target.mechanicId ? "environment" : "user"} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} data-testid="selfie-input" />
-              <Button variant={shown ? "light" : "primary"} onClick={() => fileRef.current?.click()} disabled={photoState === "preparing"} aria-busy={photoState === "preparing"} className="h-12">
-                {photoState === "preparing" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Camera aria-hidden="true" />}
-                {photoState === "preparing" ? t.preparingPhoto : shown ? t.retakePhoto : t.takePhoto}
-              </Button>
-            </div>
-          </div>
-          <p className="text-sm text-ink-muted">{t.photoHelp}</p>
-          {initial.selfieNote && !photo ? <FormMessage tone="error">{fmt(t.photoRejected, { note: initial.selfieNote })}</FormMessage> : null}
-          {photoState === "type" || photoState === "tooLarge" ? <FormMessage tone="error">{t.photoErrors[photoState]}</FormMessage> : null}
-        </section>
+            <p className="text-sm text-ink-muted">{t.photoHelp}</p>
+            {initial.selfieNote && !photo ? <FormMessage tone="error">{fmt(t.photoRejected, { note: initial.selfieNote })}</FormMessage> : null}
+            {photoState === "type" || photoState === "tooLarge" ? <FormMessage tone="error">{t.photoErrors[photoState]}</FormMessage> : null}
+          </section>
 
-        <div className="space-y-6">
           <label className="block space-y-2">
             <span className="text-lg font-semibold">{t.name}</span>
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} autoComplete="name" className={cn(input, bad("name") && "border-red-600")} aria-invalid={bad("name") || undefined} />
           </label>
+        </div>
 
+        <div className="min-w-0 space-y-6">
           <fieldset className="space-y-2">
             <legend className="text-lg font-semibold">{t.experience}</legend>
             <div className="flex items-center gap-3">
@@ -182,20 +186,20 @@ export function PersonalStep({
               })}
             </div>
           </fieldset>
-        </div>
 
-        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-span-2">
-          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
-            {tried && missing.length ? (
-              <FormMessage tone="error">
-                {t.missingTitle} {missing.map((m) => t.missing[m]).join(", ")}
-              </FormMessage>
-            ) : null}
-            {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-            <Button variant="cta" block className="h-14 text-lg" onClick={save} disabled={saving} aria-busy={saving}>
-              {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-              {saving ? t.saving : t.continue}
-            </Button>
+          <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0">
+            <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md lg:max-w-none">
+              {tried && missing.length ? (
+                <FormMessage tone="error">
+                  {t.missingTitle} {missing.map((m) => t.missing[m]).join(", ")}
+                </FormMessage>
+              ) : null}
+              {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+              <Button variant="cta" block className="h-14 text-lg" onClick={save} disabled={saving} aria-busy={saving}>
+                {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+                {saving ? t.saving : t.continue}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

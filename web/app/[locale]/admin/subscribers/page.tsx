@@ -73,9 +73,13 @@ export default async function AdminSubscribersPage({ searchParams }: PageProps<"
 
   return (
     <div className="space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold">{s.title}</h1>
-        <p className="text-sm text-ink-muted">{s.intro}</p>
+      {/* Export sits in the header (as on Payouts), so it needs no row of its own under the filters. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-72 space-y-1">
+          <h1 className="text-2xl font-bold">{s.title}</h1>
+          <p className="text-sm text-ink-muted">{s.intro}</p>
+        </div>
+        {hasPermission(actor, "subscriber.export") ? <ExportMenu action={exportSubscribersAction} query={query} labels={k} /> : null}
       </div>
 
       <form method="get" action={base} aria-label={s.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -113,14 +117,7 @@ export default async function AdminSubscribersPage({ searchParams }: PageProps<"
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterChips chips={chips} clearHref={base} labels={k} />
-        {hasPermission(actor, "subscriber.export") ? (
-          <div className="ml-auto">
-            <ExportMenu action={exportSubscribersAction} query={query} labels={k} />
-          </div>
-        ) : null}
-      </div>
+      <FilterChips chips={chips} clearHref={base} labels={k} />
 
       {items.length === 0 ? (
         <p className="rounded-(--radius-lg) border border-dashed border-border bg-surface p-6 text-center text-ink-muted">{s.empty}</p>

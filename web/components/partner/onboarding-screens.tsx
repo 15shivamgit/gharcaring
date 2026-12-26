@@ -196,14 +196,19 @@ export async function ReviewScreen({ application, target, locale, t }: ScreenPro
         </Section>
       </div>
 
-      <SubmitApplication target={target} missingText={missingText} resubmit={application.status === "rejected"} t={onb} te={t.errors} />
-      {/* The partner's own wizard only (not staff registering them): Delete my account (P8-T02). */}
-      {/* md: lines up under the Submit button (max-w-md) instead of centring across the page. */}
-      {target.mechanicId ? null : (
-        <div className="md:max-w-md">
-          <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
+      {/* lg: Submit (and Delete under it) fill the right column, like Continue on the other steps. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="space-y-6 lg:col-start-2">
+          <SubmitApplication target={target} missingText={missingText} resubmit={application.status === "rejected"} t={onb} te={t.errors} />
+          {/* The partner's own wizard only (not staff registering them): Delete my account (P8-T02). */}
+          {/* md: lines up under the Submit button (max-w-md) instead of centring across the page. */}
+          {target.mechanicId ? null : (
+            <div className="md:max-w-md lg:max-w-none">
+              <DeleteAccountLink href={`/${locale}/partner/delete-account`} label={t.account.deleteLink} />
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

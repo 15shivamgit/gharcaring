@@ -57,7 +57,9 @@ export function DataTable<Row>({
 }) {
   const link = linkColumn ?? columns[0]?.key;
   return (
-    <div className="overflow-auto rounded-(--radius-lg) border border-border bg-surface lg:max-h-[75vh]" data-table={id}>
+    // Tall enough to fill the screen under the sticky 56 px header once the page scrolls past the
+    // title and filters, leaving room for the pagination row (no blank band under a short box).
+    <div className="overflow-auto rounded-(--radius-lg) border border-border bg-surface lg:max-h-[calc(100dvh-8rem)]" data-table={id}>
       <table className="w-full min-w-240 text-left text-sm" data-testid={testId}>
         <caption className="sr-only">{label}</caption>
         <thead className="text-xs font-semibold tracking-wide text-ink-muted uppercase">

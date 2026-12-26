@@ -5,14 +5,25 @@ import type { Messages } from "@/lib/i18n/dictionaries";
 import { formatINR } from "@/lib/utils/money";
 
 /** "Common repairs & usual prices" (FR-C-23). Indicative ranges; the real price comes with the estimate. */
-export function RateCard({ items, t, locale }: { items: RateCardItem[]; t: Messages; locale: Locale }) {
+export function RateCard({
+  items,
+  t,
+  locale,
+  titleId = "rate-card-title",
+}: {
+  items: RateCardItem[];
+  t: Messages;
+  locale: Locale;
+  /** The heading id; give another one when the card is on the page twice (one copy per breakpoint). */
+  titleId?: string;
+}) {
   const range = (item: RateCardItem) =>
     item.min_paise === item.max_paise
       ? formatINR(item.min_paise, locale)
       : `${formatINR(item.min_paise, locale)} – ${formatINR(item.max_paise, locale)}`;
   return (
-    <section aria-labelledby="rate-card-title" className="space-y-3">
-      <h2 id="rate-card-title" className="text-lg font-semibold">
+    <section aria-labelledby={titleId} className="space-y-3">
+      <h2 id={titleId} className="text-lg font-semibold">
         {t.services.ratesTitle}
       </h2>
       {items.length === 0 ? (

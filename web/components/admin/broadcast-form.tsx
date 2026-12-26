@@ -125,7 +125,7 @@ export function BroadcastForm({
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_20rem]" data-testid="broadcast-form">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" data-testid="broadcast-form">
       <div className="space-y-5">
         <fieldset className="space-y-2">
           <legend className="text-sm font-semibold">{t.to}</legend>
@@ -224,13 +224,13 @@ export function BroadcastForm({
         </Button>
       </div>
 
-      <aside className="space-y-3" aria-label={t.preview}>
+      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start" aria-label={t.preview}>
         <h2 className="font-semibold">{t.preview}</h2>
         {(["en", "hi"] as const).map((lang) => (
           <div key={lang} lang={lang} className="space-y-1 rounded-(--radius-lg) bg-navy-900 p-3 text-white">
             <p className="text-xs text-white/80">GharCare · {lang === "en" ? t.english : t.hindi}</p>
-            <p className="text-sm font-semibold break-words">{lang === "en" ? texts.titleEn : texts.titleHi}</p>
-            <p className="text-sm break-words text-white">{lang === "en" ? texts.bodyEn : texts.bodyHi}</p>
+            <p className="text-sm font-semibold wrap-break-word">{lang === "en" ? texts.titleEn : texts.titleHi}</p>
+            <p className="text-sm wrap-break-word text-white">{lang === "en" ? texts.bodyEn : texts.bodyHi}</p>
           </div>
         ))}
       </aside>

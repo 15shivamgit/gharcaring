@@ -145,7 +145,8 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
         </span>
       </header>
 
-      {/* Wide screens: the job (who, where, what) on the left, estimate, photos and progress on the right.
+      {/* Wide screens: who and where (with the map) on the left; what's wrong, the fee, estimate, photos and progress on
+          the right, so both columns carry similar height (DOM order = phone order, unchanged).
           Phones: the two columns are `contents`, so everything stays one list and the action bar sticks over all of it. */}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:gap-6">
         <div className="contents lg:flex lg:flex-col lg:gap-5">
@@ -223,7 +224,9 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               </a>
             )}
           </section>
+        </div>
 
+        <div className="contents lg:flex lg:flex-col lg:gap-5">
           <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
             <div>
               <dt className="text-ink-muted">{j.problem}</dt>
@@ -257,9 +260,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               </div>
             ) : null}
           </dl>
-        </div>
 
-        <div className="contents lg:flex lg:flex-col lg:gap-5">
           {job.estimate ? (
             <EstimateCard estimate={job.estimate} inspectionFeePaise={job.inspectionFeePaise} coupon={job.coupon} plan={job.plan !== null} locale={locale} t={t.estimate} />
           ) : null}
@@ -302,14 +303,14 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               te={t.errors}
             />
           ) : payScrap ? (
-            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
               <p className="text-center text-sm font-medium" data-testid="job-status-line">
                 {statusLine(job, locale, j, false, s)}
               </p>
               <PayScrap bookingId={job.id} amountPaise={payScrap.totalPaise} amount={formatINR(payScrap.totalPaise, locale)} t={s} te={t.errors} />
             </div>
           ) : collect ? (
-            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
               <p className="text-center text-sm font-medium" data-testid="job-status-line">
                 {statusLine(job, locale, j, online)}
               </p>
@@ -327,7 +328,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
               />
             </div>
           ) : job.status === "inspecting" || job.status === "estimate_sent" ? (
-            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto">
+            <div className="sticky bottom-20 z-10 -mx-4 space-y-3 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border">
               <p className="text-center text-sm font-medium" data-testid="job-status-line">
                 {statusLine(job, locale, j, false, s)}
               </p>
@@ -364,7 +365,7 @@ export default async function PartnerJobPage({ params }: PageProps<"/[locale]/pa
             </div>
           ) : (
             <p
-              className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border lg:mt-auto"
+              className="sticky bottom-20 z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-4 text-center font-semibold backdrop-blur md:bottom-4 md:mx-0 md:rounded-(--radius-lg) md:border"
               data-testid="job-status-line"
             >
               {statusLine(job, locale, j, false, s)}

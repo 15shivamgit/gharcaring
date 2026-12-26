@@ -55,6 +55,7 @@ export default async function ProfilePage() {
         help={<HelpSheet {...help} rowHint={t.help.profileBody} />}
         deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
         messageChoices={<MessageChoicesForm partner={false} initial={choices} t={t.choices} />}
+        notificationsSide="left"
         notifications={
           pushKey ? <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null
         }

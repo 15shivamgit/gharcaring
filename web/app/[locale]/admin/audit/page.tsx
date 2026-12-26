@@ -86,8 +86,8 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
         ) : null}
       </div>
 
-      <form method="get" action={here} aria-label={a.filters} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="space-y-1 text-sm font-medium">
+      <form method="get" action={here} aria-label={a.filters} className="grid grid-cols-2 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-3">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{a.staff}</span>
           <select name="staff" defaultValue={filters.staff ?? ""} className={inputClass}>
             <option value="">{a.any}</option>
@@ -98,7 +98,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{a.action}</span>
           <select name="action" defaultValue={filters.action ?? ""} className={inputClass}>
             <option value="">{a.any}</option>
@@ -109,7 +109,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{a.target}</span>
           <select name="table" defaultValue={filters.table ?? ""} className={inputClass}>
             <option value="">{a.any}</option>
@@ -120,21 +120,21 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/[loca
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{a.targetId}</span>
           <input name="target" defaultValue={filters.target ?? ""} maxLength={36} className={inputClass} />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="space-y-1 text-sm font-medium">
+        <div className="col-span-2 grid min-w-0 grid-cols-2 gap-3 lg:col-span-1">
+          <label className="min-w-0 space-y-1 text-sm font-medium">
             <span>{a.from}</span>
             <input type="date" name="from" defaultValue={filters.from ?? ""} className={inputClass} />
           </label>
-          <label className="space-y-1 text-sm font-medium">
+          <label className="min-w-0 space-y-1 text-sm font-medium">
             <span>{a.to}</span>
             <input type="date" name="to" defaultValue={filters.to ?? ""} className={inputClass} />
           </label>
         </div>
-        <div className="flex items-end gap-2 lg:justify-end">
+        <div className="col-span-2 flex items-end gap-2 lg:col-span-1 lg:justify-end">
           <Link href={here} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
             {a.clear}
           </Link>

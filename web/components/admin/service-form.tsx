@@ -427,14 +427,16 @@ export function ServiceForm({
         <h2 id="svc-show" className="font-semibold">
           {t.sectionShow}
         </h2>
-        <label className="flex items-center gap-3 text-sm font-medium">
-          <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-5 accent-navy-700" />
-          {t.isActive}
-        </label>
-        <label className="flex items-center gap-3 text-sm font-medium">
-          <input type="checkbox" checked={form.isFeatured} onChange={(e) => set("isFeatured", e.target.checked)} className="size-5 accent-navy-700" />
-          {t.isFeatured}
-        </label>
+        <div className="flex flex-wrap gap-x-8 gap-y-4">
+          <label className="flex items-center gap-3 text-sm font-medium">
+            <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-5 accent-navy-700" />
+            {t.isActive}
+          </label>
+          <label className="flex items-center gap-3 text-sm font-medium">
+            <input type="checkbox" checked={form.isFeatured} onChange={(e) => set("isFeatured", e.target.checked)} className="size-5 accent-navy-700" />
+            {t.isFeatured}
+          </label>
+        </div>
         {form.isFeatured ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className={label}>

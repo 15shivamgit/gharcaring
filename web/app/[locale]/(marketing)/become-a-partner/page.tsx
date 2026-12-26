@@ -27,7 +27,7 @@ export default async function BecomeAPartnerPage() {
     { Icon: Languages, title: p.languageTitle, body: p.languageBody },
   ];
   return (
-    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-8">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-6 md:px-6 md:py-8 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8">
       <section className="space-y-4 lg:col-start-1">
         <h1 className="text-3xl font-bold text-ink">{p.title}</h1>
         <p className="max-w-3xl text-lg text-ink">{p.intro}</p>
@@ -42,7 +42,7 @@ export default async function BecomeAPartnerPage() {
         )}
       </section>
 
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-start-1">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-start-1 lg:grid-cols-1">
         {benefits.map(({ Icon, title, body }) => (
           <li key={title} className="flex gap-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-navy-700" />

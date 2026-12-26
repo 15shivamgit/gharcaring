@@ -23,6 +23,7 @@ import { fullSlotsByCity } from "@/lib/data/slot-capacity";
 import { isAppError } from "@/lib/errors";
 import { formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
+import { cn } from "@/lib/utils/cn";
 import { ServiceIcon } from "@/components/shared/service-icon";
 import { StatusChip } from "@/components/shared/status-chip";
 import { FormMessage } from "@/components/auth/form-message";
@@ -138,6 +139,31 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
   const address = `${a.line1}, ${a.area}, ${a.city} ${a.pincode}`;
   const snapshot = snapshotOf(booking, { address, mechanicName: booking.mechanic?.fullName ?? null, mechanicPhone: booking.mechanicPhone ?? null });
 
+  // Keep the two lg columns about the same height (03 §5, no big empty block under the shorter one)
+  // while phones keep one column in the old order: timeline, details, actions, help last.
+  // - Nothing big on the left (no live tracking, estimate, offer or receipt): from lg "Need help?" sits
+  //   under the timeline on the left. Phones show it after the actions: two copies, one per breakpoint
+  //   (the hidden one is display:none, so it isn't read or focused).
+  // - A finished job whose estimate and receipt fill the left: from lg the timeline moves to the right
+  //   under the summary by grid placement (the left column spans all three rows); in the DOM it stays
+  //   between the left column and the summary, so phones read it there.
+  const leftHeavy = Boolean(live || booking.estimate || booking.scrapOffer || booking.payment);
+  const timelineRight = leftHeavy && isFinal(booking.status);
+  const helpLeft = !leftHeavy;
+  const timeline = <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />;
+  const helpCard = (titleId: string) => (
+    <section aria-labelledby={titleId} className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
+      <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
+      <div className="space-y-1">
+        <h2 id={titleId} className="font-semibold">
+          {tb.helpTitle}
+        </h2>
+        <p className="text-sm text-ink-muted">{tb.helpBody}</p>
+        <HelpSheet {...help} className="mt-1" />
+      </div>
+    </section>
+  );
+
   return (
     <div className="space-y-5">
       {live ? null : <BookingStatusWatcher id={booking.id} status={booking.status} updatedAt={booking.updatedAt.toISOString()} />}
@@ -172,9 +198,15 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
         </span>
       </header>
 
-      {/* Phones: one column in this order. From lg: the job's progress on the left, the booking's facts and actions on the right. */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
-        <div className="min-w-0 space-y-5">
+      {/* Phones: one column in this order. From lg: the job's progress on the left, the booking's facts and actions on the right (timeline and help placed to balance them, above). */}
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-6",
+          timelineRight && "lg:grid-rows-[auto_auto_1fr]",
+        )}
+      >
+        {/* flex + gap, not space-y: the display:none help copy at the end leaves no gap on phones. */}
+        <div className={cn("flex min-w-0 flex-col gap-5", timelineRight && "lg:col-start-1 lg:row-span-3 lg:row-start-1")}>
           {query.revisit === "1" ? (
             <div className="space-y-2">
               <p role="status" className="flex items-start gap-2 rounded-md bg-green-50 p-3 font-semibold text-green-700">
@@ -341,11 +373,14 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             </div>
           ) : null}
 
-          <BookingTimeline items={buildTimeline(booking, booking.events)} locale={locale} t={tb} slotLabels={t.slots} />
+          {timelineRight ? null : timeline}
+          {helpLeft ? <div className="hidden lg:block">{helpCard("help-title-lg")}</div> : null}
         </div>
 
-        <div className="min-w-0 space-y-5">
-          <dl className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
+        {timelineRight ? <div className="min-w-0 lg:col-start-2 lg:row-start-2">{timeline}</div> : null}
+
+        <div className={cn("min-w-0 space-y-5", timelineRight && "lg:contents lg:space-y-0")}>
+          <dl className={cn("space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm", timelineRight && "lg:col-start-2 lg:row-start-1")}>
             {/* The icon sits inside the <dt>: a <dl> group may hold only <dt> and <dd> (axe). */}
             <div className="pl-6">
               <dt className="relative text-ink-muted">
@@ -404,51 +439,44 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
             ) : null}
           </dl>
 
-          {booking.photos.length > 0 ? (
-            <section className="space-y-2">
-              <h2 className="font-semibold">{t.book.detailPhotos}</h2>
-              <ul className="grid grid-cols-3 gap-3">
-                {booking.photos.map((p, i) => (
-                  <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
-                    {/* Private, session-checked file route: not optimisable by next/image. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/files/${p.fileId}`}
-                      alt={`${t.book.detailPhotos} ${i + 1}`}
-                      loading="lazy"
-                      className="size-full object-cover"
-                      data-testid="booking-photo"
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <div className={cn("min-w-0 space-y-5", timelineRight && "lg:col-start-2 lg:row-start-3")}>
+            {booking.photos.length > 0 ? (
+              <section className="space-y-2">
+                <h2 className="font-semibold">{t.book.detailPhotos}</h2>
+                <ul className="grid grid-cols-3 gap-3">
+                  {booking.photos.map((p, i) => (
+                    <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
+                      {/* Private, session-checked file route: not optimisable by next/image. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/files/${p.fileId}`}
+                        alt={`${t.book.detailPhotos} ${i + 1}`}
+                        loading="lazy"
+                        className="size-full object-cover"
+                        data-testid="booking-photo"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
 
-          <BookingActions
-            bookingId={booking.id}
-            cancel={cancel}
-            reschedule={reschedule}
-            slotLabels={t.slots}
-            t={tb}
-            tPicker={t.book}
-            te={t.errors}
-          />
+            <BookingActions
+              bookingId={booking.id}
+              cancel={cancel}
+              reschedule={reschedule}
+              slotLabels={t.slots}
+              t={tb}
+              tPicker={t.book}
+              te={t.errors}
+            />
 
-          <section aria-labelledby="help-title" className="flex items-start gap-3 rounded-(--radius-lg) bg-navy-50 p-4">
-            <LifeBuoy aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-navy-700" />
-            <div className="space-y-1">
-              <h2 id="help-title" className="font-semibold">
-                {tb.helpTitle}
-              </h2>
-              <p className="text-sm text-ink-muted">{tb.helpBody}</p>
-              <HelpSheet {...help} className="mt-1" />
-            </div>
-          </section>
+            {helpLeft ? <div className="lg:hidden">{helpCard("help-title")}</div> : helpCard("help-title")}
 
-          {/* Updates for this booking even with the app closed (P6-T02). Last: it shows only after the
-              browser checks, so nothing above it moves (CLS, P8-T06). */}
-          {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
+            {/* Updates for this booking even with the app closed (P6-T02). Last: it shows only after the
+                browser checks, so nothing above it moves (CLS, P8-T06). */}
+            {pushKey ? <PushCard publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} /> : null}
+          </div>
         </div>
       </div>
     </div>

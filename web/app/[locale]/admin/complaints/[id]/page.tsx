@@ -131,7 +131,16 @@ export default async function AdminComplaintPage({ params }: PageProps<"/[locale
               ) : null}
             </section>
           ) : null}
+        </div>
 
+        {/* The side column: actions, then the timeline they add to, so it is as tall as the main column. */}
+        <div className="space-y-5 self-start">
+          <aside className={card} aria-labelledby="complaint-actions-title">
+            <h2 id="complaint-actions-title" className="font-semibold">
+              {c.actionsTitle}
+            </h2>
+            <ComplaintActions complaintId={complaint.id} status={complaint.status} moveAction={moveComplaintAction} noteAction={complaintNoteAction} t={c} te={t.errors} />
+          </aside>
           <section aria-labelledby="complaint-timeline-title" className={card}>
             <h2 id="complaint-timeline-title" className="font-semibold">
               {c.timeline}
@@ -149,13 +158,6 @@ export default async function AdminComplaintPage({ params }: PageProps<"/[locale
             </ol>
           </section>
         </div>
-
-        <aside className={`${card} self-start`} aria-labelledby="complaint-actions-title">
-          <h2 id="complaint-actions-title" className="font-semibold">
-            {c.actionsTitle}
-          </h2>
-          <ComplaintActions complaintId={complaint.id} status={complaint.status} moveAction={moveComplaintAction} noteAction={complaintNoteAction} t={c} te={t.errors} />
-        </aside>
       </div>
     </div>
   );

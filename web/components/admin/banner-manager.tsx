@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
 import type { Locale } from "@/lib/i18n/config";
@@ -97,6 +97,7 @@ export function BannerManager({
   t,
   tb,
   te,
+  toolbar,
 }: {
   banners: AdminBannerView[];
   values: Record<Locale, TokenValues>;
@@ -107,6 +108,8 @@ export function BannerManager({
   t: T;
   tb: Messages["banners"];
   te: Errors;
+  /** Shown left of "New banner" in one row (the Banners · Announcement · Popups tabs). */
+  toolbar?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null); // "new" or an id
   const [draft, setDraft] = useState<Draft>(empty);
@@ -217,8 +220,9 @@ export function BannerManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => open(null)} disabled={pending}>
+      <div className="flex flex-wrap items-center gap-3">
+        {toolbar}
+        <Button onClick={() => open(null)} disabled={pending} className="ms-auto">
           <Plus aria-hidden="true" />
           {t.newBanner}
         </Button>

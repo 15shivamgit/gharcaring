@@ -143,15 +143,19 @@ export function WeeklyCard({ data, d, locale }: { data: Awaited<ReturnType<typeo
         </div>
         <Sparkline values={data.counts} label={fmt(d.weekSpark, { from, to, values: data.counts.join(", ") })} className="text-navy-700" />
       </div>
-      <dl className="grid grid-cols-3 gap-2">
-        {facts.map((f) => (
-          <div key={f.key} className="rounded-md bg-navy-50 p-2" data-fact={f.key}>
-            <dt className="text-xs text-ink-muted">{f.label}</dt>
-            <dd className="text-lg font-bold tabular-nums">{f.value}</dd>
-            <dd className="text-xs text-ink-muted">{f.hint}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Sized by the card, not the screen: in a narrow side column each fact is a row (label and
+          hint left, value right); from 28rem of card width the three sit side by side as tiles. */}
+      <div className="@container">
+        <dl className="grid grid-cols-1 gap-2 @md:grid-cols-3">
+          {facts.map((f) => (
+            <div key={f.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md bg-navy-50 p-2 @md:block" data-fact={f.key}>
+              <dt className="text-xs text-ink-muted">{f.label}</dt>
+              <dd className="col-start-2 row-span-2 row-start-1 text-lg font-bold tabular-nums">{f.value}</dd>
+              <dd className="text-xs text-ink-muted">{f.hint}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </Card>
   );
 }

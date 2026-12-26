@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import type { Messages } from "@/lib/i18n/messages";
@@ -53,6 +53,7 @@ export function CouponForm({
   const toggleService = (sid: string) =>
     set("categoryIds", form.categoryIds.includes(sid) ? form.categoryIds.filter((x) => x !== sid) : [...form.categoryIds, sid]);
   const flat = form.kind === "flat";
+  const maxHintId = useId();
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -99,33 +100,49 @@ export function CouponForm({
           <span className="block text-xs font-normal text-ink-muted">{codeLocked ? t.codeLocked : t.codeHint}</span>
         </label>
 
-        <fieldset className="space-y-3">
+        {/* The kind beside its amount (inputs aligned at the bottom), so this column is about as short as Code's. */}
+        <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-semibold">{t.kindLabel}</legend>
-          <div className="flex flex-wrap gap-4">
-            {(["flat", "percent"] as const).map((k) => (
-              <label key={k} className="flex min-h-11 items-center gap-2 text-sm font-medium">
-                <input type="radio" name="coupon-kind" checked={form.kind === k} onChange={() => set("kind", k)} className="size-5 accent-navy-700" />
-                {k === "flat" ? t.flat : t.percent}
-              </label>
-            ))}
-          </div>
-          {flat ? (
-            <label className="block space-y-1 text-sm font-medium sm:max-w-xs">
-              <span>{t.amount}</span>
-              <input value={form.amountRupees} onChange={(e) => set("amountRupees", e.target.value)} inputMode="numeric" maxLength={7} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("amountRupees")} />
-            </label>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="block space-y-1 text-sm font-medium">
-                <span>{t.percentLabel}</span>
-                <input value={form.percent} onChange={(e) => set("percent", e.target.value)} inputMode="numeric" maxLength={3} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("percent")} />
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                <span>{t.maxLabel}</span>
-                <input value={form.maxRupees} onChange={(e) => set("maxRupees", e.target.value)} inputMode="numeric" maxLength={7} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("maxRupees")} />
-                <span className="block text-xs font-normal text-ink-muted">{t.maxHint}</span>
-              </label>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div className="flex flex-wrap gap-x-4">
+              {(["flat", "percent"] as const).map((k) => (
+                <label key={k} className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                  <input type="radio" name="coupon-kind" checked={form.kind === k} onChange={() => set("kind", k)} className="size-5 accent-navy-700" />
+                  {k === "flat" ? t.flat : t.percent}
+                </label>
+              ))}
             </div>
+            {flat ? (
+              <label className="block w-full min-w-0 space-y-1 text-sm font-medium sm:w-44">
+                <span>{t.amount}</span>
+                <input value={form.amountRupees} onChange={(e) => set("amountRupees", e.target.value)} inputMode="numeric" maxLength={7} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("amountRupees")} />
+              </label>
+            ) : (
+              <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:w-auto sm:min-w-56 sm:flex-1 sm:grid-cols-2">
+                {/* Labels sit on the input (justify-end), so the two inputs line up when one label wraps. */}
+                <label className="flex min-w-0 flex-col justify-end gap-1 text-sm font-medium">
+                  <span>{t.percentLabel}</span>
+                  <input value={form.percent} onChange={(e) => set("percent", e.target.value)} inputMode="numeric" maxLength={3} className={cn(inputClass, "tabular-nums")} aria-invalid={bad("percent")} />
+                </label>
+                <label className="flex min-w-0 flex-col justify-end gap-1 text-sm font-medium">
+                  <span>{t.maxLabel}</span>
+                  <input
+                    value={form.maxRupees}
+                    onChange={(e) => set("maxRupees", e.target.value)}
+                    inputMode="numeric"
+                    maxLength={7}
+                    className={cn(inputClass, "tabular-nums")}
+                    aria-invalid={bad("maxRupees")}
+                    aria-describedby={maxHintId}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+          {flat ? null : (
+            <p id={maxHintId} className="text-xs text-ink-muted">
+              {t.maxHint}
+            </p>
           )}
           <p className="text-xs text-ink-muted">{t.kindHint}</p>
         </fieldset>

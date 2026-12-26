@@ -135,17 +135,17 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
         </div>
       </div>
 
-      <form method="get" action={base} aria-label={b.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <form method="get" action={base} aria-label={b.filtersLabel} className="grid grid-cols-2 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-6">
         {/* Kept through the form: the sort and a customer picked in the command palette. */}
         {(["customer", "sort", "dir"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
-        <label className="space-y-1 text-sm font-medium lg:col-span-2">
+        <label className="col-span-2 min-w-0 space-y-1 text-sm font-medium">
           <span>{b.search}</span>
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute top-3 left-3 size-5 text-ink-muted" />
             <input type="search" name="q" defaultValue={query.q} placeholder={b.searchPlaceholder} data-admin-search className={`${inputClass} pl-10`} />
           </span>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{b.status}</span>
           <select name="status" defaultValue={filters.status ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
@@ -156,7 +156,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{b.city}</span>
           <select name="city" defaultValue={query.city ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
@@ -167,7 +167,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium lg:col-span-2">
+        <label className="min-w-0 space-y-1 text-sm font-medium lg:col-span-2">
           <span>{b.service}</span>
           <select name="service" defaultValue={query.service ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
@@ -178,7 +178,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{b.source}</span>
           <select name="source" defaultValue={filters.source ?? ""} className={inputClass}>
             <option value="">{b.any}</option>
@@ -189,15 +189,15 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/[l
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{b.from}</span>
           <input type="date" name="from" defaultValue={query.from} className={inputClass} />
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{b.to}</span>
           <input type="date" name="to" defaultValue={query.to} className={inputClass} />
         </label>
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3 lg:justify-end">
+        <div className="col-span-2 flex items-end gap-2 lg:col-span-3 lg:justify-end">
           <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
             {b.clear}
           </Link>

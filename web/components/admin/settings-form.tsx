@@ -312,8 +312,10 @@ function Field({
 
   if (input === "localizedText") {
     const v = value as { en: string; hi: string };
+    // Full width on wide screens: the two messages get room, and the message sits on its own row
+    // right under the switch it belongs to (e.g. Maintenance mode) instead of in the other column.
     return (
-      <fieldset className="space-y-2" aria-describedby={describedBy}>
+      <fieldset className="space-y-2 xl:col-span-2" aria-describedby={describedBy}>
         <legend className="text-sm font-medium">{text.label}</legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(["en", "hi"] as const).map((lang) => (

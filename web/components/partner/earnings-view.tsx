@@ -21,9 +21,35 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
   const totals = data.totals[data.period];
   const base = `/${locale}/partner/earnings`;
   const owed = data.balancePaise > 0 ? "owesYou" : data.balancePaise < 0 ? "youOwe" : "settled";
+  // The chart closes the left column, but with only a few jobs it opens the right one instead, so the
+  // short jobs list doesn't leave a tall blank beside the chart. DOM (phone) order is the same either way.
+  const chartLeft = data.jobs.length >= 3;
+  const chart = (
+    <section aria-labelledby="earnings-chart" className="space-y-2">
+      <h2 id="earnings-chart" className="font-semibold">
+        {e.chartTitle}
+      </h2>
+      <ul className="space-y-1.5 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="earnings-chart">
+        {data.days.map((d) => (
+          <li key={d.date} className="flex items-center gap-2 text-sm" aria-label={fmt(e.chartAria, { day: formatDayIST(d.date, locale), amount: money(d.sharePaise) })}>
+            <span aria-hidden="true" className="w-24 shrink-0 whitespace-nowrap text-ink-muted">
+              {formatDayIST(d.date, locale)}
+            </span>
+            <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-navy-50">
+              <span className="block h-full rounded-full bg-green-600" style={{ width: `${barPercent(d.sharePaise, data.days)}%` }} />
+            </span>
+            <span aria-hidden="true" className="w-20 shrink-0 text-right font-medium tabular-nums">
+              {money(d.sharePaise)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
   return (
-    // Wide screens: balance, period, totals and the 7-day chart on the left; jobs and payouts on the right.
+    // Wide screens: balance, period, totals and the 7-day chart on the left; jobs and payouts on the right
+    // (the chart moves to the top of the right column while there are only a few jobs).
     <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
       <div className="space-y-5">
         <section
@@ -90,29 +116,11 @@ export function EarningsView({ data, locale, t }: { data: MyEarnings; locale: Lo
           ) : null}
         </section>
 
-        <section aria-labelledby="earnings-chart" className="space-y-2">
-          <h2 id="earnings-chart" className="font-semibold">
-            {e.chartTitle}
-          </h2>
-          <ul className="space-y-1.5 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="earnings-chart">
-            {data.days.map((d) => (
-              <li key={d.date} className="flex items-center gap-2 text-sm" aria-label={fmt(e.chartAria, { day: formatDayIST(d.date, locale), amount: money(d.sharePaise) })}>
-                <span aria-hidden="true" className="w-24 shrink-0 whitespace-nowrap text-ink-muted">
-                  {formatDayIST(d.date, locale)}
-                </span>
-                <span aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-navy-50">
-                  <span className="block h-full rounded-full bg-green-600" style={{ width: `${barPercent(d.sharePaise, data.days)}%` }} />
-                </span>
-                <span aria-hidden="true" className="w-20 shrink-0 text-right font-medium tabular-nums">
-                  {money(d.sharePaise)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {chartLeft ? chart : null}
       </div>
 
       <div className="space-y-5">
+        {chartLeft ? null : chart}
         <section aria-labelledby="earnings-jobs-title" className="space-y-2">
           <h2 id="earnings-jobs-title" className="font-semibold">
             {e.jobsTitle}

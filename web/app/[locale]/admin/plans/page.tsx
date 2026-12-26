@@ -41,11 +41,11 @@ export default async function AdminPlansPage() {
       </div>
       <p className="text-sm text-ink-muted">{p.intro}</p>
 
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="plan-totals">
+      <dl className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="plan-totals">
         {stats.map(([key, label, value]) => (
-          <div key={key} className="rounded-(--radius-lg) border border-border bg-surface p-4" data-total={key}>
-            <dt className="text-sm text-ink-muted">{label}</dt>
-            <dd className="mt-1 text-2xl font-bold tabular-nums">{value}</dd>
+          <div key={key} className="min-w-0 rounded-(--radius-lg) border border-border bg-surface p-3 sm:p-4" data-total={key}>
+            <dt className="text-sm wrap-break-word text-ink-muted">{label}</dt>
+            <dd className="mt-1 text-lg font-bold wrap-break-word tabular-nums sm:text-2xl">{value}</dd>
             {key === "revenue" ? <dd className="text-xs text-ink-muted">{p.revenueNote}</dd> : null}
           </div>
         ))}

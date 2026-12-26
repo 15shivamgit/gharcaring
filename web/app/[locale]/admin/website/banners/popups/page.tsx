@@ -27,8 +27,8 @@ export default async function AdminPopupsPage() {
         <p className="text-sm text-ink-muted">{t.admin.popups.intro}</p>
       </div>
       <WebsiteTabs base={`/${locale}/admin/website`} current="banners" t={t.admin.websiteTabs} />
-      <PromoTabs base={`/${locale}/admin/website/banners`} current="popups" t={t.admin.promoTabs} />
       <PopupManager
+        toolbar={<PromoTabs base={`/${locale}/admin/website/banners`} current="popups" t={t.admin.promoTabs} />}
         popups={popups}
         media={media}
         values={values}

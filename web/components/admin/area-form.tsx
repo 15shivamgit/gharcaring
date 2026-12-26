@@ -129,7 +129,7 @@ export function AreaForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5" aria-label={id ? t.save : t.create}>
-      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)] xl:grid-rows-[auto_auto_auto_1fr] xl:gap-x-6 xl:gap-y-4 xl:space-y-0">
+      <fieldset disabled={!hydrated || pending} className="space-y-5 rounded-(--radius-lg) border border-border bg-surface p-4 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)] xl:grid-rows-[auto_auto_auto_auto_1fr] xl:gap-x-6 xl:gap-y-4 xl:space-y-0">
         <label className="block space-y-1 text-sm font-medium sm:max-w-sm">
           <span>{t.city}</span>
           <select value={form.city} onChange={(e) => pickCity(e.target.value)} className={inputClass} aria-invalid={bad("city")}>
@@ -142,7 +142,7 @@ export function AreaForm({
           </select>
         </label>
 
-        <div className="space-y-2 xl:col-start-2 xl:row-span-4 xl:row-start-1">
+        <div className="space-y-2 xl:col-start-2 xl:row-span-5 xl:row-start-1">
           <p className="text-sm font-semibold">{t.mapTitle}</p>
           <p className="text-xs text-ink-muted">{t.mapHint}</p>
           <div className="relative h-80 overflow-hidden rounded-md border border-border bg-navy-50 xl:h-96" data-testid="area-map">
@@ -210,18 +210,22 @@ export function AreaForm({
           <input type="checkbox" checked={form.isActive} onChange={(e) => set("isActive", e.target.checked)} className="size-5 accent-navy-700" />
           {t.activeLabel}
         </label>
-      </fieldset>
 
-      {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
-      {notes.map((n) => (
-        <FormMessage key={n} tone="error">
-          {n}
-        </FormMessage>
-      ))}
-      <Button type="submit" disabled={!hydrated || pending} aria-busy={pending}>
-        {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-        {pending ? t.saving : id ? t.save : t.create}
-      </Button>
+        {/* The messages and Save sit in the card, at the foot of the left column beside the map
+            (no blank cell under the fields, no extra row under the card). */}
+        <div className="space-y-3 xl:col-start-1 xl:self-end">
+          {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
+          {notes.map((n) => (
+            <FormMessage key={n} tone="error">
+              {n}
+            </FormMessage>
+          ))}
+          <Button type="submit" disabled={!hydrated || pending} aria-busy={pending}>
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+            {pending ? t.saving : id ? t.save : t.create}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }

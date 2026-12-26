@@ -76,9 +76,9 @@ export function PincodeCheck({ bookHref, locale, t, tl }: { bookHref: string; lo
             onChange={(e) => setValue(e.target.value.replace(/[^\d\s]/g, ""))}
             placeholder={t.placeholder}
             aria-invalid={problem === "invalid" || undefined}
-            className={cn(input, "max-w-48")}
+            className={cn(input, "min-w-0 flex-1")}
           />
-          <Button type="submit" variant="primary" disabled={checking} aria-busy={checking}>
+          <Button type="submit" variant="primary" disabled={checking} aria-busy={checking} className="shrink-0">
             {checking ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Search aria-hidden="true" />}
             {checking ? t.checking : t.check}
           </Button>

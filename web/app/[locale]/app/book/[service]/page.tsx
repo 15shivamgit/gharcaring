@@ -25,14 +25,31 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
   const [service, t, locale] = await Promise.all([getCatalogService(slug), getDictionary(), getLocale()]);
   if (!service) notFound();
   const name = localized(service.name, locale);
+  // "Usual repair prices": inside the form on phones (between the issues and the note); from lg in the
+  // sidebar under "Need help?", open, so the sidebar isn't an empty block beside the long form. Two
+  // copies, one per breakpoint (the hidden one is display:none), each with its own heading id.
+  const hasRates = (service.kind === "scrap" ? service.buyRates.length : service.rateCard.length) > 0;
+  const rates = hasRates
+    ? (where: "form" | "side") => (
+        <details className="group rounded-(--radius-lg) border border-border bg-surface" open={where === "side"}>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+            {t.book.ratesToggle}
+            <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-t border-border p-4">
+            <ServiceRates service={service} t={t} locale={locale} titleId={where === "side" ? "rates-side-title" : undefined} />
+          </div>
+        </details>
+      )
+    : null;
 
   return (
     <div className="space-y-6">
       <StepViewed step={1} service={service.slug} />
       <WizardHeader title={fmt(t.book.title, { service: name })} step={1} backHref={`/${locale}/app`} t={t} />
 
-      {/* From lg: the problem form on the left; the service and "Need help?" on the right (same order on phones). */}
-      <div className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0">
+      {/* From lg: the problem form on the left; the service, "Need help?" and the usual prices on the right (phones: service, form with the prices, help; flex gap, so the display:none copy adds no space). */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6 lg:gap-y-4">
         <div className="flex items-center gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:col-start-2 lg:row-start-1">
           <ServiceIcon icon={service.icon} className="size-12 shrink-0" />
           <div className="min-w-0 flex-1">
@@ -49,19 +66,7 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
             issues={service.commonIssues.map((issue) => ({ value: issue.en, label: localized(issue, locale) }))}
             nextHref={`/${locale}/app/book/${service.slug}/address`}
             t={t.book}
-            rates={
-              (service.kind === "scrap" ? service.buyRates.length : service.rateCard.length) > 0 ? (
-                <details className="group rounded-(--radius-lg) border border-border bg-surface">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-                    {t.book.ratesToggle}
-                    <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open:rotate-180" />
-                  </summary>
-                  <div className="border-t border-border p-4">
-                    <ServiceRates service={service} t={t} locale={locale} />
-                  </div>
-                </details>
-              ) : null
-            }
+            rates={rates ? <div className="lg:hidden">{rates("form")}</div> : null}
           />
         </div>
 
@@ -76,6 +81,8 @@ export default async function BookProblemPage({ params }: PageProps<"/[locale]/a
             <LeadForm form="callback" source="booking_help" service={service.slug} locale={locale} t={t.leads} />
           </div>
         </details>
+
+        {rates ? <div className="hidden min-w-0 lg:col-start-2 lg:row-start-3 lg:block">{rates("side")}</div> : null}
       </div>
     </div>
   );

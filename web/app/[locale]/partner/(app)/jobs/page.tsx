@@ -56,7 +56,7 @@ export default async function PartnerJobsPage({ searchParams }: PageProps<"/[loc
           {j.empty[tab]}
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-testid="jobs-list">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3" data-testid="jobs-list">
           {items.map((job) => (
             <li key={job.id}>
               <JobCard job={job} today={today} locale={locale} t={t} headingLevel={2} />

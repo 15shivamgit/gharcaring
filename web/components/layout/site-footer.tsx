@@ -1,5 +1,6 @@
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
+import { cn } from "@/lib/utils/cn";
 import { Logo } from "@/components/shared/logo";
 import { getMenus, getSiteSettings, getTheme } from "@/lib/cms/cached";
 import { tagKinds } from "@/lib/consent/consent";
@@ -21,8 +22,10 @@ export async function SiteFooter() {
 
   return (
     <footer className="mt-auto bg-navy-900 text-white">
-      <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6">
-        <div className="space-y-3">
+      {/* Phones: two columns, so the short link lists (Help, Where we serve) sit side by side; the
+          brand block and a long list take the whole row. */}
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-x-4 gap-y-6 px-4 py-8 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-8 md:px-6">
+        <div className="col-span-2 space-y-3 md:col-span-1">
           <div className="flex items-center justify-between gap-3">
             <Logo className="text-white [&_small]:text-[#c1d0df]" tagline={site.tagline} markSrc={theme.logo} />
             {/* Phones: the header has no room for it (guides/03 §2.1). */}
@@ -58,11 +61,12 @@ export async function SiteFooter() {
         {/* Website → Menus → Footer columns 1–3 (AC-T19); today's columns until one is published. */}
         {columns.map(({ key, menu }) =>
           menu.items.length ? (
-            <nav key={key} aria-labelledby={`footer-${key}`} data-testid={`footer-${key}`}>
+            <nav key={key} aria-labelledby={`footer-${key}`} data-testid={`footer-${key}`} className={cn("min-w-0", menu.items.length > 6 && "col-span-2 md:col-span-1")}>
               <h2 id={`footer-${key}`} className="mb-3 text-sm font-semibold tracking-wide text-[#ffb45c]">
                 {menu.title}
               </h2>
-              <ul className="space-y-2 text-sm text-[#dbe6f2]">
+              {/* A long column (the ten services) splits in two, so it isn't twice as tall as the others. */}
+              <ul className={cn("text-sm text-[#dbe6f2]", menu.items.length > 6 ? "columns-2 gap-x-4 [&>li]:mb-2 [&>li]:break-inside-avoid" : "space-y-2")}>
                 {menu.items.map((item) => (
                   <li key={item.id}>
                     <MenuAnchor link={item} t={labels} className={item.href ? "text-[#dbe6f2] hover:text-white hover:underline" : undefined} />
@@ -71,7 +75,8 @@ export async function SiteFooter() {
               </ul>
             </nav>
           ) : (
-            <div key={key} />
+            // Keeps the laptop columns in place; on phones it would leave a hole.
+            <div key={key} className="hidden md:block" />
           ),
         )}
       </div>

@@ -19,7 +19,7 @@ export default async function TrackPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const props = { locale, t: t.track, status: t.status, slots: t.slots };
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 md:px-6 md:py-10">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-6 md:py-8">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold text-ink">{t.track.title}</h1>
         <p className="max-w-prose text-ink-muted">{t.track.intro}</p>

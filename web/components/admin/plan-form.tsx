@@ -116,19 +116,19 @@ export function PlanForm({
         </div>
         <p className="-mt-3 text-xs text-ink-muted">{t.summaryHint}</p>
 
-        <label className="block space-y-1 text-sm font-medium sm:max-w-sm">
-          <span>{t.service}</span>
-          <select value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)} className={inputClass} aria-invalid={bad("categoryId")}>
-            <option value="">{t.servicePick}</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Service leads the numbers row, so it doesn't sit alone on a half-empty row. */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{t.service}</span>
+            <select value={form.categoryId} onChange={(e) => set("categoryId", e.target.value)} className={inputClass} aria-invalid={bad("categoryId")}>
+              <option value="">{t.servicePick}</option>
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
           {number("visits", t.visits, t.visitsHint, 2)}
           {number("months", t.months, t.monthsHint, 2)}
           {number("priceRupees", t.price, t.priceHint, 6)}
@@ -143,15 +143,17 @@ export function PlanForm({
           <p className="mt-1 text-xs text-ink-muted">{margin !== null && margin < 0 ? t.marginNegative : t.marginHint}</p>
         </div>
 
-        <div className="sm:max-w-xs">{number("sortOrder", t.sortOrder, t.sortHint, 3)}</div>
+        <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {number("sortOrder", t.sortOrder, t.sortHint, 3)}
 
-        <label className="flex min-h-11 items-start gap-3 text-sm">
-          <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} className="mt-0.5 size-5 accent-navy-700" />
-          <span>
-            <span className="block font-semibold">{t.activeLabel}</span>
-            <span className="block text-xs text-ink-muted">{t.activeHint}</span>
-          </span>
-        </label>
+          <label className="flex min-h-11 items-start gap-3 text-sm xl:col-span-3">
+            <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} className="mt-0.5 size-5 accent-navy-700" />
+            <span>
+              <span className="block font-semibold">{t.activeLabel}</span>
+              <span className="block text-xs text-ink-muted">{t.activeHint}</span>
+            </span>
+          </label>
+        </div>
       </fieldset>
 
       {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}

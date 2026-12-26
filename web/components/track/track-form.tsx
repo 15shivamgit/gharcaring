@@ -65,11 +65,16 @@ export function TrackForm({ locale, t, status, slots, initialCode }: Props & { i
   const codeBad = problem === "INVALID_CODE";
   const phoneBad = problem === "INVALID_PHONE";
 
+  // Laptops: before a lookup the form takes the whole row (ID | phone | button); with an answer,
+  // the form and the answer sit side by side.
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+    <div className={cn("grid grid-cols-1 gap-6 lg:items-start", booking && "lg:grid-cols-2")}>
       <form
         noValidate
-        className="grid grid-cols-1 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 sm:items-start md:p-5"
+        className={cn(
+          "grid grid-cols-1 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 sm:items-start md:p-5",
+          !booking && "lg:grid-cols-[1fr_1fr_auto]",
+        )}
         onSubmit={(e) => {
           e.preventDefault();
           look(code, phone);
@@ -116,8 +121,17 @@ export function TrackForm({ locale, t, status, slots, initialCode }: Props & { i
             {t.phoneHelp}
           </p>
         </div>
-        {errorText && !booking ? <FormMessage tone="error" className="sm:col-span-2">{errorText}</FormMessage> : null}
-        <Button type="submit" variant="cta" size="lg" block className="sm:col-span-2" disabled={pending} aria-busy={pending}>
+        {errorText && !booking ? <FormMessage tone="error" className="sm:col-span-2 lg:col-span-3">{errorText}</FormMessage> : null}
+        {/* In the one-row form the button sits level with the boxes (below the labels), after them. */}
+        <Button
+          type="submit"
+          variant="cta"
+          size="lg"
+          block
+          className={cn("sm:col-span-2", !booking && "lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-6.5 lg:w-auto")}
+          disabled={pending}
+          aria-busy={pending}
+        >
           {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Search aria-hidden="true" />}
           {pending ? t.checking : t.submit}
         </Button>

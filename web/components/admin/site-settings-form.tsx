@@ -117,68 +117,72 @@ export function SiteSettingsForm({
   return (
     <form className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start" onSubmit={(event) => void submit(event)} data-testid="site-settings-form">
       {GROUPS.map((group) => (
-        <fieldset key={group.key} className={cn("min-w-0 space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4", (group.key === "site" || group.key === "footer") && "xl:col-span-2")}>
+        // Short groups (Contact, Social) pair up on wide screens; the rest take the full width so
+        // their English/Hindi pairs get room, and the three tracking ids share one row.
+        <fieldset key={group.key} className={cn("min-w-0 space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4", group.key !== "contact" && group.key !== "social" && "xl:col-span-2")}>
           <legend className="px-1 font-semibold">{t.groups[group.key]}</legend>
           {group.key === "contact" ? <p className="text-xs text-ink-muted">{t.phoneNote}</p> : null}
           {group.key === "tracking" ? <p className="text-xs text-ink-muted">{t.trackingNote}</p> : null}
-          {group.fields.map((field) => {
-            const label = t.fields[field.name as keyof T["fields"]];
-            const value = (name: string) => values[group.key][name] ?? "";
-            if (field.kind === "pair") {
-              const Input = field.multiline ? "textarea" : "input";
-              return (
-                <div key={field.name} className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  {(["En", "Hi"] as const).map((lang) => (
-                    <label key={lang} className="block space-y-1 text-sm">
-                      <span className="font-semibold">{fmt(lang === "En" ? t.inEnglish : t.inHindi, { label })}</span>
-                      <Input
-                        value={value(`${field.name}${lang}`)}
-                        maxLength={field.max}
-                        lang={lang === "En" ? "en" : "hi"}
-                        {...(field.multiline ? { rows: 2 } : {})}
-                        onChange={(e) => set(group.key, `${field.name}${lang}`, e.target.value)}
-                        className={fieldClass}
-                      />
+          <div className={group.key === "tracking" ? "grid grid-cols-1 gap-3 md:grid-cols-3" : "space-y-3"}>
+            {group.fields.map((field) => {
+              const label = t.fields[field.name as keyof T["fields"]];
+              const value = (name: string) => values[group.key][name] ?? "";
+              if (field.kind === "pair") {
+                const Input = field.multiline ? "textarea" : "input";
+                return (
+                  <div key={field.name} className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    {(["En", "Hi"] as const).map((lang) => (
+                      <label key={lang} className="block space-y-1 text-sm">
+                        <span className="font-semibold">{fmt(lang === "En" ? t.inEnglish : t.inHindi, { label })}</span>
+                        <Input
+                          value={value(`${field.name}${lang}`)}
+                          maxLength={field.max}
+                          lang={lang === "En" ? "en" : "hi"}
+                          {...(field.multiline ? { rows: 2 } : {})}
+                          onChange={(e) => set(group.key, `${field.name}${lang}`, e.target.value)}
+                          className={fieldClass}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                );
+              }
+              if (field.kind === "image") {
+                return (
+                  <div key={field.name} className="space-y-1 text-sm">
+                    <label className="block space-y-1">
+                      <span className="font-semibold">{label}</span>
+                      <select value={value(field.name)} aria-describedby={hintId} onChange={(e) => set(group.key, field.name, e.target.value)} className={fieldClass}>
+                        <option value="">{t.noImage}</option>
+                        {media.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                  ))}
-                </div>
-              );
-            }
-            if (field.kind === "image") {
+                    <p id={hintId} className="text-xs text-ink-muted">
+                      {t.ogHint}
+                    </p>
+                  </div>
+                );
+              }
               return (
-                <div key={field.name} className="space-y-1 text-sm">
-                  <label className="block space-y-1">
-                    <span className="font-semibold">{label}</span>
-                    <select value={value(field.name)} aria-describedby={hintId} onChange={(e) => set(group.key, field.name, e.target.value)} className={fieldClass}>
-                      <option value="">{t.noImage}</option>
-                      {media.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p id={hintId} className="text-xs text-ink-muted">
-                    {t.ogHint}
-                  </p>
-                </div>
+                <label key={field.name} className="block space-y-1 text-sm">
+                  <span className="font-semibold">{label}</span>
+                  <input
+                    type={field.kind === "tag" ? "text" : field.kind}
+                    value={value(field.name)}
+                    maxLength={field.max}
+                    spellCheck={field.kind === "tag" ? false : undefined}
+                    placeholder={field.kind === "url" ? "https://" : field.placeholder}
+                    onChange={(e) => set(group.key, field.name, e.target.value)}
+                    className={fieldClass}
+                  />
+                </label>
               );
-            }
-            return (
-              <label key={field.name} className="block space-y-1 text-sm">
-                <span className="font-semibold">{label}</span>
-                <input
-                  type={field.kind === "tag" ? "text" : field.kind}
-                  value={value(field.name)}
-                  maxLength={field.max}
-                  spellCheck={field.kind === "tag" ? false : undefined}
-                  placeholder={field.kind === "url" ? "https://" : field.placeholder}
-                  onChange={(e) => set(group.key, field.name, e.target.value)}
-                  className={fieldClass}
-                />
-              </label>
-            );
-          })}
+            })}
+          </div>
         </fieldset>
       ))}
       {message ? (

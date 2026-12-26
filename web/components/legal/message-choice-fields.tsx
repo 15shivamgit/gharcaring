@@ -34,7 +34,7 @@ export function MessageChoiceFields({
         <div className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
           <div className="divide-y divide-border">
             {boxes.map((box) => (
-              <label key={box.name} className="flex min-h-12 cursor-pointer items-start gap-3 py-3 first:pt-0 last:pb-0">
+              <label key={box.name} className="flex min-h-12 cursor-pointer items-start gap-3 py-3 first:pt-0 last:pb-0 only:min-h-0">
                 <input name={box.name} type="checkbox" defaultChecked={initial[box.name]} className="mt-0.5 size-5 shrink-0 accent-navy-700" />
                 <span className="text-ink">{box.label}</span>
               </label>

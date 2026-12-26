@@ -57,10 +57,13 @@ test("step 1: issues, note, photo; the draft survives next/back/refresh", async 
   await field(page, "Describe the problem (optional)").fill("Started after the power cut");
   await expect(page.getByText("27/500")).toBeVisible();
 
-  // Collapsible rate card.
-  await expect(page.getByText("Gas refill (full)")).toBeHidden();
-  await page.getByText("Usual repair prices").click();
-  await expect(page.getByText("Gas refill (full)")).toBeVisible();
+  // Collapsible rate card: closed in the form on phones; open in the sidebar from lg (one copy each).
+  const gasRefill = page.getByText("Gas refill (full)").filter({ visible: true });
+  if (testInfo.project.name === "mobile") {
+    await expect(gasRefill).toHaveCount(0);
+    await page.getByText("Usual repair prices").filter({ visible: true }).click();
+  }
+  await expect(gasRefill).toBeVisible();
 
   // Photo: a ~2400×1800 noisy PNG is shrunk to WebP ≤ 400 KB in the browser.
   const photo = await bigPhoto(page);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { parseMarkdown, type Block, type Inline } from "@/lib/cms/markdown";
+import { inlineText, parseMarkdown, type Block, type Inline } from "@/lib/cms/markdown";
 
 /*
  * CMS Markdown as React elements (AC-T09). A Server Component: no client JS, and text is always
@@ -39,13 +39,14 @@ function inline(nodes: Inline[]): ReactNode[] {
   });
 }
 
-function block(node: Block, i: number): ReactNode {
+function block(node: Block, i: number, id?: string): ReactNode {
   switch (node.t) {
     case "h": {
       const Tag = `h${node.level}` as const;
       const size = node.level === 2 ? "text-xl" : node.level === 3 ? "text-lg" : "text-base";
+      // scroll-mt: an "On this page" jump lands below the sticky site header.
       return (
-        <Tag key={i} className={`${size} font-bold text-ink`}>
+        <Tag key={i} id={id} className={`${size} font-bold text-ink${id ? " scroll-mt-24" : ""}`}>
           {inline(node.c)}
         </Tag>
       );
@@ -71,12 +72,35 @@ function block(node: Block, i: number): ReactNode {
     case "quote":
       return (
         <blockquote key={i} className="space-y-3 border-s-4 border-border ps-4 text-ink-muted">
-          {node.c.map(block)}
+          {node.c.map((child, j) => block(child, j))}
         </blockquote>
       );
   }
 }
 
-export function Markdown({ source, className = "" }: { source: string; className?: string }) {
-  return <div className={`space-y-3 leading-relaxed ${className}`.trim()}>{parseMarkdown(source).map(block)}</div>;
+/**
+ * Ids for the page's main headings: the top-level headings of the highest level the text uses
+ * (`#` if any, else `##`, ...), numbered `{prefix}-1`, `{prefix}-2`, ... in order. Headings
+ * inside quotes are left out.
+ */
+function outlineIds(blocks: Block[], prefix: string): (string | undefined)[] {
+  const levels = blocks.flatMap((b) => (b.t === "h" ? [b.level] : []));
+  if (!levels.length) return blocks.map(() => undefined);
+  const top = Math.min(...levels);
+  let n = 0;
+  return blocks.map((b) => (b.t === "h" && b.level === top ? `${prefix}-${++n}` : undefined));
+}
+
+/** The main headings of `source` with the ids `<Markdown outlineId={prefix}>` gives them, for an "On this page" list. */
+export function markdownOutline(source: string, prefix: string): { id: string; text: string }[] {
+  const blocks = parseMarkdown(source);
+  const ids = outlineIds(blocks, prefix);
+  return blocks.flatMap((b, i) => (b.t === "h" && ids[i] ? [{ id: ids[i], text: inlineText(b.c) }] : []));
+}
+
+/** `outlineId` gives the main headings ids (see markdownOutline), so a page can link to them. */
+export function Markdown({ source, className = "", outlineId }: { source: string; className?: string; outlineId?: string }) {
+  const blocks = parseMarkdown(source);
+  const ids = outlineId ? outlineIds(blocks, outlineId) : [];
+  return <div className={`space-y-3 leading-relaxed ${className}`.trim()}>{blocks.map((b, i) => block(b, i, ids[i]))}</div>;
 }

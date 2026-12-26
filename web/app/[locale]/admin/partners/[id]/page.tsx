@@ -194,17 +194,6 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
       </header>
 
       <AccountDeletedNote deletedAt={partner.deletedAt} anonymisedAt={partner.anonymisedAt} locale={locale} t={t.admin.privacy} />
-      {hasPermission(session.actor, "privacy.requests") ? (
-        <section aria-labelledby="partner-privacy" className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-lg) border border-border bg-surface p-3">
-          {/* The section's own heading, so the privacy log's h3 below it doesn't skip a level (P8-T11). */}
-          <h2 id="partner-privacy" className="sr-only">
-            {t.admin.privacy.title}
-          </h2>
-          <MessageChoicesNote times={await messageChoiceTimes(partner.id)} partner locale={locale} t={t.admin.privacy} />
-          <UserDataExport userId={partner.id} action={exportUserDataAction} t={t.admin.privacy} />
-          <PrivacyRequestsPanel actor={session.actor} userId={partner.id} locale={locale} t={t.admin.pr} te={t.errors} />
-        </section>
-      ) : null}
 
       {notice === "onboarded" ? (
         <div className="space-y-2 rounded-(--radius-lg) border-2 border-green-700 bg-green-50 p-4" role="status" data-testid="onboarded-notice">
@@ -245,7 +234,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
       ) : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
           {inHouse && partner.documents.length === 0 ? null : (
             <section aria-labelledby="partner-docs" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -335,7 +324,7 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
           ) : null}
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div id="partner-actions" className="scroll-mt-20">
             <PartnerActions mechanicId={partner.id} name={name} status={partner.status} documents={uploaded} may={may} t={p} te={t.errors} />
           </div>
@@ -435,8 +424,22 @@ export default async function AdminPartnerPage({ params, searchParams }: PagePro
               </ol>
             )}
           </section>
+
+          {/* Privacy last in the side column (one column inside), so it fills the space beside
+              Performance and Jobs. Its heading keeps the log's h3 from skipping a level (P8-T11). */}
+          {hasPermission(session.actor, "privacy.requests") ? (
+            <section aria-labelledby="partner-privacy" className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4">
+              <h2 id="partner-privacy" className="font-semibold">
+                {t.admin.privacy.title}
+              </h2>
+              <MessageChoicesNote times={await messageChoiceTimes(partner.id)} partner locale={locale} t={t.admin.privacy} />
+              <UserDataExport userId={partner.id} action={exportUserDataAction} t={t.admin.privacy} />
+              <PrivacyRequestsPanel actor={session.actor} userId={partner.id} locale={locale} t={t.admin.pr} te={t.errors} />
+            </section>
+          ) : null}
         </div>
       </div>
+
     </div>
   );
 }

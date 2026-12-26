@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Markdown } from "./markdown";
+import { Markdown, markdownOutline } from "./markdown";
 
 // AC-T09 (09 §7.3): CMS Markdown rendered as React elements, never as HTML.
 
@@ -54,5 +54,31 @@ describe("Markdown", () => {
     expect(container.querySelector("a")).toBeNull();
     expect(container).toHaveTextContent('<img src=x onerror="alert(1)"> x)');
     expect(container.firstElementChild?.className).toBe("space-y-3 leading-relaxed");
+  });
+});
+
+describe("Markdown outline (content pages' \"On this page\")", () => {
+  const source = ["Intro line.", "## 1. **Who** we are", "### Small print", "> ## Not this one", "## 2. Your `data`, [rights](/en/contact)"].join("\n");
+
+  it("lists the top-level headings with their plain text and numbered ids", () => {
+    expect(markdownOutline(source, "s")).toEqual([
+      { id: "s-1", text: "1. Who we are" },
+      { id: "s-2", text: "2. Your data, rights" },
+    ]);
+    expect(markdownOutline("# Only top\n## Below", "x")).toEqual([{ id: "x-1", text: "Only top" }]);
+    expect(markdownOutline("No headings at all.", "s")).toEqual([]);
+  });
+
+  it("gives those headings the same ids and a scroll margin; without outlineId there are none", () => {
+    const { container, unmount } = render(<Markdown source={source} outlineId="s" />);
+    const ids = [...container.querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids).toEqual(["s-1", "s-2"]);
+    expect(container.querySelector("#s-1")).toHaveClass("scroll-mt-24");
+    expect(screen.getByRole("heading", { level: 4, name: "Small print" })).not.toHaveAttribute("id");
+    unmount();
+    const plain = render(<Markdown source={source} />);
+    expect(plain.container.querySelector("[id]")).toBeNull();
+    plain.unmount();
+    expect(render(<Markdown source="Just text." outlineId="s" />).container.querySelector("[id]")).toBeNull();
   });
 });

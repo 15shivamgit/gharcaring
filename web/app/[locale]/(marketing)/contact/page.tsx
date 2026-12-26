@@ -38,7 +38,7 @@ export default async function ContactPage() {
     { key: "hours", Icon: Clock, value: site.hours, href: null, label: c.officeHours },
   ].filter((d) => d.value);
   return (
-    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-8 md:px-6 md:py-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-8">
+    <div className="mx-auto grid grid-cols-1 w-full max-w-7xl gap-6 px-4 py-6 md:px-6 md:py-8 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8">
       <div className="space-y-4 lg:col-start-1">
         <h1 className="text-3xl font-bold text-ink">{intro.title}</h1>
         <Markdown source={renderTemplate(intro.body, values)} className="max-w-3xl text-lg text-ink" />
@@ -65,7 +65,7 @@ export default async function ContactPage() {
         )}
       </div>
 
-      <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <section aria-labelledby="contact-form-title" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:p-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <h2 id="contact-form-title" className="text-2xl font-bold text-ink">
           {t.leads.contactTitle}
         </h2>

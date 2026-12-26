@@ -170,7 +170,7 @@ export function DocumentsStep({
 
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
-    // Wide screens: the ID kind (and its warnings) on the left, the photos on the right, Continue below both.
+    // Wide screens: the ID kind (and its warnings) on the left, the photos on the right, Continue under the photos (column width).
     <fieldset disabled={!hydrated} className="min-w-0">
       {/* A grid inside the fieldset (not on it): older browsers ignore grid on <fieldset>. */}
       <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
@@ -261,8 +261,8 @@ export function DocumentsStep({
           <DocumentSlot {...slotProps("certificate")} title={t.certificateTitle} help={t.certificateHelp} onRemove={removeCertificate} />
         </div>
 
-        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-span-2">
-          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
+        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-start-2">
+          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md lg:max-w-none">
             {tried && missing.length ? (
               <FormMessage tone="error">
                 {t.missingTitle} {missing.map((m) => t.missing[m]).join(", ")}

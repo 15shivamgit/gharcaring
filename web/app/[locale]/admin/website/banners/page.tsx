@@ -30,8 +30,8 @@ export default async function AdminBannersPage() {
         <p className="text-sm text-ink-muted">{t.admin.banners.intro}</p>
       </div>
       <WebsiteTabs base={`/${locale}/admin/website`} current="banners" t={t.admin.websiteTabs} />
-      <PromoTabs base={`/${locale}/admin/website/banners`} current="banners" t={t.admin.promoTabs} />
       <BannerManager
+        toolbar={<PromoTabs base={`/${locale}/admin/website/banners`} current="banners" t={t.admin.promoTabs} />}
         banners={banners}
         values={values}
         tokens={Object.entries(values[locale].labels).map(([name, label]) => ({ name, label }))}

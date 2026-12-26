@@ -44,7 +44,7 @@ export function PrivacyRequestForm({
 
   return (
     <form
-      className="space-y-3"
+      className="@container space-y-3"
       aria-labelledby="privacy-log-title"
       data-testid="privacy-log"
       onSubmit={(event) => {
@@ -65,9 +65,11 @@ export function PrivacyRequestForm({
       </h3>
       <p className="text-xs text-ink-muted">{fmt(t.logIntro, { days: PRIVACY_SLA_DAYS })}</p>
       {/* Disabled until hydrated, so a choice made before React takes over isn't reset by it. */}
-      <fieldset disabled={!hydrated || pending} className="min-w-0 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium">
+      {/* Sized by the card, not the screen: one column in a narrow side card (partner page), the two
+          choices side by side from 24rem, and all three fields in one row from 36rem. */}
+      <fieldset disabled={!hydrated || pending} className="min-w-0">
+        <div className="grid grid-cols-1 items-start gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
+          <label className="min-w-0 space-y-1 text-sm font-medium">
             <span>{t.type}</span>
             <select value={type} onChange={(event) => setType(event.target.value as PrivacyRequestType)} className={input}>
               {privacyRequestTypes.map((x) => (
@@ -77,7 +79,7 @@ export function PrivacyRequestForm({
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-sm font-medium">
+          <label className="min-w-0 space-y-1 text-sm font-medium">
             <span>{t.channel}</span>
             <select value={channel} onChange={(event) => setChannel(event.target.value as PrivacyRequestChannel)} className={input}>
               {privacyRequestChannels.map((x) => (
@@ -87,17 +89,17 @@ export function PrivacyRequestForm({
               ))}
             </select>
           </label>
+          <label className="block min-w-0 space-y-1 text-sm font-medium @sm:col-span-2 @xl:col-span-1">
+            <span>{t.details}</span>
+            <textarea
+              rows={2}
+              maxLength={PRIVACY_TEXT_MAX}
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+              className="block min-h-11 w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700 @xl:h-11"
+            />
+          </label>
         </div>
-        <label className="block space-y-1 text-sm font-medium">
-          <span>{t.details}</span>
-          <textarea
-            rows={2}
-            maxLength={PRIVACY_TEXT_MAX}
-            value={details}
-            onChange={(event) => setDetails(event.target.value)}
-            className="w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700"
-          />
-        </label>
       </fieldset>
       {error ? <FormMessage tone="error">{error}</FormMessage> : null}
       <Button type="submit" variant="outline" size="sm" disabled={pending || !hydrated} aria-busy={pending}>

@@ -130,18 +130,20 @@ export function FaqManager({
           ) : (
             <p className="text-sm text-ink-muted">{t.adoptNoRights}</p>
           )}
-          {FAQ_CATEGORIES.map((c) => (
-            <div key={c} className="space-y-1">
-              <h3 className="text-sm font-bold text-ink-muted">{categories[c]}</h3>
-              <ul className="list-disc ps-5 text-sm">
-                {builtin
-                  .filter((f) => f.category === c)
-                  .map((f) => (
-                    <li key={f.id}>{f.qEn}</li>
-                  ))}
-              </ul>
-            </div>
-          ))}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FAQ_CATEGORIES.map((c) => (
+              <div key={c} className="min-w-0 space-y-1">
+                <h3 className="text-sm font-bold text-ink-muted">{categories[c]}</h3>
+                <ul className="list-disc ps-5 text-sm">
+                  {builtin
+                    .filter((f) => f.category === c)
+                    .map((f) => (
+                      <li key={f.id}>{f.qEn}</li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     );

@@ -338,7 +338,7 @@ function section({ type, data }: HomeSection & { type: Exclude<HomeSection["type
       return (
         <div key={type} className={container}>
           <section
-            className="mb-10 rounded-(--radius-xl) border border-border bg-surface p-5 md:p-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10"
+            className="mb-10 rounded-(--radius-xl) border border-border bg-surface p-5 md:p-6 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:items-center lg:gap-10"
             data-section={type}
           >
             <div>
@@ -387,7 +387,7 @@ export function HomeSections(props: Props) {
     const group = [s];
     while (group.length < 2 && sections[i + 1] && isCta(sections[i + 1]!)) group.push(sections[++i] as CtaSection);
     out.push(
-      <div key={group.map((g) => g.type).join("+")} className={`${container} grid gap-6 pt-2 pb-10 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
+      <div key={group.map((g) => g.type).join("+")} className={`${container} grid grid-cols-1 gap-6 pt-2 pb-10 ${group.length > 1 ? "md:grid-cols-2" : ""}`}>
         {group.map((g) => (
           <CtaCard key={g.type} type={g.type} text={g.data as Text} paired={group.length > 1} locale={props.locale} t={props.t} />
         ))}

@@ -47,6 +47,14 @@ export function PrivacyRequestActions({
   const busy = pending || !hydrated;
   const noteRequired = type === "correct";
 
+  // The two outcomes share one row: Mark done (or Delete account) and Reject.
+  const reject = (
+    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setDialog("reject")}>
+      <XCircle aria-hidden="true" />
+      {t.reject}
+    </Button>
+  );
+
   return (
     <div className="space-y-4" data-testid="privacy-actions">
       {type !== "delete" ? (
@@ -75,24 +83,24 @@ export function PrivacyRequestActions({
             className={`${area} aria-invalid:border-red-600`}
           />
           {needed ? <FormMessage tone="error">{t.needText}</FormMessage> : null}
-          <Button type="submit" variant="primary" size="sm" disabled={busy} aria-busy={pending}>
-            <CheckCircle2 aria-hidden="true" />
-            {pending ? t.saving : t.markDone}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" size="sm" disabled={busy} aria-busy={pending}>
+              <CheckCircle2 aria-hidden="true" />
+              {pending ? t.saving : t.markDone}
+            </Button>
+            {reject}
+          </div>
         </form>
       ) : (
-        <Button variant="danger" size="sm" disabled={busy} onClick={() => setDialog("delete")}>
-          <Trash2 aria-hidden="true" />
-          {t.deleteAccount}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" size="sm" disabled={busy} onClick={() => setDialog("delete")}>
+            <Trash2 aria-hidden="true" />
+            {t.deleteAccount}
+          </Button>
+          {reject}
+        </div>
       )}
 
-      <div>
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => setDialog("reject")}>
-          <XCircle aria-hidden="true" />
-          {t.reject}
-        </Button>
-      </div>
       {error && dialog === null ? <FormMessage tone="error">{error}</FormMessage> : null}
 
       {/* Mounted only while open: a closed native dialog stays in the DOM with its own labels. */}

@@ -186,9 +186,14 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
+/** The text of some inline Markdown without its marks; a line break becomes a space. */
+export function inlineText(nodes: Inline[]): string {
+  return nodes.map((n) => (n.t === "text" || n.t === "code" ? n.v : n.t === "br" ? " " : inlineText(n.c))).join("");
+}
+
 /** The text of some Markdown, without its marks (FAQ answers in JSON-LD, AC-T12): blocks on their own lines. */
 export function markdownText(source: string): string {
-  const inline = (nodes: Inline[]): string => nodes.map((n) => (n.t === "text" || n.t === "code" ? n.v : n.t === "br" ? " " : inline(n.c))).join("");
+  const inline = inlineText;
   const block = (b: Block): string => (b.t === "ul" || b.t === "ol" ? b.items.map(inline).join("\n") : b.t === "quote" ? b.c.map(block).join("\n") : inline(b.c));
   return parseMarkdown(source).map(block).join("\n");
 }

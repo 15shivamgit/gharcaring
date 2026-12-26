@@ -106,7 +106,8 @@ export function AdminBookingActions({
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-2">
+      {/* Hidden when no action applies (a cancelled booking), so no empty gap sits above the note. */}
+      <div className="flex flex-col gap-2 empty:hidden">
         {can.assign ? (
           <Button onClick={() => show("assign")} block>
             <UserPlus aria-hidden="true" />

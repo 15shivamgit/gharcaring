@@ -189,7 +189,7 @@ export function RevisitForm({
       <fieldset className="space-y-3 lg:col-span-2 lg:row-start-2">
         <legend className="text-sm font-semibold">{t.photosTitle}</legend>
         <p className="text-sm text-ink-muted">{t.photosHint}</p>
-        <ul className="grid grid-cols-3 gap-3">
+        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {photos.map((p, i) => (
             <li key={p.id} className="relative aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
               {/* Local blob preview: next/image can't optimise object URLs. */}

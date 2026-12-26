@@ -20,6 +20,7 @@ import { canCancel } from "@/lib/bookings/state";
 import { isAppError } from "@/lib/errors";
 import { formatDateTimeIST, formatDayIST } from "@/lib/utils/dates";
 import { formatINR } from "@/lib/utils/money";
+import { cn } from "@/lib/utils/cn";
 import { StatusChip } from "@/components/shared/status-chip";
 import { scrapQty } from "@/components/booking/scrap-offer-card";
 import type { ScrapOffer } from "@/lib/db/schema";
@@ -166,120 +167,10 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
       </header>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <section aria-labelledby="admin-timeline" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-            <h2 id="admin-timeline" className="font-semibold">
-              {b.timelineTitle}
-            </h2>
-            <ol className="space-y-3" data-testid="admin-timeline">
-              {booking.events.map((e) => (
-                <li key={e.id} className="border-l-2 border-border pl-3 text-sm" data-event={e.event}>
-                  <p>
-                    <span className="font-semibold">{eventLabel(e)}</span>
-                    <span className="text-ink-muted"> · {fmt(b.by, { name: actorLabel(e) })}</span>
-                  </p>
-                  {e.event === "note" && (e.payload as Payload | null)?.text ? (
-                    <p className="mt-1 rounded-md bg-amber-50 p-2 whitespace-pre-line">{(e.payload as Payload).text}</p>
-                  ) : null}
-                  {eventDetail(e, booking.names, t, locale).map((line) => (
-                    <p key={line} className="text-ink-muted">
-                      {line}
-                    </p>
-                  ))}
-                  <p className="text-xs text-ink-muted">{formatDateTimeIST(e.createdAt, locale)}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {booking.payments ? (
-            <PaymentsCard
-              booking={booking}
-              payments={booking.payments}
-              canRefund={hasPermission(session.actor, "payment.refund", booking.city)}
-              t={t}
-              locale={locale}
-            />
-          ) : null}
-
-          <section aria-labelledby="admin-issue" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
-            <h2 id="admin-issue" className="font-semibold">
-              {b.issueTitle}
-            </h2>
-            <p className="text-sm">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</p>
-            {booking.photos.length > 0 ? (
-              <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {booking.photos.map((p, i) => (
-                  <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
-                    <a href={`/api/files/${p.fileId}`} target="_blank" rel="noreferrer">
-                      {/* Private, session-checked file route. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/api/files/${p.fileId}`} alt={`${b.photosTitle} ${i + 1}`} loading="lazy" className="size-full object-cover" />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-
-          {booking.scrapOffers.length > 0 ? <AdminScrapOffers offers={booking.scrapOffers} locale={locale} t={t.scrap} ta={t.admin.scrap} /> : null}
-        </div>
-
-        <div className="space-y-5">
-          {revisits.parent ? (
-            <section aria-labelledby="admin-revisit" className="space-y-3 rounded-(--radius-lg) border-2 border-green-700 bg-surface p-4 text-sm" data-testid="admin-revisit">
-              <h2 id="admin-revisit" className="font-semibold">
-                {rv.panelTitle}
-              </h2>
-              <p>
-                <Link href={`/${locale}/admin/bookings/${revisits.parent.id}`} className="font-medium text-navy-700 hover:underline">
-                  {fmt(rv.panelBody, { code: revisits.parent.code, name: revisits.parent.technician ?? rv.noTechnician })}
-                </Link>
-              </p>
-              {waiting ? <p className="rounded-md bg-amber-50 p-2 text-amber-800">{rv.waitingNote}</p> : null}
-              {waiting && desk ? <RevisitReview bookingId={booking.id} t={rv} te={t.errors} /> : null}
-            </section>
-          ) : null}
-          {revisits.revisits.length > 0 ? (
-            <section aria-labelledby="admin-revisits" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="admin-revisits-of">
-              <h2 id="admin-revisits" className="font-semibold">
-                {rv.revisitsTitle}
-              </h2>
-              <ul className="space-y-1">
-                {revisits.revisits.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/${locale}/admin/bookings/${r.id}`} className="font-medium text-navy-700 tabular-nums hover:underline">
-                      {r.code}
-                    </Link>{" "}
-                    · {t.status[r.status]}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {/* Every role with booking.cancel also has booking.assign (09 §2), so the desk covers both. */}
-          {desk ? (
-            <AdminBookingActions
-              bookingId={booking.id}
-              currentMechanicId={booking.mechanicId}
-              mechanics={mechanics}
-              can={can}
-              cancelNote={booking.customerPlanId ? (planVisitReturns(booking) ? b.cancelPlanBack : b.cancelPlanKept) : null}
-              t={b}
-              te={t.errors}
-            />
-          ) : null}
-          {desk ? (
-            <BookingSms
-              bookingId={booking.id}
-              templates={resendableTemplates(status, booking.mechanicId !== null)}
-              ready={SMS_TEMPLATES.filter((x) => smsReady(x))}
-              t={t.admin.sms}
-              te={t.errors}
-            />
-          ) : null}
-
-          <dl className="space-y-4 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          {/* Who, when, where, the problem and the money first, as one two-column card; payments under it.
+              The side column holds the revisit links, the desk (actions, SMS) and the timeline, so both columns end near the same height. */}
+          <dl className="grid grid-cols-1 gap-4 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-ink-muted">{b.mechanicTitle}</dt>
               <dd className="font-semibold" data-testid="admin-booking-mechanic">
@@ -321,7 +212,26 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                 </dd>
               ) : null}
             </div>
-            <div className="space-y-1 border-t border-border pt-3">
+            <div className="space-y-2 sm:col-span-2">
+              <dt className="text-ink-muted">{b.issueTitle}</dt>
+              <dd className="font-medium">{[...booking.issueTags, booking.issueNote].filter(Boolean).join(" · ") || "—"}</dd>
+              {booking.photos.length > 0 ? (
+                <dd>
+                  <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-6">
+                    {booking.photos.map((p, i) => (
+                      <li key={p.id} className="aspect-square overflow-hidden rounded-md border border-border bg-navy-50">
+                        <a href={`/api/files/${p.fileId}`} target="_blank" rel="noreferrer">
+                          {/* Private, session-checked file route. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/api/files/${p.fileId}`} alt={`${b.photosTitle} ${i + 1}`} loading="lazy" className="size-full object-cover" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              ) : null}
+            </div>
+            <div className={cn("space-y-1 border-t border-border pt-3", !booking.invoice && "sm:col-span-2")}>
               <dt className="text-ink-muted">{b.amountsTitle}</dt>
               <dd className="flex justify-between">
                 <span>{b.fee}</span>
@@ -375,7 +285,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
               </div>
             ) : null}
             {booking.flags.length > 0 ? (
-              <div>
+              <div className="sm:col-span-2">
                 <dt className="text-ink-muted">{b.flags}</dt>
                 <dd className="flex flex-wrap gap-1">
                   {booking.flags.map((f) => (
@@ -387,6 +297,98 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
               </div>
             ) : null}
           </dl>
+
+          {booking.payments ? (
+            <PaymentsCard
+              booking={booking}
+              payments={booking.payments}
+              canRefund={hasPermission(session.actor, "payment.refund", booking.city)}
+              t={t}
+              locale={locale}
+            />
+          ) : null}
+
+          {booking.scrapOffers.length > 0 ? <AdminScrapOffers offers={booking.scrapOffers} locale={locale} t={t.scrap} ta={t.admin.scrap} /> : null}
+        </div>
+
+        <div className="min-w-0 space-y-5">
+          {revisits.parent ? (
+            <section aria-labelledby="admin-revisit" className="space-y-3 rounded-(--radius-lg) border-2 border-green-700 bg-surface p-4 text-sm" data-testid="admin-revisit">
+              <h2 id="admin-revisit" className="font-semibold">
+                {rv.panelTitle}
+              </h2>
+              <p>
+                <Link href={`/${locale}/admin/bookings/${revisits.parent.id}`} className="font-medium text-navy-700 hover:underline">
+                  {fmt(rv.panelBody, { code: revisits.parent.code, name: revisits.parent.technician ?? rv.noTechnician })}
+                </Link>
+              </p>
+              {waiting ? <p className="rounded-md bg-amber-50 p-2 text-amber-800">{rv.waitingNote}</p> : null}
+              {waiting && desk ? <RevisitReview bookingId={booking.id} t={rv} te={t.errors} /> : null}
+            </section>
+          ) : null}
+          {revisits.revisits.length > 0 ? (
+            <section aria-labelledby="admin-revisits" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4 text-sm" data-testid="admin-revisits-of">
+              <h2 id="admin-revisits" className="font-semibold">
+                {rv.revisitsTitle}
+              </h2>
+              <ul className="space-y-1">
+                {revisits.revisits.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/${locale}/admin/bookings/${r.id}`} className="font-medium text-navy-700 tabular-nums hover:underline">
+                      {r.code}
+                    </Link>{" "}
+                    · {t.status[r.status]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {/* Every role with booking.cancel also has booking.assign (09 §2), so the desk covers both. */}
+          {desk ? (
+            <AdminBookingActions
+              bookingId={booking.id}
+              currentMechanicId={booking.mechanicId}
+              mechanics={mechanics}
+              can={can}
+              cancelNote={booking.customerPlanId ? (planVisitReturns(booking) ? b.cancelPlanBack : b.cancelPlanKept) : null}
+              t={b}
+              te={t.errors}
+            />
+          ) : null}
+          {desk ? (
+            <BookingSms
+              bookingId={booking.id}
+              templates={resendableTemplates(status, booking.mechanicId !== null)}
+              ready={SMS_TEMPLATES.filter((x) => smsReady(x))}
+              t={t.admin.sms}
+              te={t.errors}
+            />
+          ) : null}
+          {/* The timeline last: on phones it comes after the actions, on wide screens it fills the side column. */}
+          <section aria-labelledby="admin-timeline" className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
+            <h2 id="admin-timeline" className="font-semibold">
+              {b.timelineTitle}
+            </h2>
+            <ol className="space-y-3" data-testid="admin-timeline">
+              {booking.events.map((e) => (
+                <li key={e.id} className="border-l-2 border-border pl-3 text-sm" data-event={e.event}>
+                  <p>
+                    <span className="font-semibold">{eventLabel(e)}</span>
+                    <span className="text-ink-muted"> · {fmt(b.by, { name: actorLabel(e) })}</span>
+                  </p>
+                  {e.event === "note" && (e.payload as Payload | null)?.text ? (
+                    <p className="mt-1 rounded-md bg-amber-50 p-2 whitespace-pre-line">{(e.payload as Payload).text}</p>
+                  ) : null}
+                  {eventDetail(e, booking.names, t, locale).map((line) => (
+                    <p key={line} className="text-ink-muted">
+                      {line}
+                    </p>
+                  ))}
+                  <p className="text-xs text-ink-muted">{formatDateTimeIST(e.createdAt, locale)}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
         </div>
       </div>
     </div>

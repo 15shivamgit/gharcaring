@@ -95,15 +95,16 @@ async function PaymentsTab({ actor, filters, base, t, locale }: { actor: Actor; 
   const today = todayIST(new Date());
   return (
     <>
+      {/* The filters take the whole row on phones (Download CSV wraps below); beside it from md. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <form method="get" action={base} aria-label={p.filtersLabel} className="flex flex-1 flex-wrap items-end gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="payments-filters">
+        <form method="get" action={base} aria-label={p.filtersLabel} className="flex grow basis-full flex-wrap items-end gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:basis-0" data-testid="payments-filters">
           <label className="min-w-40 flex-1 space-y-1 text-xs font-medium text-ink-muted">
             <span className="block">{p.search}</span>
             <input type="search" name="q" defaultValue={filters.q} placeholder={p.searchPlaceholder} className={cn(field, "w-full")} />
           </label>
-          <label className="space-y-1 text-xs font-medium text-ink-muted">
+          <label className="grow space-y-1 text-xs font-medium text-ink-muted sm:grow-0">
             <span className="block">{p.method}</span>
-            <select name="method" defaultValue={filters.method ?? ""} className={field}>
+            <select name="method" defaultValue={filters.method ?? ""} className={cn(field, "w-full")}>
               <option value="">{p.all}</option>
               {paymentMethods.map((m) => (
                 <option key={m} value={m}>
@@ -112,9 +113,9 @@ async function PaymentsTab({ actor, filters, base, t, locale }: { actor: Actor; 
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-xs font-medium text-ink-muted">
+          <label className="grow space-y-1 text-xs font-medium text-ink-muted sm:grow-0">
             <span className="block">{p.status}</span>
-            <select name="status" defaultValue={filters.status ?? ""} className={field}>
+            <select name="status" defaultValue={filters.status ?? ""} className={cn(field, "w-full")}>
               <option value="">{p.all}</option>
               {paymentTxnStatuses.map((s) => (
                 <option key={s} value={s}>
@@ -123,15 +124,15 @@ async function PaymentsTab({ actor, filters, base, t, locale }: { actor: Actor; 
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-xs font-medium text-ink-muted">
+          <label className="grow space-y-1 text-xs font-medium text-ink-muted sm:grow-0">
             <span className="block">{p.from}</span>
-            <input type="date" name="from" defaultValue={filters.from} max={today} className={field} />
+            <input type="date" name="from" defaultValue={filters.from} max={today} className={cn(field, "w-full")} />
           </label>
-          <label className="space-y-1 text-xs font-medium text-ink-muted">
+          <label className="grow space-y-1 text-xs font-medium text-ink-muted sm:grow-0">
             <span className="block">{p.to}</span>
-            <input type="date" name="to" defaultValue={filters.to} max={today} className={field} />
+            <input type="date" name="to" defaultValue={filters.to} max={today} className={cn(field, "w-full")} />
           </label>
-          <Button type="submit" size="sm" variant="outline" className="h-10">
+          <Button type="submit" size="sm" variant="outline" className="h-10 grow sm:grow-0">
             {p.apply}
           </Button>
         </form>
@@ -286,7 +287,7 @@ async function InvoicesTab({ actor, month, q, base, t, locale }: { actor: Actor;
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <form method="get" action={base} aria-label={p.invoiceFiltersLabel} className="flex flex-1 flex-wrap items-end gap-3 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="invoices-filters">
+        <form method="get" action={base} aria-label={p.invoiceFiltersLabel} className="flex grow basis-full flex-wrap items-end gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 md:basis-0" data-testid="invoices-filters">
           <input type="hidden" name="tab" value="invoices" />
           <label className="space-y-1 text-xs font-medium text-ink-muted">
             <span className="block">{p.month}</span>

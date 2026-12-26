@@ -85,7 +85,7 @@ export function PayoutStep({
 
   return (
     // Disabled until hydrated: a tap or a picked photo before React is ready would be lost.
-    // Wide screens: the method on the left, its details on the right, Continue below both.
+    // Wide screens: the method on the left, its details on the right, Continue under the details (column width).
     <fieldset disabled={!hydrated} className="min-w-0">
       {/* A grid inside the fieldset (not on it): older browsers ignore grid on <fieldset>. */}
       <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
@@ -132,8 +132,9 @@ export function PayoutStep({
             )}
           </Field>
         ) : editBank ? (
-          <div className="space-y-5">
-            <Field id={`${id}-name`} label={t.bankName} error={shown("name") ? t.payoutErrors.name : null}>
+          // sm+: name across, the two account-number fields side by side, IFSC beside the security note.
+          <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2">
+            <Field id={`${id}-name`} label={t.bankName} error={shown("name") ? t.payoutErrors.name : null} className="sm:col-span-2">
               {(a11y) => <input {...a11y} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" className={input} />}
             </Field>
             <Field id={`${id}-number`} label={t.bankNumber} error={shown("number") ? t.payoutErrors.number : null}>
@@ -180,8 +181,8 @@ export function PayoutStep({
         )}
 
         <div aria-hidden="true" className="h-12 md:hidden" /> {/* room for the extra "Skip" link in the fixed footer */}
-        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-span-2">
-          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md">
+        <div data-own-bottom-bar className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface p-4 md:static md:border-0 md:bg-transparent md:p-0 lg:col-start-2">
+          <div className="mx-auto max-w-xl space-y-2 md:mx-0 md:max-w-md lg:max-w-none">
             {problem ? <FormMessage tone="error">{problem}</FormMessage> : null}
             <Button variant="cta" block className="h-14 text-lg" onClick={save} disabled={saving} aria-busy={saving}>
               {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
@@ -206,17 +207,19 @@ function Field({
   label,
   help,
   error,
+  className,
   children,
 }: {
   id: string;
   label: string;
   help?: string;
   error: string | null;
+  className?: string;
   children: (a11y: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => React.ReactNode;
 }) {
   const described = [help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ");
   return (
-    <div className="space-y-2">
+    <div className={cn("space-y-2", className)}>
       <label htmlFor={id} className="block text-lg font-semibold">
         {label}
       </label>

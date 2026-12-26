@@ -13,7 +13,7 @@ export default async function AccountDeletedPage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const a = t.account;
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 px-4 py-10 text-center md:px-6">
+    <div className="mx-auto w-full max-w-7xl space-y-4 px-4 py-8 text-center md:px-6">
       <CheckCircle2 aria-hidden="true" className="mx-auto size-12 text-green-700" />
       <h1 className="text-3xl font-bold text-ink">{a.deletedTitle}</h1>
       <p className="mx-auto max-w-prose text-lg text-ink">{a.deletedBody}</p>

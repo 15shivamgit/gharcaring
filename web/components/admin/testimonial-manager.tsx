@@ -136,8 +136,9 @@ export function TestimonialManager({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => open(null)} disabled={pending}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {items.length ? <p className="text-sm text-ink-muted">{t.orderHint}</p> : null}
+        <Button onClick={() => open(null)} disabled={pending} className="ms-auto">
           <Plus aria-hidden="true" />
           {t.newTestimonial}
         </Button>

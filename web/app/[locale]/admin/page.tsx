@@ -112,6 +112,69 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
   const d = t.admin.dash;
   const pushKey = vapidPublicKey();
   const cityWidgets = board || revenue || partners || breakdown || weekly || collections;
+  // This week sits under Partners now / Today in the side column when there is one (ops leads).
+  const weeklyInSide = Boolean(weekly && board && widgets.has("attention") && (partners || breakdown));
+  // Finance, content, SMS use and alerts (each only when this staff member sees it).
+  const extras =
+    collections || widgets.has("content") || sms || (pushKey && board) ? (
+      <>
+        {collections ? (
+          <div>
+            <FinanceCard data={collections} payoutsDue={payoutsDue} payments={financePayments} t={t} locale={locale} />
+          </div>
+        ) : null}
+        {widgets.has("content") ? (
+          <div>
+            <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} banners={banners} />
+          </div>
+        ) : null}
+
+        {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
+        {sms ? (
+          <section aria-labelledby="sms-usage-title" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="sms-usage">
+            <h2 id="sms-usage-title" className="font-semibold">
+              {t.admin.sms.usageTitle}
+            </h2>
+            <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale), whatsappPrice: formatINR(sms.whatsappPricePaise, locale) })}</p>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-ink-muted">
+                  <th scope="col" className="py-1 font-medium">
+                    {t.admin.sms.month}
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    {t.admin.sms.count}
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    {t.admin.sms.whatsappCount}
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    {t.admin.sms.cost}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {sms.months.map((m) => (
+                  <tr key={m.month} data-month={m.month}>
+                    <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
+                    <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
+                    <td className="py-1.5 text-right tabular-nums">{m.whatsapp}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
+        {pushKey && board ? (
+          <div>
+            <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} intro={d.alertsIntro} />
+          </div>
+        ) : null}
+      </>
+    ) : null;
   const nothing = !board && !revenue && !partners && !breakdown && !weekly && !field && !collections && !widgets.has("content");
 
   return (
@@ -140,83 +203,40 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/[
       {board && widgets.has("kpis") ? <KpiTiles t={t} locale={locale} board={board} revenue={revenue} /> : null}
 
       {(board && widgets.has("attention")) || partners || breakdown ? (
-        <div className={cn("grid grid-cols-1 items-start gap-6 lg:grid-cols-2", board && widgets.has("attention") && (partners || breakdown) && "xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+        <div className={cn("grid grid-cols-1 items-start gap-6", board && widgets.has("attention") && (partners || breakdown) && "lg:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
           {board && widgets.has("attention") ? <Attention {...{ t, locale, now, board, leadsDue, queue, qualityFlagged, complaintsOpen, privacyDue, healthRed }} /> : null}
           {partners || breakdown ? (
             <div className="space-y-6">
               {partners ? <PartnersNowCard data={partners} d={d} locale={locale} /> : null}
               {breakdown ? <TodayBreakdownCard data={breakdown} d={d} locale={locale} /> : null}
+              {weekly && weeklyInSide ? <WeeklyCard data={weekly} d={d} locale={locale} /> : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
-
-      {board || weekly ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          {board ? <RecentActivity t={t} locale={locale} events={board.recentEvents} /> : null}
-          {weekly ? <WeeklyCard data={weekly} d={d} locale={locale} /> : null}
         </div>
       ) : null}
 
       {field ? <FieldAgentCard data={field} t={t} locale={locale} /> : null}
-      {/* Finance, content, SMS use and alerts side by side on wide screens. */}
-      {collections || widgets.has("content") || sms || (pushKey && board) ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          {collections ? (
-            <div>
-              <FinanceCard data={collections} payoutsDue={payoutsDue} payments={financePayments} t={t} locale={locale} />
+      {/* With Recent activity: the same split as the block above (activity and This week on the
+          left; finance, content, SMS use and alerts stacked on the right), so the column edges line
+          up. Without it the rest flow down two columns (CSS columns, so a long card doesn't leave a
+          hole beside a short one). */}
+      {board || (weekly && !weeklyInSide) || extras ? (
+        <div
+          className={
+            board
+              ? cn("grid grid-cols-1 items-start gap-6", extras && "lg:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")
+              : "gap-6 lg:columns-2 *:break-inside-avoid *:not-last:mb-6"
+          }
+        >
+          {board ? (
+            <div className="space-y-6">
+              <RecentActivity t={t} locale={locale} events={board.recentEvents} />
+              {weekly && !weeklyInSide ? <WeeklyCard data={weekly} d={d} locale={locale} /> : null}
             </div>
+          ) : weekly && !weeklyInSide ? (
+            <WeeklyCard data={weekly} d={d} locale={locale} />
           ) : null}
-          {widgets.has("content") ? (
-            <div>
-              <ContentCard d={d} locale={locale} pagesToFix={pagesToFix} banners={banners} />
-            </div>
-          ) : null}
-
-          {/* SMS sent per month and what it costs (P6-T10, 09 §4). */}
-          {sms ? (
-            <section aria-labelledby="sms-usage-title" className="space-y-2 rounded-(--radius-lg) border border-border bg-surface p-4" data-testid="sms-usage">
-              <h2 id="sms-usage-title" className="font-semibold">
-                {t.admin.sms.usageTitle}
-              </h2>
-              <p className="text-xs text-ink-muted">{fmt(t.admin.sms.usageHint, { price: formatINR(sms.pricePaise, locale), whatsappPrice: formatINR(sms.whatsappPricePaise, locale) })}</p>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-ink-muted">
-                    <th scope="col" className="py-1 font-medium">
-                      {t.admin.sms.month}
-                    </th>
-                    <th scope="col" className="py-1 text-right font-medium">
-                      {t.admin.sms.count}
-                    </th>
-                    <th scope="col" className="py-1 text-right font-medium">
-                      {t.admin.sms.whatsappCount}
-                    </th>
-                    <th scope="col" className="py-1 text-right font-medium">
-                      {t.admin.sms.cost}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sms.months.map((m) => (
-                    <tr key={m.month} data-month={m.month}>
-                      <td className="py-1.5">{monthName.format(new Date(`${m.month}-01T00:00:00Z`))}</td>
-                      <td className="py-1.5 text-right tabular-nums">{m.sent}</td>
-                      <td className="py-1.5 text-right tabular-nums">{m.whatsapp}</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatINR(m.costPaise, locale)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          ) : null}
-
-          {/* Alerts on this device (P6-T03, 09 §4): bookings that need staff, locked start codes. */}
-          {pushKey && board ? (
-            <div>
-              <PushSettings publicKey={pushKey} app="customer" userId={session.actor.userId} appName={t.common.appName} t={t.push} intro={d.alertsIntro} />
-            </div>
-          ) : null}
+          {board && extras ? <div className="space-y-6">{extras}</div> : extras}
         </div>
       ) : null}
     </div>

@@ -61,9 +61,9 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">{c.title}</h1>
 
-      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-1 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <form method="get" action={base} aria-label={c.filtersLabel} className="grid grid-cols-2 gap-3 rounded-(--radius-lg) border border-border bg-surface p-4 lg:grid-cols-4">
         {(["customer", "mechanic"] as const).map((key) => (query[key] ? <input key={key} type="hidden" name={key} value={query[key]} /> : null))}
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{c.status}</span>
           <select name="status" defaultValue={query.status === "all" ? "all" : filters.status === "active" ? "" : (filters.status ?? "")} className={inputClass}>
             <option value="">{c.statusActive}</option>
@@ -75,7 +75,7 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>{c.category}</span>
           <select name="category" defaultValue={filters.category ?? ""} className={inputClass}>
             <option value="">{c.any}</option>
@@ -86,17 +86,20 @@ export default async function AdminComplaintsPage({ searchParams }: PageProps<"/
             ))}
           </select>
         </label>
-        <div className="flex flex-col justify-end">
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-            <input type="checkbox" name="mine" value="1" defaultChecked={filters.mine} className="size-5 accent-navy-700" />
-            {c.mine}
-          </label>
-        </div>
-        <div className="flex items-end gap-2 lg:justify-end">
-          <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
-            {c.clear}
-          </Link>
-          <Button type="submit">{c.apply}</Button>
+        {/* Phones: "Only mine" and Clear / Apply share one full row; on lg they are two grid cells. */}
+        <div className="col-span-2 flex flex-wrap items-end justify-between gap-2 lg:contents">
+          <div className="flex min-w-0 flex-col justify-end">
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+              <input type="checkbox" name="mine" value="1" defaultChecked={filters.mine} className="size-5 accent-navy-700" />
+              {c.mine}
+            </label>
+          </div>
+          <div className="flex items-end gap-2 lg:justify-end">
+            <Link href={base} className="inline-flex h-11 items-center px-4 text-sm font-semibold text-navy-700 hover:underline">
+              {c.clear}
+            </Link>
+            <Button type="submit">{c.apply}</Button>
+          </div>
         </div>
       </form>
 

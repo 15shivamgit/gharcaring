@@ -80,7 +80,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
         {t.nav.services}
       </Link>
 
-      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+      <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-[1.5fr_1fr] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-8">
         <div className="space-y-6">
           <section>
             <div className="flex items-center gap-4">
@@ -134,7 +134,7 @@ export default async function ServicePage({ params }: PageProps<"/[locale]/servi
       </div>
 
       {others.length > 0 ? (
-        <section className="mt-8">
+        <section className="mt-6">
           <h2 className="mb-3 text-lg font-semibold">{t.services.otherServices}</h2>
           <ul className="flex flex-wrap gap-2">
             {others.map((s) => (
