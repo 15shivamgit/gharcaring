@@ -30,5 +30,3 @@ export const PARTNER_HOUSE_MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" v
 <circle cx="36" cy="36" r="9.5" fill="#F28C20" stroke="#fff" stroke-width="2.6"/>
 <g transform="translate(30 30) scale(0.5)"><path d="${WRENCH_PATH}" fill="none" stroke="#0B2B50" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
-
-export const svgDataUri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;

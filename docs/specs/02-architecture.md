@@ -265,7 +265,7 @@ Plan facts as of v6 (22 Sep 2026); re-check in P0-T13.
 | Database | MySQL only, 3 GB per database, 75 connections per user, 120 s max query | `mysql2` pool ≤ 10 connections per app. No location history; `data-retention` deletes `analytics_events` after 180 days (P8-T19). `ops-watch` warns when the database gets big |
 | Disk | 50 GB, 600k inodes | Images ≤ 300–400 KB WebP; retention purge for documents and photos |
 | Not available | Inbound WebSockets, always-running workers, own ports, Docker, Redis | Polling instead of realtime, cron instead of workers, rate limits and caches in MySQL / in-process (single instance) |
-| Not stated by Hostinger | MySQL/MariaDB version, backup frequency, cron minimum interval | Confirm in P0-T13 (PARKING-LOT Q17). Our own weekly DB export via cron |
+| Database engine, backups, cron | MariaDB (example 11.8); daily backups kept 7 days or weekly kept 7 weeks; cron every minute at best | Read the version on our plan in P0-T13. CI tests on MariaDB and MySQL. Our own weekly DB export via cron |
 
 ## 10. Upgrade path to Supabase (later)
 

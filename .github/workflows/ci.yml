@@ -37,14 +37,22 @@ jobs:
       - run: pnpm build
 
   database:
-    # ADR-030: MySQL in a service container; migrations + DB integration tests.
+    # ADR-030: migrations + DB integration tests on both databases: MariaDB is what Hostinger's web
+    # hosting runs, MySQL what developers run locally. The code must work on either.
+    name: database (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mysql, image: "mysql:8.4", ping: mysqladmin }
+          - { name: mariadb, image: "mariadb:11.8", ping: mariadb-admin }
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     services:
       mysql:
-        image: mysql:8.4
+        image: ${{ matrix.image }}
         env:
           MYSQL_DATABASE: gharcare
           MYSQL_USER: gharcare
@@ -53,7 +61,7 @@ jobs:
         ports:
           - 3307:3306
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -ugharcare -pgharcare"
+          --health-cmd "${{ matrix.ping }} ping -h 127.0.0.1 -ugharcare -pgharcare"
           --health-interval 5s --health-timeout 3s --health-retries 30
     env:
       DATABASE_URL: mysql://gharcare:gharcare@127.0.0.1:3307/gharcare
@@ -91,7 +99,7 @@ jobs:
         working-directory: web
     services:
       mysql:
-        image: mysql:8.4
+        image: mariadb:11.8 # as on Hostinger
         env:
           MYSQL_DATABASE: gharcare
           MYSQL_USER: gharcare
@@ -100,7 +108,7 @@ jobs:
         ports:
           - 3307:3306
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -ugharcare -pgharcare"
+          --health-cmd "mariadb-admin ping -h 127.0.0.1 -ugharcare -pgharcare"
           --health-interval 5s --health-timeout 3s --health-retries 30
     env:
       DATABASE_URL: mysql://gharcare:gharcare@127.0.0.1:3307/gharcare
@@ -131,7 +139,8 @@ jobs:
         run: pnpm db:migrate
       - name: Seed (with demo users)
         run: pnpm db:seed --demo
-      - run: pnpm build
+      # The build Hostinger runs (webpack, guides/07 §2); the web job builds with Turbopack.
+      - run: pnpm build:hostinger
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Playwright

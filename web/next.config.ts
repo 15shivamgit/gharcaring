@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 import { contentSecurityPolicy } from "./lib/security/csp";
@@ -59,6 +60,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // Hostinger's build servers can't run Turbopack from Next.js 16.3.3 on, so the deployed app is built
+  // with webpack (`pnpm build:hostinger`, guides/07 §2). Webpack ignores the rule above: without this
+  // one the build passes but the site has no styles. The loader works for both. The file is named
+  // whole: Next.js drops its own CSS support when a rule's pattern matches every .css file.
+  webpack(config: { module: { rules: unknown[] } }) {
+    config.module.rules.push({ include: path.resolve("app/globals.css"), enforce: "pre", loader: "@tailwindcss/turbopack" });
+    return config;
   },
 };
 

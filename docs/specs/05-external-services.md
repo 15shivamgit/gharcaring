@@ -44,7 +44,7 @@ Researched on **2026-12-02**. Prices and limits change often. **Re-check the lin
   - Every request is stopped after **120 s**.
   - **No inbound WebSockets**, no always-running workers, no own ports, no Docker/Redis → live tracking uses HTTP polling (`07-module-live-tracking.md`), scheduled work uses cron.
   - MySQL only: 3 GB per database, 75 connections per user, 120 s max query time.
-- **Not stated — confirm in P0-T13** (PARKING-LOT Q17): MySQL/MariaDB server version (`SELECT VERSION()`), backup frequency and retention, cron minimum interval, India data-centre availability.
+- **Known since 2026-12-27** (ADR-030): the database is MariaDB, cron runs every minute at best, backups are daily (7 days) or weekly (7 weeks). **To confirm on our plan in P0-T13** (PARKING-LOT Q17): the MariaDB version (`SELECT VERSION()`), which backups we get, an India data centre.
 - **Local development:** MySQL 8.4 in Docker (`docker compose up -d`). SQL stays portable between MySQL 8 and MariaDB 10.11+ until the server version is confirmed.
 
 ## 2. Supabase — later, when the business grows

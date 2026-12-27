@@ -40,6 +40,7 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 7. Prefer native platform features: `<dialog>`, CSS `scroll-snap`, `Intl.NumberFormat` (₹ formatting), `Intl.DateTimeFormat`, CSS animations.
 8. Use `optimizePackageImports` for icon libraries. Import icons individually.
 8a. **No zod in the browser** (~34 KB gzip). A `"use client"` file imports limits and patterns from a zod-free module (`lib/validation/booking-limits.ts`, `mechanic-limits.ts`, `lib/complaints/limits.ts`, `lib/cms/announcement-view.ts`); the schema module re-exports them for the server. A module with a top-level `z.object(…)` is never tree-shaken (P8-T06).
+8b. **No `Buffer` in a file the browser imports.** Webpack, which builds the deployed app (guides/07 §2), then adds an 8 KB stand-in to every page that loads it; Turbopack drops the unused code, so `pnpm build` doesn't show it. Put such helpers in a `server-only` file (`lib/brand/svg-data-uri.ts`).
 9. Use third-party scripts (analytics, chat widgets) only via `next/script` with `strategy="lazyOnload"`, and none on the critical path.
 
 ### Images & fonts
@@ -72,7 +73,7 @@ Reference thresholds (Google, unchanged for 2026): LCP ≤ 2.5 s, INP ≤ 200 ms
 |---|---|---|
 | `pnpm build` output | Every PR (CI prints it) | Which routes are static / partial prerender / dynamic |
 | `pnpm next analyze` (built into Next.js 16, Turbopack; `--output` writes `.next/diagnostics/analyze`, `next analyze export --route …` streams JSON Lines) | When a route grows | Which module is big, and who imports it |
-| **Lighthouse audit** — `pnpm perf:audit` (Playwright project `perf`, `web/tests/perf/lighthouse.spec.ts`) | Every push: the last project of the CI `e2e` job, against `pnpm build && pnpm start` (no preview URLs on Hostinger). Locally after `pnpm build` | Mobile Lighthouse on the key routes (home, service page, city page, login, app home, booking step 1, booking detail, partner home, job detail) with a fresh customer + booking and a partner with that job; median of `PERF_RUNS` (default 3) runs per route. Fails if any route is over budget. Table in `web/test-results/perf/report.md` and the CI job summary; full reports per run next to it. `PERF_ROUTES="home,job detail"` audits only those |
+| **Lighthouse audit** — `pnpm perf:audit` (Playwright project `perf`, `web/tests/perf/lighthouse.spec.ts`) | Every push: the last project of the CI `e2e` job, against `pnpm build:hostinger && pnpm start`, the build that is deployed (no preview URLs on Hostinger). Locally after `pnpm build:hostinger` | Mobile Lighthouse on the key routes (home, service page, city page, login, app home, booking step 1, booking detail, partner home, job detail) with a fresh customer + booking and a partner with that job; median of `PERF_RUNS` (default 3) runs per route. Fails if any route is over budget. Table in `web/test-results/perf/report.md` and the CI job summary; full reports per run next to it. `PERF_ROUTES="home,job detail"` audits only those |
 | `web-vitals` beacon → events table | Continuous (not built yet, P0-T10) | Real-user LCP/INP/CLS per route (admin report) |
 | Real low-end phone test | End of each phase | Manual run of the key flows on a ~₹8–10K Android phone over mobile data |
 

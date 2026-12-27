@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { HOUSE_MARK_SVG, svgDataUri } from "@/lib/brand/logo-svg";
+import { HOUSE_MARK_SVG } from "@/lib/brand/logo-svg";
+import { svgDataUri } from "@/lib/brand/svg-data-uri";
 
 /**
  * iOS home-screen icon (PNG, full-bleed navy — iOS rounds the corners itself). A route, not

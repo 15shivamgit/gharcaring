@@ -277,6 +277,12 @@ Status values: `Proposed` (waiting for the owner's confirmation) Â· `Accepted` Â
     - **No inbound WebSockets** (outbound is fine), no always-running workers (queues and timers stop on redeploy), no own ports, no Docker/Redis. Cron jobs are the recommended way to run scheduled work.
     - Database is **MySQL only**: 3 GB per database, 75 connections per user, 120 s max query time.
     - Not stated: MySQL/MariaDB server version, backup frequency, cron minimum interval.
+  - Read again 2026-12-27 (Hostinger help pages; the version still has to be read on our own plan, P0-T13):
+    - The database is **MariaDB**, not MySQL (their example shows 11.8). CI runs the DB tests on MySQL 8.4 and MariaDB 11.8, and the e2e tests on MariaDB.
+    - Next.js **16.3.3 and newer must be built with webpack** there (`pnpm build:hostinger`): their build servers' glibc is too old for Turbopack. Install and build may take 15 minutes each.
+    - Cron: down to every minute. Remote database access per IP address, port 3306. npm commands can't be run over SSH.
+    - Backups: files and databases, daily (kept 7 days) or weekly (kept 7 weeks) depending on the plan.
+    - An app without traffic is stopped and started again by the next request; the every-minute cron keeps it awake.
 - **Decision:**
   1. **Hosting:** the Next.js app runs as a Node.js app on Hostinger Business, deployed from GitHub. MySQL is on the same plan.
   2. **Database access:** Drizzle ORM + `mysql2` connection pool, server-only (`web/lib/db/`).

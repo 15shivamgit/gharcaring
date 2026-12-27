@@ -264,6 +264,14 @@ Format: `[ ]` status · ID · title · size (S ≤ ½ day, M ≤ 2 days)
   - [ ] TTFB from Begusarai/Patna on mobile data ≤ 600 ms; logs are accessible
 - Record the results + renewal price (not just the intro price) in DECISIONS.md (update ADR-030's "re-check in P0-T13" facts).
 
+> **Started 2026-12-27, before the plan is bought** (Hostinger's help pages + a local trial; steps for the owner: guides/07 §2b):
+> - **Build:** Next.js 16.3.3+ must be built with webpack on Hostinger. A plain `next build --webpack` of our app passed but had **no styles** (Tailwind was set up for Turbopack only). Fixed in `next.config.ts`; script `pnpm build:hostinger`, ~5 min on the dev laptop (limit there: 15 min). CI's e2e job runs against this build.
+> - **Offline page:** on the webpack build it opened without its script, so it showed no bookings. Webpack names files after the route (`app/[locale]/…`), the browser asks for `%5Blocale%5D`, and the service worker's list had the brackets. `lib/offline/precache.ts` now writes the list as the browser asks.
+> - **Database:** web hosting runs MariaDB. CI's database job now runs on MySQL 8.4 and MariaDB 11.8, the e2e job on MariaDB. `withTxRetry` also retries error 1020, which MariaDB 11.6+ gives when a locked row changed since the transaction's first read. Reading the code for MySQL-only SQL found one case: saving the live location used `FOR SHARE`, an error on MariaDB (now `FOR UPDATE`).
+> - **Page weight:** the webpack build sends ~12 KB more JS per page than Turbopack (home 205 against 193 KB, over the framework +19 of the allowed +25). It was 8 KB more still: a `Buffer` stand-in pulled in by the logo file, now removed (guides/04 §2, 8b). CI's Lighthouse audit now measures this build; on the dev laptop the scores miss the limit on both builds, so CI's numbers decide.
+> - **Answered from the pages:** cron every minute at best; backups daily (7 days) or weekly (7 weeks); remote database access per IP; no npm over SSH, so migrations run from the developer machine.
+> - **Still open, needs the plan:** every box above.
+
 **Done when:**
 - [ ] Every check above has a recorded result; `guides/07` items marked "(P0-T13)" are resolved; the local MySQL image matches production
 - [ ] If a blocker is found (e.g. Next.js 16 won't run, limits too tight), the owner decides the fallback (Hostinger Cloud / VPS / Supabase path) before P0-T10

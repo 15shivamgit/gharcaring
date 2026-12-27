@@ -60,7 +60,7 @@
 - **Every schema change is a migration.** Edit the TypeScript schema in `lib/db/schema/`, run `pnpm db:generate --name <verb_noun>` (e.g. `create_bookings`), review the generated SQL in `db/migrations/` like code, and commit both. Never edit an applied migration; write a new one.
 - Every table that holds user data gets matching access functions in `lib/data/` **in the same PR** (with their permission checks).
 - Schema style: snake_case table/column names, `DATETIME`/`TIMESTAMP` in UTC (the connection sets `+00:00`), money as integer paise, `lat`/`lng` as `DECIMAL(9,6)`, an index for every filter and sort used in lists.
-- Keep SQL portable between MySQL 8 and MariaDB 10.11+ until P0-T13 confirms the production server version.
+- Keep SQL valid on MySQL 8 (local) and MariaDB 11.8 (Hostinger); CI runs `pnpm test:db` on both.
 - Add a `pnpm test:db` test (`tests/db/`) for each new service function and each permission rule (e.g. "a customer can't read another customer's booking").
 
 ## 7. Git workflow

@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { PARTNER_HOUSE_MARK_SVG, svgDataUri } from "./logo-svg";
+import { PARTNER_HOUSE_MARK_SVG } from "./logo-svg";
+import { svgDataUri } from "./svg-data-uri";
 
 const NAVY_900 = "#0B2B50";
 

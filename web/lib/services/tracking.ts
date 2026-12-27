@@ -34,13 +34,14 @@ export async function shareJourneyLocation(actor: Actor, bookingId: string, inpu
 
   const result = await withTxRetry(() =>
     requireDb().transaction(async (tx): Promise<JourneyShareResult> => {
-      // A shared lock: verifyStartOtp / cancelBooking lock the booking FOR UPDATE, so they wait
-      // for this post (and it for them) — a point can't be written back after they deleted it.
+      // verifyStartOtp / cancelBooking lock the booking too, so they wait for this post (and it for
+      // them) — a point can't be written back after they deleted it. Not FOR SHARE: MariaDB
+      // (Hostinger) doesn't know it.
       const [booking] = await tx
         .select({ status: bookings.status, mechanicId: bookings.mechanicId })
         .from(bookings)
         .where(eq(bookings.id, bookingId))
-        .for("share");
+        .for("update");
       if (!booking || booking.mechanicId !== actor.userId) throw new AppError("NOT_FOUND");
       const status = booking.status;
       if (!isLiveStatus(status)) return { saved: false, status };

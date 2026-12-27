@@ -17,11 +17,14 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 ### MySQL (for each of staging / prod)
 1. hPanel → Databases → create the database + user. Save the password in a password manager.
 2. If allowed, create two users: an **app user** (SELECT/INSERT/UPDATE/DELETE only) and a **migration user** (DDL). Otherwise one user. **(P0-T13)**
-3. Run `SELECT VERSION()` and record it. The local Docker image (`mysql:8.4`) is pinned to match (MariaDB if that's what Hostinger runs). **(P0-T13)**
-4. Remote MySQL access: allow the IPs that run migrations (developer machine / CI) if Hostinger supports it. **(P0-T13)**
+3. phpMyAdmin → SQL → `SELECT VERSION()`; record it. Web hosting runs **MariaDB** (11.8 in Hostinger's own example). CI tests on `mariadb:11.8` and `mysql:8.4`; change the first when the plan has another version. **(P0-T13)**
+4. Remote access, for migrations: Databases → the database's **>** → **External connections** → **Allow IP** → the developer machine's address (not "Any IP address"). The host name (`srv….hstgr.io`) is shown there, port 3306. Remove the address again when done.
 
 ### Node.js app (for each of staging / prod)
-1. hPanel → Websites → add a **Node.js app** from the GitHub repo. Root/app directory: `web`. Node 24. Build `pnpm build`, start `pnpm start`.
+1. hPanel → Websites → **Add website** → **Web app** → pick the domain (staging: the subdomain as a website of its own, or "temporary domain" for the first try) → **Import Git repository** → connect GitHub, giving Hostinger access to this repository only. Build settings: framework Next.js, root directory `web`, Node 24, package manager pnpm, build script **`build:hostinger`**, output `.next`. There is no start command: Hostinger starts Next.js itself.
+   - **Not `pnpm build`:** from Next.js 16.3.3 on Hostinger's build servers can't run Turbopack, so the deployed app is built with webpack. The e2e tests in CI run against that same build.
+   - Read the **first build log** for two things their pages don't say **(P0-T13)**: that dev dependencies are installed (TypeScript and Tailwind are needed to build), and that the build reaches the database at `localhost`. The build reads the catalog and the CMS from it; "connect ECONNREFUSED" means the build runs on another server, so use the remote host name in `DATABASE_URL`.
+   - `NEXT_PUBLIC_…` values are fixed at build time: after changing one, redeploy. The live files are replaced on every deploy.
 2. Branch: `main` for staging, `production` for prod. Auto-deploy on push.
 3. Env vars in hPanel (see `01-getting-started.md §3`): `DATABASE_URL` (the hPanel DB, app user), `BETTER_AUTH_SECRET`/`BETTER_AUTH_URL`, `UPLOADS_DIR`, `BACKUP_DIR`, `CRON_SECRET`, MSG91 (auth key, OTP template, the status SMS template ids — 05 §3.1), Razorpay, VAPID, Sentry, and on production the Play apps' `TWA_CUSTOMER_SHA256` / `TWA_PARTNER_SHA256` (guides/08 §4). Production values differ from staging values. `CMS_ALLOW_PLACEHOLDERS=on` only on staging (lets the owner publish pages with `[OWNER: …]` gaps there); never on production.
    - Razorpay dashboard (per mode: test for staging, live for production): **Payment capture → Automatic**; **Webhooks → Add** URL `https://<domain>/api/webhooks/razorpay`, a long random secret (= `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` (05 §6.3).
@@ -32,11 +35,26 @@ There are no per-PR preview deployments. Test locally (incl. phone via tunnel) a
 ### Cron jobs (hPanel → Advanced → Cron Jobs)
 - Each job calls `curl -fsS -H "x-cron-secret: $CRON_SECRET" https://<domain>/api/cron/<job>`.
 - Jobs: `stale-online-mechanics` (every 5 min, P4-T06), `dispatch` (every minute or the minimum allowed, P4-T07), `unassigned-alert` (every 5 min, P4-T10), `dispatch-future` (daily at 02:30 UTC = 8:00 IST, P4-T10), `purge-location-data` (daily, P5-T01), `send-pending-push` (every 5 min, P6-T03), `booking-reminders` (every 5 min, P6-T05), `broadcasts` (every minute or the minimum allowed, AC-T08), `cms-publish` (every 5 min, AC-T11), `ops-watch` (every 15 min, P8-T08), `report-rollup` (every 15 min, P8-T14), `anonymise-deleted-users` (daily, P8-T02), `plan-reminders` (daily at 04:30 UTC = 10:00 IST, P9-T10), `chat-cleanup` (daily at 20:45 UTC = 2:15 IST, P9-T13), `data-retention` (daily at 21:00 UTC = 2:30 IST, P8-T19), `db-backup` (weekly, Saturday 21:30 UTC = Sunday 3:00 IST, P8-T09), others as tasks add them. The full list with intervals is in 03-data-model §7.
-- Each run must finish well within **120 s**; jobs work in small batches. Minimum interval is **(P0-T13)**.
+- Each run must finish well within **120 s**; jobs work in small batches. Hostinger's smallest interval is one minute.
 
 ### DNS & domain
 - Point the apex and `www` to Hostinger (or use Hostinger nameservers). HTTPS is automatic once SSL is issued.
 - Add SPF/DKIM if sending email later.
+
+## 2b. Staging, step by step (P0-T13, P0-T10)
+
+**Owner** = in hPanel with your login; **Dev** = from the repo. Nobody sends passwords or keys by chat or e-mail: they go from the password manager straight into hPanel.
+
+1. **Owner:** the Hostinger plan with Node.js apps (India data centre if offered). Note the renewal price.
+2. **Owner:** staging website: `staging.<domain>` as a website of its own, or a temporary domain until the domain is bought. Create the database for it (§2 MySQL) and read `SELECT VERSION()`.
+3. **Owner:** allow the developer machine's address under External connections. **Dev:** with the remote `DATABASE_URL` set for that one terminal only: `pnpm db:migrate`, `pnpm db:seed`, then `pnpm db:seed --admin <owner's mobile> --name "<Owner>"`.
+4. **Owner:** write the env values into a file outside the repo. **Needed:** `NEXT_PUBLIC_SITE_URL` and `BETTER_AUTH_URL` (both the staging https address), `DATABASE_URL` (host `localhost`), `BETTER_AUTH_SECRET`, `CRON_SECRET`, `HEALTH_CHECK_KEY` (§2a step 3 has the command), `UPLOADS_DIR`, `BACKUP_DIR`, both Ola keys, a VAPID pair (`pnpm push:keys`), `SENTRY_ENVIRONMENT=staging`. Razorpay: **test** keys only, or none. **Dev:** `pnpm env:check --target staging --file <that file>` prints key names and reasons, never values.
+5. **Owner:** the Node.js app (§2) with those values; deploy. **Dev:** read the build log with the owner (§2 says for what).
+6. **Dev:** `HEALTH_CHECK_KEY=… pnpm smoke https://<staging address>`; then §5 by hand on a phone.
+7. **Owner:** the cron jobs (§2) with the staging `CRON_SECRET`; `dispatch` first, every minute.
+8. **Dev:** record every P0-T13 check in `docs/tasks/phase-0.md` and ADR-030.
+
+Signing in needs one real way to get the code: MSG91 (SMS), or e-mail through Resend (05 §11). Until one works, staging shows the public pages only.
 
 ## 2a. Production cutover — the order (P8-T10)
 
@@ -65,7 +83,7 @@ Do it once, on a quiet morning, with staging already passing §5. **Owner** = ne
 1. Merge PRs into `main` → CI passes → Hostinger auto-deploys `main` to staging.
 2. Database migrations, **before** the code that needs them:
    - Preferred: `pnpm db:migrate` with `DATABASE_URL` pointing at the staging/prod DB (migration user), from a GitHub Actions workflow (`deploy-db`, manual approval for prod) or the developer machine — needs remote MySQL access.
-   - Fallback if remote access isn't allowed: SSH into the plan, `cd` to the app, run `pnpm db:migrate` there. **(P0-T13 decides which.)**
+   - Running it over SSH is no fallback: Hostinger doesn't allow npm commands there.
    - First deploy only: `pnpm db:seed` (idempotent — inserts the catalog, areas and default settings if missing; existing rows are never changed). Confirm the draft rate-card prices with the owner first.
    - First deploy only: create the admin with `pnpm db:seed --admin 98765xxxxx --name "Owner Name"` (the owner's own mobile number). It is the only way to get an admin; the app never lets anyone choose that role. The admin logs in with that number by OTP and accepts the privacy notice once. Re-running it is safe (`Admin exists`). A customer number is promoted; a technician number is refused. At that first login the admin also sets up two-step sign-in (an authenticator app + 10 backup codes, guides/05 §4.1) — keep the backup codes offline (printed, in a safe place).
    - Staff member lost their phone and has no backup code left: after checking who they are (guides/05 §4.1), run `pnpm staff:mfa-reset --phone 98765xxxxx` with `DATABASE_URL` of that environment. They set up two-step sign-in again at their next login.
@@ -125,7 +143,7 @@ Setup steps, drills and what to do per alert: `09-ops-runbook.md`.
 
 ## 7. Backups & data safety
 
-- **Hostinger's own backups** (frequency/retention per plan **(P0-T13)**): hPanel → Files → Backups. They cover the files (the app, `UPLOADS_DIR`, `BACKUP_DIR`) and the databases. Confirm there that they exist and how far back they go, and keep the upload and backup folders inside the home folder they cover.
+- **Hostinger's own backups** (daily, kept 7 days, or weekly, kept 7 weeks; check which our plan has **(P0-T13)**): hPanel → Files → Backups. They cover the files (the app, `UPLOADS_DIR`, `BACKUP_DIR`) and the databases. Confirm there that they exist and how far back they go, and keep the upload and backup folders inside the home folder they cover.
 - **Our own weekly export** (P8-T09, as built): cron `db-backup` → `/api/cron/db-backup` (`lib/backup/*`). No `mysqldump` needed: the app reads every table inside one consistent snapshot (REPEATABLE READ, so the tables agree with each other while bookings keep coming in) and writes `gharcare-<UTC time>.sql.gz` into `BACKUP_DIR` (folder `0700`, file `0600`, written as `.part` and renamed when complete). Backups older than 4 weeks are deleted, except the newest. The run shows on Integrations health like every cron; a backup that is late (> 10.5 days) or failed goes red and `ops-watch` alerts (`09-ops-runbook.md`). The answer gives only the file name, size and counts, never the path.
   - **The file:** plain SQL — `SET` lines, then per table its `CREATE TABLE` and `INSERT`s of up to 500 rows (~256 KB), one statement per line; generated columns are left out (the database computes them again); views aren't included (there are none). It has **no `DROP` statements**: loading it into a database that already has the tables fails instead of wiping them. The last lines are `-- manifest {…}` (every table's row count) and `-- end`; a file without them is cut off.
   - **By hand:** `pnpm db:backup [--dir <folder>]` (SSH on the server, or locally against `DATABASE_URL`).
