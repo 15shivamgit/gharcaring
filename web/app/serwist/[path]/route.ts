@@ -1,6 +1,6 @@
 import { createSerwistRoute } from "@serwist/turbopack";
 import { spawnSync } from "node:child_process";
-import { precacheUrl } from "@/lib/offline/precache";
+import { inPrecache, precacheUrl } from "@/lib/offline/precache";
 
 // Revision for non-hashed precache entries: the git commit, or a fresh id per build.
 const revision =
@@ -17,7 +17,7 @@ const serwist = createSerwistRoute({
   // P4-T03: MapLibre (~1.1 MB) and its worker (~0.5 MB) load only on the map screen; installing
   // the app must not download them. Everything else is far below this (largest chunk ~230 KB).
   maximumFileSizeToCacheInBytes: 400 * 1024,
-  manifestTransforms: [(entries) => ({ manifest: entries.map((e) => ({ ...e, url: precacheUrl(e.url) })), warnings: [] })],
+  manifestTransforms: [(entries) => ({ manifest: entries.filter((e) => inPrecache(e.url)).map((e) => ({ ...e, url: precacheUrl(e.url) })), warnings: [] })],
 });
 
 export const generateStaticParams = serwist.generateStaticParams;

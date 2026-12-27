@@ -244,7 +244,7 @@ Secrets live in the Hostinger app's environment settings (hPanel), never in git.
 
 | Resource | Strategy |
 |---|---|
-| App shell, JS/CSS chunks, fonts, icons | Precache (Serwist) — cache-first, versioned per build |
+| App shell, JS/CSS chunks (not the admin console's page files), fonts, icons | Precache (Serwist) — cache-first, versioned per build |
 | Marketing pages | Static generation + CDN. Stale-while-revalidate in the SW |
 | Service catalog (categories, fees, rate cards) | Server cache: `getCatalog()` in `lib/catalog/cached.ts` (`"use cache"`, profile `catalog` in `next.config.ts`: re-read from MySQL at most hourly, tag `catalog`). Feeds the marketing home, service pages, footer, sitemap and `/app`. Admin catalog edits call `revalidateCatalog()` (P2-T11). With no `DATABASE_URL` (CI build job) it serves the seed catalog |
 | Map tiles | Runtime cache-first, max 300 entries, 7 days |

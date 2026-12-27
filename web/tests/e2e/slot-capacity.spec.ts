@@ -18,7 +18,7 @@ test("a city with no technician shows Full slots while the limit is on", async (
     const phone = await customerWithAddress(page);
     const city = `E2E Nowhere ${Date.now() % 100000}`;
     await queryDb("UPDATE addresses a JOIN profiles p ON p.id = a.user_id SET a.city = ? WHERE p.phone = ?", [city, `+91${phone}`]);
-    await queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, CAST('true' AS JSON)) ON DUPLICATE KEY UPDATE value = CAST('true' AS JSON)", [KEY]);
+    await queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, 'true') ON DUPLICATE KEY UPDATE value = 'true'", [KEY]);
 
     await page.goto("/en/app/book/ac-repair");
     await page.getByRole("button", { name: "Not cooling", exact: true }).click();
@@ -38,13 +38,13 @@ test("a city with no technician shows Full slots while the limit is on", async (
     expect(await bookingsOf(phone)).toHaveLength(0);
 
     // Off again: the slots open.
-    await queryDb("UPDATE app_settings SET value = CAST('false' AS JSON) WHERE `key` = ?", [KEY]);
+    await queryDb("UPDATE app_settings SET value = 'false' WHERE `key` = ?", [KEY]);
     await page.reload();
     await page.getByRole("button", { name: "Tomorrow" }).click();
     await expect(page.locator('input[name="timeSlot"]:not([disabled])').first()).toBeAttached();
     await expect(page.getByTestId("slot-full")).toHaveCount(0);
   } finally {
-    if (saved) await queryDb("UPDATE app_settings SET value = CAST(? AS JSON) WHERE `key` = ?", [saved.value, KEY]);
+    if (saved) await queryDb("UPDATE app_settings SET value = ? WHERE `key` = ?", [saved.value, KEY]);
     else await queryDb("DELETE FROM app_settings WHERE `key` = ?", [KEY]);
   }
 });

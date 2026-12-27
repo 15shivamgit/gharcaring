@@ -14,15 +14,19 @@ import { isNotificationType, type NoticeOverride, type NotificationType } from "
  */
 
 export const TEMPLATE_CACHE_MS = 60_000;
-let cache: { at: number; map: Map<NotificationType, NoticeOverride> } | null = null;
+type TemplateCache = { at: number; map: Map<NotificationType, NoticeOverride> };
+// On globalThis: the webpack build (Hostinger) can load this module more than once per process, and a
+// save would then clear only its own copy.
+const g = globalThis as unknown as { gharcareTemplateCache?: TemplateCache };
 
 /** Clears the cache (a save, a restore, back to default). */
 export function clearTemplateCache(): void {
-  cache = null;
+  g.gharcareTemplateCache = undefined;
 }
 
 /** The active templates by type, in both languages. Types without one aren't in the map. */
 export async function activeTemplateOverrides(now = Date.now()): Promise<Map<NotificationType, NoticeOverride>> {
+  const cache = g.gharcareTemplateCache;
   if (cache && now >= cache.at && now - cache.at < TEMPLATE_CACHE_MS) return cache.map;
   const rows = await requireDb()
     .select({ event: messageTemplates.event, titleEn: messageTemplates.titleEn, titleHi: messageTemplates.titleHi, bodyEn: messageTemplates.bodyEn, bodyHi: messageTemplates.bodyHi })
@@ -32,7 +36,7 @@ export async function activeTemplateOverrides(now = Date.now()): Promise<Map<Not
   for (const r of rows) {
     if (isNotificationType(r.event)) map.set(r.event, { en: { title: r.titleEn, body: r.bodyEn }, hi: { title: r.titleHi, body: r.bodyHi } });
   }
-  cache = { at: now, map };
+  g.gharcareTemplateCache = { at: now, map };
   return map;
 }
 

@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 const RETRYABLE = new Set([
   1213, // ER_LOCK_DEADLOCK — InnoDB rolled this transaction back
   1205, // ER_LOCK_WAIT_TIMEOUT
-  1020, // ER_CHECKREAD — MariaDB 11.6+ (Hostinger): a row we lock changed after our transaction's first read
+  1020, // ER_CHECKREAD — MariaDB 11.6+; lib/db/client.ts switches its cause off, this is the safety net
 ]);
 
 function errno(error: unknown): number | undefined {

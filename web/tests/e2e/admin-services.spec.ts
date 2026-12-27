@@ -98,7 +98,7 @@ test("admin edits a service and customers see it right away", async ({ page, bro
     await visitorContext.close();
   } finally {
     await queryDb(
-      "UPDATE service_categories SET inspection_fee_paise = ?, is_featured = ?, featured_label_en = ?, featured_label_hi = ?, rate_card = CAST(? AS JSON), updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
+      "UPDATE service_categories SET inspection_fee_paise = ?, is_featured = ?, featured_label_en = ?, featured_label_hi = ?, rate_card = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
       [original!.inspection_fee_paise, original!.is_featured, original!.featured_label_en, original!.featured_label_hi, JSON.stringify(original!.rate_card), original!.id],
     );
   }

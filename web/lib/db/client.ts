@@ -12,11 +12,19 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const globalForDb = globalThis as unknown as { gharcarePool?: mysql.Pool; gharcareDb?: Db };
 
 /**
+ * Run once on every new connection. MariaDB 11.6+ (Hostinger) by default stops a transaction with error
+ * 1020 when a row it locks changed after its first read. Our transactions are written for MySQL, where
+ * a locking read simply sees the newest row, so that is switched off. MySQL and older MariaDB read the
+ * `/*M! … *\/` part as a comment.
+ */
+const ON_CONNECT = "SET @gharcare = 1 /*M!110602 , SESSION innodb_snapshot_isolation = OFF */";
+
+/**
  * Shared connection pool. Hostinger allows 75 connections per DB user across
  * all processes (www + bare domain + cron), so stay well under that.
  */
 function createPool(url: string): mysql.Pool {
-  return mysql.createPool({
+  const pool = mysql.createPool({
     uri: url,
     connectionLimit: 10,
     waitForConnections: true,
@@ -26,6 +34,13 @@ function createPool(url: string): mysql.Pool {
     supportBigNumbers: true,
     enableKeepAlive: true,
   });
+  // Queued on the connection before the query that asked for it.
+  pool.pool.on("connection", (connection) => {
+    connection.query(ON_CONNECT, (error) => {
+      if (error) console.error("[db] connection setup failed", error.message);
+    });
+  });
+  return pool;
 }
 
 /** Returns the Drizzle client, or null when DATABASE_URL isn't set. */

@@ -17,7 +17,7 @@ test("support number from app_settings: help sheet with the booking code, FAQ, W
 
   const saved = await queryDb<{ key: string; value: unknown }>("SELECT `key`, value FROM app_settings WHERE `key` IN (?)", [KEYS]);
   const put = (key: string, value: string) =>
-    queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, CAST(? AS JSON)) ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = UTC_TIMESTAMP(3)", [
+    queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = UTC_TIMESTAMP(3)", [
       key,
       JSON.stringify(value),
     ]);
@@ -81,7 +81,7 @@ test("support number from app_settings: help sheet with the booking code, FAQ, W
   } finally {
     await queryDb("DELETE FROM app_settings WHERE `key` IN (?)", [KEYS]);
     for (const row of saved) {
-      await queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, CAST(? AS JSON))", [row.key, JSON.stringify(row.value)]);
+      await queryDb("INSERT INTO app_settings (`key`, value) VALUES (?, ?)", [row.key, JSON.stringify(row.value)]);
     }
   }
 });

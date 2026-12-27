@@ -96,7 +96,7 @@ test("a service's new web address: the old one redirects (301) and counts its vi
       await queryDb("UPDATE service_categories SET slug = ? WHERE id = ?", [OLD, service!.id]);
       await queryDb("UPDATE cms_blocks SET page = ? WHERE page = ?", [`service:${OLD}`, `service:${NEW}`]);
       for (const column of ["draft", "published"]) {
-        await queryDb(`UPDATE cms_menus SET ${column} = CAST(REPLACE(CAST(${column} AS CHAR), ?, ?) AS JSON) WHERE ${column} IS NOT NULL`, [NEW, OLD]);
+        await queryDb(`UPDATE cms_menus SET ${column} = REPLACE(CAST(${column} AS CHAR), ?, ?) WHERE ${column} IS NOT NULL`, [NEW, OLD]);
       }
     }
     await cleanup();
