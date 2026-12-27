@@ -16,7 +16,7 @@ Our users are on ₹8,000–15,000 Android phones with patchy 4G. **Performance 
 | Total first-load JS (gzip), for trend tracking | ~190 KB measured at P0 (framework ≈ 186 KB) | — | — |
 | Total page weight (first visit) | ≤ 500 KB | ≤ 800 KB | — |
 | Web fonts | ≤ 2 files on first paint (Instrument Sans Latin, + Mulish on website pages; Devanagari only when Hindi text is shown) | same | same |
-| Hero image / illustration | Inline SVG ≤ 8 KB, or AVIF/WebP ≤ 60 KB | — | — |
+| Hero image / illustration | Inline SVG ≤ 8 KB, or AVIF/WebP ≤ 60 KB on a phone (`sizes` must give the image's real width, margins taken off, or the browser picks a bigger file) | — | — |
 
 Lab test profile: Lighthouse **mobile** (Moto G Power class emulation, Slow 4G throttling). The lab check (`pnpm perf:audit`, §3) holds public pages to **lab LCP ≤ 2.5 s** and signed-in app pages to **lab LCP ≤ 4.5 s** (ADR-037: their content streams in after the shell, and Lighthouse's simulation counts all page JS before it; the 2.5 s field p75 target above is unchanged), every page to an **observed (unthrottled) LCP ≤ 1.5 s**, and, on top of the table above, **accessibility ≥ 95**. The budgets it uses live in `web/tests/perf/budgets.ts` — change them here first, then there. Field data will come from a tiny `web-vitals` beacon (~2 KB, loaded after page load) posting to `/api/vitals`, stored in the first-party events table (ADR-018) — **not built yet** (P0-T10).
 

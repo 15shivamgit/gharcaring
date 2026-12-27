@@ -81,7 +81,8 @@ function HeroImage({ data, content, locale, t }: { data: Text; content: HomeCont
     <img
       src={DEFAULT_HERO.src}
       srcSet={`${DEFAULT_HERO.small} 720w, ${DEFAULT_HERO.src} 1200w`}
-      sizes="(min-width: 1024px) 560px, 100vw"
+      // The page's 16 px side margins count: with a plain 100vw a 412 px phone needs 721 px and takes the 1200 px file (70 KB, not 34).
+      sizes="(min-width: 1024px) 560px, calc(100vw - 2rem)"
       alt={t.home.heroImageAlt}
       width={DEFAULT_HERO.width}
       height={DEFAULT_HERO.height}
