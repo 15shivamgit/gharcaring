@@ -174,10 +174,10 @@ Google Play counts a one-to-one chat as user-generated content. Its policy has n
 
 | Play asks for | GharCare |
 |---|---|
-| Users accept terms that say what is not allowed, before they can write | Accepted at sign-up; both terms texts have a line on the chat (P9-T13). If the Terms are published from the CMS, the same line must be added there |
+| Users accept terms that say what is not allowed, before they can write | Accepted at sign-up; both terms texts have a line on the chat, with reporting and blocking (P9-T13, P9-T14). If the Terms are published from the CMS, the same line must be added there |
 | A clearly labelled way to report a message in the app | **Report this message** beside each message of the other side (P9-T13) |
 | Acting on reports in good time | Dashboard → Needs attention → Reported chat messages; staff hide a message with a reason (P9-T13) |
-| A way to **block the other person** in the app | ❌ **Not built: P9-T14. Don't submit the apps before it is done** |
+| A way to **block the other person** in the app | **Block** at the top of the chat, for the customer and the technician: the chat closes for both and the two aren't matched again. Undone in the chat or in Profile → Blocked in chat (P9-T14, 06 §19.6) |
 
 ---
 

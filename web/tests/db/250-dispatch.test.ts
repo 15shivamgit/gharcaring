@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
-import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanics, profiles } from "@/lib/db/schema";
+import { uuidv7 } from "@/lib/db/ids";
+import { bookingEvents, bookingOffers, bookings, chatBlocks, mechanicLocations, mechanics, profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { createAddress } from "@/lib/data/addresses";
@@ -18,7 +19,8 @@ import { createTestMechanic, createTestUser, deleteTestUsers } from "./helpers";
 
 // P4-T07 (06-module-booking §4): auto-dispatch — the nearest suitable mechanic gets the offer;
 // reject → the next one; accept → assigned; expiry, exclusions, the in-house bonus, retries and
-// the limit, withdrawals by staff / cancel / reschedule, and races.
+// the limit, withdrawals by staff / cancel / reschedule, and races. P9-T14 (06 §19.6): a customer and
+// a technician with a block in the chat between them aren't matched.
 
 const db = requireDb();
 const users: string[] = [];
@@ -197,6 +199,25 @@ describe("who gets the offer", () => {
     expect((await offersOf(id)).map((o) => o.mechanicId)).not.toContain(gone.userId);
   });
 
+  it("a customer and a technician aren't matched while one blocks the other in the chat, whoever did (P9-T14)", async () => {
+    const byCustomer = await tech({ km: 0.5 });
+    const byTechnician = await tech({ km: 0.6 });
+    const next = await tech({ km: 4 });
+    const c = await customer();
+    await db.insert(chatBlocks).values([
+      { id: uuidv7(), customerId: c.userId, mechanicId: byCustomer.userId, blockedBy: "customer" },
+      { id: uuidv7(), customerId: c.userId, mechanicId: byTechnician.userId, blockedBy: "technician" },
+    ]);
+    const { id } = await createBooking(c, { categoryId: acId, addressId: c.addressId, scheduledDate: tomorrow(), timeSlot: "09_12", issueTags: ["Not cooling"] });
+    fileBookings.push(id);
+    expect((await openOffer(id))!.mechanicId).toBe(next.userId);
+    await respondOffer(next, (await openOffer(id))!.id, false);
+    expect((await offersOf(id)).map((o) => o.mechanicId)).toEqual([next.userId]);
+    expect((await eventNames(id)).at(-1)).toBe("dispatch_no_candidates");
+    // Anyone else's booking still goes to the nearest.
+    expect((await openOffer((await book()).id))!.mechanicId).toBe(byCustomer.userId);
+  });
+
   it("never auto-dispatches a booking without a map pin", async () => {
     await tech({ km: 1 });
     const { id } = await book({ pin: null });
@@ -304,6 +325,26 @@ describe("races and checks", () => {
       [a.userId, "withdrawn"],
       [b.userId, "offered"],
     ]);
+  });
+});
+
+describe("a block made while the offer is open (P9-T14)", () => {
+  it("accepting it is refused and the next one is asked; the reason is in the log", async () => {
+    const a = await tech({ km: 1 });
+    const b = await tech({ km: 2 });
+    const { id, customer: c } = await book();
+    const offer = (await openOffer(id))!;
+    expect(offer.mechanicId).toBe(a.userId);
+    await db.insert(chatBlocks).values({ id: uuidv7(), customerId: c.userId, mechanicId: a.userId, blockedBy: "customer" });
+
+    await rejects(respondOffer(a, offer.id, true), "OFFER_NO_LONGER_AVAILABLE");
+    expect(await bookingRow(id)).toMatchObject({ status: "pending", mechanicId: null });
+    expect((await offersOf(id)).map((o) => [o.mechanicId, o.status])).toEqual([
+      [a.userId, "withdrawn"],
+      [b.userId, "offered"],
+    ]);
+    const [withdrawn] = await db.select().from(bookingEvents).where(and(eq(bookingEvents.bookingId, id), eq(bookingEvents.event, "offer_withdrawn")));
+    expect(withdrawn!.payload).toMatchObject({ reason: "chat_blocked", mechanicId: a.userId });
   });
 });
 

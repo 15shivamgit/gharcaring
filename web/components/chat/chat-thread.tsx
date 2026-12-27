@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import { Camera, Flag, RotateCw, SendHorizontal, X } from "lucide-react";
+import { Ban, Camera, Flag, RotateCw, SendHorizontal, X } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import type { ErrorCode } from "@/lib/errors";
@@ -9,10 +9,25 @@ import { fmt } from "@/lib/i18n/format";
 import { sendChatMessageAction, sendChatPhotoAction } from "@/lib/actions/chat";
 import { CHAT_COUNTER_FROM, CHAT_PHOTOS_PER_BOOKING, CHAT_POLL_MS, CHAT_POLL_SLOW_MS, CHAT_QUIET_MS, CHAT_TEXT_MAX } from "@/lib/bookings/chat-rules";
 import { PICKER_MAX_BYTES } from "@/lib/files/limits";
-import { groupByDay, markReported, mergeAnswer, mergeMessages, newMessages, pendingItem, photoView, setState, type ChatAnswer, type ChatMessage, type ThreadItem } from "@/lib/chat/thread";
+import {
+  groupByDay,
+  markReported,
+  mergeAnswer,
+  mergeMessages,
+  newMessages,
+  pendingItem,
+  photoView,
+  setState,
+  type ChatAnswer,
+  type ChatBlockState,
+  type ChatMessage,
+  type ChatPeer,
+  type ThreadItem,
+} from "@/lib/chat/thread";
 import { createVisiblePoller } from "@/lib/utils/visible-poller";
 import { formatTimeIST } from "@/lib/utils/dates";
 import { cn } from "@/lib/utils/cn";
+import { BlockedNote, BlockSheet } from "./block";
 import { ReportSheet } from "./report-sheet";
 
 /** The clock, outside render (only event handlers and the poll call it). */
@@ -61,10 +76,12 @@ function sendPhoto(bookingId: string, clientId: string, text: string, photo: Blo
  * once; a failed one is tapped to retry with the same client id, so it is stored once. Photos
  * (P9-T12, 06 §19.4): picked, made small here, shown from the phone's copy, opened full size on the page.
  * Messages staff removed lose their words at the next poll; the other side's can be reported (P9-T13, 06 §19.5).
+ * **Block** at the top closes the chat for both; the one who blocked undoes it here (P9-T14, 06 §19.6).
  */
 export function ChatThread({
   bookingId,
   audience,
+  peer,
   locale,
   t,
   te,
@@ -72,6 +89,8 @@ export function ChatThread({
 }: {
   bookingId: string;
   audience: "customer" | "technician";
+  /** The other person, whom **Block** is about; null while the booking has no technician. */
+  peer: ChatPeer | null;
   locale: Locale;
   t: Messages["chat"];
   te: Messages["errors"];
@@ -80,6 +99,8 @@ export function ChatThread({
 }) {
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [open, setOpen] = useState<boolean | null>(null);
+  /** I blocked the other person. That they blocked me is never known here: the chat is just closed. */
+  const [blocked, setBlocked] = useState(false);
   const [failedLoad, setFailedLoad] = useState(false);
   const [newFrom, setNewFrom] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -89,12 +110,15 @@ export function ChatThread({
   const [preparing, setPreparing] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [reporting, setReporting] = useState<ThreadItem | null>(null);
+  const [blocking, setBlocking] = useState<ChatPeer | null>(null);
   /** Only polls move it. Sending must not: a message of the other side stored just before mine has a smaller id. */
   const seen = useRef<Seen>({ after: null, since: null });
   const listRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLDialogElement>(null);
   const lastActivity = useRef(0);
   const loaded = useRef(false);
+  /** Blocks and unblocks made here: a poll asked before the last one doesn't know of it yet. */
+  const blockChanges = useRef(0);
   /** Photos of bubbles not yet stored, by client id (a retry sends the same one). */
   const outbox = useRef(new Map<string, Blob>());
   const urls = useRef(new Set<string>());
@@ -106,11 +130,15 @@ export function ChatThread({
       everyMs: () => (clock() - lastActivity.current > CHAT_QUIET_MS ? CHAT_POLL_SLOW_MS : CHAT_POLL_MS),
       run: async () => {
         const { after } = seen.current;
+        const askedAt = blockChanges.current;
         const answer = await fetchChat(bookingId, seen.current).catch(() => null);
         if (answer === "gone") return poller.stop();
         if (!answer) return setFailedLoad(true);
         setFailedLoad(false);
-        setOpen(answer.open);
+        if (askedAt === blockChanges.current) {
+          setOpen(answer.open);
+          setBlocked(answer.blockedByMe === true);
+        }
         const fresh = newMessages(answer.messages, after);
         seen.current = { after: fresh.at(-1)?.id ?? after, since: answer.rev };
         if (!loaded.current) {
@@ -151,15 +179,24 @@ export function ChatThread({
     if (!viewing && dialog.open) dialog.close();
   }, [viewing]);
 
-  // The flag that opened the report sheet is gone once its message is reported: keep the keyboard in the chat.
+  // What was pressed is gone once a message is reported (its flag) or the person blocked (Block) or
+  // unblocked (Unblock): keep the keyboard in the chat.
   useEffect(() => {
-    if (!reporting && document.activeElement === document.body) listRef.current!.focus({ preventScroll: true });
-  }, [reporting]);
+    if (!reporting && !blocking && document.activeElement === document.body) listRef.current!.focus({ preventScroll: true });
+  }, [reporting, blocking, blocked]);
 
   function onReported(id: string) {
     setItems((prev) => markReported(prev, id));
     setAnnounce(t.report.done);
     setReporting(null);
+  }
+
+  function onBlockChange(person: ChatPeer, state: ChatBlockState) {
+    blockChanges.current += 1;
+    setOpen(state.open);
+    setBlocked(state.blockedByMe);
+    setAnnounce(fmt(state.blockedByMe ? t.block.done : t.block.undone, { name: person.name }));
+    setBlocking(null);
   }
 
   async function deliver(clientId: string, body: string) {
@@ -241,6 +278,24 @@ export function ChatThread({
       <p className="sr-only" aria-live="polite">
         {announce}
       </p>
+      <div className="flex items-start justify-between gap-3 border-b border-border px-4 pb-3">
+        <p className="min-w-0 text-xs text-ink-muted">{t.note}</p>
+        {/* Clear of the panel's × above it. Not shown before the first load has said whether I blocked them, but its place is kept. */}
+        {peer && !blocked ? (
+          <button
+            type="button"
+            onClick={() => setBlocking(peer)}
+            disabled={open === null}
+            aria-label={fmt(t.block.open, { name: peer.name })}
+            aria-haspopup="dialog"
+            className="mt-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-border px-3 text-sm font-semibold text-ink-muted hover:bg-navy-50 hover:text-ink disabled:invisible"
+            data-testid="chat-block-open"
+          >
+            <Ban aria-hidden="true" className="size-4" />
+            {t.block.button}
+          </button>
+        ) : null}
+      </div>
       {/* Few messages sit at the bottom, next to the box, like any chat (no empty block under them). */}
       <div ref={listRef} role="group" aria-label={t.list} tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3 focus-visible:-outline-offset-2" data-testid="chat-messages">
         <div className="mt-auto space-y-3">
@@ -331,7 +386,9 @@ export function ChatThread({
       </div>
 
       <div className="border-t border-border p-3">
-        {open === false ? (
+        {blocked && peer ? (
+          <BlockedNote bookingId={bookingId} peer={peer} onChange={(state) => onBlockChange(peer, state)} t={t} te={te} />
+        ) : open === false ? (
           <p className="rounded-md bg-navy-50 p-3 text-center text-sm font-medium text-navy-700" data-testid="chat-closed">
             {closedLine}
           </p>
@@ -435,6 +492,7 @@ export function ChatThread({
       </dialog>
 
       <ReportSheet bookingId={bookingId} message={reporting} onClose={() => setReporting(null)} onReported={onReported} t={t} te={te} />
+      <BlockSheet bookingId={bookingId} audience={audience} peer={blocking} onClose={() => setBlocking(null)} onChange={onBlockChange} t={t} te={te} />
     </div>
   );
 }

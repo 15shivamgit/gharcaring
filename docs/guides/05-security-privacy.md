@@ -138,6 +138,7 @@ Customers and partners delete their own account in the app. Both Play Store apps
 | `reviews` (as customer) | `comment` null; the stars stay (partners' averages don't change) |
 | `complaints` (raised by them, P8-T03) | `description` emptied, `photo_file_ids` [], the photo `files` rows deleted. Category, status, the resolution note and the staff timeline stay |
 | `booking_messages` (sent by them, P9-T13, 06 §19.5) | `body` empty, photo and hide reason cleared, `deleted_at` = now; the other side sees "Message deleted". The chat notifications of those bookings (they quote the messages) and their `booking_chat_reads` are deleted |
+| `chat_blocks` (P9-T14, 06 §19.6) | Deleted, whichever side they were on |
 | `notifications`, `push_subscriptions`, `customer_notes` | Deleted |
 | `marketing_subscribers` (user or same phone), `leads` with the same phone (+ their notes) | Deleted |
 | `mechanics` (partner) | `bio`, `upi_id`, bank fields null; `mechanic_locations` deleted; `mechanic_documents` rows and their files deleted |
@@ -153,6 +154,7 @@ Customers and partners delete their own account in the app. Both Play Store apps
   - reviews given
   - complaints raised (category, what they wrote, status, resolution note, times; P8-T03)
   - chat messages they sent (booking code, time, text, photo yes / no, removed by staff or not; P9-T13)
+  - whom they blocked in the chat, as booking code and time (P9-T14). Not that someone blocked them: that is the other person's data
   - notifications
   - marketing opt-ins
   - leads with the same phone
@@ -199,6 +201,7 @@ Rules:
 | How far a technician was from the customer's pin: when a job was offered (`booking_offers.distance_m`, `offer_sent`) and at arrival (`arrived`, `flagged`) | 1 year | Erased by the `data-retention` job (P8-T19): `distance_m` null, `distanceM` taken out of the `booking_events` payload (the offer and the event stay with the booking), the technician's `offer_sent` notification deleted. No other row holds it: not the customer's "technician arrived" notification, not the audit row of an offer made by staff |
 | Booking photos | 90 days after the booking was completed or cancelled | Deleted by the `data-retention` job: the files on disk, then their rows. The booking page tells staff so |
 | Chat messages and photos (P9-T13, 06 §19.5) | 180 days after the booking was completed or cancelled | Deleted by the `chat-cleanup` job, with their photos and notifications |
+| Chat blocks: who blocked whom (P9-T14, 06 §19.6) | Until the one who blocked undoes it, or either account is erased | Deleted at once |
 | Mechanic ID documents | While the account exists; a deleted account's are erased with it after 30 days (§5.1) | Deleted |
 | Bookings, payments (with the `webhook_events` log), invoices | 8 years (accounting/tax) | Anonymised customer fields after account deletion |
 | Push subscriptions | Until unsubscribed or 410 Gone from the push service | Deleted |

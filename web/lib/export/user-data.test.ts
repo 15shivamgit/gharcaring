@@ -45,6 +45,10 @@ describe("exportUserData", () => {
         { bookingId: "b1", sentAt: "2033-01-10T05:00:00.000Z", text: "Gate no. 2", photoFileId: null, hiddenAt: null },
         { bookingId: "gone", sentAt: "2033-01-10T05:01:00.000Z", text: "", photoFileId: "f3", hiddenAt: "2033-01-10T06:00:00.000Z" },
       ],
+      chatBlocks: [
+        { bookingId: "b1", blockedAt: "2033-01-10T07:00:00.000Z" },
+        { bookingId: null, blockedAt: "2033-01-10T08:00:00.000Z" },
+      ],
       notifications: [
         { type: "booking_confirmed", params: { code: "GC-1" }, readAt: null, createdAt: "2033-01-09T05:00:00.000Z" },
         { type: "chat_message", params: { name: "Raju", text: "I live nearby", messageId: "m1" }, readAt: null, createdAt: "2033-01-10T05:00:00.000Z" },
@@ -86,6 +90,11 @@ describe("exportUserData", () => {
       { booking: "GC-1", sentAt: "2033-01-10T05:00:00.000Z", text: "Gate no. 2", photo: false, removedByGharCare: false },
       { booking: null, sentAt: "2033-01-10T05:01:00.000Z", text: "", photo: true, removedByGharCare: true },
     ]);
+    // P9-T14: whom they blocked, by the booking (gone when it was deleted).
+    expect(json.chatBlocks).toEqual([
+      { booking: "GC-1", blockedAt: "2033-01-10T07:00:00.000Z" },
+      { booking: null, blockedAt: "2033-01-10T08:00:00.000Z" },
+    ]);
     // A chat notification quotes the other person: that it came, not their words.
     expect(json.notifications.map((n: { type: string; params: unknown }) => [n.type, n.params])).toEqual([
       ["booking_confirmed", { code: "GC-1" }],
@@ -98,7 +107,7 @@ describe("exportUserData", () => {
     data.loadUserData.mockRejectedValueOnce(new Error("FORBIDDEN"));
     await expect(exportUserData(owner, "x")).rejects.toThrow("FORBIDDEN");
     expect(audit.writeAudit).not.toHaveBeenCalled();
-    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], complaintsRaised: [], chatMessages: [], notifications: [], optIns: [], enquiries: [], partner: null });
+    data.loadUserData.mockResolvedValue({ profile: {}, phone: null, addresses: [], bookings: [], payments: [], refunds: [], invoices: [], reviewsGiven: [], complaintsRaised: [], chatMessages: [], chatBlocks: [], notifications: [], optIns: [], enquiries: [], partner: null });
     expect((await exportUserData(owner, "x")).filename).toMatch(/^gharcare-data-x-\d{4}-\d{2}-\d{2}\.json$/);
   });
 });

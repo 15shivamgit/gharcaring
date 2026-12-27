@@ -4,11 +4,12 @@ import { requireDb, type Tx } from "@/lib/db/client";
 import { isUuid, uuidv7 } from "@/lib/db/ids";
 import { withTxRetry } from "@/lib/db/retry";
 import { notifyBookingEvent } from "./notify";
-import { bookingEvents, bookingOffers, bookings, mechanicLocations, mechanicSkills, mechanicWeeklyOff, mechanics, profiles, type Booking } from "@/lib/db/schema";
+import { bookingEvents, bookingOffers, bookings, chatBlocks, mechanicLocations, mechanicSkills, mechanicWeeklyOff, mechanics, profiles, type Booking } from "@/lib/db/schema";
 import type { ActorType } from "@/lib/db/schema/enums";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { awaitingReview, preferOriginal } from "@/lib/bookings/warranty";
 import { rankCandidates, type ScoreWeights } from "@/lib/bookings/dispatch-score";
+import { blockBetween, blockedSides } from "@/lib/data/chat-blocks";
 import { getAllSettings } from "@/lib/data/settings";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/auth/actor";
@@ -112,7 +113,8 @@ export async function isOffSchedule(tx: Tx, mechanicId: string, booking: Pick<Bo
 /**
  * Who may get this booking's next offer, best first (06 §4): approved, online, not paused (AC-T06), skilled, fresh
  * location inside `LEAST(dispatch radius, own service radius)`, free in the slot, never offered
- * this booking, and no other open offer on their screen.
+ * this booking, no other open offer on their screen, and no block in the chat between them and the
+ * customer (P9-T14, 06 §19.6).
  */
 export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: DispatchConfig, now: Date) {
   if (booking.lat === null || booking.lng === null) return [];
@@ -184,6 +186,7 @@ export async function findNearbyMechanics(tx: Tx, booking: Booking, cfg: Dispatc
             .where(and(eq(bookings.mechanicId, mechanics.id), busyIn(booking))),
         ),
         notExists(db.select({ one: sql`1` }).from(mechanicWeeklyOff).where(offIn(mechanics.id, booking))),
+        notExists(db.select({ one: sql`1` }).from(chatBlocks).where(blockBetween(booking.customerId, mechanics.id))),
       ),
     );
 
@@ -384,8 +387,10 @@ export async function respondOffer(actor: Actor, offerId: unknown, accept: unkno
         .from(bookings)
         .where(and(eq(bookings.mechanicId, actor.userId), busyIn(booking)))
         .limit(1);
-      if (mechanic?.status !== "approved" || isPaused(mechanic.pausedUntil, now) || clash) {
-        await withdrawOpenOffer(tx, booking.id, "not_free", SYSTEM, now);
+      // Neither blocked the other in the chat since the offer was made (P9-T14, 06 §19.6).
+      const apart = (await blockedSides(tx, { customerId: booking.customerId, mechanicId: actor.userId })).size > 0;
+      if (mechanic?.status !== "approved" || isPaused(mechanic.pausedUntil, now) || clash || apart) {
+        await withdrawOpenOffer(tx, booking.id, apart ? "chat_blocked" : "not_free", SYSTEM, now);
         await round(tx, booking, cfg, now, true);
         return { gone: true };
       }
@@ -448,6 +453,8 @@ export async function adminOffer(actor: Actor, bookingId: unknown, mechanicId: u
         .limit(1);
       if (clash) throw new AppError("MECHANIC_BUSY");
       if (await isOffSchedule(tx, mechanicId, booking)) throw new AppError("MECHANIC_OFF_SCHEDULE");
+      // Kept apart by a block in the chat (P9-T14, 06 §19.6): staff may still Assign them, with a reason.
+      if ((await blockedSides(tx, { customerId: booking.customerId, mechanicId })).size > 0) throw new AppError("PAIR_BLOCKED");
 
       const [location] = await tx.select().from(mechanicLocations).where(eq(mechanicLocations.mechanicId, mechanicId)).limit(1);
       const [otherOffer] = await tx

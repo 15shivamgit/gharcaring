@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /*
  * axe-core in the browser (P8-T11, guides/06): the copy Lighthouse already installs, found through
@@ -35,4 +35,14 @@ export async function axeIssues(page: Page, impacts: string[] = ["critical", "se
 /** A readable list for the assertion message. */
 export function describeIssues(url: string, issues: AxeIssue[]): string {
   return issues.map((i) => `${url}: [${i.impact}] ${i.rule} — ${i.help}\n  ${i.nodes.slice(0, 5).join("\n  ")}`).join("\n");
+}
+
+/**
+ * No critical or serious issue on the page as it is now, checked from the top: a button half under
+ * the sticky header counts as a too-small target.
+ */
+export async function expectAccessible(page: Page, what: string) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const issues = await axeIssues(page);
+  expect(issues, describeIssues(what, issues)).toEqual([]);
 }

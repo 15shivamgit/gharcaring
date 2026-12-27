@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatHideReason, chatMessageInput, chatPhotoInput, chatReportInput, cleanChatText, parseAfter, parseSince } from "./chat";
+import { chatBlockInput, chatHideReason, chatMessageInput, chatPhotoInput, chatReportInput, cleanChatText, parseAfter, parseSince } from "./chat";
 
 // P9-T11 (06 §19.1): a chat message is plain text, 1–1000 characters, with the browser's uuid.
 
@@ -46,6 +46,12 @@ describe("chat input", () => {
     expect(chatReportInput.parse({ messageId: ID, reason: "pay_outside" })).toEqual({ messageId: ID.toLowerCase(), reason: "pay_outside" });
     expect(chatReportInput.safeParse({ messageId: ID, reason: "boring" }).success).toBe(false);
     expect(chatReportInput.safeParse({ messageId: "abc", reason: "spam" }).success).toBe(false);
+  });
+
+  it("a block says yes or no, and which assignment the page shows (P9-T14)", () => {
+    expect(chatBlockInput.parse({ blocked: true, assignedAt: 1_798_365_600_000 })).toEqual({ blocked: true, assignedAt: 1_798_365_600_000 });
+    expect(chatBlockInput.parse({ blocked: false, assignedAt: null })).toEqual({ blocked: false, assignedAt: null });
+    for (const bad of [{ blocked: "yes", assignedAt: null }, { blocked: true }, { blocked: true, assignedAt: 1.5 }, { blocked: true, assignedAt: "1" }, null]) expect(chatBlockInput.safeParse(bad).success).toBe(false);
   });
 
   it("staff hide a message with a reason of 5–200 characters once trimmed (P9-T13)", () => {

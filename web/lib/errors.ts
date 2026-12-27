@@ -44,6 +44,8 @@ export const errorCodes = [
   "PLAN_WITH_COUPON",
   // In-app chat (P9-T11, 06 §19)
   "CHAT_CLOSED",
+  // Staff assign / offer: one of the two blocked the other in the chat (P9-T14, 06 §19.6)
+  "PAIR_BLOCKED",
   // Catalog (P2-T11)
   "SLUG_TAKEN",
   // Assisted booking (P2-T14)

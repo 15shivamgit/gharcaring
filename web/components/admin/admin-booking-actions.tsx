@@ -21,6 +21,9 @@ type SheetName = "assign" | "unassign" | "cancel" | null;
 type Done = "doneAssigned" | "doneUnassigned" | "doneCancelled" | "doneNote";
 type Problem = keyof Messages["errors"] | "pickMechanic" | "reasonNeeded";
 
+/** Refusals of `adminAssign` that a reason gets past: something changed since the list was loaded. */
+const NEEDS_REASON: readonly string[] = ["MECHANIC_NO_SKILL", "MECHANIC_BUSY", "MECHANIC_OFF_SCHEDULE", "PAIR_BLOCKED"] satisfies (keyof Messages["errors"])[];
+
 const textareaClass =
   "w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-navy-700";
 
@@ -54,17 +57,20 @@ export function AdminBookingActions({
   const sending = useRef(false);
 
   const [mechanicId, setMechanicId] = useState<string | null>(null);
+  /** The technician the server asked a reason for. */
+  const [refusedId, setRefusedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
 
   const picked = mechanics.find((m) => m.id === mechanicId);
-  const needsOverride = Boolean(picked && (!picked.hasSkill || picked.busy || picked.offSchedule));
+  const needsOverride = Boolean(picked && (!picked.hasSkill || picked.busy || picked.offSchedule || picked.chatBlocked || picked.id === refusedId));
 
   function show(which: Exclude<SheetName, null>) {
     setProblem(null);
     setDone(null);
     setReason("");
     setMechanicId(null);
+    setRefusedId(null);
     setOpen(which);
   }
 
@@ -81,6 +87,7 @@ export function AdminBookingActions({
           after?.();
           return;
         }
+        if (NEEDS_REASON.includes(result.code)) setRefusedId(mechanicId);
         setProblem(result.code in te ? (result.code as keyof Messages["errors"]) : "generic");
       } catch {
         setProblem(navigator.onLine ? "generic" : "network");
@@ -188,6 +195,11 @@ export function AdminBookingActions({
                       {m.offSchedule ? (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800" data-testid="pick-off-schedule">
                           {t.offSchedule}
+                        </span>
+                      ) : null}
+                      {m.chatBlocked ? (
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-600" data-testid="pick-chat-blocked">
+                          {t.chatBlocked}
                         </span>
                       ) : null}
                     </span>

@@ -5,6 +5,7 @@ import {
   addresses,
   bookingMessages,
   bookings,
+  chatBlocks,
   complaints,
   invoices,
   leads,
@@ -23,6 +24,7 @@ import {
 import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { AppError } from "@/lib/errors";
+import { madeBy } from "./chat-blocks";
 
 /*
  * The rows of a person's data export (P8-T02, guides/05 §5.1): staff with `privacy.requests` only.
@@ -143,6 +145,8 @@ export async function loadUserData(actor: Actor, userId: string) {
     .from(bookingMessages)
     .where(eq(bookingMessages.senderId, userId))
     .orderBy(asc(bookingMessages.id));
+  // Whom they blocked in the chat (P9-T14, 06 §19.6); that someone blocked them is that person's data.
+  const blocksMade = await db.select({ bookingId: chatBlocks.bookingId, blockedAt: chatBlocks.createdAt }).from(chatBlocks).where(madeBy(userId)).orderBy(asc(chatBlocks.createdAt));
   const ownNotifications = await db
     .select({ type: notifications.type, params: notifications.params, readAt: notifications.readAt, createdAt: notifications.createdAt })
     .from(notifications)
@@ -172,6 +176,7 @@ export async function loadUserData(actor: Actor, userId: string) {
     reviewsGiven,
     complaintsRaised,
     chatMessages,
+    chatBlocks: blocksMade,
     notifications: ownNotifications,
     optIns,
     enquiries,

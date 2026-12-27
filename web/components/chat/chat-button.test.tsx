@@ -6,11 +6,12 @@ import { ChatButton } from "./chat-button";
 // P9-T11 (06 §19.2): "Chat with Raju" with its unread badge, opening the chat panel.
 
 vi.mock("./chat-thread", () => ({
-  ChatThread: ({ onRead }: { onRead?: () => void }) => (
+  ChatThread: ({ onRead, peer }: { onRead?: () => void; peer: { name: string } | null }) => (
     <>
       <button type="button" onClick={onRead}>
         thread
       </button>
+      <p data-testid="peer">{peer?.name}</p>
       <dialog data-testid="inner" />
     </>
   ),
@@ -46,7 +47,7 @@ afterEach(() => {
 });
 
 const button = (props: Partial<Parameters<typeof ChatButton>[0]> = {}) =>
-  render(<ChatButton bookingId="b1" title="Chat with Raju" label="Chat with Raju" unread={0} audience="customer" locale="en" t={t} te={en.errors} {...props} />);
+  render(<ChatButton bookingId="b1" title="Chat with Raju" label="Chat with Raju" unread={0} audience="customer" peer={{ name: "Raju", assignedAt: 1 }} locale="en" t={t} te={en.errors} {...props} />);
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("ChatButton", () => {
@@ -58,7 +59,7 @@ describe("ChatButton", () => {
     fireEvent.click(open);
     expect(screen.getByTestId("chat-panel")).toHaveAttribute("open");
     expect(screen.getByRole("heading", { name: "Chat with Raju" })).toBeInTheDocument();
-    expect(screen.getByText(t.note)).toBeInTheDocument();
+    expect(screen.getByTestId("peer")).toHaveTextContent("Raju");
     // Reading the chat clears the badge.
     fireEvent.click(screen.getByRole("button", { name: "thread" }));
     expect(screen.queryByTestId("chat-unread")).toBeNull();
@@ -74,7 +75,7 @@ describe("ChatButton", () => {
     expect(screen.getByTestId("chat-panel")).not.toHaveAttribute("open");
   });
 
-  it("a dialog closing inside the chat (the photo viewer, the report sheet) leaves the panel open; Esc on the panel closes it", () => {
+  it("a dialog closing inside the chat (the photo viewer, the report and block sheets) leaves the panel open; Esc on the panel closes it", () => {
     button({ startOpen: true });
     const panel = screen.getByTestId("chat-panel") as HTMLDialogElement;
     // React hands `close` on to the panel's handler; the browser doesn't bubble it.

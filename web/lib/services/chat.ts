@@ -18,6 +18,7 @@ import {
   technicianMayReadChat,
   type ChatBooking,
 } from "@/lib/bookings/chat-rules";
+import { blockedSides } from "@/lib/data/chat-blocks";
 import { CHAT_TYPES } from "@/lib/notifications/catalog";
 import type { ChatAnswer, ChatMessage, ChatRemoved } from "@/lib/chat/thread";
 import { firstName } from "@/lib/tracking/public";
@@ -38,7 +39,8 @@ import { queueChatNotice } from "./notify";
  *   chatUnread         the caller's unread count, for the badge (marks nothing)
  *   reportChatMessage  the caller tells staff about a message of the other side (P9-T13, 06 §19.5)
  *
- * What staff do with a chat is in ./chat-moderation, what deletes it in ./chat-cleanup.
+ * What staff do with a chat is in ./chat-moderation, what deletes it in ./chat-cleanup, and one side
+ * stopping it (P9-T14, 06 §19.6) in ./chat-block.
  */
 
 type Clock = { now?: Date };
@@ -46,7 +48,7 @@ type Clock = { now?: Date };
 export type ChatMessageView = ChatMessage;
 export type ChatRead = ChatAnswer;
 
-const bookingColumns = {
+export const chatBookingColumns = {
   customerId: bookings.customerId,
   mechanicId: bookings.mechanicId,
   status: bookings.status,
@@ -56,6 +58,7 @@ const bookingColumns = {
 
 type Reader = "customer" | "technician";
 type Conn = Tx | ReturnType<typeof requireDb>;
+type Booking = ChatBooking & { customerId: string };
 
 /** A technician reads only the messages sent while they were the booking's; the customer reads all (06 §19.1). */
 const readableBy = (reader: Reader, userId: string) => (reader === "technician" ? eq(bookingMessages.mechanicId, userId) : undefined);
@@ -70,21 +73,32 @@ async function hasMessages(tx: Conn, bookingId: string, reader: Reader, userId: 
 }
 
 /** The caller's place in the chat, or null (not theirs to read: the same answer as a missing booking). */
-async function readerOf(tx: Conn, booking: ChatBooking & { customerId: string }, bookingId: string, userId: string, now: Date): Promise<Reader | null> {
+export async function readerOf(tx: Conn, booking: Booking, bookingId: string, userId: string, now: Date): Promise<Reader | null> {
   if (booking.customerId === userId) {
     return customerMayReadChat(booking, booking.mechanicId === null && (await hasMessages(tx, bookingId, "customer", userId))) ? "customer" : null;
   }
   return technicianMayReadChat(booking, userId, now) ? "technician" : null;
 }
 
-/** The booking and the caller's place in its chat, or NOT_FOUND. */
+/**
+ * The caller's place in the booking's chat and its state, or NOT_FOUND. `inTime`: the window alone
+ * (06 §19.1; a technician reader is the booking's current one). `open`: messages can be sent, so
+ * neither has blocked the other (P9-T14, 06 §19.6). That the other side blocked is never said.
+ */
 async function chatFor(actor: Actor, bookingId: string, now: Date) {
   const db = requireDb();
-  const [booking] = await db.select(bookingColumns).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+  const [booking] = await db.select(chatBookingColumns).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking) throw new AppError("NOT_FOUND");
   const reader = await readerOf(db, booking, bookingId, actor.userId, now);
   if (!reader) throw new AppError("NOT_FOUND");
-  return { reader, open: chatOpen(booking, now) }; // a technician reader is the booking's current one, so the window alone decides
+  const inTime = chatOpen(booking, now);
+  const blocked = await blockedSides(db, booking);
+  return { reader, inTime, open: inTime && blocked.size === 0, blockedByMe: blocked.has(reader) };
+}
+
+/** Messages can be sent now: in time, and neither side blocked the other. */
+async function canSend(tx: Conn, booking: Booking, now: Date): Promise<boolean> {
+  return chatOpen(booking, now) && (await blockedSides(tx, booking)).size === 0;
 }
 
 /** The millisecond in a uuidv7 (its first 48 bits). */
@@ -155,7 +169,7 @@ async function storeMessage(
 ): Promise<{ message: ChatMessageView; reused: boolean }> {
   return withTxRetry(() =>
     requireDb().transaction(async (tx) => {
-      const [booking] = await tx.select(bookingColumns).from(bookings).where(eq(bookings.id, bookingId)).for("update");
+      const [booking] = await tx.select(chatBookingColumns).from(bookings).where(eq(bookings.id, bookingId)).for("update");
       if (!booking) throw new AppError("NOT_FOUND");
       const role = senderRole(booking, actor.userId);
       if (!role) throw new AppError("NOT_FOUND");
@@ -163,7 +177,7 @@ async function storeMessage(
       const stored = await earlier(tx, actor, bookingId, clientId);
       if (stored) return { message: stored, reused: true };
 
-      if (!chatOpen(booking, now)) throw new AppError("CHAT_CLOSED");
+      if (!(await canSend(tx, booking, now))) throw new AppError("CHAT_CLOSED");
       if (role === "customer") {
         const [me] = await tx.select({ isBlocked: profiles.isBlocked }).from(profiles).where(eq(profiles.id, actor.userId)).limit(1);
         if (!me || me.isBlocked) throw new AppError("FORBIDDEN");
@@ -241,7 +255,7 @@ export async function sendChatMessage(actor: Actor, bookingId: string, input: Ch
 /**
  * sendChatPhoto(actor, bookingId, { text, clientId }, bytes) — 06 §19.4: one photo (compressed in the
  * browser), its words optional. The bytes are checked again; the booking, the party, the client id
- * and the window before anything is written to disk; then the file, then one transaction. The file is
+ * and that the chat is open before anything is written to disk; then the file, then one transaction. The file is
  * removed again when the transaction fails or the client id was already stored.
  */
 export async function sendChatPhoto(actor: Actor, bookingId: string, input: ChatPhotoInput | unknown, bytes: Uint8Array, { now = new Date() }: Clock = {}): Promise<ChatMessageView> {
@@ -256,11 +270,11 @@ export async function sendChatPhoto(actor: Actor, bookingId: string, input: Chat
   if (!size || size.width > CHAT_PHOTO_SIDE_PX || size.height > CHAT_PHOTO_SIDE_PX) throw new AppError("FILE_TYPE_NOT_ALLOWED");
 
   const db = requireDb();
-  const [booking] = await db.select({ id: bookings.id, ...bookingColumns }).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+  const [booking] = await db.select({ id: bookings.id, ...chatBookingColumns }).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
   if (!booking || !senderRole(booking, actor.userId)) throw new AppError("NOT_FOUND");
   const stored = await earlier(db, actor, booking.id, parsed.data.clientId);
   if (stored) return stored;
-  if (!chatOpen(booking, now)) throw new AppError("CHAT_CLOSED");
+  if (!(await canSend(db, booking, now))) throw new AppError("CHAT_CLOSED");
 
   const fileId = uuidv7();
   // Built only from server values (the booking's stored id), never from the upload.
@@ -284,7 +298,7 @@ export async function sendChatPhoto(actor: Actor, bookingId: string, input: Chat
  * notifications for the booking.
  */
 export async function readChat(actor: Actor, bookingId: string, after: string | null, { now = new Date(), since = null }: Clock & { since?: number | null } = {}): Promise<ChatRead> {
-  const { reader, open } = await chatFor(actor, bookingId, now);
+  const { reader, open, blockedByMe } = await chatFor(actor, bookingId, now);
   const db = requireDb();
   const theirs = and(eq(bookingMessages.bookingId, bookingId), readableBy(reader, actor.userId));
 
@@ -337,7 +351,7 @@ export async function readChat(actor: Actor, bookingId: string, after: string | 
 
   // Each message once, in order; the changed ones were read last, so theirs is the newer copy.
   const answer = [...new Map([...rows, ...changed].map((m) => [m.id, m])).values()].sort((a, b) => (a.id < b.id ? -1 : 1));
-  return { open, rev, messages: answer.map((m) => view(m, actor.userId)), readUpTo: read?.lastReadId ?? null };
+  return { open, rev, messages: answer.map((m) => view(m, actor.userId)), readUpTo: read?.lastReadId ?? null, ...(blockedByMe ? { blockedByMe } : {}) };
 }
 
 /** The caller's unread messages in the booking's chat, and whether it is open (the badge's poll). */
@@ -368,12 +382,13 @@ async function unreadCount(bookingId: string, userId: string, reader: Reader): P
 
 /**
  * For the booking / job page: the badge's first value, or null for no Chat button — the caller may
- * not read the chat, or it is closed with nothing to read (never used, or cleaned up; 06 §19.2).
+ * not read the chat, or it is closed with nothing to read (never used, or cleaned up; 06 §19.2). While
+ * the caller's own block is what keeps it closed the button stays: it is undone there (06 §19.6).
  */
 export async function chatBadge(actor: Actor, bookingId: string, { now = new Date() }: Clock = {}): Promise<{ open: boolean; unread: number } | null> {
   try {
-    const { reader, open } = await chatFor(actor, bookingId, now);
-    if (!open && !(await hasMessages(requireDb(), bookingId, reader, actor.userId))) return null;
+    const { reader, open, inTime, blockedByMe } = await chatFor(actor, bookingId, now);
+    if (!open && !(inTime && blockedByMe) && !(await hasMessages(requireDb(), bookingId, reader, actor.userId))) return null;
     return { open, unread: await unreadCount(bookingId, actor.userId, reader) };
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") return null;
@@ -393,7 +408,7 @@ export async function reportChatMessage(actor: Actor, bookingId: string, input: 
   await withTxRetry(() =>
     requireDb().transaction(async (tx) => {
       // Locked, so staff can't hide it meanwhile.
-      const [booking] = await tx.select(bookingColumns).from(bookings).where(eq(bookings.id, bookingId)).for("update");
+      const [booking] = await tx.select(chatBookingColumns).from(bookings).where(eq(bookings.id, bookingId)).for("update");
       if (!booking) throw new AppError("NOT_FOUND");
       const reader = await readerOf(tx, booking, bookingId, actor.userId, now);
       if (!reader) throw new AppError("NOT_FOUND");

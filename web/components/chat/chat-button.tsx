@@ -6,6 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { fmt } from "@/lib/i18n/format";
 import { CHAT_POLL_SLOW_MS } from "@/lib/bookings/chat-rules";
+import type { ChatPeer } from "@/lib/chat/thread";
 import { createVisiblePoller } from "@/lib/utils/visible-poller";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
@@ -23,6 +24,7 @@ export function ChatButton({
   unread: initialUnread,
   startOpen = false,
   audience,
+  peer,
   locale,
   t,
   te,
@@ -36,6 +38,8 @@ export function ChatButton({
   unread: number;
   startOpen?: boolean;
   audience: "customer" | "technician";
+  /** Whom **Block** is about (P9-T14); null while the booking has no technician. */
+  peer: ChatPeer | null;
   locale: Locale;
   t: Messages["chat"];
   te: Messages["errors"];
@@ -85,8 +89,8 @@ export function ChatButton({
         ref={ref}
         aria-labelledby={titleId}
         onClose={(event) => {
-          // React passes `close` up its tree (the browser doesn't): the photo viewer or the report
-          // sheet closing inside must not close the chat.
+          // React passes `close` up its tree (the browser doesn't): the photo viewer, the report or the
+          // block sheet closing inside must not close the chat.
           if (event.target === ref.current) setOpen(false);
         }}
         onClick={(event) => {
@@ -100,13 +104,10 @@ export function ChatButton({
       >
         {open ? (
           <div className="flex h-full flex-col">
-            <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-              <div className="min-w-0">
-                <h2 id={titleId} className="truncate text-lg font-bold">
-                  {title}
-                </h2>
-                <p className="text-xs text-ink-muted">{t.note}</p>
-              </div>
+            <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+              <h2 id={titleId} className="min-w-0 truncate text-lg font-bold">
+                {title}
+              </h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -116,7 +117,7 @@ export function ChatButton({
                 <X aria-hidden="true" className="size-5" />
               </button>
             </div>
-            <ChatThread bookingId={bookingId} audience={audience} locale={locale} t={t} te={te} onRead={onRead} />
+            <ChatThread bookingId={bookingId} audience={audience} peer={peer} locale={locale} t={t} te={te} onRead={onRead} />
           </div>
         ) : null}
       </dialog>

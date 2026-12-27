@@ -14,6 +14,8 @@ import { listOwnAddresses } from "@/lib/data/addresses";
 import { listOwnPlans } from "@/lib/data/plans";
 import { getActivePlans } from "@/lib/plans/cached";
 import { MessageChoicesForm } from "@/components/profile/message-choices-form";
+import { BlockedSection } from "@/components/chat/blocked-section";
+import { listOwnChatBlocks } from "@/lib/data/chat-blocks";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -26,12 +28,13 @@ export default async function ProfilePage() {
   const session = await requireRole("customer", locale);
   const help = await helpSheetProps(locale);
   const pushKey = vapidPublicKey();
-  const [choices, referrals, onSale, mine, addresses] = await Promise.all([
+  const [choices, referrals, onSale, mine, addresses, blocks] = await Promise.all([
     getOwnMessageChoices(session.actor),
     getSetting("referral_enabled"),
     getActivePlans(),
     listOwnPlans(session.actor),
     listOwnAddresses(session.actor),
+    listOwnChatBlocks(session.actor),
   ]);
   const accountLinks: ProfileRow[] = [
     {
@@ -52,6 +55,7 @@ export default async function ProfilePage() {
         path={`/${locale}/app/profile`}
         t={t.profile}
         accountLinks={accountLinks}
+        blockedPeople={<BlockedSection blocks={blocks} audience="customer" locale={locale} t={t} />}
         help={<HelpSheet {...help} rowHint={t.help.profileBody} />}
         deleteLink={{ href: `/${locale}/app/profile/delete`, label: t.account.deleteLink }}
         messageChoices={<MessageChoicesForm partner={false} initial={choices} t={t.choices} />}

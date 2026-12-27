@@ -48,6 +48,12 @@ describe("nearestMechanics", () => {
     expect(picks.find((p) => p.id === "no-location")).toMatchObject({ distanceM: null, canOffer: false });
   });
 
+  it("leaves out a technician kept apart from this customer by a block in the chat (P9-T14)", () => {
+    const list = [m("blocked", { km: 0.1 }), m("free")];
+    expect(nearestMechanics({ ...booking, apart: new Set(["blocked"]) }, list).map((p) => p.id)).toEqual(["free"]);
+    expect(nearestMechanics({ ...booking, apart: undefined }, list).map((p) => p.id)).toEqual(["blocked", "free"]);
+  });
+
   it("a different slot doesn't make them busy; ties go by name, then id; at most 5 by default", () => {
     const list = ["e", "d", "c", "b", "a", "f"].map((id) => m(id, { busy: new Set([slotKey("2026-12-10", "12_15")]) }));
     list.push(m("a2", { name: "a" }));

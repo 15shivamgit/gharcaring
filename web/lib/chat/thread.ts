@@ -14,8 +14,16 @@ export type ChatPhoto = { id: string; width: number; height: number };
 export type ChatRemoved = "hidden" | "deleted";
 /** A stored message as the read route and the send action answer it. `reported`: by the reader (its sender is never told). */
 export type ChatMessage = { id: string; from: ChatFrom; text: string; sentAt: string; clientId?: string; photo?: ChatPhoto; removed?: ChatRemoved; reported?: true };
-/** The read route's answer. `rev`: the time of the chat's latest change (ms), sent back as the next poll's `since`. */
-export type ChatAnswer = { open: boolean; rev: number; messages: ChatMessage[]; readUpTo: string | null };
+/**
+ * The read route's answer. `rev`: the time of the chat's latest change (ms), sent back as the next
+ * poll's `since`. `blockedByMe`: the reader blocked the other person (P9-T14, 06 §19.6); that the
+ * other one blocked is never said, only `open: false`.
+ */
+export type ChatAnswer = { open: boolean; rev: number; messages: ChatMessage[]; readUpTo: string | null; blockedByMe?: boolean };
+/** Who the chat is with, as the page shows them: whom **Block** is about. `assignedAt`: when this technician got the booking (ms; null for the technician's own page). */
+export type ChatPeer = { name: string; assignedAt: number | null };
+/** What a block or its undoing leaves (`setChatBlockAction`). */
+export type ChatBlockState = { open: boolean; blockedByMe: boolean };
 /** The phone's own copy of a photo I sent (an object URL), shown until the panel closes: no second download. */
 export type LocalPhoto = { url: string; width: number; height: number };
 /** On screen: stored, or mine still on its way / failed (`id` = its client id until stored). */

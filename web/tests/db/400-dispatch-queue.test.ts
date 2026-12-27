@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { closeDb, requireDb } from "@/lib/db/client";
-import { adminAuditLog, bookingEvents, bookingOffers, bookings, mechanicLocations, mechanics, profiles } from "@/lib/db/schema";
+import { uuidv7 } from "@/lib/db/ids";
+import { adminAuditLog, bookingEvents, bookingOffers, bookings, chatBlocks, mechanicLocations, mechanics, profiles } from "@/lib/db/schema";
 import { addDays } from "@/lib/bookings/slots";
 import { todayIST } from "@/lib/utils/dates";
 import { createAddress } from "@/lib/data/addresses";
@@ -185,6 +186,26 @@ describe("Offer to… picks", () => {
     expect(picks.find((p) => p.id === near.userId)).toMatchObject({ canOffer: false, online: true });
     await rejects(adminOffer(desk, stale, near.userId), "MECHANIC_UNAVAILABLE");
     await db.update(bookingOffers).set({ status: "withdrawn" }).where(eq(bookingOffers.id, offer.offerId));
+  });
+});
+
+describe("a block in the chat between the customer and a technician (P9-T14, 06 §19.6)", () => {
+  it("leaves them out of that customer's picks, and staff can't offer; other customers' bookings aren't touched", async () => {
+    const [{ customerId }] = (await db.select({ customerId: bookings.customerId }).from(bookings).where(eq(bookings.id, stale))) as [{ customerId: string }];
+    const id = uuidv7();
+    await db.insert(chatBlocks).values({ id, customerId, mechanicId: near.userId, blockedBy: "technician" });
+    try {
+      const { unassigned } = await getDispatchQueue(desk);
+      const picksOf = (booking: string) => unassigned.find((b) => b.id === booking)!.picks.map((p) => p.name);
+      expect(picksOf(stale).slice(0, 2)).toEqual(["Far Kumar", "Offline Kumar"]);
+      expect(picksOf(stale)).not.toContain("Near Kumar");
+      expect(picksOf(fresh)[0]).toBe("Near Kumar");
+      // The page isn't told whose booking it is.
+      expect(unassigned.find((b) => b.id === stale)).not.toHaveProperty("customerId");
+      await rejects(adminOffer(desk, stale, near.userId), "PAIR_BLOCKED");
+    } finally {
+      await db.delete(chatBlocks).where(eq(chatBlocks.id, id));
+    }
   });
 });
 

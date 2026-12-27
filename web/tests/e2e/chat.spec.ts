@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { axeIssues, describeIssues } from "./axe";
+import { expect, test, type Browser, type BrowserContextOptions } from "@playwright/test";
+import { expectAccessible } from "./axe";
 import { approvedPartner, loginWithTestOtp, photo, queryDb, seedBooking, staffMember } from "./helpers";
 
 /*
@@ -12,16 +12,6 @@ import { approvedPartner, loginWithTestOtp, photo, queryDb, seedBooking, staffMe
  */
 
 const CRON_SECRET = "e2e-cron-secret-for-tests-only-000000"; // playwright.config.ts
-
-/**
- * No critical or serious accessibility issue on the page as it is now (its context needs `bypassCSP`).
- * Checked from the top: a button half under the sticky header counts as a too-small target.
- */
-async function accessible(page: Page, what: string) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const issues = await axeIssues(page);
-  expect(issues, describeIssues(what, issues)).toEqual([]);
-}
 
 async function customerOn(browser: Browser, phone: string, path: string, options: BrowserContextOptions = {}) {
   const context = await browser.newContext(options);
@@ -219,13 +209,13 @@ test("a reported message: staff find it on the dashboard, read the chat and hide
     await sheet.getByRole("button", { name: "Report", exact: true }).click();
     await expect(sheet.getByRole("alert")).toHaveText("Pick a reason.");
     await sheet.getByText("Wants to pay or work outside GharCare").click();
-    await accessible(c, "report sheet");
+    await expectAccessible(c, "report sheet");
     await sheet.getByRole("button", { name: "Report", exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(panel).toBeVisible();
     await expect(theirs).toContainText("· Reported");
     await expect(panel.getByRole("button", { name: "Report this message" })).toHaveCount(0);
-    await accessible(c, "chat panel");
+    await expectAccessible(c, "chat panel");
 
     // Staff: Needs attention → the booking at its Chat card, closed at first.
     await s.goto("/en/admin");
@@ -241,7 +231,7 @@ test("a reported message: staff find it on the dashboard, read the chat and hide
     await expect(message).toContainText("Raju Sharma · Technician");
     await expect(message).toContainText("Pay me directly, it is cheaper");
     await expect(message).toContainText("Reported: Wants to pay or work outside GharCare");
-    await accessible(s, "staff Chat card");
+    await expectAccessible(s, "staff Chat card");
 
     // Hide it, with a reason.
     await card.getByRole("button", { name: "Hide" }).click();
@@ -258,7 +248,7 @@ test("a reported message: staff find it on the dashboard, read the chat and hide
     await expect(theirs).not.toContainText("Pay me directly");
     await expect(mine).toContainText("Message removed by GharCare", { timeout: 30_000 });
     await expect(mine).not.toContainText("Pay me directly");
-    await accessible(c, "chat panel with a removed message");
+    await expectAccessible(c, "chat panel with a removed message");
 
     // Shown again: back on the customer's screen.
     await card.getByRole("button", { name: "Show again" }).click();

@@ -22,7 +22,8 @@ const LIST = "divide-y divide-border overflow-hidden rounded-(--radius-lg) borde
  * Profile (P1-T06, 08 §1.3): a header card (photo with a camera badge, name, phone, "Member since",
  * and **Edit name** behind a disclosure), then **Your account** (the role's own rows), Language,
  * Notifications (P6-T02), Messages from GharCare (P8-T01), **Help & legal**, Sign out and
- * "Delete my account" (P8-T02). Shared by the customer profile and the partner profile.
+ * "Delete my account" (P8-T02); **Blocked in chat** when there is someone (P9-T14). Shared by the
+ * customer profile and the partner profile.
  */
 export function ProfileSettings({
   profile,
@@ -30,6 +31,7 @@ export function ProfileSettings({
   path,
   t,
   accountLinks = [],
+  blockedPeople,
   help,
   notifications,
   notificationsSide = "right",
@@ -40,6 +42,11 @@ export function ProfileSettings({
   deleteLink: { href: string; label: string };
   /** "Your account": customers' addresses, plans, referrals; partners' reviews and working hours. */
   accountLinks?: ProfileRow[];
+  /**
+   * "Blocked in chat" (P9-T14, `BlockedSection`): shows nothing while there is nobody. On the side
+   * without Notifications: under Your account (the partner) or under Messages from GharCare (the customer).
+   */
+  blockedPeople: React.ReactNode;
   /** The first "Help & legal" row (the customer's help sheet, then "Contact us"); without it, "Help & support" links to the contact page. */
   help?: React.ReactNode;
   /** The "Notifications" section for this phone (P6-T02), when push is set up. */
@@ -120,6 +127,8 @@ export function ProfileSettings({
           </Section>
         ) : null}
 
+        {notificationsSide === "right" ? blockedPeople : null}
+
         <Section id="profile-language" title={t.languageTitle}>
           <div className="space-y-3 rounded-(--radius-lg) border border-border bg-surface p-4">
             <LanguageForm current={profile.preferredLocale} path={path} t={t} />
@@ -133,6 +142,7 @@ export function ProfileSettings({
       <div className="min-w-0 space-y-6">
         {notificationsSide === "right" ? notifications : null}
         {messageChoices}
+        {notificationsSide === "left" ? blockedPeople : null}
 
         <Section id="profile-help" title={t.helpTitle}>
           <ul className={LIST}>

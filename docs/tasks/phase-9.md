@@ -185,7 +185,7 @@ _Done 2026-12-24: Admin → Settings → Bookings & fees → **Limit bookings to
 ### [ ] P9-E8 · Automated payouts · `M`
 - RazorpayX UPI payouts or Razorpay Route linked accounts for weekly mechanic settlements, with reconciliation reports.
 
-### [ ] P9-E9 · In-app chat · `M`
+### [x] P9-E9 · In-app chat · `M`
 - Customer ↔ mechanic chat per booking (polling on Hostinger; instant realtime is one of the triggers for the Supabase move in ADR-030), with photo sharing, available only during the booking window, and moderation tools.
 - Owner's choices (2026-12-26, ADR-042): open from assignment until 24 h after completion / cancellation; photos allowed; staff read the chat and can hide a message. Spec 06 §19.
 
@@ -227,15 +227,21 @@ Done 2026-12-27: migration `0064_chat_moderation` (`booking_messages` + hidden /
 **Bug from P9-T11, fixed:** a message of the other side stored just before one I sent was never shown or counted as unread until the panel was opened again (the poll asked for messages after my own, and sending moved my read mark). Only polls move the panel's place now, and sending leaves the read mark alone.
 Tests: `tests/db/810-chat-moderation` (new), `800-chat`, `520-account-deletion`, `tests/e2e/chat.spec.ts` (report → dashboard → read → hide → show again → cron, with axe on the sheet, the panel and the staff card).
 
-#### [ ] P9-T14 · Block in chat (needed for the Play Store) · `S`
+#### [x] P9-T14 · Block in chat (needed for the Play Store) · `M`
 - Google Play's user-content policy asks every app with a one-to-one chat for a way to **block the other person** inside the app (docs/store/play-listing.md §4). Found while writing P9-T13; the website and PWA don't need it, the two Play apps do.
-- **Owner to choose first:** what a block does. Suggested: either side can press **Block** in the chat; that booking's chat then closes for both until the same person unblocks; calls, the job and the start code go on as before; staff see it on the booking page. Open question: should the two also not be matched again for later bookings?
+- **Owner's choice (2026-12-27):** a block closes the chat for both, also in later bookings, **and** the two aren't matched again until the one who blocked undoes it. Staff can still assign by hand; the running job, calls and the start code go on. Spec 06 §19.6.
+- `chat_blocks` (one row per pair and side), `setChatBlock` / `removeOwnChatBlock`; the chat, dispatch, staff Offer / Assign and the dispatch queue look at it; **Block** in the panel, **Blocked in chat** in both profiles and on the admin booking page; erasure, export, policy and terms.
 
 **Done when:**
-- [ ] The customer or the technician blocks the other in the chat (clearly labelled); neither can send until it is undone by the one who blocked; staff see who blocked whom
-- [ ] Unit (100 %), DB and e2e tests; browser-checked; docs/store/play-listing.md §4 updated
+- [x] The customer or the technician blocks the other in the chat (clearly labelled); neither can send until it is undone by the one who blocked; staff see who blocked whom
+- [x] While it stands the two aren't matched: dispatch passes the pair over, an offer made before can't be accepted, staff need a reason to assign
+- [x] Unit (100 %), DB and e2e tests; browser-checked; docs/store/play-listing.md §4 updated
 
 **Depends on:** P9-T13, the owner's choice
+
+Done 2026-12-27: migration `0066_chat_blocks` (one row per customer, technician and side; erased with either account, kept without its booking). `lib/services/chat-block.ts`: `setChatBlock` (from the chat; the customer's page sends the assignment it shows, so a block never falls on a technician who has just replaced the one they mean) and `removeOwnChatBlock` (from the profile). `lib/data/chat-blocks.ts` holds the reads. A block closes the chat in `lib/services/chat.ts`; the pair is left out in `findNearbyMechanics` and the queue's "Offer to…", an open offer can't be accepted (`offer_withdrawn`, reason `chat_blocked`), staff Offer answers `PAIR_BLOCKED` and Assign wants a reason. Only the one who blocked is told (`blockedByMe`); the other side just sees "Chat closed".
+Screens: **Block** under the chat's title → a sheet that says what happens; "You blocked Raju…" with **Unblock** in place of the box; **Blocked in chat** in both profiles, only when there is someone; who blocked whom on `/admin/bookings/[id]`, and a **Blocked in chat** mark in its assign list. The assign sheet now also shows the reason box when the server refuses for something that changed after the list was loaded. Data export: the blocks the person made. Both policy and terms texts have a line on it (draft legal text).
+Tests: `tests/db/830-chat-block` (new), `250-dispatch`, `400-dispatch-queue`, `520-account-deletion`, `tests/e2e/chat-block.spec.ts` (new: the customer blocks → staff assign with a reason → undone in the profile; a technician blocks and undoes it in the chat; axe on each screen). P9-E9 complete.
 
 ### [ ] P9-E10 · Google Maps provider · `M`
 - Add `lib/maps/google.ts` behind the existing provider interface (ADR-006): Places Autocomplete (New), Geocoding, Routes, and optionally Map Tiles.

@@ -306,7 +306,23 @@ export default async function BookingDetailPage({ params, searchParams }: PagePr
               locale={locale}
               t={tb}
               findingLabel={t.book.detailFinding}
-              chat={chat ? <ChatButton bookingId={booking.id} title={fmt(t.chat.title, { name: techName })} label={fmt(t.chat.open, { name: techName })} unread={chat.unread} startOpen={query.chat === "1"} audience="customer" locale={locale} t={t.chat} te={t.errors} className="w-full" /> : null}
+              chat={
+                chat ? (
+                  <ChatButton
+                    bookingId={booking.id}
+                    title={fmt(t.chat.title, { name: techName })}
+                    label={fmt(t.chat.open, { name: techName })}
+                    unread={chat.unread}
+                    startOpen={query.chat === "1"}
+                    audience="customer"
+                    peer={booking.mechanic ? { name: techName, assignedAt: booking.assignedAt?.getTime() ?? null } : null}
+                    locale={locale}
+                    t={t.chat}
+                    te={t.errors}
+                    className="w-full"
+                  />
+                ) : null
+              }
             />
           ) : null}
 

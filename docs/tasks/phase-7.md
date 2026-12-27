@@ -296,7 +296,7 @@
 > - **Checks:** unit 13 new tests (`lib/twa`, 100 %); lint, typecheck clean; both builds list `ƒ /.well-known/assetlinks.json`; e2e `play-store` (asset links with the e2e fingerprint, exact URL, JSON, no redirect; both live manifests give a Bubblewrap config whose `any` and `maskable` icons load as 512 × 512 PNGs) and `smoke` pass on desktop and phone; `store:assets` run against a local build and the pictures checked.
 > - **Owner, to finish:** Play Console account (P0-T11), domain + production live, P8-T02, answer Q18, then follow guides/08 §2–6. The `[x]` comes when both apps run full screen from Play on a real phone.
 
-**Depends on:** P6-T02, AC-T11 (privacy policy live), P0-T11 (Play Console account), **P8-T02 (account deletion — Play policy)**, **P9-T14 (block in the chat — Play policy, since P9-T11)** · **Refs:** ADR-029, guides/08, `docs/store/play-listing.md`
+**Depends on:** P6-T02, AC-T11 (privacy policy live), P0-T11 (Play Console account), **P8-T02 (account deletion — Play policy)**, **P9-T14 (block in the chat — Play policy, since P9-T11; done 2026-12-27)** · **Refs:** ADR-029, guides/08, `docs/store/play-listing.md`
 
 ---
 

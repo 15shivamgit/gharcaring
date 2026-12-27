@@ -502,7 +502,7 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
 
 
 ## ADR-042 — In-app chat: per booking, polled, open from assignment until 24 h after the job (P9-E9)
-- **Status:** Accepted (2026-12-26, owner's answers to the P9-E9 questions)
+- **Status:** Accepted (2026-12-26, owner's answers to the P9-E9 questions; blocking 2026-12-27)
 - **Context:** Customers and technicians call each other for small things (gate, parking, model number). A chat is cheaper and leaves a record, but Hostinger has no WebSockets (ADR-030) and chat content is personal data (DPDP).
 - **Decision:**
   - **One chat per booking**, between the customer and the assigned technician; staff read it and can hide a message, but don't write in it.
@@ -510,12 +510,15 @@ Status values: `Proposed` (waiting for the owner's confirmation) · `Accepted` �
   - **Polling** (4 s while the chat is on screen, 15 s when quiet; the unread badge has its own 15 s poll), no realtime service.
   - **Text and one photo per message**, photos compressed in the browser and stored privately like booking photos.
   - **Retention 180 days** after the booking ended; erased accounts lose their messages at once.
+  - **Blocking (P9-T14):** either side can block the other. The chat closes for both, in every booking they share, **and dispatch doesn't match the two again** until the one who blocked undoes it. Staff can still assign by hand with a reason; the other person isn't told.
 - **Alternatives considered:**
   - A realtime service (Pusher, Ably, Supabase Realtime): rejected for now (cost, a second vendor); it is one of the triggers for the Supabase move.
   - WhatsApp deep links between the two: rejected (exposes numbers beyond the job, no moderation, no record).
   - Chat always open: rejected (customers would bypass the app for later jobs).
+  - A block that closes the chat only, with the two matched again later: rejected by the owner (nobody wants the person they blocked at the door again).
 - **Consequences:**
   - ✅ No new vendor or cost; reuses the polling, file and notification code.
   - ❌ A message can take up to ~4 s (15 s when quiet) to appear, and polling adds requests while a chat is open.
   - ❌ Staff reading chats is a privacy step: it is audit-logged, and the privacy policy says so.
   - ❌ A chat between users makes the Play Store apps "user-generated content" apps: report, block and terms are required there (P9-T13, P9-T14, docs/store/play-listing.md §4).
+  - ❌ A block takes one technician away from that customer: where there are few, their bookings wait longer. Staff see why in the assign list and can assign anyway.

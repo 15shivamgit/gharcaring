@@ -77,3 +77,33 @@ export const bookingChatReads = mysqlTable(
   },
   (t) => [primaryKey({ columns: [t.bookingId, t.userId] })],
 );
+
+/**
+ * "Block" in the chat (P9-T14, 06 §19.6, ADR-042): the customer or the technician stopped the chat
+ * with the other. One row per pair and side; while either exists, the pair's chats are closed in
+ * every booking and dispatch doesn't match them. Only the side that blocked undoes it, which deletes
+ * the row. Written by lib/services/chat-block.ts only.
+ */
+export const chatBlocks = mysqlTable(
+  "chat_blocks",
+  {
+    id: uuidColumn("id").primaryKey(),
+    customerId: uuidColumn("customer_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    // The technician.
+    mechanicId: uuidColumn("mechanic_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    blockedBy: mysqlEnum("blocked_by", chatSenders).notNull(),
+    // The booking whose chat it was made in.
+    bookingId: uuidColumn("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_blocks_pair_uq").on(t.customerId, t.mechanicId, t.blockedBy),
+    index("chat_blocks_mechanic_idx").on(t.mechanicId),
+  ],
+);
+
+export type ChatBlock = typeof chatBlocks.$inferSelect;

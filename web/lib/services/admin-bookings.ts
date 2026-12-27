@@ -10,6 +10,7 @@ import type { Actor } from "@/lib/auth/actor";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { awaitingReview } from "@/lib/bookings/warranty";
+import { blockedSides } from "@/lib/data/chat-blocks";
 import { adminAssignInput, adminUnassignInput, bookingNoteInput, type AdminAssignInput } from "@/lib/validation/booking";
 import { writeAudit } from "./audit";
 import { dispatchAfterCommit, isOffSchedule, withdrawOpenOffer } from "./dispatch";
@@ -98,6 +99,8 @@ export async function adminAssign(actor: Actor, bookingId: string, input: AdminA
           .limit(1);
         if (clash) throw new AppError("MECHANIC_BUSY");
         if (await isOffSchedule(tx, mechanicId, booking)) throw new AppError("MECHANIC_OFF_SCHEDULE");
+        // One of the two blocked the other in the chat (P9-T14, 06 §19.6).
+        if ((await blockedSides(tx, { customerId: booking.customerId, mechanicId })).size > 0) throw new AppError("PAIR_BLOCKED");
       }
 
       const reassign = booking.status === "assigned";

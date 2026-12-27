@@ -32,16 +32,14 @@ Anything that is **not in the current scope** goes here instead of into the code
 
 ### High value — likely Phase 9
 - **Native partner app (Capacitor)** with background location — scheduled in Phase 9.
-- **WhatsApp notifications** (MSG91 / Meta Cloud API) — cheaper and more familiar than SMS. (WhatsApp OTP: done in P8-T16, ADR-038.)
-- **Masked calling** (e.g. Exotel / Knowlarity) — customer and mechanic don't see each other's real numbers.
-- **AMC / subscription plans** — "AC service 2× per year", "RO service every 3 months". Recurring revenue, auto-reminders.
-- **Referral program** — "Refer a friend, both get ₹50 off".
-- **Coupons / first-booking discount.**
-- **Mechanic weekly availability schedule** (FR-M-16).
-- **Slot capacity** based on online mechanics per city.
+- ✅ **WhatsApp notifications** (MSG91): built in P9-E2, switched off until the owner's templates are approved. (WhatsApp OTP: P8-T16, ADR-038.)
+- **Masked calling** (e.g. Exotel / Knowlarity) — customer and mechanic don't see each other's real numbers. Scheduled as P9-E3.
+- ✅ **AMC / subscription plans**: built in P9-E4.
+- ✅ **Referral program** and **coupons**: built in P9-E5 (referrals switched off).
+- ✅ **Mechanic weekly availability schedule** (FR-M-16) and **slot capacity** per city: built in P9-E6 (capacity switched off).
 
 ### Medium
-- In-app chat (customer ↔ mechanic) — needs realtime, so after the move to Supabase Realtime (ADR-030).
+- ✅ In-app chat (customer ↔ mechanic): built in P9-E9 with polling (ADR-042). Instant delivery still needs the move to Supabase Realtime (ADR-030).
 - Spare-parts price list per service (transparent parts pricing).
 - Before/after photos required for completion.
 - Mechanic training videos & quiz inside the partner app.
@@ -49,7 +47,7 @@ Anything that is **not in the current scope** goes here instead of into the code
 - Book for someone else (different contact person at the address).
 - Multiple services in one booking.
 - Customer wallet / credits for refunds.
-- TWA (Trusted Web Activity) Play Store listing of the customer PWA — Play Store presence without native code.
+- TWA (Trusted Web Activity) Play Store listing of both PWAs — code done in P7-T11, the owner's steps are left.
 - **Blog / "Tips & guides"** in the CMS (e.g. "AC service before summer: 5 checks") — strong for local SEO. Planned as an extra content type on top of the CMS foundation.
 - **UI copy overrides** — let staff change app button/label texts from admin (overrides on top of `messages/*.json`).
 - **Shared cache** if the app ever runs as multiple self-hosted instances (Kratavo is limited to one PM2 instance because its cache is per-process; GharCare on Hostinger Business also runs a single instance, ADR-030).

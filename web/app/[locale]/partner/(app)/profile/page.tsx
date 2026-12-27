@@ -9,6 +9,8 @@ import { PushSettings } from "@/components/push/push-settings";
 import { vapidPublicKey } from "@/lib/push/vapid";
 import { getOwnMessageChoices } from "@/lib/data/message-choices";
 import { MessageChoicesForm } from "@/components/profile/message-choices-form";
+import { BlockedSection } from "@/components/chat/blocked-section";
+import { listOwnChatBlocks } from "@/lib/data/chat-blocks";
 import { getOwnWeeklyOff } from "@/lib/data/mechanics";
 import { getSetting } from "@/lib/data/settings";
 import { workingSlotCount } from "@/lib/mechanics/schedule";
@@ -23,11 +25,12 @@ export default async function PartnerProfilePage() {
   const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
   const session = await requireApprovedPartner(locale);
   const pushKey = vapidPublicKey();
-  const [rating, choices, off, enabled] = await Promise.all([
+  const [rating, choices, off, enabled, blocks] = await Promise.all([
     getOwnRating(session.actor),
     getOwnMessageChoices(session.actor),
     getOwnWeeklyOff(session.actor),
     getSetting("slots_enabled"),
+    listOwnChatBlocks(session.actor),
   ]);
   const offCount = 7 * enabled.length - workingSlotCount(new Set(off), enabled);
   return (
@@ -54,6 +57,7 @@ export default async function PartnerProfilePage() {
             testId: "schedule-link",
           },
         ]}
+        blockedPeople={<BlockedSection blocks={blocks} audience="technician" locale={locale} t={t} />}
         deleteLink={{ href: `/${locale}/partner/delete-account`, label: t.account.deleteLink }}
         messageChoices={<MessageChoicesForm partner initial={choices} t={t.choices} />}
         notifications={

@@ -44,6 +44,8 @@ export type QueueBooking = {
   city: string | null;
   lat: number | null;
   lng: number | null;
+  /** Technicians kept apart from this customer: one of the two blocked the other in the chat (P9-T14, 06 §19.6). */
+  apart?: ReadonlySet<string>;
 };
 
 export type QueuePick = {
@@ -61,15 +63,15 @@ export type QueuePick = {
 };
 
 /**
- * The nearest eligible technicians (skilled, free and working in the booking's slot): online with a fresh
- * location nearest first, then the others by distance, then those with no distance (same city
+ * The nearest eligible technicians (skilled, free and working in the booking's slot, not kept apart
+ * from the customer): online with a fresh location nearest first, then the others by distance, then those with no distance (same city
  * first), then by name.
  */
 export function nearestMechanics(booking: QueueBooking, list: readonly QueueMechanic[], n = QUEUE_PICKS): QueuePick[] {
   const pin = booking.lat !== null && booking.lng !== null ? { lat: booking.lat, lng: booking.lng } : null;
   const key = slotKey(booking.scheduledDate, booking.timeSlot);
   const rows = list
-    .filter((m) => m.skills.has(booking.categoryId) && !m.busy.has(key) && !isOffIn(m.off, booking.scheduledDate, booking.timeSlot))
+    .filter((m) => m.skills.has(booking.categoryId) && !m.busy.has(key) && !isOffIn(m.off, booking.scheduledDate, booking.timeSlot) && !booking.apart?.has(m.id))
     .map((m) => {
       const online = m.online && m.locationFresh && m.location !== null;
       const distanceM = pin && m.location ? Math.round(distanceKm(pin, m.location) * 1000) : null;

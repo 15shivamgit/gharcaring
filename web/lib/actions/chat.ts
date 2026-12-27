@@ -1,13 +1,16 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { getActiveSession } from "@/lib/auth/session";
 import { reportChatMessage, sendChatMessage, sendChatPhoto } from "@/lib/services/chat";
-import type { ChatMessage } from "@/lib/chat/thread";
+import { removeOwnChatBlock, setChatBlock } from "@/lib/services/chat-block";
+import type { ChatBlockState, ChatMessage } from "@/lib/chat/thread";
 import { AppError, isAppError, type ErrorCode } from "@/lib/errors";
 
 /** `photos`: the refusal was the booking's photo cap (06 §19.4), not the 500-message one. */
 export type ChatActionResult = { ok: true; message: ChatMessage } | { ok: false; code: ErrorCode; photos?: true };
 export type ChatReportResult = { ok: true } | { ok: false; code: ErrorCode };
+export type ChatBlockResult = ({ ok: true } & ChatBlockState) | { ok: false; code: ErrorCode };
 
 function failed(error: unknown): { ok: false; code: ErrorCode; photos?: true } {
   if (isAppError(error)) return { ok: false, code: error.code, ...(error.code === "LIMIT_REACHED" && error.message === "photos" ? { photos: true as const } : {}) };
@@ -46,6 +49,30 @@ export async function sendChatPhotoAction(formData: FormData): Promise<ChatActio
   } catch (error) {
     return failed(error);
   }
+}
+
+/** Block the other person of this booking's chat, or undo it (P9-T14, 06 §19.6): `{ blocked, assignedAt }`. */
+export async function setChatBlockAction(bookingId: unknown, input: unknown): Promise<ChatBlockResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    return { ok: true, ...(await setChatBlock(session.actor, typeof bookingId === "string" ? bookingId : "", input)) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/** Undo one from the profile's "Blocked in chat" (P9-T14); the page then shows who is left. */
+export async function removeChatBlockAction(id: unknown): Promise<ChatReportResult> {
+  const session = await getActiveSession();
+  if (!session) return { ok: false, code: "UNAUTHENTICATED" };
+  try {
+    await removeOwnChatBlock(session.actor, id);
+  } catch (error) {
+    return failed(error);
+  }
+  refresh();
+  return { ok: true };
 }
 
 /** Report a message of the other side to staff (P9-T13, 06 §19.5): `{ messageId, reason }`. */

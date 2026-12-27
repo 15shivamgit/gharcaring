@@ -6,6 +6,7 @@ import {
   account,
   addresses,
   bookings,
+  chatBlocks,
   complaints,
   customerNotes,
   files,
@@ -178,6 +179,8 @@ async function anonymiseOne(id: string, cutoff: Date, now: Date, secret: string)
       await tx.update(complaints).set({ description: "", photoFileIds: [] }).where(eq(complaints.raisedBy, id));
       // What they wrote in booking chats, and the other side's notifications that quote it (P9-T13, 06 §19.5).
       await eraseChatMessages(tx, id, now);
+      // Whom they blocked there, and who blocked them (P9-T14, 06 §19.6).
+      await tx.delete(chatBlocks).where(or(eq(chatBlocks.customerId, id), eq(chatBlocks.mechanicId, id)));
 
       await tx.delete(notifications).where(eq(notifications.userId, id));
       await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, id));

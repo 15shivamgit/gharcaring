@@ -47,6 +47,11 @@ export const chatReportInput = z.object({ messageId: uuid, reason: z.enum(chatRe
 
 export type ChatReportInput = z.infer<typeof chatReportInput>;
 
+/** Block the other person or undo it (P9-T14, 06 §19.6). `assignedAt`: the assignment the customer's page shows (ms). */
+export const chatBlockInput = z.object({ blocked: z.boolean(), assignedAt: z.number().int().nullable() });
+
+export type ChatBlockInput = z.infer<typeof chatBlockInput>;
+
 /** Why staff hide a message (P9-T13): 5–200 characters once trimmed. */
 export const chatHideReason = z.string().transform(cleanChatText).pipe(z.string().min(CHAT_HIDE_REASON_MIN).max(CHAT_HIDE_REASON_MAX));
 

@@ -12,7 +12,7 @@ Most of this is done once, by the owner, on their own computer. A website deploy
 | Production site live on HTTPS at the final domain | The app *is* the site; the icons and asset links are read from it | guides/07 |
 | Privacy policy live (en/hi) | Listing + Data safety form | `/en/privacy`, `/hi/privacy` (AC-T11; lawyer review: P8-L1) |
 | **Account deletion** in the app + a web link | Play policy for apps that create accounts; the link goes in the Data safety form | Done (P8-T02): Profile → Delete my account; web link `https://<domain>/en/delete-account`. Also add the daily cron `/api/cron/anonymise-deleted-users` (guides/07) |
-| **Block** in the booking chat | Play's user-content policy covers one-to-one chat: report, block and terms | Report and terms done (P9-T13); **block is P9-T14 — not built yet**, see `docs/store/play-listing.md` §4 |
+| **Report** and **Block** in the booking chat | Play's user-content policy covers one-to-one chat: report, block and terms | Done (P9-T13, P9-T14). What Play asks for and where it is in the app: `docs/store/play-listing.md` §4 |
 | Java 17 (JDK) and the Android SDK | Bubblewrap builds the app with them | `npx @bubblewrap/cli doctor` offers to download both on first run |
 
 ## 2. Make the Bubblewrap configs

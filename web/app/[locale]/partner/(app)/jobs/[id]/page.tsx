@@ -41,6 +41,7 @@ import { directionsUrl } from "@/lib/maps/links";
 import { StaticMap } from "@/components/map/static-map";
 import { ChatButton } from "@/components/chat/chat-button";
 import { chatBadge } from "@/lib/services/chat";
+import { firstName } from "@/lib/tracking/public";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -200,6 +201,7 @@ export default async function PartnerJobPage({ params, searchParams }: PageProps
                 unread={chat.unread}
                 startOpen={query.chat === "1"}
                 audience="technician"
+                peer={{ name: firstName(job.customer.fullName) ?? t.chat.customer, assignedAt: null }}
                 locale={locale}
                 t={t.chat}
                 te={t.errors}

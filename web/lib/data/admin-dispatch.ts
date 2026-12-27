@@ -10,6 +10,7 @@ import { FINAL_STATUSES } from "@/lib/bookings/state";
 import { attentionReason, hasOpenOffer, needsStaff, notAwaitingReview, STALE_PENDING_MINUTES } from "@/lib/bookings/attention";
 import { lateSlotsToday, minutesLate, nearestMechanics, slotKey, type QueueMechanic } from "@/lib/bookings/dispatch-queue";
 import { STALE_ONLINE_MS } from "@/lib/services/locations";
+import { blockedTechnicians } from "./chat-blocks";
 import { getSetting } from "./settings";
 import { isPaused } from "@/lib/partners/performance";
 import { offKey } from "@/lib/mechanics/schedule";
@@ -89,6 +90,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
       .select({
         id: bookings.id,
         code: bookings.code,
+        customerId: bookings.customerId,
         city: bookings.city,
         area,
         categoryId: bookings.categoryId,
@@ -169,7 +171,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
     : [];
   const byStaff = new Set(staffSent.map((r) => r.offerId));
 
-  const pool = await queueMechanics(actor, unassignedRows, now);
+  const [pool, blocked] = await Promise.all([queueMechanics(actor, unassignedRows, now), blockedTechnicians(unassignedRows.map((b) => b.customerId))]);
   const staleBefore = now.getTime() - STALE_PENDING_MINUTES * 60_000;
 
   return {
@@ -177,7 +179,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
     maxAttempts,
     autoDispatch,
     counts,
-    unassigned: unassignedRows.map(({ lat, lng, hasOpenOffer: open, categoryId, ...b }) => ({
+    unassigned: unassignedRows.map(({ lat, lng, hasOpenOffer: open, categoryId, customerId, ...b }) => ({
       ...b,
       hasPin: lat !== null,
       waitedMs: now.getTime() - b.createdAt.getTime(),
@@ -185,7 +187,7 @@ export async function getDispatchQueue(actor: Actor, { now = new Date() }: { now
       reason: attentionReason({ lat, dispatchAttempts: b.dispatchAttempts, hasOpenOffer: false }, maxAttempts, autoDispatch),
       // The dashboard's rule (lib/bookings/attention.ts `needsStaff`).
       needsAttention: b.createdAt.getTime() < staleBefore || (b.dispatchAttempts >= maxAttempts && !open),
-      picks: nearestMechanics({ categoryId, scheduledDate: b.scheduledDate, timeSlot: b.timeSlot, city: b.city, lat, lng }, pool),
+      picks: nearestMechanics({ categoryId, scheduledDate: b.scheduledDate, timeSlot: b.timeSlot, city: b.city, lat, lng, apart: blocked.get(customerId) }, pool),
     })),
     offering: offeringRows.map(({ offeredAt, expiresAt, offerId, ...b }) => ({
       ...b,

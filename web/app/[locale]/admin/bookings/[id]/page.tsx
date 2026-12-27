@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileDown, MessageSquareWarning, Phone, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Ban, ExternalLink, FileDown, MessageSquareWarning, Phone, RotateCcw, ShieldCheck } from "lucide-react";
 import { planVisitReturns } from "@/lib/plans/purchase";
 import { getDictionary, getLocale } from "@/lib/i18n/dictionaries";
 import { fmt } from "@/lib/i18n/format";
@@ -11,6 +11,7 @@ import { requirePermission } from "@/lib/auth/guards";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getBookingForAdmin, listAssignableMechanics, type AssignableMechanic } from "@/lib/data/bookings";
 import { chatSummary } from "@/lib/data/chat";
+import { chatBlocksForStaff } from "@/lib/data/chat-blocks";
 import { complaintForBooking } from "@/lib/data/complaints";
 import { revisitLinksForAdmin } from "@/lib/data/warranty";
 import { awaitingReview } from "@/lib/bookings/warranty";
@@ -109,16 +110,18 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
     unassign: desk && status === "assigned",
     cancel: canCancel(status, "admin") && hasPermission(session.actor, "booking.cancel", booking.city),
   };
-  const [mechanics, complaint, revisits, chat]: [
+  const [mechanics, complaint, revisits, chat, blocks]: [
     AssignableMechanic[],
     Awaited<ReturnType<typeof complaintForBooking>>,
     Awaited<ReturnType<typeof revisitLinksForAdmin>>,
     Awaited<ReturnType<typeof chatSummary>>,
+    Awaited<ReturnType<typeof chatBlocksForStaff>>,
   ] = await Promise.all([
     can.assign ? listAssignableMechanics(session.actor, id) : [],
     complaintForBooking(session.actor, id),
     revisitLinksForAdmin(session.actor, booking),
     chatSummary(session.actor, booking),
+    chatBlocksForStaff(session.actor, booking),
   ]);
   const rv = t.admin.rv;
   const b = t.admin.bk;
@@ -198,6 +201,22 @@ export default async function AdminBookingDetailPage({ params }: PageProps<"/[lo
                 </a>
               </dd>
             </div>
+            {blocks.length > 0 ? (
+              // P9-T14 (06 §19.6): this customer and this technician are kept apart.
+              <div className="space-y-1 sm:col-span-2" data-testid="admin-chat-block">
+                <dt className="text-ink-muted">{b.chatBlocked}</dt>
+                {blocks.map((x) => (
+                  <dd key={x.id} className="flex items-start gap-1.5 font-medium">
+                    <Ban aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-600" />
+                    <span className="min-w-0">
+                      {fmt(x.by === "customer" ? b.chatBlockedByCustomer : b.chatBlockedByTechnician, { name: x.technician ?? "—", time: formatDateTimeIST(x.at, locale) })}
+                      {x.bookingCode ? ` · ${fmt(b.chatBlockedIn, { code: x.bookingCode })}` : null}
+                    </span>
+                  </dd>
+                ))}
+                <dd className="text-ink-muted">{b.chatBlockedHint}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-ink-muted">{b.whenTitle}</dt>
               <dd className="font-medium">

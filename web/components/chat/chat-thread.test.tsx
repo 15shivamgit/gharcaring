@@ -8,12 +8,14 @@ import { ChatThread } from "./chat-thread";
 // P9-T11 (06 §19.2): the chat panel — polled bubbles under day lines, sending with retry, Enter rules.
 // P9-T12 (06 §19.4): photos — picked and made small, sent with optional words, opened full size.
 // P9-T13 (06 §19.5): messages staff removed, and reporting one of the other side.
+// P9-T14 (06 §19.6): Block closes it for both; the one who blocked sees that and undoes it here.
 
 type Result = { ok: true; message: ChatMessage } | { ok: false; code: string; photos?: true };
 const actions = vi.hoisted(() => ({
   sendChatMessageAction: vi.fn(async (..._args: unknown[]): Promise<Result> => ({ ok: false, code: "VALIDATION" })),
   sendChatPhotoAction: vi.fn(async (_form: FormData): Promise<Result> => ({ ok: false, code: "VALIDATION" })),
   reportChatMessageAction: vi.fn(async (..._args: unknown[]): Promise<{ ok: true } | { ok: false; code: string }> => ({ ok: true })),
+  setChatBlockAction: vi.fn(async (..._args: unknown[]): Promise<{ ok: true; open: boolean; blockedByMe: boolean } | { ok: false; code: string }> => ({ ok: false, code: "NOT_FOUND" })),
 }));
 vi.mock("@/lib/actions/chat", () => actions);
 const compress = vi.hoisted(() => {
@@ -26,6 +28,7 @@ vi.mock("@/lib/files/dimensions", () => dimensions);
 
 const t = en.chat;
 const NOW = new Date("2026-12-26T10:00:00Z"); // 3:30 pm IST
+const raju = { name: "Raju", assignedAt: NOW.getTime() - 3_600_000 };
 const msg = (id: string, from: ChatMessage["from"], text = id, sentAt = "2026-12-26T09:00:00.000Z", clientId?: string): ChatMessage => ({
   id,
   from,
@@ -34,7 +37,7 @@ const msg = (id: string, from: ChatMessage["from"], text = id, sentAt = "2026-12
   ...(clientId ? { clientId } : {}),
 });
 
-type Answer = { status?: number; body?: { open: boolean; rev?: number; messages: ChatMessage[]; readUpTo: string | null }; error?: boolean };
+type Answer = { status?: number; body?: { open: boolean; rev?: number; messages: ChatMessage[]; readUpTo: string | null; blockedByMe?: true }; error?: boolean };
 let answers: Answer[] = [];
 const fetchMock = vi.fn(async (_url: string) => {
   const a = answers.length > 1 ? answers.shift()! : (answers[0] ?? { body: { open: true, messages: [], readUpTo: null } });
@@ -51,7 +54,7 @@ const settle = async () => {
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const box = () => screen.getByRole("textbox", { name: t.label });
 const thread = (props: Partial<Parameters<typeof ChatThread>[0]> = {}) =>
-  render(<ChatThread bookingId="b1" audience="customer" locale="en" t={t} te={en.errors} {...props} />);
+  render(<ChatThread bookingId="b1" audience="customer" peer={raju} locale="en" t={t} te={en.errors} {...props} />);
 
 // jsdom has no modal dialogs; the browser behaviour itself is covered by Playwright.
 beforeAll(() => {
@@ -78,6 +81,7 @@ beforeEach(() => {
   fetchMock.mockClear();
   actions.sendChatMessageAction.mockReset();
   actions.reportChatMessageAction.mockClear();
+  actions.setChatBlockAction.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   finePointer = true;
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: fine)" && finePointer }));
@@ -263,6 +267,121 @@ describe("ChatThread: reporting (P9-T13)", () => {
     expect(screen.queryByTestId("chat-report")).toBeNull();
     expect(actions.reportChatMessageAction).not.toHaveBeenCalled();
     expect(screen.getByTestId("chat-report-open")).toBeInTheDocument();
+  });
+});
+
+describe("ChatThread: blocking (P9-T14)", () => {
+  const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  const blockButton = () => screen.queryByTestId("chat-block-open");
+  const chat = (over: Partial<NonNullable<Answer["body"]>> = {}): Answer => ({ body: { open: true, readUpTo: null, messages: [msg("a", "technician", "Pay me directly")], ...over } });
+
+  it("the note and Block stand above the messages; Block waits for the first load, and needs a technician", async () => {
+    const view = thread();
+    expect(screen.getByText(t.note)).toBeInTheDocument();
+    expect(blockButton()).toBeDisabled();
+    await flush();
+    expect(screen.getByRole("button", { name: "Block Raju" })).toBeEnabled();
+    view.unmount();
+    thread({ peer: null });
+    await flush();
+    expect(screen.getByText(t.note)).toBeInTheDocument();
+    expect(blockButton()).toBeNull();
+  });
+
+  it("Block, after the sheet says what it does: the box gives way to the note, said politely, and the messages stay", async () => {
+    answers = [chat(), chat({ open: false, messages: [], blockedByMe: true })];
+    actions.setChatBlockAction.mockResolvedValueOnce({ ok: true, open: false, blockedByMe: true });
+    thread();
+    await flush();
+    const open = screen.getByRole("button", { name: "Block Raju" });
+    open.focus();
+    fireEvent.click(open);
+    expect(screen.getByRole("heading", { name: "Block Raju?" })).toBeInTheDocument();
+    await press(t.block.submit);
+    expect(actions.setChatBlockAction).toHaveBeenCalledExactlyOnceWith("b1", { blocked: true, assignedAt: raju.assignedAt });
+    expect(screen.queryByTestId("chat-block")).toBeNull();
+    expect(blockButton()).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByTestId("chat-closed")).toBeNull();
+    // Once on screen, once for screen readers.
+    expect(screen.getAllByText("You blocked Raju. This chat is closed for both of you.")).toHaveLength(2);
+    expect(screen.getByTestId("chat-theirs")).toHaveTextContent("Pay me directly");
+    expect(screen.getByRole("group", { name: t.list })).toHaveFocus();
+    await wait(4000);
+    expect(screen.getByTestId("chat-blocked")).toBeInTheDocument();
+  });
+
+  it("cancelling changes nothing", async () => {
+    thread();
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Block Raju" }));
+    fireEvent.click(screen.getByRole("button", { name: t.block.cancel }));
+    expect(screen.queryByTestId("chat-block")).toBeNull();
+    expect(actions.setChatBlockAction).not.toHaveBeenCalled();
+    expect(box()).toBeEnabled();
+  });
+
+  it("blocked before: the note at once; Unblock opens the box again, or leaves the closed line", async () => {
+    answers = [chat({ open: false, blockedByMe: true }), chat({ messages: [] })];
+    actions.setChatBlockAction.mockResolvedValueOnce({ ok: true, open: true, blockedByMe: false });
+    const view = thread({ audience: "technician", peer: { name: "Sita", assignedAt: null } });
+    await flush();
+    expect(screen.getByTestId("chat-blocked")).toHaveTextContent("You blocked Sita.");
+    screen.getByRole("button", { name: "Unblock Sita" }).focus();
+    await press("Unblock Sita");
+    expect(actions.setChatBlockAction).toHaveBeenCalledExactlyOnceWith("b1", { blocked: false, assignedAt: null });
+    expect(screen.queryByTestId("chat-blocked")).toBeNull();
+    expect(box()).toBeEnabled();
+    expect(screen.getByText("Sita is unblocked.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: t.list })).toHaveFocus();
+    expect(blockButton()).toBeInTheDocument();
+    view.unmount();
+
+    // The other side blocked too, or the time is over: still closed, without saying why.
+    answers = [chat({ open: false, blockedByMe: true })];
+    actions.setChatBlockAction.mockResolvedValueOnce({ ok: true, open: false, blockedByMe: false });
+    thread();
+    await flush();
+    await press("Unblock Raju");
+    expect(screen.getByTestId("chat-closed")).toHaveTextContent(t.closedCustomer);
+  });
+
+  it("closed by the other side's block looks like any closed chat, and can still be blocked", async () => {
+    answers = [chat({ open: false })];
+    thread();
+    await flush();
+    expect(screen.getByTestId("chat-closed")).toHaveTextContent(t.closedCustomer);
+    expect(screen.queryByTestId("chat-blocked")).toBeNull();
+    expect(blockButton()).toBeEnabled();
+  });
+
+  it("an answer that was on its way when the block was made doesn't open the box again; the next one counts", async () => {
+    answers = [chat()];
+    thread();
+    await flush();
+    let late: (r: Response) => void = () => undefined;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => (late = r)));
+    await wait(4000);
+    actions.setChatBlockAction.mockResolvedValueOnce({ ok: true, open: false, blockedByMe: true });
+    fireEvent.click(screen.getByRole("button", { name: "Block Raju" }));
+    await press(t.block.submit);
+    await act(async () => late(new Response(JSON.stringify({ rev: 0, open: true, readUpTo: null, messages: [msg("b", "technician", "Hello?")] }))));
+    expect(screen.getByTestId("chat-blocked")).toBeInTheDocument();
+    // Its messages do count.
+    expect(screen.getAllByTestId("chat-theirs")).toHaveLength(2);
+    // Undone in the profile, on another phone.
+    answers = [chat({ messages: [] })];
+    await wait(4000);
+    expect(screen.queryByTestId("chat-blocked")).toBeNull();
+    expect(box()).toBeEnabled();
+  });
+
+  it("the technician taken off the booking while blocked: the closed line, nobody to unblock here", async () => {
+    answers = [chat({ open: false, blockedByMe: true })];
+    thread({ peer: null });
+    await flush();
+    expect(screen.getByTestId("chat-closed")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-blocked")).toBeNull();
   });
 });
 

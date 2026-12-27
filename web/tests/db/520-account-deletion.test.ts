@@ -9,6 +9,7 @@ import {
   bookingChatReads,
   bookingMessages,
   bookings,
+  chatBlocks,
   customerNotes,
   files,
   leads,
@@ -31,6 +32,7 @@ import { getCustomerForAdmin } from "@/lib/data/admin-customers";
 import { anonymiseDeletedUsers, deleteOwnAccount, restoreOwnAccount } from "@/lib/services/account-deletion";
 import { adminAssign } from "@/lib/services/admin-bookings";
 import { readChat, sendChatMessage, sendChatPhoto } from "@/lib/services/chat";
+import { setChatBlock } from "@/lib/services/chat-block";
 import { hideChatMessage } from "@/lib/services/chat-moderation";
 import { exportUserData } from "@/lib/export/user-data";
 import { readStoredFile, saveFile } from "@/lib/files/storage";
@@ -41,7 +43,7 @@ import { createTestMechanic, createTestStaff, createTestUser, deleteTestUsers } 
 
 // P8-T02 (guides/05 §5.1): delete my account (blocked by unfinished bookings / an open partner
 // balance), restore within 30 days, the daily anonymiser, and the staff JSON export. P9-T13 (06 §19.5):
-// what they wrote in booking chats, exported and erased.
+// what they wrote in booking chats, exported and erased; P9-T14 (06 §19.6): the blocks made there.
 
 const db = requireDb();
 const users: string[] = [];
@@ -344,6 +346,31 @@ describe("booking chats (P9-T13)", () => {
       ["customer", "", "deleted"],
       ["customer", "", "deleted"],
     ]);
+  });
+});
+
+describe("blocks in the chat (P9-T14)", () => {
+  it("the export has those the person made, not the one made about them; erased, both go", async () => {
+    const c = await createTestUser("customer");
+    const m = await createTestMechanic("approved", [acId]);
+    const other = await createTestMechanic("approved", [acId]);
+    users.push(c.userId, m.userId, other.userId);
+    const [first, second] = [await booking(c.userId, "assigned", m.userId), await booking(c.userId, "assigned", other.userId)];
+    const now = new Date("2033-03-01T06:00:00Z");
+    await setChatBlock(c, first, { blocked: true, assignedAt: null }, { now });
+    await setChatBlock(other, second, { blocked: true, assignedAt: null }, { now });
+    const codeOf = async (id: string) => (await db.select({ code: bookings.code }).from(bookings).where(eq(bookings.id, id)))[0]!.code;
+    const exported = async (id: string) => JSON.parse((await exportUserData(owner, id)).json).chatBlocks;
+    expect(await exported(c.userId)).toEqual([{ booking: await codeOf(first), blockedAt: now.toISOString() }]);
+    expect(await exported(m.userId)).toEqual([]);
+    expect(await exported(other.userId)).toEqual([{ booking: await codeOf(second), blockedAt: now.toISOString() }]);
+
+    await db.update(bookings).set({ status: "completed", completedAt: now }).where(eq(bookings.customerId, c.userId));
+    await deleteOwnAccount(c, { now: new Date("2033-04-20T06:00:00Z") });
+    // Still there while the account can come back.
+    expect(await db.select().from(chatBlocks).where(eq(chatBlocks.customerId, c.userId))).toHaveLength(2);
+    await anonymiseDeletedUsers({ now: new Date("2033-06-01T06:00:00Z"), secret: SECRET });
+    expect(await db.select().from(chatBlocks).where(eq(chatBlocks.customerId, c.userId))).toHaveLength(0);
   });
 });
 

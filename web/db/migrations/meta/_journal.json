@@ -463,6 +463,13 @@
       "when": 1798320352281,
       "tag": "0065_data_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "5",
+      "when": 1798325414130,
+      "tag": "0066_chat_blocks",
+      "breakpoints": true
     }
   ]
 }

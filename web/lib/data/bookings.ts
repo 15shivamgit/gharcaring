@@ -35,6 +35,7 @@ import { weekdayOf } from "@/lib/mechanics/schedule";
 import { MAX_OTP_ATTEMPTS, addressForTechnician, phonesVisible, streetVisible } from "@/lib/bookings/job-rules";
 import { todayIST } from "@/lib/utils/dates";
 import type { AdminBookingSort } from "@/lib/admin/booking-filters";
+import { blockedTechnicians } from "./chat-blocks";
 import { getMechanicPublic } from "./mechanics";
 import { getSetting } from "./settings";
 import { invoiceNumberOf } from "./invoices";
@@ -796,20 +797,21 @@ export async function listBookingCitiesForAdmin(actor: Actor): Promise<string[]>
 
 /**
  * Approved mechanics for the assign picker, flagged with what the service will check: has the
- * booking's skill, is free in its date/slot, and works that slot (P9-T03). Skilled + free first, then same city, then
+ * booking's skill, is free in its date/slot, works that slot (P9-T03), and no block in the chat between
+ * them and the customer (P9-T14). Skilled + free first, then same city, then
  * in-house technicians while `dispatch_prefer_in_house` is on (ADR-028, P3-T15), then name.
  */
 export async function listAssignableMechanics(actor: Actor, bookingId: string) {
   if (!hasPermission(actor, "booking.assign")) throw new AppError("FORBIDDEN");
   const db = requireDb();
   const [booking] = await db
-    .select({ categoryId: bookings.categoryId, scheduledDate: bookings.scheduledDate, timeSlot: bookings.timeSlot, city: bookings.city })
+    .select({ customerId: bookings.customerId, categoryId: bookings.categoryId, scheduledDate: bookings.scheduledDate, timeSlot: bookings.timeSlot, city: bookings.city })
     .from(bookings)
     .where(eq(bookings.id, bookingId))
     .limit(1);
   if (!booking || !hasPermission(actor, "booking.assign", booking.city)) throw new AppError("NOT_FOUND");
 
-  const [rows, skilled, busy, off, preferInHouse] = await Promise.all([
+  const [rows, skilled, busy, off, apart, preferInHouse] = await Promise.all([
     db
       .select({
         id: mechanics.id,
@@ -839,6 +841,7 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
       .select({ id: mechanicWeeklyOff.mechanicId })
       .from(mechanicWeeklyOff)
       .where(and(eq(mechanicWeeklyOff.weekday, weekdayOf(booking.scheduledDate)), eq(mechanicWeeklyOff.timeSlot, booking.timeSlot))),
+    blockedTechnicians([booking.customerId]),
     getSetting("dispatch_prefer_in_house"),
   ]);
   const skilledIds = new Set(skilled.map((r) => r.id));
@@ -853,10 +856,11 @@ export async function listAssignableMechanics(actor: Actor, bookingId: string) {
     hasSkill: skilledIds.has(m.id),
     busy: busyIds.has(m.id),
     offSchedule: offIds.has(m.id),
+    chatBlocked: apart.get(booking.customerId)?.has(m.id) ?? false,
     sameCity: m.baseCity === booking.city,
   }));
   const score = (m: (typeof list)[number]) =>
-    (m.hasSkill && !m.busy && !m.offSchedule ? 0 : m.hasSkill ? 1 : 2) * 4 + (m.sameCity ? 0 : 2) + (preferInHouse && !m.inHouse ? 1 : 0);
+    (m.hasSkill && !m.busy && !m.offSchedule && !m.chatBlocked ? 0 : m.hasSkill ? 1 : 2) * 4 + (m.sameCity ? 0 : 2) + (preferInHouse && !m.inHouse ? 1 : 0);
   return list.sort((a, b) => score(a) - score(b) || (a.fullName ?? "").localeCompare(b.fullName ?? ""));
 }
 
