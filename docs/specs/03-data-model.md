@@ -3,7 +3,7 @@
 **Where it lives:** the schema is Drizzle TypeScript in `web/lib/db/schema/` (one file per area; enum value lists in `enums.ts`). `drizzle-kit` generates SQL migrations into `web/db/migrations/`, applied with `pnpm db:migrate` and reviewed like code. Only server code touches the database (`web/lib/db/` pool → `web/lib/data/*` reads → `web/lib/services/*` state changes).
 
 Conventions:
-- **Portable SQL.** Everything must be valid on MySQL 8 (local) and MariaDB (Hostinger's web hosting; P0-T13 reads the exact version with `SELECT VERSION()`). No MySQL-only features (functional indexes, multi-valued JSON indexes, `->>`, `FOR SHARE`, `LATERAL` — so no Drizzle `db.query.…findMany`); use `JSON_UNQUOTE(JSON_EXTRACT(…))`.
+- **Portable SQL.** Everything must be valid on MySQL 8 (local) and MariaDB (Hostinger's web hosting; P0-T13 reads the exact version with `SELECT VERSION()`). No MySQL-only features (functional indexes, multi-valued JSON indexes, `->>`, `FOR SHARE`, `LATERAL` — so no Drizzle `db.query.…findMany`; a generated column that copies a `char` column needs `RTRIM(…)`, or MariaDB refuses the table); use `JSON_UNQUOTE(JSON_EXTRACT(…))`.
 - **Charset `utf8mb4` everywhere** (Hindi text). Default collation is set at database level, not per column, so the same migrations run on both servers: `utf8mb4_0900_ai_ci` on MySQL 8; `utf8mb4_unicode_520_ci` on MariaDB (it has no `0900` collations; `uca1400_ai_ci` from 11.4). These are case-insensitive, so `phone`, `slug`, `email` compare like the old `citext`. Exact tokens (ids, OTPs, codes, file paths, push endpoints) use `CHARACTER SET ascii COLLATE ascii_bin`.
 - **Primary keys:** `CHAR(36) ascii_bin` holding a **UUID v7** generated in app code (`uuidv7()` in `web/lib/db/ids.ts`) — time-ordered, so inserts stay index-friendly, and readable in logs and SQL. Used for every id, including Better Auth's (`generateId` is configured to UUID v7). Exceptions: `profiles.id` and `mechanics.id` equal `user.id`; append-only logs use `BIGINT UNSIGNED AUTO_INCREMENT`.
 - **Timestamps:** `DATETIME(3)` in **UTC**. The pool sets the session time zone to `+00:00` (mysql2 `timezone: 'Z'`), so `CURRENT_TIMESTAMP(3)` is UTC; shown in IST via `lib/utils/dates.ts` (ADR-012). All tables have `created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`. Mutable tables also have `updated_at … DEFAULT CURRENT_TIMESTAMP(3)`, set on every update by Drizzle `$onUpdate` (Drizzle has no `onUpdateNow()` for `DATETIME`; all writes go through Drizzle or Better Auth). Shared column helpers live in `web/lib/db/schema/columns.ts`. `DATE` columns (e.g. `scheduled_date`) are IST calendar days.
@@ -337,7 +337,7 @@ Indexes: `(customer_id, created_at)`, `(mechanic_id, status)`, `(status, schedul
 | status | offer_status | |
 | distance_m | int unsigned null | At offer time; erased (null) after 1 year (P8-T19), so always set while the offer is open |
 | offered_at / expires_at / responded_at | datetime(3) | |
-| open_booking_id | char(36) generated stored | `IF(status = 'offered', booking_id, NULL)` |
+| open_booking_id | char(36) generated stored | `IF(status = 'offered', RTRIM(booking_id), NULL)` |
 
 At most one `offered` row per booking: **unique index on `open_booking_id`** (NULLs don't collide — portable stand-in for a partial unique index), plus the booking row lock in the services. Indexes: `(mechanic_id, status)`, `(status, expires_at)` for the expiry job, `(booking_id)`. An `offered` row past `expires_at` is treated as expired by every read and is set to `expired` by the next round (P4-T07). `responded_at` is set on accept, reject and withdraw.
 
@@ -408,7 +408,7 @@ Unique (customer_id, mechanic_id, blocked_by); index (mechanic_id).
 | status | estimate_status | `rejected` with `responded_at` null = superseded by a revision; with `responded_at` = the customer said no |
 | note | text null | Mechanic's note to the customer |
 | responded_at | datetime(3) null | When the customer approved/rejected |
-| pending_booking_id | char(36) generated stored | `IF(status = 'pending', booking_id, NULL)`, unique |
+| pending_booking_id | char(36) generated stored | `IF(status = 'pending', RTRIM(booking_id), NULL)`, unique |
 | created_at | datetime(3) | |
 
 Only one `pending` estimate per booking at a time (the unique generated column + booking row lock). Index `(booking_id, created_at)`. The customer's reject reason goes in the `estimate_rejected` event payload.
@@ -428,7 +428,7 @@ The partner's weighing of a scrap pickup: what the partner will pay the customer
 | responded_at | datetime(3) null | Customer accepted / declined |
 | paid_method | payment_method null | `cash` / `upi_direct` — how the partner paid the customer |
 | paid_at | datetime(3) null | |
-| pending_booking_id | char(36) generated stored | `IF(status = 'pending', booking_id, NULL)`, unique |
+| pending_booking_id | char(36) generated stored | `IF(status = 'pending', RTRIM(booking_id), NULL)`, unique |
 | created_at | datetime(3) | |
 
 Index `(booking_id, created_at)`. The decline reason goes in the `scrap_offer_declined` event payload.

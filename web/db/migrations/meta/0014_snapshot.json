@@ -2534,7 +2534,7 @@
           "notNull": false,
           "autoincrement": false,
           "generated": {
-            "as": "IF(status = 'pending', booking_id, NULL)",
+            "as": "IF(status = 'pending', RTRIM(booking_id), NULL)",
             "type": "stored"
           }
         },

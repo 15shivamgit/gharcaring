@@ -8,7 +8,7 @@ CREATE TABLE `booking_offers` (
 	`offered_at` datetime(3) NOT NULL,
 	`expires_at` datetime(3) NOT NULL,
 	`responded_at` datetime(3),
-	`open_booking_id` char(36) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (IF(status = 'offered', booking_id, NULL)) STORED,
+	`open_booking_id` char(36) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (IF(status = 'offered', RTRIM(booking_id), NULL)) STORED,
 	CONSTRAINT `booking_offers_id` PRIMARY KEY(`id`),
 	CONSTRAINT `booking_offers_open_booking_uq` UNIQUE(`open_booking_id`)
 );

@@ -9,7 +9,7 @@ CREATE TABLE `scrap_offers` (
 	`responded_at` datetime(3),
 	`paid_method` enum('cash','upi_direct','razorpay'),
 	`paid_at` datetime(3),
-	`pending_booking_id` char(36) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (IF(status = 'pending', booking_id, NULL)) STORED,
+	`pending_booking_id` char(36) CHARACTER SET ascii COLLATE ascii_bin GENERATED ALWAYS AS (IF(status = 'pending', RTRIM(booking_id), NULL)) STORED,
 	`created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 	CONSTRAINT `scrap_offers_id` PRIMARY KEY(`id`),
 	CONSTRAINT `scrap_offers_pending_booking_uq` UNIQUE(`pending_booking_id`)

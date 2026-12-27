@@ -2325,7 +2325,7 @@
           "notNull": false,
           "autoincrement": false,
           "generated": {
-            "as": "IF(status = 'offered', booking_id, NULL)",
+            "as": "IF(status = 'offered', RTRIM(booking_id), NULL)",
             "type": "stored"
           }
         }
@@ -3075,7 +3075,7 @@
           "notNull": false,
           "autoincrement": false,
           "generated": {
-            "as": "IF(status = 'pending', booking_id, NULL)",
+            "as": "IF(status = 'pending', RTRIM(booking_id), NULL)",
             "type": "stored"
           }
         },
