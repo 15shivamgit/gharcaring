@@ -250,6 +250,24 @@ export async function seedBooking(browser: Browser, { cancelled = false } = {}):
   }
 }
 
+/**
+ * Staff assign `name` on the open booking page. Tests share the demo technicians and the first free
+ * slot, so another test can give them a job in this slot at any moment, also after the list was
+ * drawn: the server then refuses and asks for a reason.
+ */
+export async function assignTechnician(admin: Page, name: string) {
+  await admin.getByRole("button", { name: "Assign technician" }).click();
+  const picker = admin.getByRole("dialog", { name: "Choose a technician" });
+  await picker.getByRole("radio", { name: new RegExp(name) }).check();
+  const reason = picker.getByLabel("Reason to assign anyway");
+  await expect(async () => {
+    if (await reason.isVisible()) await reason.fill("e2e: another test's job is in this slot");
+    const assign = picker.getByRole("button", { name: "Assign", exact: true }); // "Saving…" while it is sent
+    if (await assign.isVisible()) await assign.click();
+    await expect(picker).toBeHidden({ timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
+}
+
 /** A new technician's first partner screen is the language picker (FR-M-17, P3-T12): pick one. */
 export async function pickPartnerLanguage(page: Page, locale: "en" | "hi" = "en") {
   await expect(page).toHaveURL(/\/partner\/language$/);

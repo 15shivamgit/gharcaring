@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { CMS_THEME_TAG } from "@/lib/cms/tags";
 import { saveTheme, type SavedTheme } from "@/lib/services/theme";
@@ -21,7 +22,7 @@ export const saveThemeAction = adminAction("cms.publish", async (actor, formData
     const icon = file instanceof Blob ? new Uint8Array(await file.arrayBuffer()) : null;
     const saved = await saveTheme(actor, typeof raw === "string" ? JSON.parse(raw) : null, icon);
     if (saved.changed) {
-      updateTag(CMS_THEME_TAG);
+      expireTags(CMS_THEME_TAG);
       console.info(`[cms] theme saved → expired cache tag ${CMS_THEME_TAG}`);
     }
     refresh();

@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import {
   createPage,
@@ -24,7 +25,7 @@ import { CMS_MEDIA_TAG, CMS_SETTINGS_TAG } from "@/lib/cms/tags";
 /*
  * Website CMS (AC-T09, 09 §7): drafts (`cms.edit`), publishing (`cms.publish`) and the media
  * library (`cms.edit`). The services check the permission again and write the audit rows.
- * Publishing expires only the published page's cache tag (updateTag), so the next visit to that
+ * Publishing expires only the published page's cache tag (expireTags), so the next visit to that
  * page reads the new content while every other page stays cached.
  */
 
@@ -50,7 +51,7 @@ async function run<T>(work: () => Promise<T>, again = true): Promise<{ ok: true;
  */
 function expire({ count, tag, also = [] }: Published) {
   if (!count) return;
-  for (const t of [tag, ...also]) updateTag(t);
+  expireTags(tag, ...also);
   console.info(`[cms] published ${count} → expired cache tag ${[tag, ...also].join(", ")}`);
 }
 
@@ -99,14 +100,14 @@ export const uploadMediaAction = adminAction("cms.edit", async (actor, formData:
 export const updateMediaAction = adminAction("cms.edit", (actor, id: unknown, input: unknown) =>
   run(async () => {
     await updateMedia(actor, id, input);
-    updateTag(CMS_MEDIA_TAG);
+    expireTags(CMS_MEDIA_TAG);
   }),
 );
 
 export const deleteMediaAction = adminAction("cms.edit", (actor, id: unknown) =>
   run(async () => {
     await deleteMedia(actor, id);
-    updateTag(CMS_MEDIA_TAG);
+    expireTags(CMS_MEDIA_TAG);
   }),
 );
 
@@ -114,7 +115,7 @@ export const deleteMediaAction = adminAction("cms.edit", (actor, id: unknown) =>
 export const saveSiteSettingsAction = adminAction("cms.publish", (actor, input: unknown) =>
   run(async () => {
     const { changed } = await saveSiteSettings(actor, input);
-    if (changed.length) updateTag(CMS_SETTINGS_TAG);
+    if (changed.length) expireTags(CMS_SETTINGS_TAG);
     return changed.length;
   }),
 );

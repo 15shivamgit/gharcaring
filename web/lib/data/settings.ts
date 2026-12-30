@@ -43,7 +43,7 @@ export async function getSettingsForAdmin(actor: Actor): Promise<Settings> {
 
 /**
  * Writes one setting (admin; scripts and tests — the Settings page uses `saveSettings`). Callers in a Server Action must also expire the public settings
- * cache: updateTag(SETTINGS_TAG) from lib/settings/cached.ts (AC-T07's Settings page will).
+ * cache: expireTags(SETTINGS_TAG) from lib/settings/cached.ts (AC-T07's Settings page will).
  */
 export async function setSetting(actor: Actor, key: string, value: unknown): Promise<void> {
   if (!hasPermission(actor, "settings.edit")) throw new AppError("FORBIDDEN");

@@ -27,7 +27,7 @@ import { writeAudit } from "./audit";
  *   editor loaded; if someone saved in between it is refused with CONTENT_CHANGED.
  * - Publishing (`cms.publish`) copies draft → published for one page's blocks (or one content
  *   page), adds a version row per item and an audit row, and answers the one cache tag the
- *   caller expires (updateTag in the Server Action), so other pages stay cached.
+ *   caller expires (expireTags in the Server Action), so other pages stay cached.
  * - Restoring (`cms.edit`) copies a version back into the draft; publish to make it live.
  */
 

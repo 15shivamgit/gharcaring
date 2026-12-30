@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb, seedBooking } from "./helpers";
+import { assignTechnician, bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb, seedBooking } from "./helpers";
 
 /*
  * P2-T10: staff bookings — find a booking, assign a seeded technician, note, unassign, cancel.
@@ -41,13 +41,7 @@ test("admin assigns a seeded technician and the customer sees it live; note, una
   const admin = await adminContext.newPage();
   await openAsAdmin(admin, code);
   await expect(admin.getByTestId("admin-booking-mechanic")).toHaveText("Not assigned yet");
-  await admin.getByRole("button", { name: "Assign technician" }).click();
-  const picker = admin.getByRole("dialog", { name: "Choose a technician" });
-  await picker.getByRole("radio", { name: new RegExp(MOHAN) }).check();
-  // Earlier runs may have given Mohan a job in this slot already: then staff must give a reason.
-  const override = picker.getByLabel("Reason to assign anyway");
-  if (await override.isVisible()) await override.fill("e2e: same slot as an earlier test booking");
-  await picker.getByRole("button", { name: "Assign", exact: true }).click();
+  await assignTechnician(admin, MOHAN);
   await expect(admin.getByRole("status").filter({ hasText: "Technician assigned." })).toBeVisible();
   await expect(admin.getByTestId("admin-booking-status")).toHaveText("Assigned");
   await expect(admin.getByTestId("admin-booking-mechanic")).toHaveText(MOHAN);

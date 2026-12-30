@@ -75,14 +75,18 @@ test("admin edits a service and customers see it right away", async ({ page, bro
     expect(audit!.payload.before.inspectionFeePaise).toBe(original!.inspection_fee_paise);
     expect(audit!.payload.after.inspectionFeePaise).toBe(original!.inspection_fee_paise + 100);
 
-    // The customer app renders per request, so the very first load after the save is fresh.
+    // The next load is fresh, unless the page was being rendered during the save: then ~5 s later
+    // (lib/cache/expire-tags.ts), hence the reloads.
     const visitorContext = await browser.newContext();
     const visitor = await visitorContext.newPage();
     await loginWithTestOtp(visitor, randomTestNumber());
     await visitor.getByRole("button", { name: /I need a service/ }).click();
     await completeProfile(visitor);
     await expect(visitor).toHaveURL(/\/en\/app$/);
-    await expect(visitor.getByRole("region", { name: "In season" })).toContainText("Monsoon check-up");
+    await expect(async () => {
+      await visitor.reload();
+      await expect(visitor.getByRole("region", { name: "In season" })).toContainText("Monsoon check-up", { timeout: 2_000 });
+    }).toPass({ timeout: 20_000, intervals: [1_000] });
     await expect(visitor.getByTestId("service-grid").getByRole("link", { name: /RO Service/ })).toContainText(newFee);
 
     // The public service page is prerendered: it may serve the old copy once while it rebuilds.

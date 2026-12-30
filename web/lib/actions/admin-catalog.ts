@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { createCategory, updateCategory } from "@/lib/data/catalog";
 import { CATALOG_TAG } from "@/lib/catalog/cached";
 import { PLANS_TAG } from "@/lib/plans/cached";
@@ -12,7 +13,7 @@ import { isAppError, type ErrorCode } from "@/lib/errors";
 
 /*
  * Staff service editor (P2-T11). Validates the form, writes through lib/data/catalog (role check,
- * audit row) and then expires the public catalog cache at once (updateTag: read-your-own-writes),
+ * audit row) and then expires the public catalog cache at once (expireTags),
  * so the website and the customer app show the change on their next request.
  */
 
@@ -32,14 +33,12 @@ export const saveServiceAction = adminAction("catalog.edit", async (actor, id: u
       // The web address can change (AC-T21): the old addresses get 301s, the SEO block and menus follow.
       const saved = await updateCategory(actor, id, parsed.data.slug ? { ...data, slug: parsed.data.slug } : data);
       savedId = saved.id;
-      updateTag(CMS_MENUS_TAG);
-      updateTag(blockTag(servicePage(saved.slug)));
+      expireTags(CMS_MENUS_TAG, blockTag(servicePage(saved.slug)));
     } else {
       if (!parsed.data.slug) return { ok: false, code: "VALIDATION", fields: ["slug"] };
       savedId = (await createCategory(actor, { ...data, slug: parsed.data.slug })).id;
     }
-    updateTag(CATALOG_TAG);
-    updateTag(PLANS_TAG); // the plan lists show the service's name and leave out a switched-off one
+    expireTags(CATALOG_TAG, PLANS_TAG); // the plan lists show the service's name and leave out a switched-off one
     refresh();
     return { ok: true, id: savedId, rateKeys: data.rateCard.map((r) => r.key), buyKeys: data.buyRates.map((r) => r.key) };
   } catch (error) {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb } from "./helpers";
+import { assignTechnician, bookAc, bookingsOf, customerWithAddress, loginWithTestOtp, queryDb } from "./helpers";
 
 /*
  * P2-T13 · Milestone M1 (guides/06 §2, flows 2, 3 and 8):
@@ -70,12 +70,7 @@ test("M1: customer books → admin assigns → customer sees it assigned; cancel
 
   // Admin assigns Mohan.
   await openInAdmin(admin, code);
-  await admin.getByRole("button", { name: "Assign technician" }).click();
-  const picker = admin.getByRole("dialog", { name: "Choose a technician" });
-  await picker.getByRole("radio", { name: new RegExp(MOHAN) }).check();
-  const override = picker.getByLabel("Reason to assign anyway");
-  if (await override.isVisible()) await override.fill("e2e: Mohan already has a test job in this slot");
-  await picker.getByRole("button", { name: "Assign", exact: true }).click();
+  await assignTechnician(admin, MOHAN);
   await expect(admin.getByTestId("admin-booking-status")).toHaveText("Assigned");
 
   // Customer's booking: assigned, the technician, and the start code from booking_otps.

@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { saveSettings, SettingsError } from "@/lib/services/settings";
 import { SETTINGS_TAG } from "@/lib/settings/cached";
@@ -23,7 +24,7 @@ export const saveSettingsAction = adminAction("settings.edit", async (actor, cha
     console.error("[admin] save settings failed", error instanceof Error ? error.message : error);
     return { ok: false, code: "generic" };
   }
-  updateTag(SETTINGS_TAG);
+  expireTags(SETTINGS_TAG);
   refresh();
   return { ok: true };
 });

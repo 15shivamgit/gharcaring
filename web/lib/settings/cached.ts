@@ -9,7 +9,7 @@ import { supportContactFrom, type SupportContact } from "@/lib/support/links";
  * Settings that public (prerendered) pages show: support contact, late-cancel fee, warranty days
  * (P2-T12), partner review time (P3-T04), and the flags pages show (AC-T07: maintenance banner,
  * partner sign-ups open). Cached like the catalog; whoever changes these settings
- * expires SETTINGS_TAG (updateTag in a Server Action, revalidateTag elsewhere). Changes made
+ * expires SETTINGS_TAG (lib/cache/expire-tags.ts). Changes made
  * outside the app (SQL, `pnpm db:seed --set`) show once the cache revalidates (≤ 1 h).
  */
 

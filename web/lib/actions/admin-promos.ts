@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { CMS_ANNOUNCEMENT_TAG } from "@/lib/cms/tags";
 import { saveAnnouncement } from "@/lib/services/announcement";
@@ -19,7 +20,7 @@ async function run<T>(what: string, work: () => Promise<{ tag: string | null } &
   try {
     const { tag, ...value } = await work();
     if (tag) {
-      updateTag(tag);
+      expireTags(tag);
       console.info(`[cms] ${what} changed → expired cache tag ${tag}`);
     }
     refresh();

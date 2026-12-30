@@ -5,7 +5,7 @@ import { listActivePincodes } from "@/lib/data/pincodes";
 
 /*
  * The PINs we serve, for the public "Do we serve my area?" check (P4-T05, FR-A-12), cached like
- * the catalog. Staff changes at /admin/areas call updateTag(SERVICE_PINCODES_TAG). No database
+ * the catalog. Staff changes at /admin/areas call expireTags(SERVICE_PINCODES_TAG). No database
  * (the CI build) → none served.
  */
 

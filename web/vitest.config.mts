@@ -210,6 +210,7 @@ export default defineConfig({
         "components/admin/broadcast-cancel.tsx",
         // CMS foundation & media library (AC-T09)
         "lib/cms/tags.ts",
+        "lib/cache/expire-tags.ts",
         "lib/cms/localize.ts",
         "lib/cms/preview.ts",
         "lib/cms/json.ts",

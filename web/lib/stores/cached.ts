@@ -6,7 +6,7 @@ import type { OpeningHours } from "@/lib/db/schema/stores";
 
 /*
  * Active stores for public pages (the Contact page, P3-T15), cached like the catalog. The admin
- * store form (a Server Action) calls updateTag(STORES_TAG) so the next request reads fresh data.
+ * store form (a Server Action) calls expireTags(STORES_TAG) so the next request reads fresh data.
  * No database (the CI build) → no stores, and the page leaves the section out.
  */
 

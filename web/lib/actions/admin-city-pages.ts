@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { saveCityPage } from "@/lib/services/cms-city-pages";
 
@@ -17,7 +18,7 @@ export const saveCityPageAction = adminAction("cms.edit", async (actor, input: u
   try {
     const { tag, updatedAt } = await saveCityPage(actor, input);
     if (tag) {
-      updateTag(tag);
+      expireTags(tag);
       console.info(`[cms] city page changed → expired cache tag ${tag}`);
     }
     refresh();

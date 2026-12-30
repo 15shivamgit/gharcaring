@@ -12,8 +12,21 @@ const eslintConfig = defineConfig([
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/cache",
+              importNames: ["updateTag", "revalidateTag"],
+              message: "Use expireTags / expireTagsFromRoute (lib/cache/expire-tags.ts): a page rendered during the save would stay old.",
+            },
+          ],
+        },
+      ],
     },
   },
+  { files: ["lib/cache/expire-tags.ts"], rules: { "no-restricted-imports": "off" } },
   globalIgnores([
     ".next/**",
     "out/**",

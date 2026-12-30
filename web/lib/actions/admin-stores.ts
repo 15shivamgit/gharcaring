@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { createStore, updateStore } from "@/lib/data/stores";
 import { STORES_TAG } from "@/lib/stores/cached";
 import { storeInput } from "@/lib/validation/stores";
@@ -23,7 +24,7 @@ export const saveStoreAction = adminAction("areas.edit", async (actor, id: unkno
   }
   try {
     const store = typeof id === "string" && id ? await updateStore(actor, id, form) : await createStore(actor, form);
-    updateTag(STORES_TAG);
+    expireTags(STORES_TAG);
     refresh();
     return { ok: true, id: store.id };
   } catch (error) {

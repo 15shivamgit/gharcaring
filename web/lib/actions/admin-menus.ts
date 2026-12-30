@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { isAppError, type ErrorCode } from "@/lib/errors";
 import { discardMenuDraft, publishMenu, saveMenuDraft } from "@/lib/services/menus";
 
@@ -16,7 +17,7 @@ async function run<T>(work: () => Promise<{ tag: string | null } & T>): Promise<
   try {
     const { tag, ...value } = await work();
     if (tag) {
-      updateTag(tag);
+      expireTags(tag);
       console.info(`[cms] menu published → expired cache tag ${tag}`);
     }
     refresh();

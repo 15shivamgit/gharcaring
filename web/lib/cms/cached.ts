@@ -41,7 +41,7 @@ import { activeAccent, DEFAULT_THEME, secondsToThemeEdge, themeColor, themeCss, 
 
 /*
  * What public pages read from the CMS (AC-T09, 09 §7.3), cached per page under its own tag:
- * publishing a page's blocks expires `cms:<page>` only (updateTag in the publish action). Outside
+ * publishing a page's blocks expires `cms:<page>` only (expireTags in the publish action). Outside
  * Draft Mode only published content is returned; in Draft Mode (staff preview) the drafts, and
  * nothing is cached. Both languages come back as one (lib/cms/localize.ts).
  */

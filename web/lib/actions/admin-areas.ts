@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { createArea, updateArea } from "@/lib/data/areas";
 import { importPincodes, setPincodeActive, type ImportSkip } from "@/lib/data/pincodes";
 import { SERVICE_PINCODES_TAG } from "@/lib/areas/cached";
@@ -34,7 +35,7 @@ export const setPincodeActiveAction = adminAction("areas.edit", async (actor, pi
   if (typeof pincode !== "string" || typeof isActive !== "boolean") return { ok: false, code: "VALIDATION" };
   try {
     await setPincodeActive(actor, pincode, isActive);
-    updateTag(SERVICE_PINCODES_TAG);
+    expireTags(SERVICE_PINCODES_TAG);
     refresh();
     return { ok: true };
   } catch (error) {
@@ -50,7 +51,7 @@ export const importPincodesAction = adminAction("areas.edit", async (actor, text
   try {
     const result = await importPincodes(actor, text);
     if (result.added || result.updated) {
-      updateTag(SERVICE_PINCODES_TAG);
+      expireTags(SERVICE_PINCODES_TAG);
       refresh();
     }
     return { ok: true, ...result };

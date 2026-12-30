@@ -1,7 +1,8 @@
 "use server";
 
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { adminAction } from "@/lib/auth/admin-action";
+import { expireTags } from "@/lib/cache/expire-tags";
 import { savePlan } from "@/lib/services/plans";
 import { sellPlan } from "@/lib/services/plan-purchases";
 import { planForm, planFormToValues } from "@/lib/validation/plans";
@@ -36,7 +37,7 @@ export const savePlanAction = adminAction("plan.manage", async (actor, id: unkno
   try {
     const saved = await savePlan(actor, typeof id === "string" && id ? id : null, planFormToValues(parsed.data));
     // The customers' and the public plan lists (P9-T08) show the change at once.
-    updateTag(PLANS_TAG);
+    expireTags(PLANS_TAG);
     refresh();
     return { ok: true, id: saved.id };
   } catch (error) {

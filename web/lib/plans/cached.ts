@@ -5,7 +5,7 @@ import { listActivePlans, type ActivePlan } from "@/lib/data/plans";
 
 /*
  * The plans customers can buy (P9-T08, 06 §18.2), cached for everyone like the catalog. Admin →
- * Plans calls updateTag(PLANS_TAG) on every save. Without a database (CI build) there are none.
+ * Plans calls expireTags(PLANS_TAG) on every save. Without a database (CI build) there are none.
  */
 
 export const PLANS_TAG = "plans";
